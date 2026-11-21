@@ -50,7 +50,8 @@ Criteri di scelta della spec `docs/design/galleria-s9-pubblicazione.md` §1, in 
 3. **Nessuna persona riconoscibile, nessun marchio, nessun logo, nessun testo leggibile** in entrambe.
 4. **flint** (`raw1`, dithering Floyd–Steinberg): la scena resta comprensibile. Su `demo_1` la resa è una
    «tessitura» — l'aurora si intuisce — e il testo è bianco con contorno; `demo_2` in B/N resta la più
-   leggibile delle due (per questo è lei a fornire `flint_screenshot_1.png`, vedi `store/README.md`).
+   leggibile delle due (fino al 20/09/2026 era lei a fornire `flint_screenshot_1.png`; da allora i tre screenshot
+   flint dello store mostrano tre foto CC0/PD che **non** sono le demo, vedi `store/README.md`).
 5. **Icona**: il ritaglio quadrato 200×200 centrato (`y` 14..214) resta gradevole e leggibile anche a 48×48.
 6. **Varietà**: una naturale scura (aurora sul fiordo, notte) e una chiara (canyon dopo la neve).
 

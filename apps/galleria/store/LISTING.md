@@ -359,6 +359,11 @@ Da tenere nella descrizione (ultima riga) e, per esteso, qui e nel `README.md` d
   (verificati con `zlib.crc32` sui file del repo; stessi valori di `~/galleria-gate/s9/facts_s9.md`).
   Provenienza completa (URL, SHA-256/SHA-1, `--stats`, comandi `photo_prep.py` riproducibili, criteri di scelta)
   in **`resources/photos/README.md`**, riscritto il 05/09 con la chiusura di P1.
+- **Foto dei tre screenshot flint dello store** (dal 20/09/2026; **non** sono nel `.pbw`, solo nelle immagini del
+  listing; scelte dall'utente fra 190 candidate CC0/PD di Wikimedia Commons perché le demo in 1 bit non rendono):
+  *The Great Wave off Kanagawa* (ristampa della xilografia di Hokusai, **pubblico dominio**), *Waning crescent earth
+  seen from the moon* (Apollo 17, **NASA, pubblico dominio**), *Sunrise seagull silhouette* — **Alex Wigan** (Unsplash,
+  **CC0**). Provenienza, SHA e comandi in **`store/README.md`** §«Foto degli screenshot flint».
 - **Licenza del codice**: **MIT** — decisione **U1** presa dall'utente il 05/09/2026. Testo in **`LICENSE`** nella
   radice del repo («Copyright (c) 2026 Rediro»); il repo diventa **pubblico** (U4) e la descrizione lo dichiara
   («Open source (MIT): github.com/Rediro-MC/galleria-da-polso»). `README.md` §Licenze allineato.

@@ -78,9 +78,10 @@ python3 ../../tools/galleria_devserver.py --page-dir src/pkjs/config [--open-ms 
 BROWSER=true pebble emu-app-config --emulator emery & python3 ../../tools/galleria_browser.py open-emu
 #   S6: Firefox headless via geckodriver (WebDriver stdlib): open-emu legge l'URL dal file ~/pebble-tool-emu-app-config-*.html; poi set-file/drag/
 #   wheel/click/set-value/screenshot/narrow URL 400/--script; foto SOTTO $HOME e FUORI dai dot-dir (~/galleria-gate/photos/); --selftest = make -C test browsertest
-python3 store/make_assets.py [--check]                   # S7: icone 144/80/48 + 8 screenshot store da docs/design/galleria/ (s9_emery_a_anton_scura.png e
-#   s9_flint_a_anton_chiara.png = `_screenshot_1`, S9-prep; dal 18/09/2026 altri 6: emery 2-5, flint 2-3, sorgenti `SRC_EMERY_2`…`SRC_EMERY_5`,
-#   `SRC_FLINT_2`/`_3` in `make_assets.py` (il settimo, emery_6 da s8stile_* CC-BY-SA, tolto il 19/09); --check verde il 19/09/2026 con 8 + 3);
+python3 store/make_assets.py [--check]                   # S7: icone 144/80/48 + 8 screenshot store da docs/design/galleria/ (s9_emery_a_anton_scura.png =
+#   `emery_screenshot_1`, S9-prep; dal 18/09/2026 emery 2-5, sorgenti `SRC_EMERY_2`…`SRC_EMERY_5`; il settimo, emery_6 da s8stile_* CC-BY-SA, tolto il 19/09;
+#   **flint 1-3 dal 20/09/2026 = `store100_flint_*.png`**, tre foto CC0/PD scelte dall'utente che NON sono le demo dell'app — onda di Kanagawa,
+#   Terra dalla Luna, gabbiano —, provenienza in store/README.md; da caricare dalla dashboard); --check verde il 20/09/2026 con 8 + 3;
 #   rigenerare dopo ogni gate che li cambia; nomi <piatt>_screenshot_N.png come vuole `pebble publish --screenshots`
 # --- S8: orologio REALE via telefono (runbook docs/design/galleria-s8-runbook-android.md; spec galleria-s8-hardware.md §2.1) ---
 pebble ping --phone <IP> [-vvv 2>&1 | grep -i watchversion]   # app Pebble: Settings→Connectivity→"Use LAN developer connection" ON + scheda orologio
@@ -101,13 +102,9 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 ```
 
 ## Vincoli specifici
-- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.0.0** (S14: **pubblicata il 20/09/2026 alle 00:14 locali**, commit `dd628c0` + tag `v1.0.0`; note `store/release_notes_1.0.0.txt` da 505 caratteri, descrizione online da 827 = `store/description.txt`; **il record completo della release è uno solo, `store/PUBLISH.md` in testa**: non copiarlo qui; prima, **0.4.0** — UX-4/D126: una sola
-  release con es/pt di S11, l'anteprima di S12 e la pagina rifatta di UX-1…UX-3; **la 0.3.0 non è mai stata pubblicata**;
-  prima di lei nello store: 0.2.0 «Galleria for Pebble», tag `v0.2.0`, e 0.1.0 beta, tag `v0.1.0-beta`, U7;
-  la **0.4.0 è stata pubblicata il 18/09/2026**, tag `v0.4.0`, con `pebble publish` su richiesta dell'utente — il
-  titolo «Galleria» è online (messo dall'utente dalla dashboard; verificato il 19/09/2026 sull'API pubblica) e la
-  **descrizione nuova è online dal 19/09/2026 sera** (`PATCH` di `store/PUBLISH.md` §0.1 eseguito su richiesta
-  dell'utente: 794 car. = `store/description.txt`)); `author` **"Rediro"** (U2; finisce in `companyName` del `.pbw`);
+- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.0.0** (storia e record delle
+  release: solo `store/PUBLISH.md`, non copiarli qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
+  finisce in `companyName` del `.pbw`);
   licenza del codice **MIT** (`LICENSE` in radice, U1; terze parti in `THIRD-PARTY-NOTICES.md`); `watchface: true`;
   `targetPlatforms ["emery","flint"]`; `capabilities ["configurable","health"]`; `sdkVersion "3"` non toccare.
 - Budget: statico ≤ 40 KB emery / ≤ 45 KB flint (**29.300 / 29.188 B** = `arm-none-eabi-size -A` .text+.data+.bss + 256,
@@ -173,6 +170,24 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     soglia **proporzionale alle foto valide** (400 + 100 × n ms, n = slot `state 1` dello snapshot: 0 foto 400, 4 foto 800,
     12 foto 1.600) e mostra la procedura "rimuovi e reinstalla Galleria" (unica cura: la rimozione cancella il file persist,
     l'aggiornamento no). Costo di ogni chiave NUOVA in sync = una scansione (12ª foto ≈ 55 s): riempire l'album è cubico nelle foto.
+  - **18/10/2026 (S15-analisi, `docs/design/galleria-s15-firmware-2026-10.md`)**: tutto il paragrafo qui sopra vale per
+    **PebbleOS < 4.40.0**. La issue #2106 è chiusa dalla **PR #2289** (commit `477499b3`, in **4.40.0, 4.41.0, 4.41.1, 4.41.2**;
+    non in 4.39.0 né 4.38.x; l'emulatore dell'SDK 4.33.1 gira la **4.33.2** e non ce l'ha): `pfs_seek` non invalida più
+    `curr_page` e `scan_to_offset` cammina in avanti da un `curr_vpg` tracciato → ogni passo di record costa O(1) letture.
+    Restano le 2 passate all'apertura, la ricerca lineare per chiave nuova/assente, la compattazione a soglia, i 256 B per
+    chiave e la quota di 1 MiB. Stime per il PT2 con 12 foto (simulatore calibrato sui log S8, da misurare): avvio persist
+    1,2 s → ~35 ms, 12ª foto in sync 52 s → ~2 s; il file gonfio del 04/09 (2.160 record) aprirebbe in ~46 ms, quindi su
+    fw ≥ 4.40 l'avviso `#slow` non scatta più. I «2,1 s con 12 foto» citati nei documenti sono quel file gonfio: un file
+    pulito da 12 foto costava ~0,8 s + 0,4 s. Più di 12 foto solo dietro un gate a runtime sulla versione (§4 di S15). **Data in auto su fw ≥ 4.40 con pack
+    it/fr/es/pt: `%b` torna in inglese** (`3fa5ca7e`, S15 §7.2: `i18n_get` cerca «MonthAbbr\4Oct» e i cataloghi non l'hanno)
+    finché i pack non vengono tradotti; `datefmt.c` (lingua forzata) non è toccato.
+  - **21/11/2026 (S16-analisi, `docs/design/galleria-s16-firmware-2026-11.md`)**: fix intatta in tutte le release
+    **4.40.0 → 4.47.2** (codice riletto; attorno `pbl_fs`, `subsys/settings` e driver flash riscritti in 4.45–4.47, formato su
+    flash invariato). **Misurata sul PT2 reale con 4.47.2 e 4 foto**: `open=12ms` nell'HELLO, foto 12–14 ms uguale per tutti
+    gli slot (fw 4.36.2: 90–94 ms e 15–62 ms su file nuovo). In emulatore con 12 foto (A/B sulle immagini QEMU delle
+    release): apertura 184–218 → 10–12 ms, 12ª foto 12,3 → 0,89 s. Restano 2 passate, ricerca lineare, 256 B, 1 MiB; la
+    misura con 12 foto sul polso manca. **Data in auto**: con il pack it_IT v4 (19/10) il mese esce in inglese su ogni
+    firmware (S16 §3.1); es risolto dal pack v8, fr/pt no.
   - ⚠️ `persist_write_int/data` ritornano i **byte scritti** (4/n) in caso di successo, non `S_SUCCESS`: controllare `< 0`
     (verificato in S4). Le righe `APP_LOG` vengono troncate a ~100 caratteri (prefisso `file:riga` compreso).
 - Rotazione (S4, D10): stateless — `rotation_slot(minuti locali, manifest, formato nativo, skip_mask, intervallo, ordine, shake)`;
@@ -238,139 +253,19 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   messaggio di controllo della sync, uno per foto ricevuta/caricata, uno per cambio foto, uno per decisione di colore, tutti gli
   ERROR/WARNING), formati ≤ 80 caratteri; tutto il resto è `LOGV` (solo `GALLERIA_LOG_VERBOSE`)
   o `LOGH` (solo `GALLERIA_DEBUG_HEAP`).
-- **Config page** — struttura (id, CSS, sezioni, footer, tessere, ARIA) in `docs/design/galleria-s6-config-page.md`, design §6
-  e `docs/design/galleria-s13-ux-casual.md` §13–§14: **non duplicarla qui**; qui solo tripwire e regole che fanno sbagliare.
-  - Sorgenti ES5 in `src/pkjs/config/` (niente `localStorage`, niente risorse esterne, nessun backtick: vengono inlinate in
-    una stringa); **`config_page.js` generato** da `tools/build_config_page.py` (mai a mano; `make -C test pagecheck` prima di
-    `pebble build`). S7: `state.v` obbligatorio = 1, miniatura facoltativa, `title` sui nomi, `scrollIntoView` dell'editor,
-    regola dei pulsanti disabilitati che deve VINCERE la cascata (`test_page.js` §4e ha un motore minimo di specificità: un
-    pulsante nuovo vuole una voce in `FAM_BTN`).
-  - **Peso** (S14): HTML inlinato **85.058 B** (modulo `config_page.js` 87.832 B; erano 85.476 / 88.284 fino a UX-4: −418 B,
-    le frecce del font tolte da D137 meno «Ora in basso» e i due intervalli); **tetto 96 KB = 98.304 B** (D43), **avviso soft**
-    oltre **84 KB = 86.016 B** → margine 13.246 B sul tetto, **958 B** sotto l'avviso. Leva a costo zero: i commenti a fine riga di
-    `page.js`/`page_core.js` su righe proprie (l'inliner toglie le righe di commento intere, NON i commenti in coda al codice:
-    38 spostati in UX-3 = −2.250 B); `preview.js` inlinato pesa 12.640 B. Il vincolo che lega davvero è la lunghezza dell'URL
-    sul telefono: misurare la pagina a ogni aggiunta.
-  - **URL `data:`** (D44): `data:text/html;charset=utf-8;base64,` + `b64.encodeUtf8Std(html)` + `#` + hash base64url (ripiego
-    per una WebView che non aprisse la forma base64 = una riga in `index.js`, commento sopra `showConfiguration`). Misure del
-    **14/09/2026**, con la pagina di allora (85.476 B) — in S14 la pagina cala di 418 B e la sua parte base64 passa da 113.968 a
-    **113.412** caratteri (⌈85.058 / 3⌉ × 4), quindi i totali qui sotto vanno rimisurati al prossimo gate. Album vuoto:
-    **195.223 caratteri su emery / 171.556 su flint** (36 di prefisso + 113.968 di pagina + 1 + hash 81.218 / 57.551); **con 12
-    foto e miniature vere 221.703 / 198.020, caso peggiore con miniature al tetto 292.908 / 269.225** (calcolo con i moduli veri
-    in `~/galleria-gate/ux/ux4/mkurl12.js`, archivio locale fuori repo: il dev server non manda miniature e in emulatore il PKJS
-    apre sempre il dev server, quindi l'URL si ricava dalla formula di `index.js`). Tetto Android 2 MiB (198–201 k aperti il
-    06/09); iPhone aperto con 128–138 k il 06/09, **mai oltre**: gate zero D59 con 12 foto da fare dall'utente (runbook UX-4);
-    se non regge, le leve sono l'RLE delle maschere (×2,86, −28 k) o mandare solo il font scelto. Hash =
-    `b64.encodeUtf8(JSON(album.state()+{platform,fmt,cap_kb,dev}))` con `lang_auto`, `i18n` (**tutti e sei** i dizionari:
-    36.959 caratteri, S14), `masks`, `preview_time`; payload delta `{v:1, settings, order, deleted, photos}` con **un solo formato
-    per foto** (quello dell'orologio); lo snapshot dell'HELLO si aggiorna con gli esiti della sync.
-  - **i18n** (S10 D35/D36, S11 D39, UX-3 D116, **S14 D137/D141**): **134 chiavi × 6 lingue** in `i18n/messages.json`
-    (39.776 B), `src/pkjs/i18n.js` = `test/fixture_i18n.js` **36.482 B** (cambio lingua istantaneo nella pagina; S14: fuori
-    `font_prev`/`font_next`, dentro `opt_layout_a_bottom`, riscritte `lbl_info_row` «Insieme all'ora», `preview_note_info`
-    «sopra o sotto l'ora» e `opt_font_leco` «Font di sistema (tranne Ora grande)»). I sorgenti usano **chiavi**
-    (`T('chiave')`, `T('chiave', a, b)` con `{0}`/`{1}`, `data-i18n`/`data-i18n-title` su nodi di testo vuoti) e il passo i18n
-    le sostituisce con l'**indice**: nessun testo e nessun nome di chiave nell'artefatto, chiave inesistente = errore. ⚠️
-    **`T()` vuole la chiave LETTERALE nella chiamata**: il passo converte solo `T('nome'` e `data-i18n="nome"`; `T(KEYS[k])`
-    nell'artefatto non viene convertito e `GalI18nKeys` non esiste → si vedrebbe il nome della chiave (tenere array di TESTI
-    `[T('a'), T('b')]`); mai `T('nome')` in un commento a fine riga.
-    Chiavi solo dev/prova e `err_*` (nel `title` di `#msg`) cablate in inglese (D72, D83);
-    lessico unico di S13 §2.2 e §12 («le tue foto», «Foto N» = posizione visibile, «Togli», mai
-    slot/album/vetro/watchface), option minuscole (D68); i pin dei test passano da `Tit('chiave')` (U-02: mai testi italiani
-    cablati in `test_page.js` salvo i 3 load-bearing); select «Lingua (pagina e data)» = ultima riga visibile in `#misc` (D49);
-    glossario S10 §3 con la tripwire `glosscheck` (D132).
-  - Aiuti sotto «Stile cifre»: `#s_style_hint` **solo con stile 1 o 2 (a contorno) E font 0–2** (`page.js:230`, D98);
-    `#styleFlintHelp` solo su flint con stile trasparente (R13: anello di 1 px).
-- **Anteprima della watchface** (S12, D43–D48; zero C): `#wfPrev` con il canvas `#wfPreview` (400×456 emery / 288×336 flint a ×2,
-  `image-rendering: pixelated`, mostrato a 200/144 px CSS), ultima voce di «Aspetto dell'ora».
-  - ⚠️ 1:1 solo con `#wfPreview { box-sizing: content-box; width: auto; max-width: 100% }` e `cv.style.width = r.width/2`:
-    senza `content-box` il `border-box` globale lascia 198 px e l'anteprima non è 1:1 (503 pixel diversi; con la regola giusta
-    la riga «12» è identica all'emulatore, 1.541 pixel bianchi, `docs/design/galleria/s12_*.png`).
-  - `preview.js` (modulo puro, UMD come `pipeline.js`): foto con i pixel esatti + ora campione **«12:34»**, porting di
-    `prv_compute_layout`/`prv_grid_steps`/`prv_place_row_fit`/`prv_layout_time`/`ui_digits_draw`, di `luma.c` (colore automatico
-    **a freddo**, senza isteresi) e di `prv_apply_text_style`; **non** mostra riga info, AM/PM, Quick View e ExtraLarge; la
-    **griglia è sempre quella a 24 h** (il PKJS non conosce `clock_is_24h_style()`: cambia davvero solo flint + Bebas in A, passo
-    26 invece di 28 e riga 116 px invece di 124). Pixel solo delle foto aggiunte in sessione (`G.pixels`/`G.pvSlot`, occhio sulle
-    tessere `kind === 'new'`, D47); **LECO**: in A sola foto, in B cifre Anton (`prv_load_strips`: `strip_b = sprite ? strip : 0`);
-    qualunque errore degrada a «Anteprima non disponibile» senza rompere la pagina.
-  - **Maschere** (D45, `digit_masks.js` 121.107 B, solo il riempimento a 1 bit): nell'hash **solo la piattaforma collegata e solo
-    i glifi di `preview_time`** più il solo `w` degli altri digit (`prv_grid_steps` misura la cifra più larga fra le 10: senza le
-    larghezze flint Staatliches A sbaglia il passo di 1 px); modulo assente o malformato → `masks: null` e sola foto (un font
-    malformato non viaggia come sottoalbero vuoto). Bundle PKJS `build/pebble-js-app.js` **367.502 B** (S14; la crescita
-    rispetto a S10 è tutta `digit_masks.js` + la pagina).
-  - Test (S14, `make -C test` intero verde in 61 s il 19/09/2026): `test_preview.js` **2.511** (era 1.675; fixture
-    `test/fixture_preview.js` da `gen_preview_fixture.py`, **37** mutanti uccisi con `mutants_preview.js`, erano 30),
-    `test_page.js` **2.694 sorgenti / 2.719 inlinato** (2.687 / 2.712), `test_album.js` **1.395** (1.341),
-    `test_devpage.js` **340** (333), `test_index_retry.js` **227**, `test_b64.js` **2.729**,
-    `build_config_page.py --selftest` **106**, `gen_digits.py --selftest` **63**, `build_i18n.py --selftest` **32**,
-    `galleria_gloss_check.py --selftest` **45**, `galleria_devserver.py --selftest` **266** (257),
-    `gen_test_cards.py --selftest` **435** (416) e `test_cards.py` **125** (91), `photo_prep.py --selftest` **65** (49).
-    Test C: `luma` **133** (99), `rotation` **711** (272), `storage` **1.703** (1.470), `storage_adv` **673** (579),
-    `sync` **1.983** / 2.163 con il timing (1.779 / 1.959), `sync_proto` **2.596** (2.561), `model` 398, `datefmt` 2.341.
-- **Regole della pagina che fanno sbagliare** (UX-2 D80–D103, UX-3 D104–D125; il comportamento completo è in S13 §13–§14):
-  - `applyRules` DEVE girare dopo `applyLang`: `optTexts()` riscrive le option e cancella il suffisso `opt_style_no_flint`
-    (su flint stili 2/3 e colori 3/4 = `disabled` **+ `hidden`** con rimappaggio `UNAVAIL`/`applyUnavailable`, D86).
-  - `updatePhotosCap()` da `renderTiles`/`settingsChanged`, mai da `applyLang` (all'avvio le select sono vuote).
-  - Bordo di contrasto **mai disabilitato** (D62); `#infoRow` nascosta in «Ora grande» con i bit conservati;
-    `initToggle(btnId, bodyId, scroll)` ritorna `setOpen` (usata anche da `#helpBtn`).
-  - CSS: `.btn` è `inline-flex` e in un flex container lo spazio fra due `<span>` sparisce → serve `gap: 6px` (senza, la
-    freccia ▾ si incolla al testo); `#fontPrev, #fontNext { font-size: 22px; line-height: 1 }` (altrimenti 44,4 px);
-    `.btn.danger` e `.tbtns button.arm` scritte PRIMA della regola dei disabilitati (stessa specificità: vince l'ordine);
-    `.tbtns` 88 px con **`flex-shrink: 0`** (senza, la colonna si restringe a 54/44 px); `#zoomRow .rlab` senza `min-width`
-    («Riparti da capo» resta sulla riga dello slider).
-  - Footer: con l'editor aperto `#save`/`#cancel` restano ATTIVI e dicono «Usa questa foto / Non aggiungere» (`save()` →
-    `addOk()`, `cancel()` → `cancelCrop()`); «Esci comunque» rosso al primo tocco (`cancelArmed`, nessun timer, D66);
-    `data-i18n` tolti dai due pulsanti (i testi li scrive `footerLabels`, anche al cambio lingua); i flag
-    `msgIsCap`/`msgIsArm`/`msgIsUnsaved` dicono «a schermo c'è QUEL messaggio» e `setMsg` li azzera in testa: il disarmo di
-    `updateKb` svuota `#msg` solo se contiene ancora il suo.
-  - Tessere: ✕ a due tocchi (`G.armDel`; **disarmo = qualunque altra azione, perché tutte passano da `updateKb`**); `.name` su
-    due righe con uno ZWSP U+200B prima dell'estensione nel SOLO testo visibile (`title`, `aria-label` e messaggi puliti);
-    in «Aggiungi foto» durante il caricamento **`#file` NON è disabilitato** (il test 3f sceglie due file di fila).
-  - Editor: UN solo `renderPreview()` (canvas scelto da `G.editorOpen && ed.last`; con `ed.last` nullo esce senza disegnare);
-    `#preview` 200/144 px CSS `content-box` come `#wfPreview`; `#crop` è `content-box` con bordo 1 px e `getBoundingClientRect`
-    è il border box → `pos()` toglie 1 px e divide per `r.width − 2` (G16: il solo CSS NON rendeva `pos()` esatta, 31 px di
-    dito valevano 30,79; pin sull'asse y e tripwire `border-width`/`padding` in `test_page.js`, D135).
-  - **Gate ripetibile** (script nell'archivio locale `~/galleria-gate/ux/ux2`, `ux3`, `ux4`, fuori repo): `node mkstate_ux*.js` →
-    `python3 shots.py` (stati + flussi a 400 e 360 px, dev server `--page-dir` su 8765) → `scan_px.py` (scroll orizzontale) +
-    `scan_words.py` + `prevshot*.py`/`cmp_preview.py` (canvas 1:1 contro `s12_emery_b_francois_t3d_dark.png`) + `canvas_eq.py`
-    (`toDataURL` di `#preview` == `#wfPreview` dopo «Usa questa foto»). ⚠️ Insidie: **gli hash di stato vanno rigenerati DOPO
-    ogni fusione del dizionario** (hash a 132 chiavi contro la pagina a 135 = OGNI etichetta scambiata: sembrava la pagina
-    rotta, era il gate); lo screenshot di un elemento a **offset frazionario** (es. `#wfPreview` a y = 671,6 px) NON è
-    confrontabile al pixel (mezzo pixel di ricampionamento): identità dei canvas con `toDataURL`, confronto con l'emulatore
-    nascondendo il footer fisso (copre la parte bassa del canvas) e con `block: 'start'`; `ps | grep` + `kill` (come `pkill -f`)
-    in una Bash il cui testo contiene il nome del processo **uccide la shell stessa**; con 2 foto del gate (47 KB l'una) il
-    tetto di 150 KB non scatta (94 + 52 ≤ 150): lo stato del tetto vicino è `cap_kb: 140`; `HTML.length` in node conta
-    caratteri UTF-16, i byte della pagina sono `wc -c` dell'HTML (85.476 vs 85.448); i **rapporti R3–R5** in
-    `~/galleria-gate/ux/ux4/rapporti/` (archivio locale) hanno numeri di riga scritti prima di G16: dopo `pos()` (~703)
-    `page.js` ha 2 righe in più e `test_page.js` 15 sparse → `grep -n` prima di copiarli in un documento; la dedup dei
-    workflow per `file:riga/5` fonde finding su righe adiacenti. Misure: pagina
-    it con 3 foto a 400 px ≈ 1.895 px (1.959 a fine UX-2; il «≤ 1.500» del piano era una stima sbagliata, D100), editor aperto
-    +520 px; `G.timing` resample 1–4 ms + encode 1–7 + render 0–4 su Firefox desktop.
-- **Stato (S14, 19/09/2026 sera; spec `../../docs/design/galleria-s14-feature-v1.md`, D136–D141)**: in repo ci sono le cinque
-  feature della v1.0 — F01 alone ≥ 15 % (D140), F03 «Ora in basso» = `layout` 2 (D136), F04 «Ottimizza» spuntata di serie
-  (D138, rovescia D6), F09 intervalli 6 h e 12 h (D139), F25 via le frecce del font (D137) — più il lessico delle tre
-  disposizioni (D141). `package.json` **1.0.0**: queste feature sono nello store dalla **1.0.0**, pubblicata il **20/09/2026 alle
-  00:14** (commit `dd628c0`, tag `v1.0.0`; record in `store/PUBLISH.md` in testa). Gate in emulatore fatto (screenshot `s14_*` in
-  `../../docs/design/galleria/`) e prova sul PT2 reale via Android prima della release; il gate P01–P20 sul telefono **no**.
-- **Stato precedente (UX-4 14/09 + lettura pre-gate 17/09/2026; S13 §15, D126–D135)**: nella pagina solo G16 e
-  `.chk { gap: 4px }` (+30 B), zero C. Il **gate sul telefono** è da fare dall'utente con il runbook
-  `docs/design/galleria-s13-ux4-gate-telefono.md` (518 righe, P01–P20; D134: un orologio e due telefoni, prima dell'iPhone
-  svuotare l'album dall'Android; P09: le impostazioni applicate senza riavvio si leggono da `sync: msg=10 … code=0` e
-  `luma(band|style)`, perché `settings: persist` è scritta solo in `settings_init`) con
-  **`build_s8/galleria_p_0.4.0_ux4.pbw`** (ELF in `build_s8/p040/`; il `.pbw` **non è riproducibile al byte**: `manifest.json`
-  porta un timestamp); log `run_s13_ux4_<and|ios>_<NN>.log`, screenshot `docs/design/galleria/s13_ux4_*.png`,
-  mai foto personali nel repo; se l'iPhone non apre 12 foto → bisezione P15-bis e sessione RLE delle maschere a parte. Store:
-  **0.4.0 pubblicata il 18/09/2026** su richiesta dell'utente **senza il gate P01–P20** (provata prima sul PT2 reale via
-  Android: install + screenshot ok; `store/release_notes_0.4.0.txt`, `LISTING.md` §3.0/§6, `PUBLISH.md` in testa; le note
-  della 0.3.0 mai uscita vivono solo in `LISTING.md` §3.1; screenshot dello store invariati alla release, D131); poi, la
-  notte del 18/09, **7 screenshot extra** in `store/` (`make_assets.py` ne produce ora **8**: 5 emery + 3 flint,
-  tutti online al 19/09; il settimo, `emery_6` da `s8stile_*` con foto CC-BY-SA-4.0, tolto il 19/09 su decisione
-  dell'utente; lo store ri-codifica tutti i PNG in palette: flint pixel-identici, emery quasi); titolo «Galleria»
-  online (dashboard) e **descrizione nuova online dal 19/09 sera** (`PATCH` di `PUBLISH.md` §0.1 fatto). **Regola dal
-  18/09/2026: le release notes dello store si scrivono SOLO IN INGLESE** (niente righe per lingua; `LISTING.md` §3).
+- **Config page, anteprima della watchface, i18n della pagina, gate ripetibile**: tripwire e regole in
+  `src/pkjs/CLAUDE.md` (caricato solo lavorando sotto `src/pkjs/`): **leggerlo prima** di toccare `test/test_page.js`,
+  `test/test_preview.js`, `i18n/messages.json`, `../../tools/build_config_page.py` o `../../tools/build_i18n.py`.
+- Stato dei lavori e delle release: `PIANO.md` §8, `../../docs/CONTINUA-QUI.md`, `store/PUBLISH.md` (non duplicarli qui).
+  **Le release notes dello store si scrivono SOLO IN INGLESE** (regola dal 18/09/2026; `store/LISTING.md` §3). Il gate
+  P01–P20 sul telefono (`../../docs/design/galleria-s13-ux4-gate-telefono.md`) non è mai stato fatto; P09: le impostazioni
+  applicate senza riavvio si leggono da `sync: msg=10 … code=0` e `luma(band|style)`, perché `settings: persist` è
+  scritta solo in `settings_init`; un `.pbw` non è riproducibile al byte (`manifest.json` porta un timestamp).
 - **Screenshot nel repo** (politica dal 17/09/2026): `docs/design/galleria/` tiene **un set per gate** e ogni PNG è citato per
   nome in un `.md` (`docs/design/galleria/README.md` per le licenze delle immagini); le varianti di lingua/larghezza restano
   nell'archivio locale fuori repo (le serie `s13_ux1_*`/`s13_ux2_*` non sono versionate); `apps/*/*.png`, `*.pbw`, `build_s8/`
-  e `.claude/settings.local.json` (pin del modello) sono in `.gitignore`.
+  e `.claude/settings.local.json` (pin del modello) sono in `.gitignore`; mai foto personali nel repo, né come file né dentro
+  uno screenshot.
 - **Log del PKJS solo ASCII** (F-S8-2): l'app Core Devices inoltra le righe `log()` al tool contando i caratteri ma mandando i
   byte UTF-8 → un byte perso per ogni accento e, con un accento in fondo alla riga, `pebble logs` muore (`UnicodeDecodeError` in
   libpebble2). Scrivere `si'`, `gia'`, `piu'`, `e'`, `-` nei messaggi di `index.js`/`album.js`/`sync.js` (i commenti possono

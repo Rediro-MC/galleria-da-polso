@@ -182,12 +182,30 @@ I crediti agli autori sono comunque riportati nel listing dello store per corret
 essendo obbligatori. Dettagli, comandi di preparazione, CRC32 e verifiche in
 `apps/galleria/resources/photos/README.md`.
 
+### 4-bis. Foto degli screenshot flint dello store — pubblico dominio e CC0 1.0
+
+Dal **20/09/2026** i tre screenshot flint dello store (`apps/galleria/store/flint_screenshot_1..3.png`,
+sorgenti `docs/design/galleria/store100_flint_*.png`) mostrano tre foto **che non sono le demo
+dell'app** e **non entrano nel `.pbw`**, prese da Wikimedia Commons:
+
+| | `flint_screenshot_1` (onda) | `flint_screenshot_2` (Terra) | `flint_screenshot_3` (gabbiano) |
+|---|---|---|---|
+| Titolo | *The Great Wave off Kanagawa* (ristampa moderna della xilografia di Hokusai) | *Waning crescent earth seen from the moon* (Apollo 17) | *Sunrise seagull silhouette (Unsplash)* |
+| Autore | dopo Katsushika Hokusai (foto della ristampa: opera propria dell'uploader) | NASA | Alex Wigan (Unsplash `alwig64`, 2015) |
+| Pagina `File:` | <https://commons.wikimedia.org/wiki/File:The_Great_Wave_off_Kanagawa.jpg> | <https://commons.wikimedia.org/wiki/File:Waning_crescent_earth_seen_from_the_moon.jpg> | <https://commons.wikimedia.org/wiki/File:Sunrise_seagull_silhouette_(Unsplash).jpg> |
+| Licenza | **Public domain** (`UsageTerms` «Public domain») | **Public domain** (opera della NASA) | **CC0 1.0** (template `{{Unsplash}}`, `publicdomain/zero/1.0`) |
+
+Nessun obbligo di attribuzione. Originali, SHA, ritagli, CRC32 dei `.raw1` e comandi in
+`apps/galleria/store/README.md` §«Foto degli screenshot flint».
+
 ---
 
 ## 5. Screenshot storici e foto di prova — CC-BY-SA-4.0
 
-**Nessuno di questi file entra nell'app pubblicata.** Dal **05/09/2026** l'app e gli asset dello
-store usano soltanto le foto CC0 della sezione 4 (l'asset `apps/galleria/store/emery_screenshot_6.png`
+**Nessuno di questi file entra nell'app pubblicata.** Dal **05/09/2026** l'app usa soltanto le foto
+CC0 della sezione 4; gli asset dello store anche, tranne i tre screenshot flint dal 20/09/2026, tratti
+da foto di pubblico dominio o CC0 elencate nella sezione 4-bis e in `apps/galleria/store/README.md`
+§«Foto degli screenshot flint» (l'asset `apps/galleria/store/emery_screenshot_6.png`
 del 18/09/2026, mai online, è stato tolto il 19/09/2026: vedi «Nella storia git» qui sotto).
 Restano però nel repository — e nella **storia git** — immagini di lavoro in cui compaiono,
 come foto **di prova**, wallpaper del pacchetto Debian/Ubuntu **`ubuntu-wallpapers`**, che sono

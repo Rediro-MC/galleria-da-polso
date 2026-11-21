@@ -7,28 +7,31 @@ s7_* con le demo CC-BY-SA; i sei "in piu'" sono stati chiesti dall'utente nella 
 tre alle 01:21), a 0.4.0 gia' pubblicata: quattro vengono dal gate S9-prep (foto demo CC0), i due store040_* sono
 screenshot NUOVI dell'emulatore (build 0.4.0, GALLERIA_DEBUG_LAYOUT=1, demo CC0). Un settimo, emery_screenshot_6
 (layout B Staatliches trasparente da s8stile_*, foto di prova CC-BY-SA-4.0, mai online), e' stato tolto il 19/09/2026
-su decisione dell'utente: tutte le sorgenti sono demo CC0):
+su decisione dell'utente. Emery: demo CC0; flint dal 20/09/2026: tre foto CC0/PD non demo, scelte dall'utente fra 190
+candidate, provenienza in README.md par. "Foto degli screenshot flint"):
   docs/design/galleria/s9_emery_a_anton_scura.png               200x228  (PT2, layout A, Anton, demo 1 aurora sul fiordo, testo bianco)
-  docs/design/galleria/s9_flint_a_anton_chiara.png               144x168  (P2 Duo, layout A, Anton, demo 2 Bryce Canyon, testo nero)
+  docs/design/galleria/store100_flint_l2_onda.png                144x168  (P2 Duo, "Ora in basso", La grande onda di Kanagawa, PD, testo nero)
   docs/design/galleria/s9_emery_b_francois_trasparente3d_scura.png 200x228 (PT2, layout B, Francois One trasparente 3D, demo 1)
   docs/design/galleria/s9_emery_a_anton_chiara.png               200x228  (PT2, layout A, Anton, demo 2 chiara, testo nero automatico)
-  docs/design/galleria/s9_flint_a_anton_scura.png                144x168  (P2 Duo, layout A, Anton, demo 1 scura, testo bianco)
+  docs/design/galleria/store100_flint_a_terra.png                144x168  (P2 Duo, "Ora in alto", Terra dalla Luna, Apollo 17, NASA/PD, testo bianco)
   docs/design/galleria/store040_emery_b_anton_scura.png          200x228  (PT2, layout B, Anton pieno, demo 1: emulatore, build 0.4.0)
   docs/design/galleria/s9_emery_b_francois_trasparente3d_chiara.png 200x228 (PT2, layout B, Francois One trasparente 3D, demo 2 chiara)
-  docs/design/galleria/store040_flint_b_anton_chiara.png         144x168  (P2 Duo, layout B, Anton nero, demo 2: emulatore, build 0.4.0)
+  docs/design/galleria/store100_flint_l2_gabbiano.png            144x168  (P2 Duo, "Ora in basso", gabbiano all'alba, Unsplash/CC0, testo bianco)
+  (le tre store100_flint_*: emulatore flint, build 1.0.0 con la foto al posto di demo_2.raw1; prima del 20/09/2026 le
+  sorgenti flint erano s9_flint_a_anton_chiara, s9_flint_a_anton_scura e store040_flint_b_anton_chiara, demo CC0)
 
 Prodotti in apps/galleria/store/:
   icon_144.png / icon_80.png / icon_48.png  ritaglio quadrato 200x200 dello screenshot
                                             emery (y 14..214, centrato verticalmente),
                                             ridimensionato con LANCZOS
   emery_screenshot_1.png (200x228)          copia esatta dello screenshot emery scuro (online dal 05/09/2026)
-  flint_screenshot_1.png (144x168)          copia esatta dello screenshot flint chiaro (online dal 05/09/2026)
-  emery_screenshot_2.png (200x228)          layout B trasparente 3D        } i sei in piu' della notte del
-  emery_screenshot_3.png (200x228)          layout A su foto chiara        } 18/09/2026, tutti online dal
-  flint_screenshot_2.png (144x168)          flint su foto scura            } 19/09/2026 (verificato), caricati
-  emery_screenshot_4.png (200x228)          layout B, Anton pieno          } dall'utente dalla dashboard
-  emery_screenshot_5.png (200x228)          layout B trasp. 3D chiara      } (PUBLISH.md par. 5, LISTING.md
-  flint_screenshot_3.png (144x168)          layout B su flint, Anton nero  } par. 7)
+  emery_screenshot_2.png (200x228)          layout B trasparente 3D        } i quattro emery in piu' della notte
+  emery_screenshot_3.png (200x228)          layout A su foto chiara        } del 18/09/2026, tutti online dal
+  emery_screenshot_4.png (200x228)          layout B, Anton pieno          } 19/09/2026 (verificato), caricati
+  emery_screenshot_5.png (200x228)          layout B trasp. 3D chiara      } dall'utente dalla dashboard (PUBLISH.md par. 5)
+  flint_screenshot_1.png (144x168)          "Ora in basso" sull'onda       } dal 20/09/2026, copie esatte delle
+  flint_screenshot_2.png (144x168)          "Ora in alto" sulla Terra      } store100_flint_*; da caricare dalla
+  flint_screenshot_3.png (144x168)          "Ora in basso" sul gabbiano    } dashboard al posto dei tre online
                                             (nome con la piattaforma come PRIMO token:
                                             formato richiesto da `pebble publish --screenshots`)
 
@@ -48,17 +51,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir, os.pardir, os.pardir))
 SRC_DIR = os.path.join(ROOT, "docs", "design", "galleria")
 SRC_EMERY = os.path.join(SRC_DIR, "s9_emery_a_anton_scura.png")   # gate S9-prep (17:15, demo 1 aurora CC0: testo bianco leggibile a 48 px)
-SRC_FLINT = os.path.join(SRC_DIR, "s9_flint_a_anton_chiara.png")  # gate S9-prep (demo 2 Bryce Canyon CC0: la scena si legge meglio in B/N)
+# flint (Pebble 2 Duo): dal 20/09/2026 tre foto scelte dall'utente fra 190 candidate CC0/PD (PIANO.md §8), NON le demo
+# dell'app: candidata al posto di demo_2.raw1, build 1.0.0 con GALLERIA_DEMO_INDEX=1 (+ GALLERIA_DEBUG_LAYOUT=2 per «Ora in
+# basso»), emu-steps 6532, ore 10:08. Provenienza e licenze in README.md §«Foto degli screenshot flint». Prima (05/09-19/09):
+# s9_flint_a_anton_chiara.png, s9_flint_a_anton_scura.png, store040_flint_b_anton_chiara.png (demo CC0 dell'app).
+SRC_FLINT = os.path.join(SRC_DIR, "store100_flint_l2_onda.png")      # «Ora in basso», La grande onda di Kanagawa (PD)
 # Screenshot in piu' chiesti dall'utente nella notte del 18/09/2026, a 0.4.0 gia' pubblicata; i primi tre (01:13).
 SRC_EMERY_2 = os.path.join(SRC_DIR, "s9_emery_b_francois_trasparente3d_scura.png")  # 18/09: layout B, stile trasparente 3D
 SRC_EMERY_3 = os.path.join(SRC_DIR, "s9_emery_a_anton_chiara.png")                  # 18/09: colore del testo automatico (nero su chiara)
-SRC_FLINT_2 = os.path.join(SRC_DIR, "s9_flint_a_anton_scura.png")                   # 18/09: flint con la demo scura
+SRC_FLINT_2 = os.path.join(SRC_DIR, "store100_flint_a_terra.png")    # «Ora in alto», Terra in falce dalla Luna, Apollo 17 (NASA, PD)
 # Varianti "ora a tutto schermo" (layout B), chieste la stessa notte alle 01:21; le store040_* sono
 # screenshot NUOVI dell'emulatore con la build 0.4.0 (GALLERIA_DEBUG_LAYOUT=1, album vuoto -> demo CC0).
 # Fra parentesi in coda a queste tre righe: l'ora mostrata sul quadrante nello screenshot.
 SRC_EMERY_4 = os.path.join(SRC_DIR, "store040_emery_b_anton_scura.png")             # B, Anton pieno bianco, demo 1 aurora (21:23)
 SRC_EMERY_5 = os.path.join(SRC_DIR, "s9_emery_b_francois_trasparente3d_chiara.png") # B, Francois trasparente 3D, demo 2 chiara (17:17)
-SRC_FLINT_3 = os.path.join(SRC_DIR, "store040_flint_b_anton_chiara.png")            # B, Anton nero, demo 2 chiara (21:53)
+SRC_FLINT_3 = os.path.join(SRC_DIR, "store100_flint_l2_gabbiano.png") # «Ora in basso», gabbiano all'alba (Unsplash, CC0)
 
 EMERY_SIZE = (200, 228)
 FLINT_SIZE = (144, 168)

@@ -280,9 +280,10 @@ versione del `.pbw` — e passato **anche** a `_upload_release` per un'app che e
   (`store/README.md`), **sei** (emery 2-5 e flint 2-3) li ha caricati **l'utente da li'**, fra il 18/09 e il
   19/09/2026; il **settimo**, `emery_screenshot_6.png` (foto di prova CC-BY-SA-4.0 da uno screenshot S8-stile),
   non e' **mai** stato caricato ed e' stato **tolto dal repo la sera del 19/09/2026**, su decisione dell'utente.
-  Oggi `store/` ha **8 screenshot**, esattamente quelli online: **5 emery** (`emery_screenshot_1..5.png`) e
-  **3 flint** (`flint_screenshot_1..3.png`). Lo store **ri-codifica tutti i PNG in modalita' palette**: gli emery
-  (13-18 KB contro i 37-59 KB del repo) hanno pochi pixel diversi (differenza media 0,04-0,14 su 255), i flint
+  Oggi `store/` ha **8 screenshot**: **5 emery** (`emery_screenshot_1..5.png`, quelli online) e
+  **3 flint** (`flint_screenshot_1..3.png`, **rifatti il 20/09/2026** con tre foto CC0/PD scelte dall'utente —
+  `store/README.md` §«Foto degli screenshot flint» — e **da caricare dalla dashboard** al posto dei tre online). Lo store **ri-codifica tutti i PNG in modalita' palette**: gli emery
+  (13-18 KB contro i 37-59 KB del repo) hanno pochi pixel diversi (differenza media 0,04-0,14 su 255), i flint del 19/09/2026
   (2,8-3,1 KB contro 4-5,5 KB) restano **pixel-identici**; nessuno e' byte-identico al file del repo.
 
 **Icone [F]**

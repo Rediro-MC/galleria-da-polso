@@ -53,8 +53,8 @@ tools/                README.md (19 sezioni numerate: una per strumento o gruppo
                       icone e colore: svg2pdc.py, pebble_image_routines.py, palette/, test/ (icon.svg → icon.pdc),
                                  upstream-py2/ (originali Python 2 di Pebble, non modificati)
 docs/                 CONTINUA-QUI.md   stato dei lavori e prossimo passo
-                      design/           README.md (indice), galleria.md, galleria-s6…s14-*.md, galleria-richiesta-iniziale.txt,
-                                        galleria/ (184 screenshot dei gate e dello store, 5,9 MiB, con il proprio README delle licenze)
+                      design/           README.md (indice), galleria.md, galleria-s6…s16-*.md, galleria-richiesta-iniziale.txt,
+                                        galleria/ (187 screenshot dei gate e dello store, 5,9 MiB, con il proprio README delle licenze)
                       ricerca/          README.md (indice), 12 report + verifica-risultati.json, galleria/ (7 approfondimenti)
                       fase0/            log e screenshot delle misure del 24/08/2026 (heap, emulatori)
 .github/workflows/    CI: build delle 3 app con pebble-tool 5.0.40 + SDK 4.33.1 e test host di Galleria

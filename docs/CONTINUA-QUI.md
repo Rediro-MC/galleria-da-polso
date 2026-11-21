@@ -1,11 +1,48 @@
 # CONTINUA QUI — stato lavori progetto Pebble
 
-> **Aggiornato: 20/09/2026 pomeriggio (1.0.0 pubblicata, F28 = issue #2106 corretta online, README allineati, correzioni del `/code-review`).** Questo file dice **dove siamo** e **qual è il passo successivo**, e si legge in un
+> **Aggiornato: 21/11/2026 (S16-analisi del 20–21/11/2026: la fix della issue #2106 verificata su codice, emulatore e PT2 reale con PebbleOS 4.47.2; changelog 4.42 → 4.47.2 letti per Galleria; proposte D155–D161; nessun codice. Prima: 18/10 S15-analisi, firmware 4.37 → 4.41.2, fix #2106 in 4.40.0+, proposte D142–D154; 20/09 tre screenshot flint dello store rifatti con foto CC0/PD scelte dall'utente, da caricare dalla dashboard; 1.0.0 pubblicata; F28 = issue #2106).** Questo file dice **dove siamo** e **qual è il passo successivo**, e si legge in un
 > minuto. Il dettaglio di ogni sessione (compiti per importanza, numeri, decisioni) sta in
 > `apps/galleria/PIANO.md` §8 (stato ed esiti) e §4 (sessione per sessione): qui resta una riga per sessione.
 
 ## Stato corrente
 
+- **20–21/11/2026 — S16-analisi (firmware 4.42 → 4.47.2)**: due domande dell'utente, la fix di #2106 e i changelog usciti
+  dopo S15 (32 agenti Opus 5.5 per istruzione dell'utente, orchestratore Fable). **Q1, la fix c'è**: `477499b3` in tutte le
+  release 4.40.0 → 4.47.2 (codice riletto, harness host eseguito); A/B in emulatore con 12 foto, mediane misurate: apertura
+  184–218 → 10–12 ms, 12ª foto 12,3 → 0,89 s; **sul PT2 dell'utente con PebbleOS 4.47.2** e 4 foto (misurato il 20/11):
+  `open=12ms` e foto 12–14 ms uguali per ogni slot, contro 90–94 ms e 15–62 ms su fw 4.36.2 a settembre. **Q2, da sapere**:
+  con il pack italiano in lingua automatica il mese esce in inglese (dal 1° dicembre «Dec» invece di «Dic»; non verificato
+  sull'orologio); il primo «Salva» da un telefono nuovo riporta l'orologio alle impostazioni di fabbrica (lettura del
+  codice della pagina); SDK 4.44 e pebble-tool 5.2.0 esistono e **non sono adottati**; difetti del firmware già corretti:
+  scossa/passi sul PT2 in 4.42–4.46, ora che corre sbagliata sulla 4.45.0, consumo ×11 del 2 Duo in 4.45.0–4.47.0.
+  **Non fatti**: la misura con 12 foto sull'orologio, la pagina aperta con l'app 2.0.0. **Proposte D155–D161 in
+  `docs/design/galleria-s16-firmware-2026-11.md` §5, nessuna presa; nessun codice.** Documenti committati e pushati il 21/11/2026 su richiesta dell'utente (un solo commit
+  con S15 e gli screenshot flint del 20/09). **Prossimo passo**:
+  le decisioni con l'utente (sotto, «Prossimo passo» 0(e); la prima è D155, mese in inglese dal 1° dicembre).
+  20/11/2026: le regole della config page spostate da `apps/galleria/CLAUDE.md` a `apps/galleria/src/pkjs/CLAUDE.md`
+  (caricato solo lavorando sotto `src/pkjs/`).
+- **18/10/2026 sera — S15-analisi (firmware)**: letti commit per commit i firmware **4.37.0 → 4.41.2** e `main` di PebbleOS
+  per Galleria (workflow di 77 agenti su Opus 5.5 per richiesta dell'utente, orchestratore Fable; 34 completi, 43 rilanciati
+  dopo il limite d'uso). **La issue #2106 (F28) è davvero risolta**: PR #2289, commit `477499b3` del
+  06/10, in **4.40.0, 4.41.0, 4.41.1, 4.41.2** (non in 4.39.0/4.38.x, non nell'emulatore 4.33.2): `pfs_seek` non invalida
+  più la pagina corrente e la scansione cammina in avanti da un indice tracciato → le passate costano O(record + pagine);
+  restano 2 passate all'apertura, la ricerca lineare per chiave nuova, la compattazione a soglia e la quota di 1 MiB.
+  Stime per il PT2 (da misurare): avvio persist 1,2 s → ~35 ms, 12ª foto in sync 52 s → ~2 s. Da sapere: **su fw ≥ 4.40
+  con il pack italiano (o fr/es/pt) la data in lingua automatica mostra il mese in inglese** (`3fa5ca7e`, confermato alle
+  fonti: i cataloghi non hanno ancora le 12 voci «MonthAbbr»; → S16 §3.1: con il pack it_IT v4 su ogni firmware, spagnolo
+  risolto dal pack v8). Più foto: **sì, 20 su emery dietro un gate a runtime**
+  (fw ≥ 4.40, CAP nell'HELLO, schema 3), 16 peggiore, 24 escluso; il vincolo che lega è l'URL della pagina sull'iPhone
+  (mai provata oltre 138 k). **Proposte D142–D154 e criteri C1–C12 in `docs/design/galleria-s15-firmware-2026-10.md` §6,
+  nessuna presa; nessun codice, nessun commit (→ committato il 21/11/2026 insieme a S16).** Da chiedere all'utente: firmware attuale del PT2 (Z0; → fatto il 20/11/2026: PebbleOS 4.47.2, S16) e se c'è un 2 Duo;
+  ripristino di `~/galleria-gate` dal Cestino (lì dal 18/09); D149 (modelli per l'implementazione); D145 (P15 iPhone);
+  commento su #2106; rimedio per i mesi.
+- **20/09/2026 sera — screenshot flint dello store rifatti**: 190 foto CC0/PD da Wikimedia Commons processate (14 esploratori
+  Opus + 30 giudici Fable), 24 finaliste + 8 varianti Atkinson fotografate nell'emulatore flint, pagina di confronto all'utente;
+  l'utente ha scelto **onda di Kanagawa («Ora in basso»), Terra dalla Luna (Apollo 17, «Ora in alto»), gabbiano all'alba («Ora in
+  basso»)** come **screenshot flint dello store** (le demo dell'app non cambiano): `docs/design/galleria/store100_flint_*.png`,
+  `store/flint_screenshot_1..3.png` rigenerati, `make_assets.py --check` verde, provenienza in `store/README.md`. **Da fare
+  dall'utente: caricarli dalla dashboard dello store** (dalla CLI solo dentro una release). Archivio `~/galleria-gate/bw/` (fuori
+  repo). Dettagli in `apps/galleria/PIANO.md` §8 (due voci in testa). Commit non ancora fatto → fatto il 21/11/2026 (insieme a S15 e S16).
 - **Fase 0 (setup) chiusa il 24/08/2026, Fase 1 in corso**: la watchface **Galleria** (`apps/galleria`) è l'unica
   app in sviluppo; `apps/hello-emery` e `apps/heapprobe` restano come smoke test della CI e sonda di memoria.
 - **0.4.0 PUBBLICATA nello store il 18/09/2026** (~00:50 locali; API `published_date` 2026-09-17T22:50 UTC) con
@@ -118,18 +155,28 @@
 - **CI**: 10 esecuzioni verdi fra il 30/08 e il 05/09/2026; il push del 18/09 era il primo passaggio in CI del
   lavoro da S11 in poi — **verde** (verificato il 19/09/2026: 3 run `success`, due su `6e79f6f` e uno su `79abb57`).
 
-## Prossimo passo — il gate sul telefono (se si vuole)
+## Prossimo passo — decisioni D155–D161 (S16) e D142–D154 (S15); il gate sul telefono se si vuole
 
 0. **Dopo S14 (20/09)**: (a) ~~commit/push e release~~ **fatti**: `dd628c0`, tag `v1.0.0`, 1.0.0 nello store con descrizione nuova;
    resta da provare la pagina su **iPhone** (tendina del font con il picker a ruota, URL con 5+ foto). (b) **O5/O6 (F11)** quando l'utente ha 2–3 h con il
-   PT2 alla luce del giorno: conferma o correzione di D138/D140. (c) ~~**F28** issue a PebbleOS dopo la v1.0~~ **fatta il 20/09/2026: issue #2106** (`coredevices/PebbleOS#2106`).
+   PT2 alla luce del giorno: conferma o correzione di D138/D140. (c) ~~**F28** issue a PebbleOS dopo la v1.0~~ **fatta il 20/09/2026: issue #2106** (`coredevices/PebbleOS#2106`). (d) **S15 (18/10)**: prima di tutto **Z0** — leggere il firmware del PT2
+   (`pebble ping --phone <IP> -vvv 2>&1 | grep -i watchversion`, oppure sull'orologio Impostazioni → Sistema → Informazioni) e,
+   se è ancora < 4.40, misurare `open=` a 12 foto con la build M della 1.0.0 **prima** dell'aggiornamento; poi Z1–Z5 e la
+   decisione su N (S15 §6, D146). Con fw ≥ 4.40 e pack italiano la data in auto mostra il mese in inglese (S15 §7.2; → S16 §3.1: con il pack it_IT v4
+   su ogni firmware, spagnolo risolto dal pack v8).
+   → Z0 fatto il 20/11/2026: PebbleOS 4.47.2 (S16); Z1–Z5 restano da fare.
+   (e) **S16 (20–21/11)**: decidere con l'utente **D155–D161** (`docs/design/galleria-s16-firmware-2026-11.md` §5). La prima
+   cosa visibile sarebbe il mese in inglese nella data in lingua automatica dal 1° dicembre (dedotto, non verificato
+   sull'orologio; D155; rimedio senza codice: «Italiano» in «Lingua (pagina e data)»).
 1. **Fatti il 19/09/2026 sera**: `PATCH` della descrizione (online **794 caratteri = `store/description.txt`**, titolo
    «Galleria») e `emery_screenshot_6.png` cancellato (`store/` = 8 screenshot, tutti online): nulla resta aperto
-   sullo store.
+   sullo store. → 20/09/2026 sera: i tre `flint_screenshot_*` rifatti sono da caricare dall'utente dalla dashboard
+   (`store/README.md`).
 2. Il **gate P01–P20** del runbook resta utile anche a release uscita (config page, flusso foto, P15 sull'iPhone
    con 12 foto): da fare quando l'utente vuole.
 3. **Commit**: `3504762` + `7a6ed8f` del 19/09/2026 (push su `main`, su richiesta dell'utente); **commit di fine
-   sessione del 19/09 sera (push su richiesta)**; i prossimi restano solo su richiesta esplicita.
+   sessione del 19/09 sera (push su richiesta)**; **21/11/2026: commit unico di S15, S16 e degli screenshot flint del 20/09,
+   push su `main` su richiesta dell'utente**; i prossimi restano solo su richiesta esplicita.
 
 ### Il gate sul telefono (runbook)
 
@@ -210,6 +257,9 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
 - **20/09/2026 — F28 (issue `coredevices/PebbleOS#2106`) + README e LISTING allineati alla 1.0.0**: commit `81d890a`.
 - **20/09/2026 pomeriggio — `/code-review` su `81d890a` e correzioni**: 9 rilievi di coerenza (zero codice) applicati e
   verificati con 50 agenti; record della 1.0.0 unico in `store/PUBLISH.md`; issue #2106 corretta online (13:05 UTC).
+- **20/09/2026 sera — screenshot flint dello store**: 190 candidate CC0/PD da Commons, 44 agenti, 24 finaliste + 8 varianti Atkinson in emulatore, pagina di confronto; scelte onda/Terra/gabbiano → `store/flint_screenshot_1..3.png` rifatti (demo dell'app invariate), da caricare dalla dashboard; archivio `~/galleria-gate/bw/`. (§8)
+- **18/10/2026 — S15-analisi** firmware 4.37 → 4.41.2 e `main` letti per Galleria; fix di #2106 (PR #2289) verificata: in 4.40.0+; `%b` in inglese con pack it/fr/es/pt su 4.40+; proposte D142–D154 (20 foto dietro gate a runtime, 1.1.0); nessun codice. (§8)
+- **20–21/11/2026 — S16-analisi** fix di #2106 verificata su codice, emulatore (A/B 4.39.0/4.40.0) e PT2 reale con PebbleOS 4.47.2 (`open=12ms`, foto 12–14 ms con 4 foto); changelog 4.42 → 4.47.2 letti; mesi in inglese col pack italiano; proposte D155–D161; nessun codice; committata il 21/11/2026 (`docs/design/galleria-s16-firmware-2026-11.md`).
 
 ## Fase 0, ambiente, verifiche in emulatore
 
