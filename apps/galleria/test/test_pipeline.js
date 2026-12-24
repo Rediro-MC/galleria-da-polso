@@ -8,7 +8,8 @@
  * base64url. Coperti anche: le fixture del test C (fixtures/rt.*, dimensioni da rt_meta.h),
  * quantRaw ai bordi, la LUT sunlight (CRC + riderivazione completa cella per cella), crc32
  * contro src/pkjs/crc.js, b64url contro src/pkjs/b64.js (lunghezze 0, 1, 2 mod 3), photoId,
- * toGray16, i rettangoli, le anteprime RGBA e gli errori (lunghezza, dithering sconosciuto).
+ * toGray16, i rettangoli, le anteprime RGBA e gli errori (lunghezza, dithering sconosciuto: messaggi
+ * in inglese fissati da regex, S18).
  *
  * Si esegue da solo (`node test/test_pipeline.js`, da qualunque cwd) o con `make -C test jstest`.
  * GAL_PIPELINE=/percorso/pipeline.js sostituisce il modulo sotto test: serve SOLO al mutation
@@ -75,8 +76,14 @@ function eqNums(got, exp, what) {
   g_pass++;
 }
 
-function expectError(fn, what) {
-  try { fn(); } catch (e) { g_pass++; return; }
+/* S18 (D177): con `re` il messaggio dell'errore deve anche combaciare con la regex (i messaggi di
+ * pipeline.js sono in inglese, D72/D116: finiscono nel `title` di #msg; un pin per non far tornare l'italiano). */
+function expectError(fn, what, re) {
+  try { fn(); } catch (e) {
+    var m = String(e && e.message);
+    if (re && !re.test(m)) { g_fail++; console.log('FAIL ' + what + ': messaggio "' + m + '" non combacia con ' + re); return; }
+    g_pass++; return;
+  }
   g_fail++; console.log('FAIL ' + what + ': nessun errore');
 }
 
@@ -475,13 +482,19 @@ for (i = 0; i < fx.rects.length; i++) {
 
 /* ------------------------------------------------------------- 12. errori --- */
 
-expectError(function () { P.encodeEmery(new Uint8Array(10), {}); }, 'encodeEmery: RGB troppo corto');
-expectError(function () { P.encodeEmery(null, {}); }, 'encodeEmery: RGB assente');
+/* 136800 = 200 x 228 x 3, 72576 = 144 x 168 x 3 */
+expectError(function () { P.encodeEmery(new Uint8Array(10), {}); }, 'encodeEmery: RGB troppo corto',
+            /^encodeEmery: need 136800 RGB bytes \(200x228\), got 10$/);
+expectError(function () { P.encodeEmery(null, {}); }, 'encodeEmery: RGB assente',
+            /^encodeEmery: need 136800 RGB bytes \(200x228\), got 0$/);
 expectError(function () { P.encodeEmery(img200, { dither: 'atkinson' }); },
-            'encodeEmery: dithering sconosciuto (atkinson e\' solo flint)');
-expectError(function () { P.encodeFlint(new Uint8Array(10), {}); }, 'encodeFlint: RGB troppo corto');
+            'encodeEmery: unknown dither (atkinson e\' solo flint)', /^encodeEmery: unknown dither "atkinson"$/);
+expectError(function () { P.encodeFlint(new Uint8Array(10), {}); }, 'encodeFlint: RGB troppo corto',
+            /^encodeFlint: need 72576 RGB bytes \(144x168\), got 10$/);
+expectError(function () { P.encodeFlint(null, {}); }, 'encodeFlint: RGB assente',
+            /^encodeFlint: need 72576 RGB bytes \(144x168\), got 0$/);
 expectError(function () { P.encodeFlint(img144, { dither: 'bayer' }); },
-            'encodeFlint: dithering sconosciuto (bayer e\' solo emery)');
+            'encodeFlint: unknown dither (bayer e\' solo emery)', /^encodeFlint: unknown dither "bayer"$/);
 (function () {                            /* opzioni assenti = fs, gamma 1, lift 0, no sunlight */
   var a = P.encodeEmery(img200, {});
   var b = P.encodeEmery(img200, { gamma: 1, lift: 0, dither: 'fs', sunlight: false });

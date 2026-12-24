@@ -26,6 +26,7 @@ static uint8_t     s_counted_slot = GAL_SLOT_NONE;  /* ultima foto conteggiata i
 static uint32_t    s_counted_id;                    /* una ripartenza da 0 della stessa foto non avanza) */
 static SyncPending s_pend;
 static uint8_t     s_slots_buf[SYNC_SLOTS_BYTES];
+static uint8_t     s_hello_settings[sizeof(GalSettings)];   /* S18 (D174): impostazioni del HELLO + CRC in coda */
 
 /* ---- helper ---- */
 
@@ -80,7 +81,13 @@ static SyncAction prv_hello(SyncOut *out) {
   out->max_chunk = storage_album_enabled() ? s_max_chunk : 0;
   /* S5b: CRC delle impostazioni correnti (tutto tranne il campo crc16): sync stateless anche per
    * SETTINGS (dopo un wipe il CRC torna quello dei default e il telefono rimanda le sue). */
-  out->settings_crc = crc16_ccitt((const uint8_t *)settings_get(), (uint32_t)(sizeof(GalSettings) - 2));
+  memcpy(s_hello_settings, settings_get(), sizeof(GalSettings) - 2);
+  out->settings_crc = crc16_ccitt(s_hello_settings, (uint32_t)(sizeof(GalSettings) - 2));
+  /* S18 (D174, prende D156): l'HELLO porta anche i VALORI. In coda lo stesso CRC, little endian, al posto del campo
+   * crc16 in RAM (non affidabile: i default e gli hook di debug non lo ricalcolano): il telefono lo ricontrolla. */
+  s_hello_settings[sizeof(GalSettings) - 2] = (uint8_t)(out->settings_crc & 0xFF);
+  s_hello_settings[sizeof(GalSettings) - 1] = (uint8_t)(out->settings_crc >> 8);
+  out->settings = s_hello_settings;
   out->open_ms = storage_open_ms();               /* v1.9: la config page avvisa se il file persist è gonfio */
   out->slots = s_slots_buf;
   out->slots_len = SYNC_SLOTS_BYTES;

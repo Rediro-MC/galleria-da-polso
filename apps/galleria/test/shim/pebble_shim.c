@@ -757,7 +757,11 @@ static void prv_record_sent(void) {
     m->tuples = s_am_outbuf[0];
     DictionaryIterator it;
     dict_read_begin_from_buffer(&it, s_am_outbuf, len);
+    int nkeys = 0;
     for (Tuple *t = dict_read_first(&it); t; t = dict_read_next(&it)) {
+      if (nkeys < SHIM_AM_KEYS_CAP) {
+        m->keys[nkeys++] = t->key;           /* S18: ordine di scrittura (SETTINGS dopo SLOTS) */
+      }
       switch (t->key) {
         case MESSAGE_KEY_MSG:       m->msg = (uint8_t)prv_tuple_uint(t);        m->fields |= SHIM_S_MSG; break;
         case MESSAGE_KEY_PROTO:     m->proto = (uint8_t)prv_tuple_uint(t);      m->fields |= SHIM_S_PROTO; break;
@@ -773,6 +777,12 @@ static void prv_record_sent(void) {
           m->slots_len = t->length;
           memcpy(m->slots, t->value->data, (t->length < SHIM_AM_SLOTS_CAP) ? t->length : SHIM_AM_SLOTS_CAP);
           m->fields |= SHIM_S_SLOTS;
+          break;
+        case MESSAGE_KEY_SETTINGS:           /* S18 (D174): solo l'HELLO la manda (verso il telefono) */
+          m->settings_len = t->length;
+          m->settings_type = (uint8_t)t->type;
+          memcpy(m->settings, t->value->data, (t->length < SHIM_AM_SETTINGS_CAP) ? t->length : SHIM_AM_SETTINGS_CAP);
+          m->fields |= SHIM_S_SETTINGS;
           break;
         default: break;
       }

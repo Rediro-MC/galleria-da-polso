@@ -127,7 +127,8 @@ RENDER_ARGS = {
 # `opt_style_no_flint` («{0} (non sul Duo)») e' il suffisso che page.js mette attorno alle option
 # che su flint non esistono. Da UX-2 (D86) il meccanismo e' UNO solo — `UNAVAIL` in page.js — e
 # vale per due select: `digit_style` (le due opzioni con ombra) e `text_color` (giallo e blu, che
-# su un display in bianco e nero vengono rimappati su bianco/nero come in `ui_time.c:683-684`).
+# su un display in bianco e nero vengono rimappati su bianco/nero come in `prv_apply_text_style`
+# di `ui_time.c`).
 # Qui sono elencate tutte e quattro le `opt_style_*` e tutti e due i colori spenti: la misura e'
 # volutamente CONSERVATIVA — un limite superiore, non il testo esatto — e si tiene cosi' per due
 # motivi: (a) oggi non cambia nulla, perche' in tutte e sei le lingue la piu' lunga di queste sei

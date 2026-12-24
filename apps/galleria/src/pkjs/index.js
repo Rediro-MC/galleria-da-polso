@@ -104,7 +104,8 @@ function log(m) { console.log(m); }
  * pypkjs (S5b, F11): il suo localStorage è un dbm.dumb di CPython, che aggiorna l'indice su disco
  * (.dir) solo in _commit() (chiusura pulita = `pebble install`, e __delitem__) e in _addkey (chiave
  * NUOVA); la riscrittura in place di un valore esistente resta solo in memoria → con `pebble kill`
- * (SIGKILL) l'indice punta alla versione vecchia e il JSON riletto è troncato (album azzerato).
+ * (SIGTERM; `--force` = SIGKILL: nessuno dei due chiude il dbm.dumb, pypkjs non gestisce SIGTERM)
+ * l'indice punta alla versione vecchia e il JSON riletto è troncato (album azzerato).
  * Un padding a lunghezza fissa in unità UTF-16 non garantisce lo stesso numero di blocchi da 512 B
  * (il file è UTF-8: 'città' e i multipli attraversati cambiano il conto), quindi in modalità dev
  * ogni scrittura è removeItem + setItem: durabile per qualsiasi lunghezza/charset, al costo di un
@@ -143,6 +144,20 @@ function safeStorage() {
     setItem: function (k, v) { mem[k] = String(v); },
     removeItem: function (k) { delete mem[k]; }
   };
+}
+
+/* Lo storage e' UNO per runtime: album e galleria.v1.cfg (D180) devono finire nello stesso posto
+ * anche quando safeStorage() ripiega sull'oggetto in memoria. */
+var store = null;
+function storage() {
+  if (!store) { store = safeStorage(); }
+  return store;
+}
+
+/* L'album nasce al primo evento che lo usa: 'ready', showConfiguration o webviewclosed (che in un
+ * runtime ricreato a pagina aperta puo' arrivare prima del 'ready': D180). */
+function ensureAlbum() {
+  if (!album) { album = new Album(storage(), log); }
 }
 
 /* ---- guasti di prova (solo dev; gli stessi scenari della fixture di S5a) ---- */
@@ -221,8 +236,13 @@ var provider = {
 
 /* ---- payload (config page / dev server) ---- */
 
-function applyPayload(payload, full) {
-  var r = album.applyPayload(payload, { full: full, allowUrl: DEV });
+/* S18/D174: `page` c'e' solo per un payload chiuso dalla pagina (webviewclosed); al 'ready' del dev
+ * server manca. page.shown = le impostazioni che la pagina mostrava, per la fusione a tre vie di
+ * album.applyPayload; page.noWatch = la pagina era partita senza lo snapshot di un HELLO: le foto
+ * aggiunte vanno negli slot alti (album._highSlots) anche se l'HELLO e' arrivato nel frattempo. */
+function applyPayload(payload, full, page) {
+  var r = album.applyPayload(payload, { full: full, allowUrl: DEV, shown: page ? page.shown : undefined,
+                                        highSlots: !!page, noWatch: !!(page && page.noWatch) });
   log('[album] payload ' + (full ? 'completo' : 'delta') + ': ' + (r.ok ? 'ok' : 'ERRORE') +
       ', cambiato ' + r.changed + ', nuove [' + r.added.join(',') + '] aggiornate [' + r.updated.join(',') +
       '] eliminate [' + r.deleted.join(',') + ']' + (r.errors.length ? ' errori: ' + r.errors.join('; ') : ''));
@@ -232,7 +252,7 @@ function applyPayload(payload, full) {
 
 /* Stato dal dev server: completo solo se lo dichiara (full: true, come /state.json e /save.json
  * oggi); un payload delta (S6) non va applicato come stato completo (F10). */
-function applyDevState(state) {
+function applyDevState(state, page) {
   var om, next, lg, nextLang;
   if (state && state.hooks && typeof state.hooks.scenario === 'string') {
     scenario = state.hooks.scenario;
@@ -267,7 +287,7 @@ function applyDevState(state) {
     }
     devLang = nextLang;
   }
-  return applyPayload(state, !!(state && state.full === true));
+  return applyPayload(state, !!(state && state.full === true), page);
 }
 
 /* Album non salvato e modifiche annullate (album.js, F8): l'orologio ha già ciò che c'è su disco. */
@@ -298,7 +318,7 @@ function startOrResync() {
 }
 
 Pebble.addEventListener('ready', function () {
-  if (!album) { album = new Album(safeStorage(), log); }
+  ensureAlbum();
   log('[album] pronto (' + (DEV ? 'dev server ' + dev.base : 'telefono') + '): ' + album.summary());
   if (!DEV) {
     startOrResync();
@@ -507,32 +527,90 @@ function previewMasks(fmt) {
   return out;
 }
 
+/* Formato della pagina: vince l'orologio COLLEGATO (revisione S6 #5: con due orologi lo snapshot
+ * dell'ultimo HELLO puo' essere dell'altro); lo snapshot serve solo se la piattaforma non e' nota. */
+function pageFmt(platform, watch) {
+  if (platform === 'flint') { return 2; }
+  if (platform !== 'unknown') { return 1; }
+  return (watch && (watch.format === 1 || watch.format === 2)) ? watch.format : 1;
+}
+
 function configState() {
-  var st, platform = watchPlatform(), fmt;
-  if (!album) { album = new Album(safeStorage(), log); }
+  var st, platform = watchPlatform(), fmt, mirrored;
+  ensureAlbum();
   st = album.state();
-  /* formato: vince l'orologio COLLEGATO (revisione S6 #5: con due orologi lo snapshot dell'ultimo HELLO
-   * può essere dell'altro); lo snapshot serve solo se la piattaforma non è nota */
-  if (platform === 'flint') { fmt = 2; }
-  else if (platform !== 'unknown') { fmt = 1; }
-  else { fmt = (st.watch && (st.watch.format === 1 || st.watch.format === 2)) ? st.watch.format : 1; }
+  fmt = pageFmt(platform, st.watch);
   /* cap_kb: 900 (Android). Pebble.platform è il runtime ('pebble' sul telefono, 'pypkjs' in emulatore), NON
    * l'OS: iOS non è riconoscibile da qui (revisione S6 #4) → è la pagina ad abbassare il tetto a 200 KB
    * quando navigator.userAgent è iPhone/iPad/iPod. */
   /* lang_auto (S10/D33) = lingua della pagina quando settings.lang vale 0; i dizionari (D35) e
    * le maschere delle cifre (S12/D45) vanno IN CODA: sono i pezzi grossi dello stato e cosi'
    * l'inizio dell'hash resta leggibile. */
+  /* S18/D174: la pagina usa settingsSet SOLO per la nota «l'orologio usa le sue impostazioni»
+   * (page.js, settingsNote). Un telefono specchio (settingsSet falso) che mostra proprio le
+   * impostazioni dell'orologio (CRC uguale a quello dell'ultimo HELLO) non ha niente da avvertire. */
+  mirrored = !!st.watch && typeof st.watch.settingsCrc === 'number' &&
+             Album.settingsCrc(st.settings) === (st.watch.settingsCrc & 0xFFFF);
   return { v: 1, platform: platform, fmt: fmt, cap_kb: 900, dev: DEV, lang_auto: langAuto(),
-           settings: st.settings, settingsSet: st.settingsSet, photos: st.photos, order: st.order,
+           settings: st.settings, settingsSet: st.settingsSet || mirrored, photos: st.photos, order: st.order,
            deleted: st.deleted, watch: st.watch || null, preview_time: PREVIEW_TIME,
            masks: previewMasks(fmt), i18n: i18nDicts() };
 }
 
 var cfgOpenedAt = 0;                                /* S8: ms fra Pebble.openURL e webviewclosed (tempo nella pagina) */
+/* S18/D174+D178: le impostazioni che la pagina MOSTRA dall'ultima apertura, per la fusione a tre
+ * vie di webviewclosed; null = nessuna pagina aperta da QUESTO runtime.
+ * cfgNoWatch = quella pagina e' partita senza snapshot dell'orologio (ha scelto gli slot alla cieca).
+ * D180: scegliere una foto manda l'app in secondo piano e il runtime del PKJS puo' essere ricreato a
+ * pagina aperta, quindi i due valori hanno una copia in localStorage, CFG_KEY = {"shown": {...},
+ * "noWatch": bool}: scritta in showConfiguration, tolta a ogni webviewclosed, letta solo li' e solo se
+ * la memoria e' vuota; mai toccata da HELLO e sync. Uno storage che lancia costa una riga di log. */
+var CFG_KEY = 'galleria.v1.cfg';
+var cfgShown = null;
+var cfgNoWatch = false;
+
+/* Eccezione dello storage per un log: solo ASCII (F-S8-2; su iOS il testo puo' essere tradotto) e corta. */
+function errText(e) { return String(e).replace(/[^\x20-\x7E]/g, '?').slice(0, 40); }
+
+function cfgForget() {
+  try { storage().removeItem(CFG_KEY); }
+  catch (e) { log('[config] ' + CFG_KEY + ' non tolta (' + errText(e) + ')'); }
+}
+
+/* Da chiamare dopo cfgForget(): se la scrittura fallisce non deve restare la copia di un'apertura
+ * precedente (il setItem di safeStorage in dev rimette il valore vecchio, che qui non c'e' piu'). */
+function cfgRemember() {
+  try { storage().setItem(CFG_KEY, JSON.stringify({ shown: cfgShown, noWatch: cfgNoWatch })); }
+  catch (e) { log('[config] ' + CFG_KEY + ' non scritta (' + errText(e) + '): solo in memoria'); }
+}
+
+/* {shown, noWatch} dalla copia su disco, o null se manca o non ha la forma attesa. */
+function cfgRecall() {
+  var raw = null, o = null;
+  try { raw = storage().getItem(CFG_KEY); }
+  catch (e) { log('[config] ' + CFG_KEY + ' non letta (' + errText(e) + ')'); }
+  if (raw === null || raw === undefined) { return null; }
+  try { o = JSON.parse(raw); } catch (e2) { o = null; }
+  if (!o || typeof o !== 'object' || !o.shown || Object.prototype.toString.call(o.shown) !== '[object Object]' ||
+      typeof o.noWatch !== 'boolean') {
+    log('[config] ' + CFG_KEY + ' non valida: ignorata');
+    return null;
+  }
+  return { shown: Album.normalizeSettings(o.shown), noWatch: o.noWatch };
+}
 
 Pebble.addEventListener('showConfiguration', function () {
-  var hash = '', url;
-  try { hash = b64.encodeUtf8(JSON.stringify(configState())); }
+  var hash = '', url, cs = null;
+  cfgShown = null;
+  cfgNoWatch = false;
+  cfgForget();                                      /* D180: anche se lo stato qui sotto non si costruisce */
+  try {
+    cs = configState();
+    cfgShown = Album.pageShownSettings(cs.settings, cs.fmt);   /* D178: come la pagina le mostra, non come le riceve */
+    cfgNoWatch = !cs.watch;
+    cfgRemember();
+    hash = b64.encodeUtf8(JSON.stringify(cs));
+  }
   catch (e) { log('[config] stato non serializzabile (' + e + '): pagina senza stato'); }
   if (DEV) {
     url = dev.base + '/config.html#' + hash;
@@ -554,24 +632,33 @@ Pebble.addEventListener('showConfiguration', function () {
 });
 
 Pebble.addEventListener('webviewclosed', function (e) {
-  var payload = parseResponse(e && e.response), r, t0;
+  var payload = parseResponse(e && e.response), r, t0,
+      page = cfgShown ? { shown: cfgShown, noWatch: cfgNoWatch } : cfgRecall();
   log('[config] pagina chiusa: risposta di ' + ((e && typeof e.response === 'string') ? e.response.length : 0) + ' car.' +
       (cfgOpenedAt ? ' dopo ' + (new Date().getTime() - cfgOpenedAt) + ' ms' : ''));
   cfgOpenedAt = 0;
+  cfgShown = null;
+  cfgNoWatch = false;
+  cfgForget();                                      /* sempre: anche risposta vuota, non valida o token dev rifiutato */
   if (!payload) { log('[config] pagina chiusa senza modifiche'); return; }
+  ensureAlbum();                                    /* runtime ricreato e 'ready' non ancora arrivato: la sync parte da li' */
+  /* ne' memoria ne' copia (D180): ripiego sulle correnti, ma come la pagina le mostra (D178) */
+  if (!page) {
+    page = { shown: Album.pageShownSettings(album.data.settings, pageFmt(watchPlatform(), album.data.watch)), noWatch: false };
+  }
   if (payload.dev) {
     if (!DEV) { log('[config] token dev fuori dall\'emulatore: ignorato'); return; }
     log('[dev] salvataggio seq ' + payload.seq + ': rileggo lo stato');
     dev.fetchSave(function (err, state) {
       if (err) { log('[dev] /save.json non raggiungibile: ' + err); return; }
-      if (rolledBack(applyDevState(state))) { log('[config] modifiche annullate: nessuna sync'); return; }
+      if (rolledBack(applyDevState(state, page))) { log('[config] modifiche annullate: nessuna sync'); return; }
       sync.resync();
     });
     return;
   }
   if (payload.v !== 1) { log('[config] payload v' + payload.v + ' non supportato'); return; }
   t0 = new Date().getTime();
-  r = applyPayload(payload, false);
+  r = applyPayload(payload, false, page);
   log('[config] payload applicato in ' + (new Date().getTime() - t0) + ' ms');   /* S8: costo del localStorage del telefono */
   if (rolledBack(r)) { log('[config] modifiche annullate: nessuna sync'); return; }
   sync.resync();

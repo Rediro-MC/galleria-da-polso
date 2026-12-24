@@ -27,7 +27,8 @@ enum GalTextColor   { GAL_TEXT_AUTO = 0, GAL_TEXT_WHITE = 1, GAL_TEXT_BLACK = 2,
 enum GalOutline     { GAL_OUTLINE_AUTO = 0, GAL_OUTLINE_ALWAYS = 1, GAL_OUTLINE_NEVER = 2 };
 enum GalOrder       { GAL_ORDER_SEQUENTIAL = 0, GAL_ORDER_RANDOM = 1 };
 /* S10 (D31): lingua della config page E dell'orologio. 0 = automatica (pagina: lingua dell'orologio; orologio:
- * data da strftime del firmware con il language pack, separatore delle migliaia dal locale di sistema);
+ * data da strftime del firmware con il language pack — dal S18 (D173) il mese viene dalla tabella di datefmt.c
+ * se il pack non lo traduce —, separatore delle migliaia dal locale di sistema);
  * 1..6 = forzata (data da datefmt.c con le abbreviazioni dei pack e il formato della lingua, separatore per lingua).
  * S11 (D39): es = 5 e pt = 6 SEMPRE in coda (stesso ordine in datefmt.h, page_core.js, index.js, build_i18n.py);
  * GAL_LANG_LAST = ultima lingua: i confronti di intervallo (settings_validate, test) usano LAST, mai il nome di una lingua. */

@@ -27,10 +27,14 @@
  * NON ha quel warning e compila la cella a 4 senza avvisi: contro questo errore vale solo make -C test; con -Wno-… 29), (14) ES/PT -> EN nel
  * clamp, lang <= FR (171), (15) es a virgola (4), (16) pt a spazio (5), (17) "mayo" -> "may" (12), (18) es con
  * "de" (42), (19) "sá" senza accento (48), (20) pt livello 1 con "de" (18), (21) DATEFMT_MAX_LEN 13 nell'header
- * (16). */
+ * (16).
+ * S18 (D173): (L) datefmt_auto_month, il mese della data in lingua automatica quando il pack non lo traduce:
+ * sonda esatta su dicembre, tabella per TUTTI i mesi, NULL in ogni altro caso, clamp di mon, catena con
+ * gal_lang_from_locale (settings.h, header puro). */
 #include <stdio.h>
 #include <string.h>
 #include "datefmt.h"
+#include "settings.h"                         /* solo gal_lang_from_locale (inline, pura) */
 
 static int g_fail, g_pass;
 
@@ -177,7 +181,82 @@ static int canary_cap(uint8_t lang, uint8_t wday, uint8_t mday, uint8_t mon, uin
   return memcmp(buf, full, want) == 0;
 }
 
+/* (L) datefmt_auto_month: NULL atteso -> exp NULL. */
+static void check_auto(uint8_t auto_lang, uint8_t mon, const char *probe, const char *exp) {
+  const char *got = datefmt_auto_month(auto_lang, mon, probe);
+  if ((got == NULL) != (exp == NULL) || (got && strcmp(got, exp) != 0)) {
+    g_fail++;
+    printf("FAIL auto_month(lang %u, mon %u, \"%s\") = %s, atteso %s\n", auto_lang, mon, probe ? probe : "(null)",
+           got ? got : "NULL", exp ? exp : "NULL");
+  } else {
+    g_pass++;
+  }
+}
+
+static void test_auto_month(void) {
+  /* pack che non traduce i mesi (sonda "Dec"): tabella della lingua per TUTTI i mesi, anche quelli uguali
+   * all'inglese («Mar», «Nov»); la sonda arriva da un buffer del chiamante, non dal letterale del modulo */
+  char dec[12] = "Dec";
+  for (uint8_t lang = DATEFMT_LANG_IT; lang <= DATEFMT_LANG_PT; lang++) {
+    for (uint8_t mon = 0; mon < 12; mon++) {
+      check_auto(lang, mon, dec, EXP_MON[lang - 1][mon]);
+    }
+    check_auto(lang, 12, dec, EXP_MON[lang - 1][11]);        /* clamp come datefmt_format */
+    check_auto(lang, 255, dec, EXP_MON[lang - 1][11]);
+    CHECK(strcmp(EXP_MON[lang - 1][11], "Dec") != 0);        /* premessa della sonda: dicembre e' SEMPRE diverso */
+  }
+  /* letterali, indipendenti da EXP_MON: dicembre e gennaio di ogni lingua */
+  check_auto(2, 11, "Dec", "Dic");
+  check_auto(3, 11, "Dec", "Dez");
+  check_auto(4, 11, "Dec", "D\xC3\xA9" "c.");
+  check_auto(5, 11, "Dec", "dic");
+  check_auto(6, 11, "Dec", "Dez");
+  check_auto(2, 0, "Dec", "Gen");                            /* la sonda e' su dicembre, non sul mese chiesto */
+  check_auto(4, 6, "Dec", "Juill.");
+  /* pack che traduce (o quasi inglese ma non esatto), sonda vuota o assente: decide il pack, per ogni mese */
+  static const char *const PROBES[] = { "Dic", "Dez", "D\xC3\xA9" "c.", "dic", "Dic.", "Dec.", "dec", "DEC", "Dec ",
+                                        " Dec", "De", "D", "December", "Jan", "" };
+  for (uint8_t lang = DATEFMT_LANG_IT; lang <= DATEFMT_LANG_PT; lang++) {
+    for (uint8_t mon = 0; mon < 12; mon++) {
+      for (size_t i = 0; i < sizeof(PROBES) / sizeof(PROBES[0]); i++) {
+        check_auto(lang, mon, PROBES[i], NULL);
+      }
+      check_auto(lang, mon, NULL, NULL);
+    }
+  }
+  /* inglese, auto non risolto e lingue fuori intervallo: NULL con qualsiasi sonda (mai leggere fuori tabella) */
+  static const uint8_t NOLANG[] = { 0, 1, 7, 8, 100, 255 };
+  for (size_t l = 0; l < sizeof(NOLANG); l++) {
+    for (uint8_t mon = 0; mon < 13; mon++) {
+      check_auto(NOLANG[l], mon, "Dec", NULL);
+      check_auto(NOLANG[l], mon, "Dic", NULL);
+      check_auto(NOLANG[l], mon, "", NULL);
+      check_auto(NOLANG[l], mon, NULL, NULL);
+    }
+    check_auto(NOLANG[l], 255, "Dec", NULL);
+  }
+  /* catena vera del chiamante: locale di sistema -> gal_lang_from_locale -> mese */
+  static const struct { const char *loc, *exp; } LOC[] = {
+    { "it_IT", "Dic" }, { "de_DE", "Dez" }, { "fr_FR", "D\xC3\xA9" "c." }, { "es_ES", "dic" }, { "pt_PT", "Dez" },
+    { "pt_BR", "Dez" }, { "fr_CA", "D\xC3\xA9" "c." }, { "en_US", NULL }, { "nl_NL", NULL }, { "ru_RU", NULL },
+    { "", NULL }, { "i", NULL }, { NULL, NULL },
+  };
+  for (size_t i = 0; i < sizeof(LOC) / sizeof(LOC[0]); i++) {
+    check_auto(gal_lang_from_locale(LOC[i].loc), 11, "Dec", LOC[i].exp);
+    check_auto(gal_lang_from_locale(LOC[i].loc), 11, "Dic", NULL);
+  }
+  /* le due enumerazioni sono la stessa (datefmt.h non include settings.h) */
+  CHECK_EQ(DATEFMT_LANG_EN, GAL_LANG_EN);
+  CHECK_EQ(DATEFMT_LANG_IT, GAL_LANG_IT);
+  CHECK_EQ(DATEFMT_LANG_DE, GAL_LANG_DE);
+  CHECK_EQ(DATEFMT_LANG_FR, GAL_LANG_FR);
+  CHECK_EQ(DATEFMT_LANG_ES, GAL_LANG_ES);
+  CHECK_EQ(DATEFMT_LANG_PT, GAL_LANG_PT);
+  CHECK_EQ(DATEFMT_LANG_LAST, GAL_LANG_LAST);
+}
+
 int main(void) {
+  test_auto_month();
   /* --- campioni della spec (sabato 5 settembre 2026: wday 6, mday 5, mon 8) --- */
   check_fmt(DATEFMT_LANG_EN, 6, 5, 8, 0, "Sat 5 Sep");
   check_fmt(DATEFMT_LANG_IT, 6, 5, 8, 0, "Sab 5 Set");

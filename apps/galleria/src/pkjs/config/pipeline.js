@@ -495,7 +495,7 @@
     var need = EMERY_W * EMERY_H * 3, px, lut, dither, idx, raw, crc;
     opts = opts || {};
     if (!rgb || rgb.length !== need) {
-      throw new Error('encodeEmery: servono ' + need + ' byte RGB (200x228), non ' + (rgb ? rgb.length : 0));
+      throw new Error('encodeEmery: need ' + need + ' RGB bytes (200x228), got ' + (rgb ? rgb.length : 0));
     }
     px = new Uint8Array(rgb);          /* copia: l'input non viene toccato */
     applyTone(px, toneLut(opts.gamma === undefined ? 1 : opts.gamma, opts.lift === undefined ? 0 : opts.lift));
@@ -504,7 +504,7 @@
     if (dither === 'fs') { idx = ditherFs(px, EMERY_W, EMERY_H, lut); }
     else if (dither === 'bayer') { idx = ditherBayer(px, EMERY_W, EMERY_H, lut); }
     else if (dither === 'none') { idx = ditherNone(px, EMERY_W, EMERY_H, lut); }
-    else { throw new Error('encodeEmery: dithering sconosciuto "' + dither + '"'); }
+    else { throw new Error('encodeEmery: unknown dither "' + dither + '"'); }
     raw = pack6(idx, EMERY_W, EMERY_H);
     crc = crc32(raw);
     return { idx: idx, raw: raw, len: RAW6_BYTES, crc: crc, photo_id: (crc & 0x7FFFFFFF) || 1 };
@@ -516,7 +516,7 @@
     var need = FLINT_W * FLINT_H * 3, g, dither, bits, raw, crc;
     opts = opts || {};
     if (!rgb || rgb.length !== need) {
-      throw new Error('encodeFlint: servono ' + need + ' byte RGB (144x168), non ' + (rgb ? rgb.length : 0));
+      throw new Error('encodeFlint: need ' + need + ' RGB bytes (144x168), got ' + (rgb ? rgb.length : 0));
     }
     g = toGray16(rgb, FLINT_W, FLINT_H,
                  toneLut(opts.gamma === undefined ? 1 : opts.gamma, opts.lift === undefined ? 0 : opts.lift));
@@ -524,7 +524,7 @@
     if (dither === 'fs') { bits = dither1Fs(g, FLINT_W, FLINT_H); }
     else if (dither === 'atkinson') { bits = dither1Atkinson(g, FLINT_W, FLINT_H); }
     else if (dither === 'none') { bits = dither1None(g, FLINT_W, FLINT_H); }
-    else { throw new Error('encodeFlint: dithering sconosciuto "' + dither + '"'); }
+    else { throw new Error('encodeFlint: unknown dither "' + dither + '"'); }
     raw = pack1(bits, FLINT_W, FLINT_H);
     crc = crc32(raw);
     return { bits: bits, raw: raw, len: RAW1_BYTES, crc: crc, photo_id: (crc & 0x7FFFFFFF) || 1 };

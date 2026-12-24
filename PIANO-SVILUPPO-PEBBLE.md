@@ -1,6 +1,6 @@
 # Piano di sviluppo — piccole app per Pebble Time 2 (e Pebble 2 Duo)
 
-> **Stato:** v1.3 (17 settembre 2026) — redatto il 24 agosto 2026 a valle di una ricerca multi-agente (8 report, 3 verificatori adversariali, 3 approfondimenti); **Fase 0 (setup) completata** lo stesso giorno, **Fase 1 chiusa** con la watchface Galleria pubblicata il 05/09/2026 — le modifiche successive sono elencate in §18, lo stato dei lavori in `docs/CONTINUA-QUI.md`.
+> **Stato:** v1.5 (24 dicembre 2026) — redatto il 24 agosto 2026 a valle di una ricerca multi-agente (8 report, 3 verificatori adversariali, 3 approfondimenti); **Fase 0 (setup) completata** lo stesso giorno, **Fase 1 chiusa** con la watchface Galleria pubblicata il 05/09/2026 — le modifiche successive sono elencate in §18, lo stato dei lavori in `docs/CONTINUA-QUI.md`.
 > **Per chi:** l'utente e Claude. Va letto a inizio di ogni sessione di lavoro sul progetto.
 > **Obiettivi dichiarati:** (1) app **performanti**, (2) che **sfruttano al meglio il display del Pebble Time 2**, (3) che **funzionano bene senza connessione continua al telefono**, (4) che **consumano poca memoria**.
 > **Ambiente:** Ubuntu 26.04 x86_64, **senza sudo**, Python 3.14 di sistema (senza pip/ensurepip), Node 22, gcc 15, niente Docker/QEMU/arm-gcc di sistema. 8 core, 5,3 GB RAM, 99 GB liberi su `/home`.
@@ -29,12 +29,12 @@
 | 4 | **Dark mode di default** (sfondo nero, testo chiaro), max 3–4 colori oltre bianco/nero, scelti dalla tabella "resa reale" (§7.2). | Il pannello MiP ha contrasto ~20:1: i colori saturi su bianco collassano. §7.2 |
 | 5 | **`MINUTE_UNIT` sempre** nelle watchface; nessuna animazione continua; animare solo su evento e solo se `light_is_on()`. | Backlight, watchface animate e health sono i 3 maggiori consumatori dichiarati da Core Devices. §9 |
 | 6 | **Offline-first come architettura**: il telefono è un *sync worker opportunistico*, mai una dipendenza. Render sempre dalla cache locale (`persist`, fino a 1 MiB/app), 4 stati UI, backoff con jitter, nessun retry se disconnesso. | §10 |
-| 7 | **Budget di memoria vincolanti**: footprint statico < 60 KiB = **tetto di piattaforma** (hard 65.535 B), mentre l'**obiettivo di progetto** è **≤ 40 KB su emery / ≤ 45 KB su flint** (`CLAUDE.md` §Vincoli); risorse < 256 KB per piattaforma (limite appstore), bitmap sempre palettizzate + `spaceOptimization: "memory"`, AppMessage dimensionato al minimo. | §8 |
-| 8 | **Zero floating point**, fixed-point + `sin_lookup`/`cos_lookup`; buffer `static`, mai array grandi sullo stack (4 KiB su emery, 2 KiB su flint). | Le app sono compilate Cortex-M3 soft-float senza libm. §8.5 |
+| 7 | **Budget di memoria vincolanti**: footprint statico < 60 KiB = **tetto di piattaforma** (hard 65.535 B con l'SDK 4.33.1, dal 24/12/2026 solo di riserva; il 4.44 scrive le dimensioni a 24 bit, tetto non misurato), mentre l'**obiettivo di progetto** è **≤ 40 KB su emery / ≤ 45 KB su flint** (`CLAUDE.md` §Vincoli); risorse < 256 KB per piattaforma (limite appstore), bitmap sempre palettizzate + `spaceOptimization: "memory"`, AppMessage dimensionato al minimo. | §8 |
+| 8 | **Zero floating point**, fixed-point + `sin_lookup`/`cos_lookup`; buffer `static`, mai array grandi sullo stack (4 KiB su emery, 2 KiB su flint). | Le app sono compilate Cortex-M3 soft-float senza libm (SDK 4.33.1; il 4.44 linka anche `-lm`, §3). §8.5 |
 | 9 | **Touch solo nelle watchapp** (mai nelle watchface, non supportato), con fallback ai pulsanti; `app_touch_navigation_enable(true)` per menu/liste. | §7.8 |
-| 10 | **Setup in user space con `uv`** (Python 3.13 gestito da uv) + `pebble sdk install latest`; librerie QEMU estratte dai `.deb` in `~/.local` (procedura verificata localmente). Piano B: CloudPebble / `pebble install --cloudpebble` sull'orologio reale. | §5 |
+| 10 | **Setup in user space con `uv`** (Python 3.13 gestito da uv) + `pebble sdk install` con versione esplicita (dal 21/11/2026 4.44 e 4.33.1; mai `latest`, che segue il canale dell'account loggato); librerie QEMU estratte dai `.deb` in `~/.local` (procedura verificata localmente). Piano B: CloudPebble / `pebble install --cloudpebble` sull'orologio reale. | §5 |
 | 11 | **Un repo monoprogetto** `ProgettiClaude/Pebble/` con `apps/<nome>/` per ogni app, `docs/`, `tools/`, CI GitHub Actions che produce i `.pbw`. | §6 |
-| 12 | **Pubblicare su entrambi gli store** (Core via `pebble publish` (5.0.40: `--is-published` inerte, release subito visibile), Rebble via dev-portal), nome che **non** usa «Pebble …» come prefisso (il suffisso `" for Pebble"` è **ammesso, non obbligatorio**: Galleria lo toglie, D42 — `apps/galleria/store/LISTING.md` §1), UUID minuscolo e immutabile, versione `major.minor.0`. | §13 |
+| 12 | **Pubblicare su entrambi gli store** (Core via `pebble publish` (5.0.40 e 5.2.0: `--is-published` inerte, release subito visibile; compila con l'SDK attivo, §13), Rebble via dev-portal), nome che **non** usa «Pebble …» come prefisso (il suffisso `" for Pebble"` è **ammesso, non obbligatorio**: Galleria lo toglie, D42 — `apps/galleria/store/LISTING.md` §1), UUID minuscolo e immutabile, versione `major.minor.0`. | §13 |
 
 ---
 
@@ -85,9 +85,9 @@ Le piattaforme "vive" (`emery`, `flint`, `gabbro`) ricevono nuove API; le altre 
 ### 2.4 Firmware, SDK, tool ✅
 
 - **PebbleOS** è open source (Apache-2.0) su `github.com/coredevices/PebbleOS`; driver proprietari (touch, HRM, HAL SiFli) in `pebbleos-nonfree`. Ultima release nota al 24/08/2026: **v4.36.0** (v4.35.0 era del 19/08: **un minor ogni pochi giorni**, i numeri di firmware in questo piano invecchiano in giorni); **firmware in campo: il Pebble Time 2 dell'utente girava con PebbleOS v4.36.2 il 30/08/2026** (`pebble ping -vvv`, `docs/design/galleria-s8-risultati.md` §Ambiente del test), sopra il minimo 4.32 richiesto dalle app SDK 4.33.1; dal 2/6/2026 lo schema è `4.MINOR.PATCH`. Le release GitHub **non hanno note**: le novità per sviluppatori stanno nei **changelog SDK** (`developer.repebble.com/sdk/changelogs/` — esistono solo 4.17, 4.33, 4.33.1; 4.18–4.32 sono 404).
-- **SDK corrente: 4.33.1 (14/08/2026)** = `pebble sdk install latest`. SDK scaricabili: 4.4, 4.5, 4.9.127, 4.9.148, 4.9.169, 4.17, 4.33.1. L'SDK segue la numerazione del firmware.
-- **Firmware minimo = scelta dell'SDK** ✅ (gap-2): un `.pbw` compilato con SDK 4.33.1 è marcato `sdk_version 5.106` e **gira solo su PebbleOS ≥ 4.32.0**; con SDK 4.17 basta fw ≥ 4.17.0. Il minimo **non è dichiarabile** in `package.json` e né lo store né l'app mobile filtrano: è l'orologio che rifiuta l'app con il popup *"Incompatible SDK / This app requires a newer version of the Pebble firmware"* (nessun crash, nessun no-op). `PBL_API_EXISTS()` è **solo compile-time**: la rilevazione runtime delle API è impossibile e inutile. Regola: per app che non usano recognizer/HRV/`alarm_service_peek_next()` si può compilare con **SDK 4.17** (base installata più ampia); altrimenti 4.33.1 e chiedere di aggiornare l'orologio. ⚠️ Possibile linea di firmware "di fabbrica" 4.27.1: unità nuove potrebbero rifiutare app 4.33.1 finché non aggiornate.
-- **pebble-tool 5.0.40** (PyPI, Python ≥ 3.10; è la versione installata e pinnata dal 30/08/2026, prima c'era la 5.0.39 del 30/06/2026 — §5.1). Toolchain ARM (xPack GCC 14.2.1), QEMU (`qemu-pebble` 10.1.5) e Moddable vengono scaricati da `pebble sdk install` in `~/.local/share/pebble-sdk/` (~770 MB).
+- **SDK corrente: 4.44 (04/11/2026), attivo dal 21/11/2026** per sviluppo, emulatore, test, CI e, dalla Galleria 1.1.0, per le **release dello store** (firmware minimo 4.44.3: D168, decisa dall'utente il 22/11/2026, `docs/design/galleria-s18-release-110.md`; rovescia D162 di `docs/design/galleria-s17-toolchain-2026-11.md`); il **4.33.1** (14/08/2026, l'SDK attivo fino al 21/11/2026 e quello delle release fino alla 1.0.0) resta come **build di riserva** per fw ≥ 4.32 (D169), quindi niente API nuove del 4.44. Sempre con versione esplicita: `pebble sdk install latest` segue il canale dell'account loggato. SDK scaricabili al 24/08/2026: 4.4, 4.5, 4.9.127, 4.9.148, 4.9.169, 4.17, 4.33.1 (il 4.33.1 lo è ancora il 22/11/2026). L'SDK segue la numerazione del firmware.
+- **Firmware minimo = scelta dell'SDK** ✅ (gap-2): un `.pbw` compilato con SDK 4.33.1 è marcato `sdk_version 5.106` e **gira solo su PebbleOS ≥ 4.32.0**; con SDK 4.17 basta fw ≥ 4.17.0. Il minimo **non è dichiarabile** in `package.json` e né lo store né l'app mobile filtrano: è l'orologio che rifiuta l'app con il popup *"Incompatible SDK / This app requires a newer version of the Pebble firmware"* (nessun crash, nessun no-op). `PBL_API_EXISTS()` è **solo compile-time**: la rilevazione runtime delle API è impossibile e inutile. Regola: per app che non usano recognizer/HRV/`alarm_service_peek_next()` si può compilare con **SDK 4.17** (base installata più ampia); altrimenti 4.33.1 e chiedere di aggiornare l'orologio. ⚠️ Possibile linea di firmware "di fabbrica" 4.27.1: unità nuove potrebbero rifiutare app 4.33.1 finché non aggiornate. → 22/11/2026 (S17): regola del loader «major 5 e minor dell'app ≤ minor del firmware», verificata sul sorgente a ogni tag, sui firmware pubblicati per PT2 e 2 Duo e in QEMU: una build **SDK 4.44** (timbro 5.110) parte solo su **PebbleOS ≥ 4.44.3**, una build 4.33.1 (5.106) da 4.32.0 a 4.47.2. Nell'aggiornamento come dallo store su un firmware troppo vecchio (4.44.2 in QEMU) la watchface si chiude e dopo ~30 s compare il riquadro, che non scade e torna dopo ogni Indietro; un riavvio dell'orologio non risolve. Le app si aggiornano da sole a ogni sync del locker, mentre l'aggiornamento automatico del firmware è spento di serie (si può accendere). → 24/12/2026 (S18): la scelta per le release è il **4.44** (fw ≥ 4.44.3, D168); chi ha un firmware più vecchio esce dal riquadro scegliendo un'altra watchface prima che il riquadro ritorni (~30 s) o aggiornando PebbleOS; la descrizione dello store preparata per la 1.1.0 (non ancora online) indica le due vie, senza il limite dei 30 s. L'unico rimedio credibile per chi resta indietro è una release successiva compilata con la riserva 4.33.1 (D169).
+- **pebble-tool 5.2.0** (PyPI, Python ≥ 3.10; è la versione installata e pinnata dal 21/11/2026, con le dipendenze fissate da `tools/pebble-tool-constraints.txt` perché il pin del solo tool non le fissa, D164; prima c'erano la 5.0.40 dal 30/08/2026 e la 5.0.39 del 30/06/2026 — §5.1). Toolchain ARM (xPack GCC 14.2.1, identica al byte nei due SDK), QEMU (`qemu-pebble` 10.1.5-pebble19 nel 4.44, pebble14 nel 4.33.1) e Moddable vengono scaricati da `pebble sdk install` in `~/.local/share/pebble-sdk/` (installazione da zero del 22/11/2026: 707 MB il 4.44, 767 MB il 4.33.1).
 - Novità API 2026 rilevanti: Touch raw (4.9.169, stabile da fw 4.9.164) + gesture recognizer e touch navigation (4.33; crash risolto in fw 4.33.2), Speaker (4.9.169), backlight RGB (4.9.169), persist a 1 MiB (fw ≥ 4.9.171, 30/04/2026; prima erano 6 KiB) e `persist_get_max_size()` (fw ≥ 4.9.172, SDK 4.17), `backlight_service_subscribe()`/`light_is_on()` (4.17), `app_launch_button()` / `app_launch_get_quick_launch_action()` (4.17), HRV (4.33), `alarm_service_peek_next()` (4.33), binario emery a 128 KiB (4.33), libc → picolibc (4.33), `pebble build --debug` (4.17), `pebble publish` (beta da pebble-tool 5.0.28, feb 2026; login Google/GitHub/Apple), CloudPebble tornato (feb 2026).
 - **App mobile "Pebble"** di Core Devices (Android `coredevices.coreapp`, iOS "Pebble Core"), open source (KMP). Supporta developer connection LAN e **cloud relay** (`pebble install --cloudpebble`). Su iOS PebbleKit JS gira in JavaScriptCore "nudo": **niente `fetch`/DOM**, usare `XMLHttpRequest`.
 - **App store**: due feed paralleli — Core (`apps.repebble.com`, backend `appstore-api.repebble.com`, CLI `pebble publish`) e Rebble (`apps.rebble.io`, `dev-portal.rebble.io`). La sincronizzazione Rebble→Core annunciata a ottobre 2025 **non è più affidabile** (⚠️ thread forum giugno 2026) → pubblicare su entrambi. Nessuna review preventiva, nessuna app a pagamento.
@@ -101,7 +101,7 @@ Le piattaforme "vive" (`emery`, `flint`, `gabbro`) ricevono nuove API; le altre 
 Segmento RAM app              135.168 B (132 KiB)       67.584 B (66 KiB)
   stack (incluso)               4.096 B                   2.048 B
   budget code+data+bss+heap   131.072 B (128 KiB)       65.536 B (64 KiB)
-  di cui statico (.text+.data+.bss, stringhe incluse)  ≤ 65.535 B  (uint16 virtual_size) — su ENTRAMBE
+  di cui statico (.text+.data+.bss, stringhe incluse)  ≤ 65.535 B  (uint16 virtual_size, solo SDK 4.33.1; 24 bit nel 4.44) — su ENTRAMBE
   → heap reale ≈ 131.072 − statico (emery)  |  65.536 − statico (flint)   [gap-1, dal sorgente]
   → una singola malloc > 64 KiB riesce (max blocco ~131.060 B); MAI realloc() su blocchi ≥ 64 KiB (bug troncamento uint16)
 AppState runtime (fuori budget)  63.488 B (contiene il framebuffer app 45.600 B: NON costa heap)   30.720 B
@@ -122,9 +122,9 @@ Wakeup                           max 8 per app, non entro 30 s, finestra ±1 min
 AppGlance                        max 8 slice, sottotitolo ≤150 char — solo watchapp
 ```
 
-Compilazione app (tutte le piattaforme): `-std=c99 -mcpu=cortex-m3 -mthumb -Os -fPIE -ffunction-sections -fdata-sections -Wall -Wextra -Werror`, **niente FPU, niente libm/libgcc** (`sqrt`, `sin`, `%f` non esistono).
+Compilazione app (tutte le piattaforme): `-std=c99 -mcpu=cortex-m3 -mthumb -Os -fPIE -ffunction-sections -fdata-sections -Wall -Wextra -Werror`, **niente FPU, niente libm/libgcc** (`sqrt`, `sin`, `%f` non esistono). → 22/11/2026 (S17): stessi flag con l'SDK 4.44, che per emery e flint (piattaforme senza `FROZEN_AT_REVISION`, come già nel 4.33.1: cambia il waf) aggiunge al link `-nostartfiles` e `-lm`: «niente libm» vale per il 4.33.1 (che con il 4.44 `sqrt` linki davvero è dedotto, non provato) e la regola zero float (§17.3 punto 5) resta una scelta di progetto. Il 4.44 aggiunge il proprio avvio (`pbl_process_entry`): +108 B di statico per Galleria, con il `.text` dei sorgenti identico al byte. La formula «`size -A` .text+.data+.bss + 256» vale per Galleria con il 4.33.1 (con il 4.44 è + 248 e cambia da app ad app): il numero giusto è il «Total footprint in RAM» della build.
 
-✅ Riconciliazione 64/128 KiB (gap-1, dal sorgente `app_manager.c`, `inject_metadata.py`, `heap.c`, tag v4.33.2): il "64 KiB" del changelog 4.33 è il tetto di `load_size`/`virtual_size` (`uint16_t`) sull'immagine **statica**, non sull'heap. Il segmento è 135.168 B; tolti 4.096 B di stack restano **131.072 B = immagine caricata + heap**; il framebuffer e l'`AppState` stanno nella regione RUNTIME separata. Quindi una watchface con 20–35 KB di statico ha **~95–110 KiB di heap**; con statico ≤ 40 KB si garantiscono ≥ 88 KiB. La riga "Free RAM available (heap)" del build report coincide con l'heap reale a meno dell'allineamento. L'emulatore QEMU emery usa gli **stessi** valori dell'hardware. ✅ **Misurato in Fase 0 (24/08/2026, emulatore SDK 4.33.1, `apps/heapprobe`)**: emery `heap_bytes_free()` = 129.680 B a `main` con 1.368 B statici (build report 129.704 → costo runtime 24 B), `malloc(124 KiB)` riesce, 128 KiB no, `GBitmap` full-screen 8-bit costa 45.640 B; flint 64.144 B a `main`, `malloc(32 KiB)` ok, 64 KiB no. Log in `docs/fase0/`. ❓ Da ripetere sull'orologio reale (atteso identico).
+✅ Riconciliazione 64/128 KiB (gap-1, dal sorgente `app_manager.c`, `inject_metadata.py`, `heap.c`, tag v4.33.2): il "64 KiB" del changelog 4.33 è il tetto di `load_size`/`virtual_size` (`uint16_t`) sull'immagine **statica**, non sull'heap. Il segmento è 135.168 B; tolti 4.096 B di stack restano **131.072 B = immagine caricata + heap**; il framebuffer e l'`AppState` stanno nella regione RUNTIME separata. Quindi una watchface con 20–35 KB di statico ha **~95–110 KiB di heap**; con statico ≤ 40 KB si garantiscono ≥ 88 KiB. La riga "Free RAM available (heap)" del build report coincide con l'heap reale a meno dell'allineamento. L'emulatore QEMU emery usa gli **stessi** valori dell'hardware. ✅ **Misurato in Fase 0 (24/08/2026, emulatore SDK 4.33.1, `apps/heapprobe`)**: emery `heap_bytes_free()` = 129.680 B a `main` con 1.368 B statici (build report 129.704 → costo runtime 24 B), `malloc(124 KiB)` riesce, 128 KiB no, `GBitmap` full-screen 8-bit costa 45.640 B; flint 64.144 B a `main`, `malloc(32 KiB)` ok, 64 KiB no. Log in `docs/fase0/`. ❓ Da ripetere sull'orologio reale (atteso identico). → 21/11/2026 (S17): con l'SDK 4.44 su fw 4.44.3 (emulatore) heapprobe dà 129.568 B a `main` su emery e 64.040 B su flint (−112 / −104 B); `malloc` massima e costo del `GBitmap` invariati; Galleria dopo il primo render 41.868 / 24.588 B (−104 B rispetto al fw 4.33.2 con l'SDK 4.33.1). → 24/12/2026 (S18): il tetto `uint16_t` vale solo per le build 4.33.1 (la struct del 4.44 ha `load_size`/`virtual_size` a 24 bit; tetto non misurato, l'obiettivo di progetto non cambia); Galleria 1.1.0 con il 4.44: statico 29.952 / 29.840 B, heap dopo il primo render 41.300 / 24.020 B.
 
 ---
 
@@ -169,6 +169,8 @@ Abbandonati (non usare): `pebble-clay`, `pebble-generic-weather`, `pebble-owm-we
 ## 5. Setup dell'ambiente su questa macchina (senza sudo) — ✅ procedura verificata localmente il 24/08/2026 in sandbox
 
 > Nota (17/09/2026): questa procedura **è stata eseguita** nell'HOME reale il 24/08/2026 (Fase 0) e da allora vive in `tools/setup-env.sh`, idempotente; qui resta come descrizione passo per passo, per capire che cosa fa lo script. Su un computer nuovo si parte da `README.md` §«Ripartire su un computer nuovo». Occupa ~1,2 GB in `$HOME` (SDK 770 MB + cache uv). **Non installare in `/tmp`** (tmpfs da 2,7 GB).
+>
+> → 22/11/2026 (S17): dal 21/11/2026 lo script installa pebble-tool 5.2.0 con `tools/pebble-tool-constraints.txt` e due SDK con versione esplicita, prima il 4.33.1 (release) e poi il 4.44 (resta attivo), con `pebble kill` prima di installare o attivare e `TMPDIR` sotto la home per il download (~240 MB il 4.44); su disco 707 MB il 4.44 e 767 MB il 4.33.1. Provato da zero su home vuote: 70–75 s, uscita 0; una seconda corsa non installa nulla (3,6–3,8 s). → 24/12/2026 (S18): stessi due SDK e stesso ordine, ma i ruoli sono cambiati: il 4.44 compila anche le release (D168), il 4.33.1 è la riserva (D169).
 
 ### 5.1 Toolchain
 
@@ -180,16 +182,19 @@ export PATH="$HOME/.local/bin:$PATH"
 # 2) Python gestito da uv: quello di sistema (3.14, senza ensurepip) fa fallire `pebble sdk install`
 uv python install 3.13
 
-# 3) CLI pinnata (riproducibilità)
-uv tool install "pebble-tool==5.0.40" --python 3.13
-pebble --version                     # Pebble Tool v5.0.40 (5.0.39 fino al 30/08/2026)
+# 3) CLI pinnata, con le dipendenze fissate (riproducibilità; D164, dal 21/11/2026)
+uv tool install "pebble-tool==5.2.0" --python 3.13 --constraints tools/pebble-tool-constraints.txt --force
+pebble --version                     # Pebble Tool v5.2.0 (5.0.40 dal 30/08 al 21/11/2026, 5.0.39 prima)
 
-# 4) SDK + toolchain ARM + QEMU (~40-80 s) → ~/.local/share/pebble-sdk/
-pebble sdk install latest            # 4.33.1
-pebble sdk list                      # "4.33.1 (active)"
+# 4) SDK + toolchain ARM + QEMU → ~/.local/share/pebble-sdk/ (versione SEMPRE esplicita, mai latest)
+pebble kill                          # prima di installare o attivare un SDK: il tool riusa emulatori vivi
+mkdir -p ~/.cache/pebble-sdk-tmp     # il download passa da $TMPDIR: non in /tmp
+TMPDIR=~/.cache/pebble-sdk-tmp pebble sdk install 4.33.1   # SDK di riserva, fw ≥ 4.32 (D169)
+TMPDIR=~/.cache/pebble-sdk-tmp pebble sdk install 4.44     # SDK di sviluppo e release (D168): `sdk install` lo attiva e resta attivo
+pebble sdk list                      # "4.44 (active)", "4.33.1"
 ```
 
-Note: **non creare `~/.pebble-sdk`** (né il vecchio `NO_TRACKING`: l'analytics è disattivata in modo permanente nel codice, il file è inerte, e la sola esistenza di `~/.pebble-sdk` forza pebble-tool a usare quella directory legacy invece di `~/.local/share/pebble-sdk`, rompendo i path di `ldd`, clangd e cache CI). Python 3.14 gestito da uv funziona (testato), ma 3.13 è la scelta "ufficiale" di Core Devices. `uv tool install --force` cancella patch locali. `pebble sdk install` non è atomico: se manca `toolchain/` sotto `SDKs/<ver>/`, `pebble sdk uninstall <ver>` e reinstallare. "Already installed" esce con codice ≠ 0. Vincoli di versione: SDK 4.9.169 richiede pebble-tool ≥ 5.0.32, 4.17 ≥ 5.0.38; i comandi `emu-steps`/`emu-heart-rate` di 5.0.39 richiedono SDK 4.33. **Aggiornare il firmware dell'orologio a ≥ 4.32** prima di installare app compilate con SDK 4.33.1 (§2.4).
+Note: **non creare `~/.pebble-sdk`** (né il vecchio `NO_TRACKING`: l'analytics è disattivata in modo permanente nel codice, il file è inerte, e la sola esistenza di `~/.pebble-sdk` forza pebble-tool a usare quella directory legacy invece di `~/.local/share/pebble-sdk`, rompendo i path di `ldd`, clangd e cache CI). Python 3.14 gestito da uv funziona (testato), ma 3.13 è la scelta "ufficiale" di Core Devices; con la 5.2.0 il Python del tool deve avere lo stesso X.Y dei venv degli SDK (3.13), altrimenti il tool li cancella e li ricrea. `uv tool install --force` cancella patch locali. `pebble sdk install` non è atomico: se manca `toolchain/` sotto `SDKs/<ver>/`, `pebble sdk uninstall <ver>` e reinstallare. "Already installed" esce con codice ≠ 0. Vincoli di versione: SDK 4.9.169 richiede pebble-tool ≥ 5.0.32, 4.17 ≥ 5.0.38, 4.44 ≥ 5.1.0 (prima il tool, poi l'SDK); i comandi `emu-steps`/`emu-heart-rate` di 5.0.39 richiedono SDK 4.33. **Aggiornare il firmware dell'orologio a ≥ 4.32** prima di installare app compilate con SDK 4.33.1, **≥ 4.44.3** per l'SDK 4.44 (§2.4).
 
 ### 5.2 Emulatore QEMU senza sudo
 
@@ -215,7 +220,7 @@ cd ~/ProgettiClaude/Pebble/apps
 pebble new-project --ai hello-emery && cd hello-emery
 pebble build                                   # leggere il blocco "EMERY APP MEMORY USAGE"
 pebble install --emulator emery --logs         # "App install succeeded."
-pebble screenshot --emulator emery --no-open shot.png   # PNG 200×228, colori "sunlight-corrected"
+pebble screenshot --emulator emery --no-open shot.png   # PNG 200×228, colori "sunlight-corrected" (mai --sunlight: il QEMU pebble19 del 4.44 non lo conosce)
 pebble install --emulator flint                # verifica B/N
 pebble kill
 ```
@@ -243,10 +248,12 @@ pebble kill
 La CI esiste e **l'unica fonte è `.github/workflows/build.yml`**: qui non se ne tiene una copia (due
 YAML che divergono sono peggio di nessuno). In sintesi, così da sapere che cosa aspettarsi:
 
-- job **`build`**, matrice `galleria, hello-emery, heapprobe`: Node 22 + `uv`, librerie QEMU da `apt`,
-  cache di `~/.local/share/pebble-sdk`, pebble-tool **5.0.40** e SDK **4.33.1** pinnati nelle `env`,
-  `pebble build` con il blocco `MEMORY USAGE` estratto dal log, screenshot emery headless (`--vnc`,
-  *best effort*), artefatti `.pbw` + `build.log` + `emery.png`;
+- job **`build`**, matrice `galleria, hello-emery, heapprobe` × SDK `4.44, 4.33.1` (D166, dal
+  21/11/2026; ruoli da D168/D169: 4.44 sviluppo e release, 4.33.1 riserva): Node 22 + `uv`, librerie QEMU da `apt`, cache di `~/.local/share/pebble-sdk` per SDK,
+  pebble-tool **5.2.0** pinnato nelle `env` con `tools/pebble-tool-constraints.txt`, `pebble build` con il
+  blocco `MEMORY USAGE` estratto dal log, passo «Timbro» (`tools/pbw_info.py --expect-sdk … --max-fw-min …`:
+  5.110 e firmware minimo 4.44.3 con il 4.44, 5.106 e 4.32.0 con il 4.33.1), screenshot emery headless (`--vnc`,
+  *best effort*), artefatti `.pbw` + `build.log` + `pbw_info.txt` + `emery.png`;
 - job **`galleria-host-tests`**: `make -C apps/galleria/test` (C con gcc, node, Python), senza SDK.
 
 Al 17/09/2026 ha girato **10 volte, tutte verdi** (2 il 30/08, 1 il 04/09, 7 il 05/09; l'ultima il
@@ -254,6 +261,11 @@ Al 17/09/2026 ha girato **10 volte, tutte verdi** (2 il 30/08, 1 il 04/09, 7 il 
 push lo metterà alla prova per la prima volta. In CI manca l'interprete con `freetype-py`, quindi
 `gen_digits.py --check` si limita a stampare «saltato» e le maschere delle cifre **non** sono
 verificate (`apps/galleria/test/Makefile`, bersaglio `pagecheck`).
+
+→ 22/11/2026 (S17): la matrice con i due SDK non è ancora girata (si vedrà al primo push). La corsa
+del 21/11/2026, ancora con il pin `pebble-tool==5.0.40`, aveva già montato pypkjs 3.0.4 e Pillow 13:
+il pin del solo tool non fissa le dipendenze, da qui il file di vincoli (D164).
+→ 24/12/2026 (S18): ancora non girata, perché S17 e S18 non sono committate.
 
 ---
 
@@ -269,7 +281,7 @@ Convenzioni per ogni app:
 - `package.json`: `"sdkVersion": "3"` (valore generato, non cambiarlo), `targetPlatforms` esplicito, UUID v4 **minuscolo**, `version` `major.minor.0`, `capabilities` coerenti (`health`, `location`, `configurable`).
 - Moduli C separati per responsabilità (pattern Halcyon): `main.c` (ciclo di vita), `ui_*.c` (disegno), `model.c` (stato), `storage.c` (persist + migrazioni), `sync.c` (AppMessage/connessione), `settings.c`. La **logica pura** (calcoli, parsing, layout math) in file che **non includono `pebble.h`**, così è testabile con gcc host + cmocka/Unity (non esiste un framework di test Pebble mantenuto).
 - Risorse con tag descrittivi (`bg~color~rect~200w.png`, `bg~bw.png`), mai `~emery`; `targetPlatforms` per-risorsa per escludere gli asset 200×228 dal bundle flint.
-- Ogni build in CI stampa e archivia il blocco `MEMORY USAGE`; soglie: **60 KiB è il tetto di piattaforma** (hard 65.535 B), l'**obiettivo di progetto** è **≤ 40 KB su emery** e **≤ 45 KB su flint** (`CLAUDE.md` §Vincoli), risorse < 256 KB.
+- Ogni build in CI stampa e archivia il blocco `MEMORY USAGE`; soglie: **60 KiB è il tetto di piattaforma** (hard 65.535 B con l'SDK 4.33.1, la riserva; con il 4.44 le dimensioni sono a 24 bit), l'**obiettivo di progetto** è **≤ 40 KB su emery** e **≤ 45 KB su flint** (`CLAUDE.md` §Vincoli), risorse < 256 KB.
 
 ---
 
@@ -319,7 +331,7 @@ Le app **senza** build emery vengono **scalate a schermo pieno con nearest-neigh
 - **Il costo di trasferimento** dipende dalle righe toccate nel framebuffer. Per default la Window riempie **tutto** lo schermo con il background a ogni render (228 righe sporche). Trucco ad alto impatto: `window_set_background_color(window, GColorClear)` + ridipingere solo l'area che cambia (es. la fascia dei minuti) → fino a −75% righe trasferite. Raggruppare gli elementi dinamici in **una banda verticale contigua**.
 - Antialiasing attivo di default (no-op su flint): costa 2–3× sulle primitive curve; spegnerlo (`graphics_context_set_antialiased(ctx, false)`) per grafica ortogonale e animazioni; tenerlo per lancette e archi. `graphics_context_set_stroke_width()` accetta solo valori dispari.
 - Costi crescenti: `fill_rect` < linee ortogonali < bitmap `GCompOpAssign` < `GCompOpSet` < linee diagonali AA < cerchi/radial < **testo** < `GPath` fill < PDC < **`RotBitmapLayer`** (evitare: lancette con `GPath` + `gpath_rotate_to()` o `graphics_fill_radial()`).
-- Testo: (⚠️ `text_layer_set_should_cache_layout()` **non esiste** in `pebble.h` 4.33.1 — corretto il 26/08/2026); nelle `update_proc` custom non ricalcolare `graphics_text_layout_get_content_size()` a ogni frame; `snprintf` nel tick handler, mai nella `update_proc`; overflow "fill"/ellipsis più economico del word-wrap.
+- Testo: (⚠️ `text_layer_set_should_cache_layout()` **non esiste** in `pebble.h` 4.33.1 — corretto il 26/08/2026 — né nel 4.44, riverificato il 21/11/2026); nelle `update_proc` custom non ricalcolare `graphics_text_layout_get_content_size()` a ogni frame; `snprintf` nel tick handler, mai nella `update_proc`; overflow "fill"/ellipsis più economico del word-wrap.
 - Framebuffer diretto (`graphics_capture_frame_buffer()`, `gbitmap_get_data_row_info()` **una volta per riga**): l'unico modo per effetti full-screen a 30 fps; su emery 1 byte/pixel; ricordarsi che la scrittura diretta non aggiorna il dirty rect (fare prima un `fill_rect` sull'area).
 - Budget per frame 33 ms; se una `update_proc` supera ~10–15 ms l'animazione scatta.
 
@@ -335,11 +347,11 @@ Le app **senza** build emery vengono **scalate a schermo pieno con nearest-neigh
 
 ### 8.1 Regole ✅
 1. Ogni `*_create()` ha il suo `*_destroy()` in `window_unload`; puntatore a `NULL` dopo. Controllare il ritorno di ogni `*_create()`/`malloc()` (ritornano `NULL` in OOM; usare NULL = app fault).
-2. Statico vs heap sono lo **stesso budget**, ma lo statico è cappato a 65.535 B (e include `.rodata`: **le stringhe costanti costano RAM**). Buffer piccoli a vita-app → `static`; oggetti grandi legati a una Window → heap in `window_load`.
+2. Statico vs heap sono lo **stesso budget**, ma lo statico è cappato a 65.535 B con l'SDK 4.33.1, quello della build di riserva (il 4.44 scrive le dimensioni a 24 bit; lo statico include `.rodata`: **le stringhe costanti costano RAM**). Buffer piccoli a vita-app → `static`; oggetti grandi legati a una Window → heap in `window_load`.
 3. Tabelle di stringhe/dati grandi → risorsa `"type": "raw"` letta a blocchi con `resource_load_byte_range()` (streaming, zero RAM residente) — tecnica chiave per dataset offline.
 4. Allocare **per prime e una sola volta** le allocazioni ≥ 256 B long-lived (finiscono in fondo all'heap, anti-frammentazione); niente `malloc`/`free` nei tick o nelle `update_proc`; `heap_bytes_free()` è un totale, non il blocco contiguo più grande (per sapere se un blocco grande è disponibile: tentare la `malloc` all'avvio). **Mai `realloc()` su blocchi ≥ 64 KiB** (`heap_realloc` tronca la dimensione a `uint16_t` → perdita dati silenziosa): dimensionarli una volta in `init()`, dal più grande al più piccolo.
-5. AppMessage: `app_message_open()` con `dict_calc_buffer_size()` (o es. 256/128), **mai** `*_size_maximum()` per default (fino a 16,4 KB di heap; richieste oltre il massimo vengono **troncate in silenzio**, l'avviso è solo un log INFO); registrare i callback prima di `open`; `app_message_close()` a sync finita.
-5b. Tetto di progetto sullo statico: **≤ 40 KB** su emery garantisce ≥ 88 KiB di heap (heap ≈ 131.072 − statico); non leggere "128KB" nel build report come budget di codice: il tetto statico reale è 65.535 B.
+5. AppMessage: `app_message_open()` con `dict_calc_buffer_size()` (o es. 256/128), **mai** `*_size_maximum()` per default (fino a 16,4 KB di heap; richieste oltre il massimo vengono **troncate in silenzio**, l'avviso è solo un log INFO); registrare i callback prima di `open`; **una sola** `app_message_open()` per esecuzione (`app_message_close()` non esiste negli SDK 4.33.1 e 4.44: §17.3 punto 8).
+5b. Tetto di progetto sullo statico: **≤ 40 KB** su emery garantisce ≥ 88 KiB di heap (heap ≈ 131.072 − statico); non leggere "128KB" nel build report come budget di codice: il tetto statico reale è 65.535 B con l'SDK 4.33.1 (con il 4.44, a 24 bit, non è stato misurato).
 6. Bitmap palettizzate + `spaceOptimization: "memory"` + `targetPlatforms` per risorsa; PDC per icone; `characterRegex` su ogni font (§7.5).
 7. Worker: 10 KiB, uno solo nel sistema (può essere "rubato" da un'altra app) → preferire `wakeup_schedule()` + `persist`.
 8. `ScrollLayer`/`MenuLayer` mai embeddati per valore in struct (`sizeof` cresciuto in SDK 4.33).
@@ -349,7 +361,8 @@ Le app **senza** build emery vengono **scalate a schermo pieno con nearest-neigh
 ### 8.2 Misurare ✅
 ```bash
 pebble build 2>&1 | grep -A4 "MEMORY USAGE"          # footprint statico + heap teorico, a ogni build
-pebble analyze-size --verbose | head -60              # chi occupa .text/.data/.bss (⚠️ su app banali stampa zeri)
+pebble analyze-size --verbose | head -60              # chi occupa .text/.data/.bss (⚠️ rotto con sh 2.4.0: stampa 0, anche con pebble-tool 5.2.0)
+~/.local/share/pebble-sdk/SDKs/current/toolchain/arm-none-eabi/bin/arm-none-eabi-size build/emery/pebble-app.elf   # colonna dec = «Total footprint in RAM» (Galleria, 22/11/2026); -A per le sezioni
 arm-none-eabi-nm --size-sort -S -C build/emery/pebble-app.elf | tail -30
 pebble install --emulator emery --logs                # heap reale a runtime (l'emulatore ha lo STESSO budget RAM dell'hardware)
 pebble build --debug && pebble install --emulator emery && pebble gdb   # crash
@@ -437,8 +450,8 @@ Budget indicativo emery: stack 4.096 · AppMessage 512+256 · cache in RAM ~2 KB
 | **E. Test emulatore** | Matrice §12.1 (emery, flint; Quick View on/off; content size ×3; BT off dal primo avvio; `pebble wipe`; batteria 10%; 12/24 h). Screenshot per piattaforma. | checklist §12 spuntata |
 | **F. Test orologio** | `pebble install --cloudpebble --logs`; verifica in interni senza backlight; touch; **48 h di batteria** confrontata con la watchface di sistema. | note in `docs/design/<app>.md` |
 | **G. QA finale** | §12.4. Confronto con Legacy Apps = Centered/Scaled. Nessun leak dopo N apri/chiudi. | — |
-| **H. Pubblicazione** | §13. ⚠️ **Dalla CLI la prima release nasce già pubblica**: `--is-published` è inerte nel tool 5.0.40 (§13) → controllo del listing **prima** del `publish`, unlisted solo dal portale developer. Tag git `v<major>.<minor>.0`. | link store, `.pbw` in CI |
-| **I. Manutenzione** | Seguire i changelog SDK; ricompilare con SDK nuovi solo se serve un'API (le app 4.33 richiedono fw ≥ 4.32). | `docs/CONTINUA-QUI.md` aggiornato |
+| **H. Pubblicazione** | §13. ⚠️ **Dalla CLI la prima release nasce già pubblica**: `--is-published` è inerte nel tool 5.0.40 e nella 5.2.0 (§13) → controllo del listing **prima** del `publish`, unlisted solo dal portale developer. Tag git `v<major>.<minor>.0`. | link store, `.pbw` in CI |
+| **I. Manutenzione** | Seguire i changelog SDK; ricompilare con SDK nuovi solo se serve un'API (le app 4.33 richiedono fw ≥ 4.32, le app 4.44 fw ≥ 4.44.3). | `docs/CONTINUA-QUI.md` aggiornato |
 
 Definition of Done per app: gate D–G superati, `docs/design/<app>.md` allineato, budget rispettati, pubblicata (o motivo per cui non lo è).
 
@@ -461,7 +474,7 @@ pebble emu-steps/-heart-rate ...                            # health (heart-rate
 pebble emu-app-config                                       # pagina Clay
 pebble logs --emulator emery
 ```
-Nota: l'install su un emulatore già avviato può atterrare sul launcher con l'app evidenziata ma non lanciata (sembra un crash, non lo è): `pebble emu-button click select --emulator emery`.
+Nota: l'install su un emulatore già avviato può atterrare sul launcher con l'app evidenziata ma non lanciata (sembra un crash, non lo è): `pebble emu-button click select --emulator emery`. → 22/11/2026 (S17): con pebble-tool 5.2.0 e fw 4.44.3 l'app parte sempre, anche su un emulatore già avviato (watchface rilanciata, watchapp in primo piano; 3 prove), e Select su una watchface in esecuzione apre il launcher.
 
 ### 12.2 Checklist offline
 - [ ] Contenuto utile con BT disconnesso **al primo avvio assoluto** (dopo `pebble wipe`)
@@ -490,7 +503,7 @@ Nota: l'install su un emulatore già avviato può atterrare sul launcher con l'a
 
 ## 13. Pubblicazione ✅
 
-- **Core** (primario, default sui nuovi orologi): `pebble login` (GitHub) → `pebble publish --release-notes "…"` (⚠️ verificato nel sorgente del tool 5.0.40 il 05/09/2026: `--is-published` è **ignorato** — la release nasce subito visibile, `publish.py` manda sempre `isPublished: true` — e la visibilità va gestita sul portale developer). Genera GIF/screenshot via emulatore per tutte le piattaforme (richiede QEMU + ffmpeg); alternativa `--non-interactive --no-gif-all-platforms --screenshots emery_1.png flint_1.png` (nome file con prefisso piattaforma). L'account developer viene creato automaticamente. Dashboard: `developer.repebble.com/dashboard`.
+- **Core** (primario, default sui nuovi orologi): `pebble login` (GitHub) → `pebble publish --release-notes "…"` (⚠️ verificato nel sorgente del tool 5.0.40 il 05/09/2026: `--is-published` è **ignorato** — la release nasce subito visibile, `publish.py` manda sempre `isPublished: true` — e la visibilità va gestita sul portale developer). Genera GIF/screenshot via emulatore per tutte le piattaforme (richiede QEMU + ffmpeg); alternativa `--non-interactive --no-gif-all-platforms --screenshots emery_1.png flint_1.png` (nome file con prefisso piattaforma). L'account developer viene creato automaticamente. Dashboard: `developer.repebble.com/dashboard`. → 22/11/2026 (S17): senza `--sdk`, `pebble publish` compila con l'SDK **attivo** (dal 21/11/2026 il 4.44, che parte solo su fw ≥ 4.44.3). Le release si compilano con il 4.33.1 (`pebble build --sdk 4.33.1`), si controllano con `tools/pbw_info.py` e si pubblicano con `--pbw FILE` (opzione assente nella 5.0.40; `--sdk` c'era già): D162 e D165, da confermare con l'utente; procedura in `apps/galleria/store/PUBLISH.md`. → 24/12/2026 (S18): dalla Galleria 1.1.0 le release si compilano con l'SDK attivo **4.44** (D168) e si controllano con `tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version <versione>` (D170; `--expect-manifest 1` per Galleria), poi `pebble publish --pbw FILE`, mai eseguito finora da noi.
 - **Rebble** (secondario): upload manuale del `.pbw` su `dev-portal.rebble.io` (account: solo il nome da pubblicare). Possibile collegare un thread del forum per annunci automatici. Visibilità Public/Unlisted.
 - Nessuna review; takedown a posteriori per violazioni delle Program Policies (no auto-update fuori store, no pubblicità nelle notifiche, no gambling…). Nessuna app a pagamento (KiezelPay ❓ non confermato sui nuovi orologi). Store non localizzato: descrizione multilingua in un unico testo. Marcare l'app open source per il filtro store.
 - Licenze: PebbleOS Apache-2.0, pebble-tool MIT, SDK con EULA proprietaria (testo ancora intestato a Pebble Technology Corp. ⚠️); l'app resta nostra.
@@ -527,19 +540,22 @@ Nota: l'install su un emulatore già avviato può atterrare sul launcher con l'a
 | 4 | ~~`app_message_inbox_size_maximum()` in emulatore vs telefono~~ ✅ **inerte dal 29/08/2026**: quell'API è **vietata** dalle regole di progetto (l'inbox si dimensiona con `dict_calc_buffer_size()`, una sola `app_message_open()` per esecuzione) e Galleria non la chiama | regola 7 di `CLAUDE.md` §Regole di codice C; §17.3 punto 8 |
 | 5 | Stabilità touch (firmware) e unità con consumo anomalo | aggiornare sempre il firmware; misurare 48 h |
 | 6 | Sync store Rebble→Core | pubblicare su entrambi |
-| 7 | **Firmware installato sugli orologi degli utenti**: le app SDK 4.33.1 girano solo su fw ≥ 4.32; possibile firmware di fabbrica 4.27.1 su unità nuove; non è noto se l'app mobile forzi gli aggiornamenti | scegliere l'SDK per app (4.17 quando basta); scrivere nella descrizione store il firmware minimo |
+| 7 | **Firmware installato sugli orologi degli utenti**: le app SDK 4.33.1 girano solo su fw ≥ 4.32; possibile firmware di fabbrica 4.27.1 su unità nuove; non è noto se l'app mobile forzi gli aggiornamenti. → 22/11/2026 (S17): le app SDK 4.44 girano solo su fw ≥ 4.44.3; le app si aggiornano da sole a ogni sync del locker, mentre l'aggiornamento automatico del firmware è spento di serie (si può accendere): una release compilata con il 4.44 smetterebbe di partire sugli orologi con fw ≤ 4.44.2 | scegliere l'SDK per app (4.17 quando basta); scrivere nella descrizione store il firmware minimo e la via d'uscita (altra watchface, poi aggiornare PebbleOS); dal 22/11/2026 l'utente ha scelto il 4.44 per le release (D168): il rischio è accettato e il rimedio è una release successiva compilata con la riserva 4.33.1 (D169); controllo con `tools/pbw_info.py` (D170) |
 | 8 | ~~Emulatore per `flint`/`gabbro`~~ ✅ verificati in Fase 0 (screenshot 144×168 e 260×260); resta la resa round reale | `gabbro` solo se si aggiunge |
 | 9 | Doc ufficiali obsolete in più punti (persist "4 kB", FAQ emulatori, nota Python 3.14, peek 51 px, `targetPlatforms` di default, water resistance "TBD", guida "Conserving Battery" mai aggiornata) | fidarsi del sorgente firmware/SDK; annotare qui le discrepanze trovate |
-| 10 | Cadenza altissima dei firmware (un minor ogni pochi giorni; v4.36.0 uscita il giorno di questa ricerca) | pinnare SDK e pebble-tool; aggiornare deliberatamente |
-| 11 | Il binario `qemu-pebble` dell'SDK 4.33.1 (10.1.5-pebble14) è precedente ai tag pebble15–17 di `coredevices/qemu`: touch/decorazioni potrebbero differire | verificare touch col mouse in Fase 0 |
+| 10 | Cadenza altissima dei firmware (un minor ogni pochi giorni; v4.36.0 uscita il giorno di questa ricerca) | pinnare SDK e pebble-tool (dal 21/11/2026 anche le dipendenze del tool: `tools/pebble-tool-constraints.txt`, D164); aggiornare deliberatamente |
+| 11 | Il binario `qemu-pebble` dell'SDK 4.33.1 (10.1.5-pebble14) è precedente ai tag pebble15–17 di `coredevices/qemu`: touch/decorazioni potrebbero differire. → 22/11/2026 (S17): l'SDK 4.44, attivo, porta il 10.1.5-pebble19, che avvia anche le immagini QEMU delle release provate | verificare touch col mouse in Fase 0 (sul pebble19 non ancora provato) |
 | 12 | Default "Legacy Apps" (scaled vs centered) | controllare in emulatore |
+| 13 | Una watchface a `MINUTE_UNIT` non viene ridisegnata se l'ora salta di un numero esatto di ore (cambio di fuso, stesso minuto): l'ora vecchia resta fino al cambio di minuto (≤ 60 s). Visto in emulatore il 22/11/2026 su fw 4.44.3 (emery e flint) e 4.33.2 (emery); sull'orologio reale non provato | proposta `tick_timer_service_subscribe(MINUTE_UNIT \| HOUR_UNIT, …)`, non applicata: resta fuori anche dalla 1.1.0 (scelta dell'orchestratore annunciata il 22/11/2026 e non contestata) |
+| 14 | Manifest: con l'SDK 4.44 il `.pbw` porta di serie `manifestVersion: 2`; Galleria resta in v1 con `"manifestVersion": 1` in `package.json` (D163; vale anche per la 1.1.0, scelta dell'orchestratore annunciata il 22/11/2026 e non contestata). Un SDK futuro (revisione 114, già sul ramo main di PebbleOS) rifiuterà la build di Galleria in v1 | v2 + `"usesPermissions": ["Health"]` in una release dopo la 1.1.0, solo dopo il gate della pagina di configurazione sul telefono (Android e iPhone, app ≥ 2.0.0); mai `pebble convert-manifest` senza `--dry-run` |
 
 Restano aperte come **compiti**, al 17/09/2026, le righe **#1** (`heapprobe` sul PT2 reale), **#2**
 (palette confrontata con una foto del vetro), **#11** (touch col mouse in emulatore) e **#12** (default
 Legacy Apps): tutte ferme a un accesso all'orologio o a una prova manuale. L'elenco vivo, con le altre
 cose rimandate (gate sul telefono, 48 h di batteria, flint reale), è in `docs/CONTINUA-QUI.md`
 §«Cose NON fatte / da fare a mano». Le righe #5, #6, #7, #9 e #10 non sono compiti ma rischi permanenti
-della piattaforma, da tenere d'occhio.
+della piattaforma, da tenere d'occhio. Il 22/11/2026 (S17) si sono aggiunte la **#13** e la **#14**: al
+24/12/2026 (S18) restano aperte entrambe e la 1.1.0 non le tocca.
 
 ---
 
@@ -563,7 +579,7 @@ della piattaforma, da tenere d'occhio.
 
 ### 17.2 Modo di lavorare
 - Implementare → `pebble build` (leggere `MEMORY USAGE`) → `pebble install --emulator emery` → screenshot → controllare visivamente (colori con correzione) → ripetere su `flint`. Mai dichiarare "fatto" senza build verde e screenshot.
-- Per ogni lavoro delegato ad agenti/workflow (ricerca, tool, test, codice, revisione): dividere in compiti di importanza **alta / medio-alta / medio-bassa / bassa** (4 livelli dal 05/09/2026; prima bassa/media/alta); alta e medio-alta → **Fable**, medio-bassa e bassa → modello **Opus** (regola permanente del progetto, 27/08/2026; vedi `CLAUDE.md`).
+- Modelli (D172, regola permanente dell'utente, 22/11/2026; sostituisce i 4 livelli di importanza del 05/09/2026): **Fable** = orchestratore + scrittura del codice C dell'orologio; **Opus** = tutto il resto (ricerca, analisi, lenti, scettici e test anche sul C, PKJS, pagina, strumenti, collaudi, documenti). Testo completo in `CLAUDE.md` §Regole operative.
 - Mai commit/PR/push senza conferma dell'utente (regola di progetto esistente). Mai installare nulla fuori dall'HOME; niente sudo.
 - Aggiornare `docs/CONTINUA-QUI.md` a fine sessione e `docs/design/<app>.md` quando cambiano scelte.
 
@@ -575,15 +591,15 @@ della piattaforma, da tenere d'occhio.
 5. Zero `float`/`double`; `sin_lookup`/`cos_lookup`/`atan2_lookup`, `DEG_TO_TRIGANGLE`, fixed-point; niente `%f`, `sqrt`, `qsort`, `strtol`, `alloca`.
 6. Buffer `static` file-scope (niente array > ~200 B sullo stack; stringhe per `text_layer_set_text` mai locali); `snprintf` con `sizeof`.
 7. Bitmap: `memoryFormat` palettizzato + `"spaceOptimization": "memory"` + `targetPlatforms`; PDC per icone; font con `characterRegex`; niente `RotBitmapLayer`; `GCompOpSet` per la trasparenza.
-8. AppMessage: buffer da `dict_calc_buffer_size()` (mai `*_size_maximum()`); callback prima di `open`; **una sola `app_message_open()` per esecuzione**, con l'inbox dimensionata una volta per il messaggio più grande — `app_message_close()` **non esiste nell'SDK 4.33.1** (verificato il 29/08/2026 in `pebble.h` e in `libpebble.a`) e un secondo `open` dà `APP_MSG_INVALID_STATE`; `JSReady`; mai retry su `APP_MSG_NOT_CONNECTED`; backoff con jitter; `SNIFF_INTERVAL_NORMAL`.
+8. AppMessage: buffer da `dict_calc_buffer_size()` (mai `*_size_maximum()`); callback prima di `open`; **una sola `app_message_open()` per esecuzione**, con l'inbox dimensionata una volta per il messaggio più grande — `app_message_close()` **non esiste negli SDK 4.33.1 e 4.44** (verificato il 29/08/2026 in `pebble.h` e in `libpebble.a`, riverificato il 21/11/2026) e un secondo `open` dà `APP_MSG_INVALID_STATE`; `JSReady`; mai retry su `APP_MSG_NOT_CONNECTED`; backoff con jitter; `SNIFF_INTERVAL_NORMAL`.
 9. Persist: `persist_exists()` prima di leggere; schema versionato + CRC; chunk poi lunghezza; scritture con debounce, flush in `deinit`; `persist_get_max_size()` con fallback 4096.
 10. Wakeup con retry su `E_RANGE`; niente worker se bastano wakeup + persist; AppGlance in `deinit` (watchapp).
 11. Touch: solo watchapp, `#if defined(PBL_TOUCH)`, `touch_service_is_enabled()`, recognizer, unsubscribe in `disappear`, fallback pulsanti.
-12. Un `APP_LOG` di memoria per fase; nessun log nei loop caldi; timing con `time_ms()` una volta al minuto.
-13. Testo: `GSize` del testo memorizzata; antialias off per grafica ortogonale. (`text_layer_set_should_cache_layout()` non esiste nell'SDK 4.33.1.)
+12. Un `APP_LOG` di memoria per fase; nessun log nei loop caldi; timing con `time_ms()` una volta al minuto; corpo del messaggio troncato a 87 caratteri dal firmware, e mai un messaggio formattato di 256 caratteri o più (a 256 «App fault» su fw 4.44.3, emery e flint, 22/11/2026).
+13. Testo: `GSize` del testo memorizzata; antialias off per grafica ortogonale. (`text_layer_set_should_cache_layout()` non esiste negli SDK 4.33.1 e 4.44.)
 14. `ScrollLayer`/`MenuLayer` sempre per puntatore; `wscript` con `ctx.pbl_suppress_newer_gcc_warnings()` solo per codice importato.
 15. Mai `realloc()` su blocchi ≥ 64 KiB; statico ≤ 40 KB su emery; blocchi grandi allocati una volta in `init()`.
-16. L'SDK scelto fissa il firmware minimo (4.17 → fw ≥ 4.17; 4.33.1 → fw ≥ 4.32): dichiararlo in `docs/design/<app>.md` e nella descrizione store; recognizer touch solo con `watch_info_get_firmware_version()` ≥ 4.33.2.
+16. L'SDK scelto fissa il firmware minimo (4.17 → fw ≥ 4.17; 4.33.1 → fw ≥ 4.32; 4.44 → fw ≥ 4.44.3): dichiararlo in `docs/design/<app>.md` e nella descrizione store; recognizer touch solo con `watch_info_get_firmware_version()` ≥ 4.33.2.
 
 ### 17.4 Contenuto minimo del `CLAUDE.md` di progetto (scritto in Fase 0, vedi `CLAUDE.md` di radice)
 Comandi (`pebble build/install/screenshot/logs/kill`, `--vnc` se headless, `LD_LIBRARY_PATH`), piattaforme target, soglie di memoria, link a questo piano e a `docs/ricerca/`, le 14 regole di §17.3, la regola "nessun commit senza conferma". Ogni app ne ha uno suo con le sole regole specifiche (`apps/galleria/CLAUDE.md`).
@@ -591,6 +607,26 @@ Comandi (`pebble build/install/screenshot/logs/kill`, `--vnc` se headless, `LD_L
 ---
 
 ## 18. Changelog del piano
+
+- **2026-12-24 v1.5** — **Galleria 1.1.0 pronta al banco, non pubblicata** (S18, 22/11 e 24/12/2026; numeri, prove e
+  decisioni in `docs/design/galleria-s18-release-110.md`). Cambiano i ruoli dei due SDK: **4.44** anche per le
+  release dello store, firmware minimo **4.44.3** (D168, decisa dall'utente: rovescia D162 per le release); **4.33.1**
+  build di riserva per fw ≥ 4.32, installata e in CI, quindi ancora niente API nuove del 4.44 (D169). Aggiornati:
+  §1 (dec. 7), §2.4 (SDK corrente, firmware minimo), §3 (tetto 65.535 B solo con il 4.33.1, misure della 1.1.0), §5 e
+  §5.1 (ruoli degli SDK), §5.7 (matrice), §6, §8.1 (punti 2 e 5b), §13 (controllo di release D170), §15 (#7, #13, #14),
+  §17.2 (modelli: D172, Fable orchestratore e codice C, Opus tutto il resto).
+
+- **2026-11-22 v1.4** — **migrazione della toolchain** (S17, 21–22/11/2026; numeri, prove e decisioni in
+  `docs/design/galleria-s17-toolchain-2026-11.md`): pebble-tool **5.2.0** con le dipendenze fissate da
+  `tools/pebble-tool-constraints.txt`, SDK **4.44** attivo per sviluppo, emulatore, test e CI, SDK **4.33.1**
+  per le release dello store (D162–D166, decisioni prudenti dell'orchestratore da confermare con l'utente).
+  Aggiornati: §1 (dec. 7, 8, 10, 12), §2.4 (SDK e tool correnti; firmware minimo delle build 4.44 ≥ 4.44.3,
+  verificato), §3 (tetto 65.535 B riferito al 4.33.1, flag di link del 4.44, heap rimisurato), §5 (setup con
+  due SDK a versione esplicita, `pebble kill`, `TMPDIR`), §5.7 (matrice SDK × app, passo «Timbro»), §8.1
+  punto 5 (diceva ancora `app_message_close()` a sync finita: l'API non esiste), §8.2 (`analyze-size` rotto,
+  colonna `dec` di `arm-none-eabi-size`), §11 (H, I), §13 (`publish` compila con l'SDK attivo, `--pbw`),
+  §15 (#7, #10, #11 e le nuove #13, #14), §17.3 (punti 8, 12, 13, 16). I testi della Fase 0 restano; dove
+  serviva c'è una nota datata «→ 22/11/2026 (S17)».
 
 - **2026-09-17 v1.3** — allineamento dopo la Fase 1 e la **pulizia del repository** per la pubblicazione
   su GitHub. Numeri: **pebble-tool 5.0.40** (§2.4 e §5.1; 5.0.39 fino al 30/08/2026) e **firmware in

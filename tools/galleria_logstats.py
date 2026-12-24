@@ -41,10 +41,18 @@ Note di lettura:
     (`[sync] chunk … ack`) si perdono, quindi le misure per chunk vanno lette nelle righe
     `sync: end` dell'orologio (§2.1 della specifica);
   * `[PHONESIM] [WARNING]` (pypkjs in emulatore) è rumore: contato a parte, mai anomalia;
-  * il prefisso delle righe PKJS cambia con l'ambiente (`./src/pkjs/index.js:97:0 ` in
-    emulatore, `Galleria:193:28) ` sull'orologio reale): viene tolto prima di leggere il tag;
+  * il prefisso file:riga delle righe PKJS c'è solo con pypkjs <= 2.0.7 in emulatore
+    (`./src/pkjs/index.js:97:0 `) e sull'app reale del telefono (`Galleria:193:28) `); con
+    pypkjs 3 (QuickJS: emulatore di pebble-tool 5.2.0, pypkjs 3.0.4) la riga è
+    `pkjs> [tag] …` senza prefisso. Quando c'è, viene tolto prima di leggere il tag;
   * campi arrivati dopo (facoltativi, così i log vecchi restano leggibili): `sty=` in
     `settings:`/`ui_time:` (S8-stile) e ` open=…ms`/` open=-` in `[sync] HELLO` (v1.9);
+  * S18 (1.1.0): `batt:` esce solo quando percentuale, carica o spina cambiano (più una riga a
+    ogni avvio), non più a ogni evento del firmware: righe rade o assenti sono normali e la
+    pendenza usa solo l'orario delle righe che ci sono; `ui_time: lang=… sep=… mon=…` (`mon` =
+    da dove viene il mese della data: f lingua forzata, t tabella di datefmt.c, p language pack;
+    assente nei log precedenti) sta nella sezione 2; le righe `[album]` sulle impostazioni prese
+    dall'orologio e sugli slot alti stanno nella sezione 11, e il blob rifiutato anche nella 12;
   * `digits: font=… size=… WxH fill=…` è la riga informativa (LOGV) di `ui_digits.c`: le altre
     righe `digits:` sono ERROR e finiscono nelle anomalie;
   * la sezione 13 legge le due righe della build M (`GALLERIA_DEBUG_TIMING`) `init: open=… tot=… ms`
@@ -74,7 +82,8 @@ RE_ANSI = re.compile(r'\x1b\[[0-9;]*m')
 RE_OROLOGIO = re.compile(r'^\[(\d\d:\d\d:\d\d)\] ([^\s:]{1,16}):(\d+)> (.*)$')
 # Riga del telefono/PKJS: [HH:MM:SS] pkjs> messaggio
 RE_PKJS = re.compile(r'^\[(\d\d:\d\d:\d\d)\] pkjs> (.*)$')
-# Prefisso facoltativo del messaggio PKJS: `./src/pkjs/index.js:97:0 ` (pypkjs) oppure
+# Prefisso facoltativo del messaggio PKJS: `./src/pkjs/index.js:97:0 ` (pypkjs <= 2.0.7; con
+# pypkjs 3 nessun prefisso) oppure
 # `Galleria:193:28) ` — l'app Pebble reale scrive `nomeLungo:riga:colonna)`, con la PARENTESI
 # CHIUSA finale (verificato sui log di campo run_s8_02..10 del 30/08 e del 04/09); esiste anche
 # la forma `Galleria:97 ` senza colonna. La parentesi e' facoltativa e il nome non e' goloso,
@@ -116,6 +125,8 @@ RE_LUMA = _rx(r'^luma\(([^)]*)\): m=(\d+) b=(-?\d+)\+(-?\d+) h=(-?\d+) ph=(-?\d+
 # `sty=` (S8-stile) e' facoltativo come in RE_SETTINGS.
 RE_UITIME = _rx(r'^ui_time: cs=(-?\d+) bt=(-?\d+) loc=(\S+) (\d+)x(\d+) unob=(-?\d+)'
                 r' lay=(\d+) font=(\d+)(?: sty=(\d+))? mode=(\d+) band=(-?\d+)')
+# ui_time_lang_changed(): `mon=` (S18/D173) e' facoltativo, prima la riga finiva a `sep=`.
+RE_UILANG = _rx(r'^ui_time: lang=(\d+) sep=(-?\d+)(?: mon=(\S))?')
 RE_PHOTO_INFO = _rx(r'^photo: (?:bitmap \d|resource \d+ loaded=)')
 RE_PHOTO_READ = _rx(r'^photo: slot \d+ chunk \d+ read')
 RE_DIGITS_INFO = _rx(r'^digits: font=\d+ size=\d+ \d+x\d+ fill=')
@@ -127,6 +138,14 @@ RE_LR = re.compile(r'LR:\s*(\S+)')
 RE_JS_TAG = re.compile(r'^\[([A-Za-z]+)\]')
 RE_JS_PRONTO = _rx(r'^\[album\] pronto \(([^)]*)\): (.*)$')
 RE_JS_PIANO = _rx(r'^\[album\] piano: (\d+) foto, (\d+) eliminazioni, (.*)$')
+# album.js S18 (D174, D179): impostazioni prese dall'orologio e foto nuove negli slot alti. La
+# parentesi finale e' facoltativa: un'app del telefono puo' tagliare la coda della riga.
+RE_JS_IMP_OK = _rx(r"^\[album\] impostazioni allineate all'orologio \(crc 0x([0-9a-fA-F]+)")
+RE_JS_IMP_KO = _rx(r"^\[album\] impostazioni dell'orologio rifiutate \((.*?)\)?$")
+RE_JS_SLOT_ALTI = _rx(r"^\[album\] (nessun HELLO ancora|pagina aperta prima dell'HELLO):"
+                      r" foto nuove negli slot alti \(([^)]*)")
+RE_JS_SLOT_INSUFF = _rx(r"^\[album\] (nessun HELLO ancora|pagina aperta prima dell'HELLO):"
+                        r" slot alti insufficienti")
 RE_JS_READY = _rx(r'^\[sync\] JS_READY')
 # sync.js v1.9: fra `maxChunk=` e `slots=` c'e' ` open=<n>ms` (l'apertura del persist misurata
 # dall'orologio, HELLO.OPEN_MS) oppure ` open=-` con un orologio precedente alla v1.9. Il campo
@@ -252,6 +271,7 @@ class Raccolta(object):
         self.watch = []                # {ora, fw, model}
         self.heap = {}                 # fase -> [{ora, t, used, free, file, seg}]
         self.ui_time = []
+        self.ui_lang = []              # righe `ui_time: lang= sep= mon=`: {ora, lang, sep, mon}
         self.storage = []
         self.settings = []
         self.init_ms = []              # righe `init:` (build M): {ora, file, seg, campi}
@@ -571,6 +591,11 @@ class Raccolta(object):
                                  'mode': int(m.group(10)),
                                  'band': int(m.group(11))})
             return True
+        m = RE_UILANG.match(msg)
+        if m:
+            self.ui_lang.append({'ora': ora, 'lang': int(m.group(1)), 'sep': int(m.group(2)),
+                                 'mon': m.group(3)})
+            return True
         if RE_DIGITS_INFO.match(msg):
             return True
         return False
@@ -616,7 +641,7 @@ class Raccolta(object):
             return True
         if tag:
             self.pkjs_tag[tag] = self.pkjs_tag.get(tag, 0) + 1
-        if any(p in msg for p in PAROLE_ANOMALIA_JS):
+        if any(p in msg for p in PAROLE_ANOMALIA_JS) or RE_JS_IMP_KO.match(msg):
             self._registra_anomalia('pkjs', tag or 'pkjs', base, ora, msg)
         m = RE_JS_CHUNK.match(msg)
         if m:
@@ -628,7 +653,11 @@ class Raccolta(object):
                             ('foto OK', RE_JS_FOTO_OK), ('foto FALLITA', RE_JS_FOTO_KO),
                             ('fine', RE_JS_FINE), ('config apro', RE_CFG_APRO),
                             ('config chiusa', RE_CFG_CHIUSA),
-                            ('config applicato', RE_CFG_APPLICATO)):
+                            ('config applicato', RE_CFG_APPLICATO),
+                            ('impostazioni allineate', RE_JS_IMP_OK),
+                            ('impostazioni RIFIUTATE', RE_JS_IMP_KO),
+                            ('slot alti', RE_JS_SLOT_ALTI),
+                            ('slot alti INSUFFICIENTI', RE_JS_SLOT_INSUFF)):
             m = regex.match(msg)
             if m:
                 # `dati` senza i gruppi nominati (p.es. `open` dell'HELLO v1.9): cosi' la posizione
@@ -800,6 +829,20 @@ class Raccolta(object):
         return [{'ora': e['ora'], 'open_ms': e.get('open_ms')}
                 for e in self.pkjs_eventi if e['tipo'] == 'HELLO']
 
+    def _eventi(self, tipo):
+        return [e for e in self.pkjs_eventi if e['tipo'] == tipo]
+
+    def impostazioni_orologio(self):
+        """S18/D174: impostazioni dell'HELLO copiate dal telefono, o rifiutate con il motivo."""
+        return {'allineate': len(self._eventi('impostazioni allineate')),
+                'rifiutate': [{'ora': e['ora'], 'motivo': e['dati'][0]}
+                              for e in self._eventi('impostazioni RIFIUTATE')]}
+
+    def slot_alti(self):
+        """S18/D179: foto aggiunte da una pagina aperta senza conoscere l'orologio."""
+        return {'spostate': len(self._eventi('slot alti')),
+                'insufficienti': [e['ora'] for e in self._eventi('slot alti INSUFFICIENTI')]}
+
     def luma_per_fg(self):
         fuori = {}
         for r in self.luma:
@@ -970,6 +1013,11 @@ def _sez2_orologio(d, r):
               [[u['ora'], u['cs'], u['bt'], u['loc'], '%dx%d' % (u['w'], u['h']), u['unob'],
                 u['lay'], u['font'], u['sty'], u['mode'], u['band']] for u in d.ui_time],
               max_righe=MAX_RIGHE_TABELLA)
+    if d.ui_lang:
+        r.tabella(['ora', 'lang', 'sep', 'mon'],
+                  [[u['ora'], u['lang'], u['sep'], u['mon']] for u in d.ui_lang],
+                  max_righe=MAX_RIGHE_TABELLA)
+        r.riga('mon = origine del mese: f lingua forzata, t tabella di datefmt.c, p language pack')
 
 
 def _sez3_heap(d, r):
@@ -1141,6 +1189,18 @@ def _sez11_pkjs(d, r):
         r.riga('HELLO: %d (open ms: %s ; `-` = orologio pre-v1.9 o log senza il campo)'
                % (len(hello), ', '.join('-' if h['open_ms'] is None else str(h['open_ms'])
                                         for h in hello)))
+    imp = d.impostazioni_orologio()
+    if imp['allineate'] or imp['rifiutate']:
+        r.riga('impostazioni dell\'orologio: %d allineate, %d rifiutate'
+               % (imp['allineate'], len(imp['rifiutate'])))
+    for e in imp['rifiutate']:
+        r.elenco('!! impostazioni rifiutate alle %s: %s' % (e['ora'], e['motivo']))
+    alti = d.slot_alti()
+    if alti['spostate']:
+        r.riga('foto nuove negli slot alti: %d volte' % alti['spostate'])
+    for ora in alti['insufficienti']:
+        r.elenco('!! avviso: slot alti insufficienti alle %s, foto nuove negli slot scelti dalla'
+                 ' pagina' % ora)
     if d.pkjs_chunk:
         r.riga('chunk ack: %s (raffiche perse dall\'app Android: canale da 2 con DROP_OLDEST)'
                % fmt_stat(statistiche(d.pkjs_chunk)))
@@ -1240,6 +1300,7 @@ def riepilogo_json(d):
             'model': d.watch[-1]['model'] if d.watch else None,
             'watch': d.watch,
             'ui_time': d.ui_time,
+            'ui_lang': d.ui_lang,
         },
         'heap': {'fasi': fasi, 'ordine': d.fasi_ordinate()},
         'init': {'storage': d.storage, 'settings': d.settings, 'sync_open': d.sync_open},
@@ -1273,6 +1334,8 @@ def riepilogo_json(d):
             'tag': d.pkjs_tag,
             'eventi': d.pkjs_eventi,
             'hello': d.hello_open(),
+            'impostazioni': d.impostazioni_orologio(),
+            'slot_alti': d.slot_alti(),
             'chunk_ack': statistiche(d.pkjs_chunk),
             'phonesim': d.n_phonesim,
         },
@@ -1350,9 +1413,10 @@ def main(argv=None):
 # ---------------------------------------------------------------- autotest
 
 # Campione incorporato (>= 40 righe) che copre tutte e 12 le sezioni: righe dell'orologio,
-# righe PKJS con prefisso pypkjs (./src/pkjs/index.js:97:0), con prefisso dell'app (Galleria:97)
-# e senza prefisso, righe estranee, codici ANSI (anche sulle righe PC/LR del fault), un riavvio
-# spontaneo e un App fault!. I DUE avvii hanno entrambi righe `batt:`, `heap tick`, una riga
+# righe PKJS con prefisso di pypkjs <= 2.0.7 (./src/pkjs/index.js:97:0), con prefisso dell'app
+# (Galleria:97) e senza prefisso (la forma di pypkjs 3), righe estranee, codici ANSI (anche sulle
+# righe PC/LR del fault), un riavvio spontaneo e un App fault!. I DUE avvii hanno entrambi righe
+# `batt:`, `heap tick`, una riga
 # `init:` della build M e una sync (con il `sync: open` dell'init in mezzo): pendenze, delta e
 # durate non devono attraversarli. C'e' anche la riga `deinit:` (nel secondo avvio) e la riga di
 # migrazione del manifest, che e' informativa e non un'anomalia.
@@ -1452,6 +1516,22 @@ CAMPIONE_V19 = """[21:00:00] main.c:15> heap main: used=24 free=103288
 [21:02:00] pkjs> ./src/pkjs/index.js:97:0 [sync] HELLO proto=1 maxChunk=4096 slots=-,-,-,-,-,-,-,-,-,-,-,-
 [21:03:00] settings.c:93> settings: defaults layout=0 font=0 interval=30 order=0 shake=1
 [21:03:00] ui_time.c:732> ui_time: cs=2 bt=1 loc=it_IT 200x228 unob=228 lay=0 font=0 mode=1 band=106
+"""
+
+
+# Righe nuove o cambiate con S18 (1.1.0): `ui_time: lang= sep= mon=` (e la forma senza `mon=`),
+# outbox da 146 B, `batt:` solo a stato cambiato, impostazioni dell'orologio e slot alti.
+CAMPIONE_S18 = """[08:00:00] main.c:15> heap main: used=24 free=103288
+[08:00:00] main.c:27> batt: 90% chg=0 plug=0 up 0 min
+[08:00:00] ui_time.c:1175> ui_time: lang=0 sep=46 mon=p
+[08:00:00] sync.c:491> sync: open(4153/146) -> 0 chunk=4096 heap 58992/44320 (cost 4400)
+[08:00:02] pkjs> [album] impostazioni allineate all'orologio (crc 0xcca7)
+[08:00:03] pkjs> Galleria:193:28) [album] impostazioni dell'orologio rifiutate (valori non ricodificabili)
+[08:00:04] pkjs> Galleria:193:28) [album] nessun HELLO ancora: foto nuove negli slot alti (0->11)
+[08:00:05] pkjs> Galleria:193:28) [album] pagina aperta prima dell'HELLO: foto nuove negli slot alti (0->10,1->9)
+[08:00:06] pkjs> Galleria:193:28) [album] pagina aperta prima dell'HELLO: slot alti insufficienti, foto nuove dove le ha messe la pagina
+[08:01:00] ui_time.c:1163> ui_time: lang=2 sep=46
+[18:00:00] main.c:27> batt: 70% chg=0 plug=0 up 600 min
 """
 
 
@@ -1679,6 +1759,29 @@ def selftest():
       == [(1, 4, 1, 110), (0, 0, 1, 106)], 'gli altri campi di ui_time: non slittano con sty=')
     t7 = riepilogo_testo(d7)
     c(esiti, 'open ms: 2145, -, -' in t7, 'gli open= dell HELLO nella sezione 11')
+    # --- S18 (1.1.0) ---
+    d8 = Raccolta()
+    d8.aggiungi_file('s18.log', CAMPIONE_S18)
+    j8 = riepilogo_json(d8)
+    c(esiti, j8['righe']['ignorate'] == 0, 'campione S18: nessuna riga di formato ignoto')
+    c(esiti, [(u['lang'], u['sep'], u['mon']) for u in j8['orologio']['ui_lang']]
+      == [(0, 46, 'p'), (2, 46, None)], 'ui_time: lang= con mon= e nella forma vecchia senza')
+    c(esiti, j8['init']['sync_open'][0]['outbox'] == 146, 'outbox da 146 B')
+    c(esiti, j8['bt_batteria']['pendenza_pct_ora'] == -2.0,
+      'batt: solo ai cambi, pendenza dall orario delle righe (-20 %% in 10 h)')
+    c(esiti, j8['pkjs']['impostazioni']
+      == {'allineate': 1, 'rifiutate': [{'ora': '08:00:03', 'motivo': 'valori non ricodificabili'}]},
+      'impostazioni dell orologio: una allineata, una rifiutata col motivo')
+    c(esiti, j8['pkjs']['slot_alti'] == {'spostate': 2, 'insufficienti': ['08:00:06']},
+      'slot alti: due spostamenti, un avviso')
+    c(esiti, [(x['dove'], x['classe'], x['n']) for x in j8['anomalie']] == [('pkjs', '[album]', 1)]
+      and 'valori non ricodificabili' in j8['anomalie'][0]['esempio'],
+      'sola anomalia S18: le impostazioni rifiutate')
+    t8 = riepilogo_testo(d8)
+    c(esiti, '1 allineate, 1 rifiutate' in t8 and '!! avviso: slot alti insufficienti' in t8
+      and 'origine del mese' in t8, 'righe S18 nella resa testuale')
+    c(esiti, 'origine del mese' not in t7 and 'slot alti' not in t7 and 'allineate' not in t7,
+      'log senza righe S18: nessuna sezione in piu')
     # resa testuale e markdown
     testo = riepilogo_testo(d)
     md = riepilogo_testo(d, md=True)

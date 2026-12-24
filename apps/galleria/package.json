@@ -1,7 +1,7 @@
 {
   "name": "galleria",
   "author": "Rediro",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "keywords": [
     "pebble-app",
     "pebble-watchface"
@@ -12,6 +12,7 @@
     "displayName": "Galleria",
     "uuid": "6f2dd646-a76a-44ff-8719-b012d04c79a4",
     "sdkVersion": "3",
+    "manifestVersion": 1,
     "enableMultiJS": true,
     "targetPlatforms": [
       "emery",

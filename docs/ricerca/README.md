@@ -17,7 +17,7 @@
 | `toolchain.md` | SDK, pebble-tool, emulatore, CI, CloudPebble | quadro d'insieme; la procedura operativa è in `tools/README.md` |
 | `community-examples.md` | ecosistema: repo di esempio, pacchetti npm, guide | conteggi deperibili; la conclusione (C nativo, non Alloy) è `PIANO-SVILUPPO-PEBBLE.md` §1 decisione 1 |
 | `gap-1-memoria-emery.md` | mappa della RAM di `emery`, affidabilità di «Free RAM», sonda | modello dell'heap: §1 e §6 (l'app sonda è `apps/heapprobe`) |
-| `gap-2-firmware-minimo.md` | firmware minimo per SDK, degradazione delle API | firmware ≥ 4.32 per le app SDK 4.33.x (§2–§4), persist 1 MiB (§5) |
+| `gap-2-firmware-minimo.md` | firmware minimo per SDK, degradazione delle API | firmware ≥ 4.32 per le app SDK 4.33.x (§2–§4; per l'SDK 4.44, fw ≥ 4.44.3: `docs/design/galleria-s17-toolchain-2026-11.md`), persist 1 MiB (§5) |
 | `gap-3-emulatore-touch.md` | cosa è validabile in QEMU senza orologio, iniezione touch | touch in emulatore (§2) e matrice dei comandi `emu-*` (§3) |
 | `verifica.md` | verifica adversariale del 24/08: sintesi leggibile | le tre liste dei punti da correggere (hardware, API, toolchain) |
 | `verifica-risultati.json` | output grezzo della stessa verifica: 192 affermazioni con verdetto, evidenza e `source_url` | audit trail (176 confermate, 15 confutate, 1 incerta) e motivazione dei tre gap report; il file non porta un campo di data, la porta questa intestazione |
@@ -38,6 +38,7 @@
   (`docs/design/galleria-s8-risultati.md`, «Ambiente del test»; la data di uscita è in
   `apps/galleria/README.md`).
 - **pebble-tool**: i report dicono **5.0.39** (12 righe nel corpo di `toolchain.md`, più il titolo di `gap-3` §3);
-  la versione installata e attesa da `CLAUDE.md` è **5.0.40**.
+  la versione installata e attesa da `CLAUDE.md` è stata **5.0.40** dal 30/08 al 21/11/2026, poi **5.2.0**
+  (con l'SDK 4.44 attivo e il 4.33.1, per le release fino alla Galleria 1.0.0, oggi build di riserva).
 - **Emulatori**: la FAQ citata come dubbio («aplite, basalt, chalk, diorite, emery») è obsoleta: `flint` e
   `gabbro` funzionano, provati in Fase 0 (`docs/fase0/hello-emery-flint.png`, `hello-emery-gabbro.png`).

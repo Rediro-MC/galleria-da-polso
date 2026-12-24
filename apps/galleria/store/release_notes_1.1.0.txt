@@ -1,0 +1,6 @@
+Galleria 1.1.0 - needs PebbleOS 4.44.3 or newer. Update the watch firmware first: on older firmware the watchface does not start (if a warning appears, pick another watchface, then update).
+- Date in automatic language: the month is no longer shown in English when the watch language pack does not translate it (Italian, German, French, Spanish, Portuguese).
+- Once connected, a new phone now shows the settings of your watch; its first Save keeps them.
+- Photos added from a phone that has not seen the watch yet go to the last free slots instead of the first ones.
+- Battery events that change nothing no longer redraw the watchface.
+- Help texts updated.

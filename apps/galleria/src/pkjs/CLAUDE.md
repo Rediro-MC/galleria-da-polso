@@ -2,7 +2,8 @@
 
 Spostato da `apps/galleria/CLAUDE.md` il 20/11/2026: valgono tutte le regole di quel file e di quello di radice. I percorsi
 `docs/…` e `tools/…` sono relativi alla radice del workspace, `test/`, `i18n/`, `store/` ad `apps/galleria`. I conteggi dei
-test non stanno qui: `make -C test`.
+test li dà `make -C test`; qui solo i due che S18 ha spostato di più (24/12/2026): `test_page.js` **2.910** (sorgenti) / **2.935**
+(inlinato), ~20 s, e `test_index_retry.js` **526**.
 
 - **Config page** — struttura (id, CSS, sezioni, footer, tessere, ARIA) in `docs/design/galleria-s6-config-page.md`, design §6
   e `docs/design/galleria-s13-ux-casual.md` §13–§14: **non duplicarla qui**; qui solo tripwire e regole che fanno sbagliare.
@@ -11,16 +12,16 @@ test non stanno qui: `make -C test`.
     `pebble build`). S7: `state.v` obbligatorio = 1, miniatura facoltativa, `title` sui nomi, `scrollIntoView` dell'editor,
     regola dei pulsanti disabilitati che deve VINCERE la cascata (`test_page.js` §4e ha un motore minimo di specificità: un
     pulsante nuovo vuole una voce in `FAM_BTN`).
-  - **Peso** (S14): HTML inlinato **85.058 B** (modulo `config_page.js` 87.832 B; erano 85.476 / 88.284 fino a UX-4: −418 B,
-    le frecce del font tolte da D137 meno «Ora in basso» e i due intervalli); **tetto 96 KB = 98.304 B** (D43), **avviso soft**
-    oltre **84 KB = 86.016 B** → margine 13.246 B sul tetto, **958 B** sotto l'avviso. Leva a costo zero: i commenti a fine riga di
+  - **Peso** (S18, 24/12/2026): HTML inlinato **84.977 B** (modulo `config_page.js` 87.751 B; erano 85.058 / 87.832 in S14 e
+    85.476 / 88.284 fino a UX-4); **tetto 96 KB = 98.304 B** (D43), **avviso soft**
+    oltre **84 KB = 86.016 B** → margine 13.327 B sul tetto, **1.039 B** sotto l'avviso. Leva a costo zero: i commenti a fine riga di
     `page.js`/`page_core.js` su righe proprie (l'inliner toglie le righe di commento intere, NON i commenti in coda al codice:
     38 spostati in UX-3 = −2.250 B); `preview.js` inlinato pesa 12.640 B. Il vincolo che lega davvero è la lunghezza dell'URL
     sul telefono: misurare la pagina a ogni aggiunta.
   - **URL `data:`** (D44): `data:text/html;charset=utf-8;base64,` + `b64.encodeUtf8Std(html)` + `#` + hash base64url (ripiego
     per una WebView che non aprisse la forma base64 = una riga in `index.js`, commento sopra `showConfiguration`). Misure del
     **14/09/2026**, con la pagina di allora (85.476 B) — in S14 la pagina cala di 418 B e la sua parte base64 passa da 113.968 a
-    **113.412** caratteri (⌈85.058 / 3⌉ × 4), quindi i totali qui sotto vanno rimisurati al prossimo gate. Album vuoto:
+    113.412 caratteri (in S18, con 84.977 B, a **113.304** = ⌈84.977 / 3⌉ × 4), quindi i totali qui sotto vanno rimisurati al prossimo gate. Album vuoto:
     **195.223 caratteri su emery / 171.556 su flint** (36 di prefisso + 113.968 di pagina + 1 + hash 81.218 / 57.551); **con 12
     foto e miniature vere 221.703 / 198.020, caso peggiore con miniature al tetto 292.908 / 269.225** (calcolo con i moduli veri
     in `~/galleria-gate/ux/ux4/mkurl12.js`, archivio locale fuori repo: il dev server non manda miniature e in emulatore il PKJS
@@ -31,12 +32,14 @@ test non stanno qui: `make -C test`.
     album vuoto su emery e 221–230 k con 12 foto vere, ≈ +2,2–2,9 k per foto, 8,2 k nel caso peggiore). Tetto Android 2 MiB (198–201 k aperti il 06/09, **209.247 il 19/09 con 5 foto**); iPhone aperto con 128–138 k il 06/09, **mai oltre**: gate zero D59 con 12 foto da fare dall'utente (runbook UX-4);
     se non regge, le leve sono l'RLE delle maschere (×2,86, −28 k) o mandare solo il font scelto. Hash =
     `b64.encodeUtf8(JSON(album.state()+{platform,fmt,cap_kb,dev}))` con `lang_auto`, `i18n` (**tutti e sei** i dizionari:
-    36.959 caratteri, S14), `masks`, `preview_time`; payload delta `{v:1, settings, order, deleted, photos}` con **un solo formato
+    36.584 caratteri, S18; 36.959 in S14), `masks`, `preview_time`; payload delta `{v:1, settings, order, deleted, photos}` con **un solo formato
     per foto** (quello dell'orologio); lo snapshot dell'HELLO si aggiorna con gli esiti della sync.
   - **i18n** (S10 D35/D36, S11 D39, UX-3 D116, **S14 D137/D141**): **134 chiavi × 6 lingue** in `i18n/messages.json`
-    (39.776 B), `src/pkjs/i18n.js` = `test/fixture_i18n.js` **36.482 B** (cambio lingua istantaneo nella pagina; S14: fuori
+    (39.495 B), `src/pkjs/i18n.js` = `test/fixture_i18n.js` **36.197 B** (S18; cambio lingua istantaneo nella pagina; S14: fuori
     `font_prev`/`font_next`, dentro `opt_layout_a_bottom`, riscritte `lbl_info_row` «Insieme all'ora», `preview_note_info`
-    «sopra o sotto l'ora» e `opt_font_leco` «Font di sistema (tranne Ora grande)»). I sorgenti usano **chiavi**
+    «sopra o sotto l'ora» e `opt_font_leco` «Font di sistema (tranne Ora grande)»; **S18/D176: nessuna chiave nuova**, riscritte nelle 6 lingue
+    `help_sync`, `help_why`, `fix_lead`, `fix_tail`, `slow_lead` — niente tempi in `help_sync`/`fix_tail`, niente promesse di
+    sicurezza, il requisito «PebbleOS 4.44.3» in `help_why`). I sorgenti usano **chiavi**
     (`T('chiave')`, `T('chiave', a, b)` con `{0}`/`{1}`, `data-i18n`/`data-i18n-title` su nodi di testo vuoti) e il passo i18n
     le sostituisce con l'**indice**: nessun testo e nessun nome di chiave nell'artefatto, chiave inesistente = errore. ⚠️
     **`T()` vuole la chiave LETTERALE nella chiamata**: il passo converte solo `T('nome'` e `data-i18n="nome"`; `T(KEYS[k])`
@@ -47,8 +50,12 @@ test non stanno qui: `make -C test`.
     slot/album/vetro/watchface), option minuscole (D68); i pin dei test passano da `Tit('chiave')` (U-02: mai testi italiani
     cablati in `test_page.js` salvo i 3 load-bearing); select «Lingua (pagina e data)» = ultima riga visibile in `#misc` (D49);
     glossario S10 §3 con la tripwire `glosscheck` (D132).
+    **Pin dei testi dell'Aiuto** (`test_page.js`, S18): `LANG_PIN` ha quattro colonne nuove (6 promessa di sicurezza vietata, 7
+    unità di tempo vietate, 8 «se il telefono le ha ancora» pretesa, 9 «ultima risorsa» pretesa) e `FW_MIN = '4.44.3'` è il
+    PebbleOS minimo che `help_why` deve dire: se cambia il firmware minimo della release (per esempio 4.32.0 con la riserva
+    4.33.1, D169) si cambiano **insieme** la costante e le sei lingue di `help_why`.
   - Aiuti sotto «Stile cifre»: `#s_style_hint` **solo con stile 1 o 2 (a contorno) E font 0–2** (`page.js:221`, D98);
-    `#styleFlintHelp` solo su flint con stile trasparente (R13: anello di 1 px).
+    `#styleFlintHelp` solo con `fmt === 2` e stile trasparente (R13: anello di 1 px; S18/D177: prima `platform === 'flint'`).
 - **Anteprima della watchface** (S12, D43–D48; zero C): `#wfPrev` con il canvas `#wfPreview` (400×456 emery / 288×336 flint a ×2,
   `image-rendering: pixelated`, mostrato a 200/144 px CSS), ultima voce di «Aspetto dell'ora».
   - ⚠️ 1:1 solo con `#wfPreview { box-sizing: content-box; width: auto; max-width: 100% }` e `cv.style.width = r.width/2`:
@@ -64,11 +71,21 @@ test non stanno qui: `make -C test`.
   - **Maschere** (D45, `digit_masks.js` 121.107 B, solo il riempimento a 1 bit): nell'hash **solo la piattaforma collegata e solo
     i glifi di `preview_time`** più il solo `w` degli altri digit (`prv_grid_steps` misura la cifra più larga fra le 10: senza le
     larghezze flint Staatliches A sbaglia il passo di 1 px); modulo assente o malformato → `masks: null` e sola foto (un font
-    malformato non viaggia come sottoalbero vuoto). Bundle PKJS `build/pebble-js-app.js` **367.502 B** (S14; la crescita
-    rispetto a S10 è tutta `digit_masks.js` + la pagina).
+    malformato non viaggia come sottoalbero vuoto). Bundle PKJS `build/pebble-js-app.js` **383.595 B** (S18, 24/12/2026, SDK
+    4.44; 367.885 B in S17, 367.502 B in S14; fino a S17 la crescita rispetto a S10 era tutta `digit_masks.js` + la pagina, in
+    S18 è `album.js`, `index.js` e `sync.js`).
 - **Regole della pagina che fanno sbagliare** (UX-2 D80–D103, UX-3 D104–D125; il comportamento completo è in S13 §13–§14):
   - `applyRules` DEVE girare dopo `applyLang`: `optTexts()` riscrive le option e cancella il suffisso `opt_style_no_flint`
-    (su flint stili 2/3 e colori 3/4 = `disabled` **+ `hidden`** con rimappaggio `UNAVAIL`/`applyUnavailable`, D86).
+    (sul Duo stili 2/3 e colori 3/4 = `disabled` **+ `hidden`** con rimappaggio `UNAVAIL`/`applyUnavailable`, D86).
+  - **«Duo» = `fmt === 2`, mai `platform === 'flint'`** (S18/D177): vale per il Duo collegato e per quello scollegato
+    (`platform` `unknown`, ultimo HELLO in bianco e nero); pin 4g/7e con le controprove a `fmt` 1.
+  - **`applyRules`/`applyUnavailable` hanno un gemello**: `pageShownSettings(settings, fmt)` in `album.js` (S18/D178) replica le
+    tre regole nello stesso ordine — layout 1 + LECO → Anton; LECO → stile 0; `fmt` 2: stile 2→1 e 3→0, colore 3→1 e 4→2 —
+    perché la fusione del Salva parte da ciò che la pagina MOSTRA. Chi cambia una regola cambia l'altra: pin di parità in
+    `test_page.js` §4h (720 combinazioni: pagina salvata senza tocchi = `pageShownSettings`).
+  - **Il 2º giro di `test_page.js` non si salta più** (S18, G45): `inlinedVariant` fallisce se `config_page.js` manca o ha una
+    struttura vecchia; uno ben formato ma non rigenerato lo riconosce solo `build_config_page.py --check` (`pagecheck`, che
+    gira prima di `jstest`).
   - `updatePhotosCap()` da `renderTiles`/`settingsChanged`, mai da `applyLang` (all'avvio le select sono vuote).
   - Bordo di contrasto **mai disabilitato** (D62); `#infoRow` nascosta in «Ora grande» con i bit conservati;
     `initToggle(btnId, bodyId, scroll)` ritorna `setOpen` (usata anche da `#helpBtn`).
@@ -106,3 +123,29 @@ test non stanno qui: `make -C test`.
     workflow per `file:riga/5` fonde finding su righe adiacenti. Misure: pagina
     it con 3 foto a 400 px ≈ 1.895 px (1.959 a fine UX-2; il «≤ 1.500» del piano era una stima sbagliata, D100), editor aperto
     +520 px; `G.timing` resample 1–4 ms + encode 1–7 + render 0–4 su Firefox desktop.
+- **PKJS: regole di S18 per chi tocca `album.js`, `index.js`, `sync.js`** (D174, D178–D180; contratto e residui in
+  `docs/design/galleria-s18-release-110.md` §2.2, §3 e §7):
+  - **`settingsSet` resta falso per lo specchio**: `plan()` riallinea `d.settings` all'orologio a ogni HELLO con il blob valido
+    ma non alza mai il flag; lo alza solo `applyPayload` quando almeno un campo del payload è diverso da `opts.shown`. Alla
+    pagina `configState()` passa `settingsSet || mirrored` (`mirrored` = CRC delle correnti uguale a quello dell'ultimo HELLO):
+    la pagina lo usa SOLO per la nota `settings_note`.
+  - Il blob dell'HELLO vale solo se è di 20 byte, con il CRC giusto e **ricodifica identica byte per byte** (schema ≠ 1,
+    `reserved` non nulli, valori fuori lista → una riga di log e nessun allineamento): un byte nuovo del blob si aggiorna
+    insieme in C, `settingsBytes`/`decodeSettings` e `test/shim/fakewatch.js`.
+  - Nella fusione un campo assente dal payload vale «non toccato»; `opts.shown` = `Album.pageShownSettings(cs.settings, cs.fmt)`
+    (`cfgShown`), mai la copia grezza di ciò che riceve la pagina.
+  - `noWatch` (`cfgNoWatch` = pagina aperta senza snapshot) si decide all'**APERTURA**, non al Salva: gli slot alti
+    (`_highSlots`) valgono anche se l'HELLO arriva a pagina aperta; solo per i payload della pagina (`opts.highSlots`), mai per
+    lo stato del dev server al `ready`; una sostituzione su uno slot non eliminato resta dov'è.
+  - Chiave **`galleria.v1.cfg`** = `{"shown": {12 campi}, "noWatch": bool}`: scritta in `showConfiguration`, tolta all'inizio di
+    ogni apertura e a **ogni** `webviewclosed` (anche con risposta vuota o non valida), letta solo lì e solo se la memoria è
+    vuota; mai toccata da HELLO e sync; `album.js` non la conosce. Uno storage che lancia costa una riga di log, mai la pagina.
+  - Un `webviewclosed` può arrivare prima del `ready`: usare `ensureAlbum()` e l'unico `storage()` del runtime.
+  - Log solo ASCII, eccezioni comprese (`errText`): regola F-S8-2 in `apps/galleria/CLAUDE.md`.
+- **Emulatore con pypkjs 3.0.4** (QuickJS al posto di V8; pebble-tool 5.2.0 dal 21/11/2026, S17): nessuna rottura per il
+  PKJS. Le righe arrivano come `pkjs> [sync] …`, **senza** il prefisso `./src/pkjs/index.js:N:0` (resta con pypkjs ≤ 2.0.7 e
+  sull'app vera: `tools/galleria_logstats.py` legge le due forme); l'AppMessage in ingresso porta **solo le chiavi-nome** (la
+  2.0.7 dava anche i numeri): `gv()` di `sync.js` prova il numero e poi il nome, quindi regge; la riga
+  `pkjs> WARN: localhost is on the local network…` alla prima XHR verso il dev server compare **solo con un `.pbw` manifest
+  v2**, quindi non con `"manifestVersion": 1` (D163): non la si fa tacere dichiarando `LocalNetwork`, e mai `pebble convert-manifest`
+  (lo aggiungerebbe da solo, per l'URL di `devserver.js`).

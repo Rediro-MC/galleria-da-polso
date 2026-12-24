@@ -202,7 +202,10 @@ typedef struct {
 } DictionaryIterator;
 
 /* 1 + 7·n + Σ size_i (doc SDK). Gli argomenti variadici sono letti come size_t: sync.c li passa
- * già castati a (size_t), come vuole l'SDK su ARM (size_t = 4 B). */
+ * già castati a (size_t), come vuole l'SDK su ARM (size_t = 4 B). Prototipo dell'SDK 4.33.1
+ * (`const uint8_t tuple_count`); nell'SDK 4.44 il parametro è `uint32_t` (pebble.h 4.44 emery
+ * :1995), con lo stesso slot della jump table e la stessa ABI (l'AAPCS allarga già gli argomenti
+ * più corti di 32 bit). sync.c passa un conteggio costante (4 e 8: S18, HELLO con SETTINGS) e compila con entrambi gli SDK. */
 uint32_t dict_calc_buffer_size(const uint8_t tuple_count, ...);
 uint32_t dict_size(DictionaryIterator *iter);
 DictionaryResult dict_write_begin(DictionaryIterator *iter, uint8_t * const buffer, const uint16_t size);
@@ -381,8 +384,8 @@ bool  shim_timer_fire_ctx(void *data);
 
 /* ================= AppMessage: stato finto e hook ================= */
 
-/* Dimensioni massime dello shim: outbox ≤ 2 KB (sync.c ne chiede 119 dalla v1.9: HELLO con
- * OPEN_MS), inbox ≤ 4.608 B (4.096 di DATA + intestazioni). */
+/* Dimensioni massime dello shim: outbox ≤ 2 KB (sync.c ne chiede 146 dal S18: HELLO con OPEN_MS,
+ * v1.9, e con SETTINGS, D174; erano 119), inbox ≤ 4.608 B (4.096 di DATA + intestazioni). */
 #define SHIM_AM_OUTBOX_CAP 2048u
 #define SHIM_AM_INBOX_CAP  4608u
 #define SHIM_AM_SENT_MAX   64                /* messaggi spediti REGISTRATI per scenario (S7: era 16,
@@ -392,6 +395,11 @@ bool  shim_timer_fire_ctx(void *data);
                                               * shim_am_sent_overflow() > 0 e shim_am_sent()/
                                               * shim_am_last_sent() ritornano NULL. */
 #define SHIM_AM_SLOTS_CAP  96                /* byte di SLOTS/ORDER/SETTINGS copiati */
+#define SHIM_AM_SETTINGS_CAP 32              /* S18: byte della tupla SETTINGS di un messaggio SPEDITO
+                                              * copiati (l'HELLO ne manda sizeof(GalSettings) = 20; il
+                                              * tetto e' piu' largo per vedere una tupla troppo lunga) */
+#define SHIM_AM_KEYS_CAP   12                /* S18: chiavi di un messaggio SPEDITO registrate in ordine di
+                                              * scrittura (l'HELLO ne ha 8) */
 
 /* Campi trovati in un messaggio spedito (presenza della chiave). */
 enum ShimSentField {
@@ -406,6 +414,7 @@ enum ShimSentField {
   SHIM_S_OFFSET    = 1u << 8,
   SHIM_S_REPLY_TO  = 1u << 9,
   SHIM_S_OPEN_MS   = 1u << 10,               /* v1.9: HELLO.OPEN_MS (F13) */
+  SHIM_S_SETTINGS  = 1u << 11,               /* S18 (D174): HELLO.SETTINGS, 18 B di impostazioni + CRC LE */
 };
 
 /* Copia decodificata di un messaggio passato a app_message_outbox_send(). */
@@ -419,6 +428,10 @@ typedef struct {
   uint32_t offset;
   uint16_t slots_len;
   uint8_t  slots[SHIM_AM_SLOTS_CAP];
+  uint16_t settings_len;                     /* S18: lunghezza della tupla MESSAGE_KEY_SETTINGS (0 se assente) */
+  uint8_t  settings_type;                    /* S18: tipo della tupla (TUPLE_BYTE_ARRAY atteso) */
+  uint8_t  settings[SHIM_AM_SETTINGS_CAP];   /* S18: i suoi byte (al piu' SHIM_AM_SETTINGS_CAP copiati) */
+  uint32_t keys[SHIM_AM_KEYS_CAP];           /* S18: chiavi delle tuple nell'ordine in cui stanno nel dizionario */
 } ShimSentMsg;
 
 /* Chiude l'AppMessage finto: nessuna apertura, nessun callback, code e contatori a zero (compreso
@@ -430,7 +443,7 @@ int      shim_am_open_count(void);           /* chiamate ad app_message_open (an
 bool     shim_am_is_open(void);
 AppMessageResult shim_am_last_open_result(void);
 uint32_t shim_am_inbox_size(void);           /* dimensione richiesta all'apertura */
-uint32_t shim_am_outbox_size(void);          /* idem (F4: 119 B dalla v1.9) */
+uint32_t shim_am_outbox_size(void);          /* idem (F4: 146 B dal S18; 119 nella v1.9) */
 void     shim_am_set_inbox_max(uint32_t n);  /* valore di app_message_inbox_size_maximum() */
 void     shim_am_set_open_result(AppMessageResult r);  /* open forzata a fallire (≠ OK) */
 /* F4: cambia la dimensione dell'outbox DOPO l'apertura (sync.c la calcola in sync_init: è l'unico

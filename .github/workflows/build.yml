@@ -1,4 +1,8 @@
-# CI: build di ogni app in apps/ con pebble-tool 5.0.40 + SDK 4.33.1 (artefatti .pbw) e test host di Galleria.
+# CI: build di ogni app in apps/ con pebble-tool 5.2.0 (dipendenze fissate da tools/pebble-tool-constraints.txt, D164) e
+# con DUE SDK (D166, ruoli di D168/D169): 4.44 = sviluppo e release dello store (firmware minimo 4.44.3), 4.33.1 = build
+# di riserva (firmware minimo 4.32.0). Dopo ogni build tools/pbw_info.py (D165, D170) controlla il timbro del .pbw: 5.110
+# e firmware minimo ≤ 4.44.3 con il 4.44, 5.106 e firmware minimo ≤ 4.32.0 con il 4.33.1, e per Galleria anche
+# manifestVersion (1 con il 4.44, legacy con il 4.33.1: D163). Artefatti .pbw per app e SDK; test host di Galleria.
 # Prima esecuzione al primo push su GitHub (30/08/2026). Questo file è l'unica fonte della CI: PIANO-SVILUPPO-PEBBLE.md §5.7 ci rimanda e non duplica più lo YAML.
 name: build
 on:
@@ -7,18 +11,19 @@ on:
   workflow_dispatch:
 
 env:
-  PEBBLE_TOOL_VERSION: "5.0.40"
-  PEBBLE_SDK_VERSION: "4.33.1"
+  PEBBLE_TOOL_VERSION: "5.2.0"
   PYTHONWARNINGS: ignore
 
 jobs:
   build:
+    name: ${{ matrix.app }} (SDK ${{ matrix.sdk }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         app: [galleria, hello-emery, heapprobe]   # aggiungere ogni nuova app
+        sdk: ["4.44", "4.33.1"]                   # D168/D169: 4.44 sviluppo e release, 4.33.1 riserva; un SDK nuovo vuole le sue attese nel passo «Timbro»
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,16 +35,40 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.local/share/pebble-sdk
-          key: pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-${{ runner.os }}
-      - name: pebble-tool (pinnato)
+          key: pebble-sdk-${{ matrix.sdk }}-pt${{ env.PEBBLE_TOOL_VERSION }}-${{ runner.os }}
+      - name: pebble-tool (pinnato, dipendenze dal file di vincoli)
         run: |
-          uv tool install "pebble-tool==${PEBBLE_TOOL_VERSION}" --python 3.13
+          uv tool install "pebble-tool==${PEBBLE_TOOL_VERSION}" --python 3.13 --constraints tools/pebble-tool-constraints.txt
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: SDK
-        run: pebble sdk list | grep -q "${PEBBLE_SDK_VERSION} (active)" || pebble sdk install "${PEBBLE_SDK_VERSION}"
+          "$(uv tool dir)/pebble-tool/bin/python" -c "import importlib.metadata as m, sys; print('Python', sys.version.split()[0]); print(', '.join(n + ' ' + m.version(n) for n in ('pebble-tool', 'pypkjs', 'libpebble2', 'quickjs-ng', 'pillow')))"
+      - name: SDK ${{ matrix.sdk }} (versione esplicita, mai latest)
+        env:
+          SDK: ${{ matrix.sdk }}
+        run: |
+          pebble sdk list | grep -qxF "${SDK} (active)" || pebble sdk install "${SDK}"
+          pebble --version | grep -F "(active SDK: v${SDK})"
       - name: Build
         working-directory: apps/${{ matrix.app }}
-        run: pebble build 2>&1 | tee build.log && grep -A4 "APP MEMORY USAGE" build.log
+        run: |
+          set -o pipefail
+          pebble build 2>&1 | tee build.log && grep -A4 "APP MEMORY USAGE" build.log
+      - name: Timbro del .pbw (tools/pbw_info.py, D165)
+        env:
+          SDK: ${{ matrix.sdk }}
+          APP: ${{ matrix.app }}
+        run: |
+          set -o pipefail
+          # Tripwire voluta: con un SDK più nuovo del 4.44 il timbro e il firmware minimo salgono e il passo fallisce.
+          # Le attese si alzano solo quando si decide di alzare il firmware minimo delle release (D168).
+          case "$SDK" in
+            4.44)   expect=(--expect-sdk 5.110 --max-fw-min 4.44.3) ;;
+            4.33.1) expect=(--expect-sdk 5.106 --max-fw-min 4.32.0) ;;
+            *)      echo "nessuna attesa per l'SDK $SDK in build.yml"; exit 1 ;;
+          esac
+          if [ "$APP" = galleria ]; then
+            case "$SDK" in 4.44) expect+=(--expect-manifest 1) ;; *) expect+=(--expect-manifest legacy) ;; esac
+          fi
+          python3 tools/pbw_info.py "${expect[@]}" "apps/$APP/build/"*.pbw | tee "apps/$APP/pbw_info.txt"
       - name: Screenshot emery (headless, best effort)
         working-directory: apps/${{ matrix.app }}
         continue-on-error: true
@@ -49,15 +78,16 @@ jobs:
           pebble kill
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.app }}
+          name: ${{ matrix.app }}-sdk${{ matrix.sdk }}
           path: |
             apps/${{ matrix.app }}/build/*.pbw
             apps/${{ matrix.app }}/build.log
+            apps/${{ matrix.app }}/pbw_info.txt
             apps/${{ matrix.app }}/emery.png
           if-no-files-found: warn
 
   galleria-host-tests:
-    # Test host di apps/galleria/test: C (gcc), node (PKJS, config page), Python (tool, dev server, dbm.dumb),
+    # Test host di apps/galleria/test: C (gcc), node (PKJS, config page), Python (tool, dev server, dbm.dumb, pbw_info.py),
     # più i controlli dei file generati (config_page.js, i18n.js, fixture). Nessun SDK necessario.
     runs-on: ubuntu-latest
     timeout-minutes: 15

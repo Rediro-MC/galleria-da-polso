@@ -121,9 +121,21 @@ online), i flint (2,8-3,1 KB) pixel-identici a 2 colori —, quindi **nessuno è
 byte-identico**. `make_assets.py --check` confronta con i **file del repo**, non con lo
 store.
 
+### File di testo
+
+Non sono generati: si scrivono a mano, solo in **inglese** e solo **ASCII**, e hanno la copia byte-identica in
+[`LISTING.md`](LISTING.md) (§2 la descrizione, §3 le note).
+
+| File | Caratteri (`wc -m`, con il newline finale) | Stato |
+|---|---|---|
+| `description.txt` | 888 | testo della **1.1.0** (24/12/2026), **pronto al banco, non pubblicato**: online resta quello della 1.0.0 (827 caratteri senza newline, `LISTING.md` §2) |
+| `release_notes_1.1.0.txt` | 658 | note della **1.1.0** (24/12/2026), **non pubblicate** |
+| `release_notes_1.0.0.txt`, `release_notes_0.4.0.txt`, `release_notes_0.2.0.txt`, `release_notes_0.1.0.txt` | 506, 697, 473, 522 | pubblicate con le rispettive release |
+
 ### Nome degli screenshot
 
-`pebble publish --help` (Pebble Tool v5.0.40, riverificato il 05/09/2026) dice, per `--screenshots`:
+`pebble publish --help` (Pebble Tool v5.0.40, riverificato il 05/09/2026; testo identico nella 5.2.0 il 22/11/2026,
+`publish.py:1121-1123`) dice, per `--screenshots`:
 
 > Local screenshot/GIF files to upload in `--non-interactive` mode. Filenames must
 > start with the platform name, e.g. `emery_screenshot.png`.
@@ -135,7 +147,7 @@ si chiamano `<piattaforma>_screenshot_N.png` (la spec S7 §2.12 diceva
 ### Taglia delle icone (pebble-tool 5.0.40)
 
 Nel **pebble-tool 5.0.40** i prompt interattivi dicono **`iconSmall` 80x80** e
-**`iconLarge` 144x144** (`publish.py:759-760`): `--icon-small` vuole quindi
+**`iconLarge` 144x144** (`publish.py:759-760`; identici nella 5.2.0, `:837-838`): `--icon-small` vuole quindi
 **`icon_80.png`**, non `icon_48.png` (48x48 era la taglia del vecchio portale Rebble e
 resta buona per il listing e le anteprime).
 
@@ -159,4 +171,7 @@ Il **comando completo** per S9 (nome, versione, descrizione, release notes, `--s
 `--non-interactive`, `--no-gif-all-platforms`) e i prerequisiti stanno in
 [`LISTING.md`](LISTING.md) §6; la ricerca riga per riga sul sorgente del tool, con le
 trappole (visibilità, GIF, sostituzione degli screenshot, procedura Rebble), sta in
-[`PUBLISH.md`](PUBLISH.md). Galleria è una **watchface**: nessun banner richiesto.
+[`PUBLISH.md`](PUBLISH.md). Galleria è una **watchface**: nessun banner richiesto. Dal
+24/12/2026 (S18, D168) la release si costruisce con l'**SDK attivo 4.44** (`pebble build`; parte solo su
+PebbleOS ≥ 4.44.3), si controlla con `tools/pbw_info.py` e si carica con `pebble publish --pbw`
+(`PUBLISH.md`, sezione «Dal 24/12/2026 (S18)»); il 4.33.1 resta come build di riserva (D169).

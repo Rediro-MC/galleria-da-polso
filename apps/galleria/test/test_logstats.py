@@ -51,11 +51,15 @@ S8_DEINIT = 'run_s8_emu_m_deinit_restart.log'   # `deinit:` di un avvio e `init:
 # Estratto (63 righe, 04/09) del log dell'OROLOGIO REALE run_s8_10_fresh.log: le righe PKJS
 # hanno il prefisso dell'app Pebble (`Galleria:193:28) `), non quello di pypkjs.
 S8_TELEFONO = 'run_s8_phone_fresh.log'
+# SINTETICA (S18, 24/12/2026): righe nuove della 1.1.0 nel formato di S8_TELEFONO, non una cattura.
+S18 = 'run_s18_sintetico.log'
 
 # Fixture PRECEDENTI alle righe `init:`/`deinit:` (build di produzione o build M piu' vecchia):
 # la sezione 13 deve restare vuota e tutti gli altri numeri devono essere quelli di prima.
 SENZA_BUILD_M = [SINCRO, RIAVVIO, BT_OFF, SCOSSA, QV, ANTON, ANTON_TICK, LECO, LECO_TICK,
                  TOOL540, S8_M]
+# Tutte le registrazioni precedenti a S18: nessuna deve guadagnare eventi o anomalie di S18.
+PRIMA_DI_S18 = SENZA_BUILD_M + [S8_INIT, S8_DEINIT, S8_TELEFONO]
 
 
 class Prova(object):
@@ -467,6 +471,53 @@ def prova_formati_v19(p):
         p.vero('sty' in testo, 'colonna sty nelle tabelle')
 
 
+def prova_s18(p):
+    """Righe della 1.1.0: mon=, outbox 146, batt: solo ai cambi, impostazioni e slot alti."""
+    j = dati([S18])
+    p.uguale(j['righe'], {'totali': 25, 'orologio': 15, 'pkjs': 10, 'phonesim': 0, 'fault': 0,
+                          'ignorate': 0, 'fuori_filtro': 0}, 'S18: tutte le righe riconosciute')
+    p.uguale([(u['ora'], u['lang'], u['sep'], u['mon']) for u in j['orologio']['ui_lang']],
+             [('08:00:00', 0, 46, 't'), ('08:10:00', 1, 44, 'f')], 'S18: righe ui_time: lang=')
+    p.uguale(len(j['orologio']['ui_time']), 1, 'S18: la riga ui_time: cs= resta a parte')
+    p.uguale([(s['inbox'], s['outbox']) for s in j['init']['sync_open']], [(4153, 146)],
+             'S18: outbox 146')
+    b = j['bt_batteria']
+    p.uguale(len(b['batt']), 5, 'S18: cinque righe batt:')
+    p.uguale([(s['n'], s['ore'], s['pendenza_pct_ora']) for s in b['pendenza_segmenti']],
+             [(3, 10.0, -2.0)], 'S18: righe batt: rade, un solo tratto a -2 %/h')
+    p.uguale(b['batt_in_carica'], 2, 'S18: due righe in carica scartate')
+    p.uguale(j['pkjs']['impostazioni'],
+             {'allineate': 1,
+              'rifiutate': [{'ora': '09:00:00', 'motivo': 'crc del blob 0x1234, HELLO 0x7ee7'},
+                            {'ora': '09:30:00', 'motivo': 'lunghezza 18'}]},
+             'S18: impostazioni allineate e rifiutate')
+    p.uguale(j['pkjs']['slot_alti'], {'spostate': 2, 'insufficienti': ['08:06:00']},
+             'S18: slot alti')
+    p.uguale([e['dati'] for e in j['pkjs']['eventi'] if e['tipo'] == 'slot alti'],
+             [["pagina aperta prima dell'HELLO", '0->11,1->10'], ['nessun HELLO ancora', '2->9']],
+             'S18: quale caso e quali slot')
+    p.uguale([(a['dove'], a['classe'], a['n'], a['prima_ora']) for a in j['anomalie']],
+             [('pkjs', '[album]', 1, '09:00:00'), ('pkjs', '[album]', 1, '09:30:00')],
+             'S18: solo le due impostazioni rifiutate fra le anomalie')
+    codice, testo, _ = esegui(log(S18))
+    p.uguale(codice, 0, 'S18: uscita del riepilogo')
+    anomalie = testo[testo.find('12. Anomalie'):]
+    p.vero('HELLO 0x7ee7)' in anomalie and 'lunghezza 18)' in anomalie,
+           'S18: il motivo si legge fra le anomalie')
+    p.vero('1 allineate, 2 rifiutate' in testo, 'S18: conteggio nella sezione 11')
+    p.vero('!! avviso: slot alti insufficienti alle 08:06:00' in testo, 'S18: avviso degli slot')
+    p.vero('origine del mese' in testo, 'S18: tabella lang/sep/mon')
+    # le registrazioni vecchie non guadagnano niente
+    v = dati(PRIMA_DI_S18)
+    p.uguale((v['orologio']['ui_lang'], v['pkjs']['impostazioni'], v['pkjs']['slot_alti']),
+             ([], {'allineate': 0, 'rifiutate': []}, {'spostate': 0, 'insufficienti': []}),
+             'nessun evento S18 nelle registrazioni vecchie')
+    codice, testo, _ = esegui(log(*PRIMA_DI_S18))
+    p.vero(codice == 0 and not any(x in testo for x in ('origine del mese', 'slot alti',
+                                                        'allineate')),
+           'nessuna riga S18 nella resa delle registrazioni vecchie')
+
+
 # Log sintetico con DUE avvii (il secondo dopo un `App fault!`, senza `heap deinit`): righe
 # `batt:`, `heap tick`, `bt:` e una sync per avvio, con il `sync: open` dell'init in mezzo.
 # Scarica reale: -2 %/h in tutti e due gli avvii; heap piatto in tutti e due; sync di 2 s.
@@ -676,7 +727,7 @@ def main():
     p = Prova()
     for prova in (prova_uscite, prova_sync, prova_riavvio_e_bt_off, prova_scossa_e_qv,
                   prova_timing, prova_s8_righe_nuove, prova_avvio_uscita,
-                  prova_pkjs_orologio_reale, prova_formati_v19,
+                  prova_pkjs_orologio_reale, prova_formati_v19, prova_s18,
                   prova_riavvio_in_mezzo,
                   prova_init_senza_heap_main, prova_argomenti_orari,
                   prova_filtri_e_rese, prova_tutte_le_fixture):

@@ -30,7 +30,12 @@
  *   order → se orderDirty o se il piano contiene foto/eliminazioni (ordine locale + slot VALID
  *           "estranei": il telefono non elimina mai ciò che l'utente non ha eliminato);
  *   settings → se l'utente le ha mai impostate (settingsSet) e HELLO.CRC (CRC-16 dei primi 18 B di
- *              GalSettings) è assente o diverso dal nostro.
+ *              GalSettings) è assente o diverso dal nostro;
+ *   specchio (S18/D174) → finché settingsSet è falso, un HELLO che porta il blob SETTINGS (20 B,
+ *              byte 18-19 = CRC-16 LE uguale a HELLO.CRC, ricodifica identica) riallinea
+ *              d.settings a quelle dell'orologio: la pagina mostra le impostazioni vere, settingsSet
+ *              resta falso e il telefono non manda SETTINGS. Blob assente (orologio 1.0.0), lungo
+ *              != 20 o che non torna → nessun allineamento (comportamento di prima).
  * Le foto del piano hanno load(cb) al posto di bytes: il motore decodifica una foto per volta.
  *
  * Regole di applyPayload (revisione post code-review S5b, F6/F8/F10):
@@ -41,7 +46,15 @@
  *   `full` le eliminazioni implicite si fanno solo se ogni voce era identificabile. I byte da
  *   rimettere in caso di rollback si decidono sui metadati con cui lo slot è ENTRATO nella chiamata
  *   (snapOrig/prevOf), non su quelli già sostituiti: le rimozioni sono pendenti fino a _save(), sul
- *   disco c'è ancora il payload della foto vecchia (revisione S7). */
+ *   disco c'è ancora il payload della foto vecchia (revisione S7).
+ *   Impostazioni (S18/D174): fusione a tre vie fra quelle MOSTRATE dalla pagina (opts.shown, da
+ *   pageShownSettings: D178; se manca, le correnti), quelle del payload e le correnti: cambiano solo i campi che l'utente ha
+ *   toccato (payload != mostrate), gli altri restano quelli correnti (magari riallineati
+ *   all'orologio mentre la pagina era aperta). Nessun campo toccato → nessun effetto, nemmeno su
+ *   settingsSet. Se la pagina è stata aperta senza lo snapshot dell'orologio (d.watch ancora null, o
+ *   opts.noWatch: l'HELLO è arrivato a pagina aperta) le foto AGGIUNTE da un payload delta della
+ *   PAGINA (opts.highSlots, che index.js passa solo da webviewclosed) vanno negli slot liberi più
+ *   alti (11, 10…) e l'ordine viene rimappato (_highSlots). */
 var b64 = require('./b64');
 var crc = require('./crc');
 
@@ -150,6 +163,50 @@ function settingsBytes(s) {
 
 function settingsCrc(s) {
   return crc.crc16(settingsBytes(s).slice(0, SETTINGS_BYTES - 2));
+}
+
+/* Inversa di settingsBytes (S18/D174): blob GalSettings (almeno 14 B) -> oggetto con i 12 campi,
+ * NON validato (lo fa normalizeSettings); schema, reserved e CRC non entrano. null se non è un array. */
+function decodeSettings(b) {
+  if (!b || typeof b.length !== 'number' || b.length < 14) { return null; }
+  return { layout: b[1], font: b[2], clock_mode: b[3], leading_zero: b[4], text_color: b[5], outline: b[6],
+           interval_min: (b[7] & 0xFF) | ((b[8] & 0xFF) << 8), order: b[9], shake_next: b[10], info_row: b[11],
+           digit_style: b[12], lang: b[13] };
+}
+
+/* Impostazioni dell'orologio dal blob dell'HELLO (S18/D174), oppure una stringa col motivo del
+ * rifiuto (solo ASCII: finisce nel log). Il blob vale solo se è di 20 byte 0..255, i byte 18-19 LE
+ * sono HELLO.CRC, il CRC-16 dei 18 byte ricalcolato torna e la ricodifica dei valori normalizzati
+ * dà gli STESSI 20 byte (valori fuori intervallo, reserved non nulli, schema diverso -> rifiuto; il
+ * solo CRC non basterebbe: a 16 bit due blob diversi possono averlo uguale). */
+function watchSettings(b, helloCrc) {
+  var i, c, obj;
+  if (!isArray(b) || b.length !== SETTINGS_BYTES) { return 'lunghezza ' + (b ? b.length : '?'); }
+  for (i = 0; i < SETTINGS_BYTES; i++) { if (!isInt(b[i]) || b[i] < 0 || b[i] > 255) { return 'byte ' + i; } }
+  if (!isInt(helloCrc)) { return 'HELLO senza CRC'; }
+  c = helloCrc & 0xFFFF;
+  if ((b[18] | (b[19] << 8)) !== c) { return 'crc del blob 0x' + (b[18] | (b[19] << 8)).toString(16) + ', HELLO 0x' + c.toString(16); }
+  if (crc.crc16(b.slice(0, SETTINGS_BYTES - 2)) !== c) { return 'crc ricalcolato diverso'; }
+  obj = normalizeSettings(decodeSettings(b), null);
+  if (!sameArray(settingsBytes(obj), b)) { return 'valori non ricodificabili'; }
+  return obj;
+}
+
+/* Impostazioni come la pagina le MOSTRA (S18/D178): copia normalizzata con le stesse regole, nello
+ * stesso ordine, di applyRules/applyUnavailable in config/page.js. La pagina le applica all'apertura
+ * e al Salva rimanda TUTTI i campi: la fusione a tre vie di applyPayload deve partire da questi
+ * valori, o un Salva senza tocchi conterebbe come modifica (Pebble 2 Duo con lo stile 2/3 o il
+ * colore 3/4 nelle impostazioni dell'orologio). `fmt` = formato che la pagina codifica (2 = bianco e
+ * nero). Pura: l'argomento non cambia. Chi tocca quelle regole nella pagina le tocca anche qui. */
+function pageShownSettings(settings, fmt) {
+  var s = normalizeSettings(settings, null);
+  if (s.layout === 1 && s.font === 3) { s.font = 0; }              /* LECO non esiste con l'ora grande */
+  if (s.font === 3) { s.digit_style = 0; }                         /* LECO: nessuno sprite, nessuno stile */
+  if (fmt === FMT_RAW1) {                                          /* voci assenti sul Duo (D86) */
+    if (s.digit_style === 2) { s.digit_style = 1; } else if (s.digit_style === 3) { s.digit_style = 0; }
+    if (s.text_color === 3) { s.text_color = 1; } else if (s.text_color === 4) { s.text_color = 2; }
+  }
+  return s;
 }
 
 function newPhotoId() {
@@ -348,7 +405,11 @@ function decodeChecked(str, fmt, expectedCrc) {
 
 /* payload = {v:1, settings?, order?, deleted?, photos?: [{slot, photo_id, fmt, len, crc, data?, url?, name?, thumb?}]}
  * opts.full: stato completo (slot non elencati → eliminati); opts.allowUrl: voci senza `data`
- * ammesse come "solo metadati" (dev server, payload scaricato a richiesta dal loader).
+ * ammesse come "solo metadati" (dev server, payload scaricato a richiesta dal loader);
+ * opts.shown (S18): impostazioni mostrate dalla pagina (pageShownSettings), per la fusione a tre vie
+ *   del passo 5;
+ * opts.highSlots (S18): payload della pagina → con d.watch null le foto aggiunte vanno negli slot alti;
+ * opts.noWatch (S18): la pagina era partita senza snapshot → slot alti anche se d.watch ora c'è.
  *
  * Una voce con slot valido conta come "elencata" anche se il resto è rotto (fmt/len/crc/data): la
  * foto locale di quello slot non si tocca e non finisce nemmeno fra le eliminazioni esplicite. Se
@@ -370,6 +431,7 @@ Album.prototype.applyPayload = function (payload, opts) {
   var self = this;
   var res = { ok: true, changed: false, added: [], updated: [], deleted: [], errors: [] };
   var ids = {}, listed = {}, i, e, slot, fmt, id, crcv, cur, bytes, payload64, prev, k, key, order, st, w;
+  var shown, incoming, touched;
   var fullUnsafe = false;   /* voci non identificabili: in `full` niente eliminazioni implicite */
   var written = [];         /* [slot, fmt, valore precedente | null] per ogni setPayload riuscito (rollback) */
   var pending = {};         /* 'slot.fmt' → [slot, fmt]: rimozioni di payload rimandate a dopo _save() */
@@ -381,6 +443,7 @@ Album.prototype.applyPayload = function (payload, opts) {
     res.errors.push('payload non valido (v ' + (payload ? payload.v : '?') + ')');
     return res;
   }
+  if (opts.highSlots && (d.watch === null || opts.noWatch) && !opts.full) { payload = this._highSlots(payload); }   /* S18/D174: slot 0 */
   function pendRemove(s, f) { pending[s + '.' + f] = [s, f]; }
   /* un payload scritto ora annulla una rimozione decisa prima per la stessa chiave (voce dev senza
    * data seguita da una con data; secondo formato della stessa foto nuova) */
@@ -524,13 +587,30 @@ Album.prototype.applyPayload = function (payload, opts) {
   this._fixOrder();
   if (res.added.length || res.deleted.length) { d.orderDirty = true; }
 
-  /* 5. impostazioni: l'utente le ha espresse (anche uguali ai default) → da qui in poi il telefono
-   * è l'autorità e le manda quando il CRC dell'orologio differisce; un telefono che non le ha mai
-   * impostate (installazione nuova) NON sovrascrive con i default quelle dell'orologio. */
+  /* 5. impostazioni, fusione a tre vie (S18/D174): `shown` = quelle che la pagina ha mostrato
+   * (opts.shown; se manca, PKJS riavviato o dev server, le correnti). Un campo conta come TOCCATO
+   * solo se il payload lo porta diverso da `shown` (un campo assente dal payload vale `shown`); i
+   * campi toccati si applicano sopra le correnti (che un HELLO può aver riallineato all'orologio
+   * mentre la pagina era aperta), gli altri restano. Almeno un campo toccato → da qui in poi il
+   * telefono è l'autorità (settingsSet) e le manda quando il CRC dell'orologio differisce. Nessun
+   * campo toccato (Salva senza cambiare nulla) → nessun effetto: un telefono che non le ha mai
+   * impostate resta uno specchio dell'orologio e non gli rimanda né i default né altro. Residuo
+   * accettato: pagina salvata con un campo toccato PRIMA di qualunque HELLO → gli altri campi sono
+   * i default del telefono (come prima di S18). */
   if (payload.settings && typeof payload.settings === 'object') {
-    st = normalizeSettings(payload.settings, d.settings);
-    if (!sameSettings(st, d.settings)) { d.settings = st; res.changed = true; }
-    if (!d.settingsSet) { d.settingsSet = true; res.changed = true; }
+    shown = normalizeSettings((opts.shown && typeof opts.shown === 'object') ? opts.shown : d.settings, null);
+    incoming = normalizeSettings(payload.settings, shown);
+    st = normalizeSettings(d.settings, null);
+    touched = 0;
+    for (i = 0; i < SETTINGS_FIELDS.length; i++) {
+      key = SETTINGS_FIELDS[i][0];
+      if (incoming[key] !== shown[key]) { st[key] = incoming[key]; touched++; }
+    }
+    if (touched) {
+      st = normalizeSettings(st, null);
+      if (!sameSettings(st, d.settings)) { d.settings = st; res.changed = true; }
+      if (!d.settingsSet) { d.settingsSet = true; res.changed = true; }
+    }
   }
 
   /* 6. salvataggio: a JSON scritto si eseguono le rimozioni rimandate; se il JSON non si scrive
@@ -556,10 +636,77 @@ Album.prototype.applyPayload = function (payload, opts) {
   return res;
 };
 
+/* S18/D174 (slot 0): payload delta di una pagina aperta senza che questo telefono avesse mai visto un
+ * HELLO (che può essere arrivato dopo, a pagina aperta: opts.noWatch). La pagina, senza snapshot, sceglie per le foto nuove gli slot liberi dal più
+ * basso, ma l'orologio può già avere foto lì (dell'altro telefono, o di prima della reinstallazione):
+ * il piano le sovrascriverebbe. Qui le foto AGGIUNTE (slot senza foto locale, o con
+ * una foto che questo stesso payload elimina: la pagina riusa quello slot) passano negli slot liberi più ALTI (11, 10, …: l'orologio si riempie dal
+ * basso) e `order` viene rimappato allo stesso modo, prima che si scriva qualunque payload.
+ * Una foto di id diverso su uno slot NON eliminato è una sostituzione e resta dov'è (spostarla
+ * lascerebbe nell'album anche la vecchia).
+ * Candidati: slot senza foto locale, non fra le eliminazioni (pendenti o del payload) e non usati
+ * da una voce che resta dov'è, né VALID sull'orologio se lo snapshot ora c'è. Se i candidati non bastano, o una voce aggiunta è "solo metadati"
+ * (dev: il loader scarica per slot), il payload resta com'è. Ritorna una COPIA (l'oggetto del
+ * chiamante non cambia) o il payload stesso. Nessun payload si sposta dopo (F12 resta). */
+Album.prototype._highSlots = function (payload) {
+  var d = this.data, ph = payload.photos, added = [], keep = {}, cand = [], map = {}, desc = [];
+  var ws = d.watch ? d.watch.slots : [], when = d.watch ? 'pagina aperta prima dell\'HELLO' : 'nessun HELLO ancora';
+  var i, e, id, k, out, del = isArray(payload.deleted) ? uniqueSlots(payload.deleted) : [];
+  function copyWithSlot(src, slot) {
+    var c = {}, f;
+    for (f in src) { if (Object.prototype.hasOwnProperty.call(src, f)) { c[f] = src[f]; } }
+    c.slot = slot;
+    return c;
+  }
+  if (!isArray(ph) || !ph.length || ph.length > MAX_PHOTO_ENTRIES) { return payload; }
+  for (i = 0; i < ph.length; i++) {
+    e = ph[i];
+    if (!e || typeof e !== 'object' || !isSlot(e.slot)) { continue; }
+    id = u32(e.photo_id);
+    if (!d.photos[e.slot] || (d.photos[e.slot].id !== id && del.indexOf(e.slot) >= 0)) {
+      if (!(typeof e.data === 'string' && e.data.length)) { return payload; }
+      if (added.indexOf(e.slot) < 0) { added.push(e.slot); }
+    } else {
+      keep[e.slot] = true;
+    }
+  }
+  if (!added.length) { return payload; }
+  for (i = 0; i < added.length; i++) { if (keep[added[i]]) { return payload; } }   /* slot "aggiunto" e "tenuto" insieme: non si tocca */
+  del = del.concat(d.deleted);
+  for (k = MAX_SLOTS - 1; k >= 0; k--) {
+    if (!d.photos[k] && !keep[k] && del.indexOf(k) < 0 && !(ws[k] && ws[k].state === 1)) { cand.push(k); }
+  }
+  if (cand.length < added.length) {
+    this.log('[album] ' + when + ': slot alti insufficienti, foto nuove dove le ha messe la pagina');
+    return payload;
+  }
+  for (i = 0; i < added.length; i++) {
+    map[added[i]] = cand[i];
+    if (added[i] !== cand[i]) { desc.push(added[i] + '->' + cand[i]); }
+  }
+  if (!desc.length) { return payload; }
+  out = {};
+  for (k in payload) { if (Object.prototype.hasOwnProperty.call(payload, k)) { out[k] = payload[k]; } }
+  out.photos = [];
+  for (i = 0; i < ph.length; i++) {
+    e = ph[i];
+    out.photos.push((e && typeof e === 'object' && isSlot(e.slot) && map[e.slot] !== undefined) ? copyWithSlot(e, map[e.slot]) : e);
+  }
+  if (isArray(payload.order)) {
+    out.order = [];
+    for (i = 0; i < payload.order.length; i++) {
+      k = payload.order[i];
+      out.order.push((isSlot(k) && map[k] !== undefined) ? map[k] : k);
+    }
+  }
+  this.log('[album] ' + when + ': foto nuove negli slot alti (' + desc.join(',') + ')');
+  return out;
+};
+
 /* Piano di sync per l'HELLO ricevuto (sync.js provider.plan). hello = {format, maxChunk,
- * settingsCrc|null|undefined, slots: [12 × {state, crc}]}. */
+ * settingsCrc|null|undefined, openMs, slots: [12 × {state, crc}], settings: 20 byte|null (S18)}. */
 Album.prototype.plan = function (hello) {
-  var d = this.data, self = this;
+  var d = this.data, self = this, ws, mirrored = false;
   var fmt = hello.format, slots = hello.slots || [];
   var out = { photos: [], settings: null, order: null, deletes: [] };
   var k, p, w, valid, myCrc, foreign = [], orderBytes, i, wslots = [], stored, probed = false;
@@ -622,6 +769,20 @@ Album.prototype.plan = function (hello) {
     out.order = orderBytes;
   }
 
+  /* S18/D174, specchio: un telefono che non ha mai salvato impostazioni proprie prende quelle
+   * dell'orologio (settingsSet resta falso: a ogni HELLO valido si riallinea di nuovo, quindi non
+   * diventa mai l'autorità per un secondo telefono o un secondo orologio, D134). */
+  if (!d.settingsSet && hello.settings !== undefined && hello.settings !== null) {
+    ws = watchSettings(hello.settings, hello.settingsCrc);
+    if (typeof ws === 'string') {
+      this.log('[album] impostazioni dell\'orologio rifiutate (' + ws + ')');
+    } else if (!sameSettings(ws, d.settings)) {
+      d.settings = ws;
+      mirrored = true;
+      this.log('[album] impostazioni allineate all\'orologio (crc 0x' + settingsCrc(ws).toString(16) + ')');
+    }
+  }
+
   myCrc = settingsCrc(d.settings);
   if (d.settingsSet &&
       (hello.settingsCrc === undefined || hello.settingsCrc === null || (hello.settingsCrc & 0xFFFF) !== myCrc)) {
@@ -636,7 +797,7 @@ Album.prototype.plan = function (hello) {
               slots: wslots, foreign: foreign };
   this._saveWatch();
   /* eliminazioni già fatte sull'orologio: via dalla lista; `probed` = campi `stored` appena decisi */
-  if (deletedBefore !== d.deleted.length || probed) { this._save(); }
+  if (deletedBefore !== d.deleted.length || probed || mirrored) { this._save(); }
   this.log('[album] piano: ' + out.photos.length + ' foto, ' + out.deletes.length + ' eliminazioni, ordine ' +
            (out.order ? 'si\'' : 'no') + ', impostazioni ' + (out.settings ? 'si\'' : (d.settingsSet ? 'no' : 'mai impostate')) +
            (foreign.length ? ', estranei [' + foreign.join(',') + ']' : ''));
@@ -790,5 +951,7 @@ module.exports.defaultSettings = defaultSettings;
 module.exports.normalizeSettings = normalizeSettings;
 module.exports.settingsBytes = settingsBytes;
 module.exports.settingsCrc = settingsCrc;
+module.exports.decodeSettings = decodeSettings;
+module.exports.pageShownSettings = pageShownSettings;
 module.exports.SETTINGS_FIELDS = SETTINGS_FIELDS;
 module.exports.INTERVALS = INTERVALS;   /* S14/D139: i test pinnano la lista unica degli intervalli */

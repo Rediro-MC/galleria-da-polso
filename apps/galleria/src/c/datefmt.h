@@ -1,7 +1,9 @@
-/* datefmt.h — data abbreviata per lingua FORZATA (S10, D34; S11, D40: es/pt) e separatore delle migliaia (D34, D41).
+/* datefmt.h — data abbreviata per lingua FORZATA (S10, D34; S11, D40: es/pt), separatore delle migliaia (D34, D41)
+ * e, dal S18 (D173), mese della data in lingua AUTOMATICA quando il language pack non lo traduce.
  * Modulo PURO: nessun pebble.h, solo tipi a larghezza fissa (testabile su host: test/test_datefmt.c).
- * Con lang = auto (0) l'orologio NON passa di qui: usa strftime del firmware (language pack). Le costanti
- * rispecchiano GalLang (settings.h) senza dipenderne, come timefmt.h fa con clock_mode. */
+ * Con lang = auto (0) l'orologio compone la data con strftime del firmware (language pack) e passa di qui solo
+ * per il mese (datefmt_auto_month). Le costanti rispecchiano GalLang (settings.h) senza dipenderne, come
+ * timefmt.h fa con clock_mode. */
 #ifndef GALLERIA_DATEFMT_H
 #define GALLERIA_DATEFMT_H
 
@@ -32,5 +34,16 @@ void datefmt_format(char *out, size_t cap, uint8_t lang, uint8_t wday, uint8_t m
 /* Separatore delle migliaia per la lingua (D34, D41): en ','; it/de/es/pt '.'; fr ' ' (U+0020: U+202F non e'
  * nei font di sistema). Nessuna eccezione per es/pt (D41: come i pack e come l'automatico). lang fuori 1..6 -> EN (','). */
 char datefmt_thousands_sep(uint8_t lang);
+
+/* S18 (D173, prende D155): mese abbreviato per la data in lingua AUTOMATICA. Dal firmware 4.40 strftime("%b")
+ * cerca nel language pack la voce «MonthAbbr» del mese e, se manca (pack it v4, fr v3 e pt v3 a novembre 2026),
+ * restituisce l'INGLESE. auto_lang = lingua del locale di sistema (gal_lang_from_locale: mai 0); probe_dec =
+ * cio' che strftime("%b") del pack restituisce per DICEMBRE, il mese che e' diverso dall'inglese in tutte e
+ * cinque le lingue (Dic, Dez, Déc., dic, Dez). Ritorna il mese della tabella (mon 0 = gennaio, clampato a 11) se
+ * auto_lang e' IT..PT e probe_dec e' esattamente "Dec": il pack non traduce i mesi e la tabella vale per TUTTI i
+ * mesi (decisione per pack intero: nessuna data mista). Ritorna NULL in ogni altro caso (EN, lingua fuori 2..6,
+ * probe NULL o diversa da "Dec"): il chiamante tiene strftime del pack. Senza stato: il pack puo' cambiare a
+ * watchface accesa. */
+const char *datefmt_auto_month(uint8_t auto_lang, uint8_t mon, const char *probe_dec);
 
 #endif /* GALLERIA_DATEFMT_H */

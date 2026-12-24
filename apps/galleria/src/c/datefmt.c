@@ -1,5 +1,6 @@
 /* datefmt.c — vedi datefmt.h. Modulo PURO (S10, D34; S11, D40/D41): nessun pebble.h, niente float, tipi a larghezza fissa. */
 #include <stdio.h>
+#include <string.h>
 #include "datefmt.h"
 
 /* Abbreviazioni IDENTICHE ai language pack di PebbleOS (tintin.po it/de/fr, es_ES.po, pt_PT.po; spec S10 §0 e
@@ -66,4 +67,15 @@ char datefmt_thousands_sep(uint8_t lang) {
     case DATEFMT_LANG_FR: return ' ';
     default:              return ',';               /* EN e valori fuori intervallo (auto risolto dal chiamante) */
   }
+}
+
+/* S18 (D173): vedi datefmt.h. Il confronto con "Dec" e' esatto ("Dec." o "dec" sarebbero gia' una traduzione). */
+const char *datefmt_auto_month(uint8_t auto_lang, uint8_t mon, const char *probe_dec) {
+  if (auto_lang <= DATEFMT_LANG_EN || auto_lang > DATEFMT_LANG_LAST || !probe_dec) {
+    return NULL;
+  }
+  if (strcmp(probe_dec, MON[DATEFMT_LANG_EN - 1][11]) != 0) {
+    return NULL;                                     /* il pack traduce i mesi: vale il pack */
+  }
+  return MON[auto_lang - 1][mon > 11 ? 11 : mon];
 }

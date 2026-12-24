@@ -548,6 +548,33 @@ static void prv_layout_info(void) {
 
 /* ---------------------------------------------------------------- dati */
 
+/* S18 (D173, prende D155): mese della data in lingua AUTOMATICA. Se la lingua del locale e' it/de/fr/es/pt e il
+ * language pack non traduce i mesi (sonda su dicembre: datefmt_auto_month) il mese viene dalla tabella di
+ * datefmt.c; altrimenti da strftime del pack, scritto in buf. Nessuna cache: il pack puo' cambiare a watchface
+ * accesa e la sonda costa una strftime in piu', solo per quelle cinque lingue e solo al livello 0 della data.
+ * La usa anche il log di ui_time_lang_changed, cosi' schermo e log non possono divergere. Ritorna buf (pack) o
+ * un puntatore dentro la tabella. La sonda copia *t e cambia solo mese e giorno: resta una data valida. */
+static const char *prv_auto_month(const struct tm *t, char *buf, size_t cap) {
+  uint8_t al = gal_lang_from_locale(i18n_get_system_locale());
+#ifdef GALLERIA_DEBUG_AUTO_LANG
+  al = GALLERIA_DEBUG_AUTO_LANG;       /* hook: finge la lingua del locale (l'emulatore e' en_US: strftime da' "Dec") */
+#endif
+  if (al != GAL_LANG_EN) {             /* inglese o locale sconosciuto: nessuna sonda, il pack come prima del S18 */
+    struct tm probe = *t;
+    probe.tm_mon = 11;
+    probe.tm_mday = 1;
+    char dec[12] = "";
+    strftime(dec, sizeof(dec), "%b", &probe);
+    const char *m = datefmt_auto_month(al, (uint8_t)t->tm_mon, dec);
+    if (m) {
+      return m;
+    }
+  }
+  buf[0] = '\0';
+  strftime(buf, cap, "%b", t);
+  return buf;
+}
+
 static void prv_format_date(const struct tm *t, uint8_t level) {
   const uint8_t lang = settings_get()->lang;
   if (lang != GAL_LANG_AUTO) {
@@ -556,13 +583,14 @@ static void prv_format_date(const struct tm *t, uint8_t level) {
                    (uint8_t)t->tm_mon, level);
     return;
   }
-  /* auto: strftime del firmware (language pack dell'orologio: coincide con notifiche e calendario) */
+  /* auto: giorno da strftime del firmware (language pack dell'orologio: coincide con notifiche e calendario);
+   * mese dal pack se lo traduce, altrimenti dalla tabella della lingua del locale (S18/D173: prv_auto_month) */
   char wd[8] = "";
-  char mon[12] = "";                   /* "Juill." del pack francese = 7 B con NUL (S10) */
+  char mon[12] = "";                   /* mese del pack: "Juill." del pack francese = 7 B con NUL (S10) */
   strftime(wd, sizeof(wd), "%a", t);
-  strftime(mon, sizeof(mon), "%b", t);
   switch (level) {
-    case 0:  snprintf(s_date_buf, sizeof(s_date_buf), "%s %d %s", wd, t->tm_mday, mon); break;
+    case 0:  snprintf(s_date_buf, sizeof(s_date_buf), "%s %d %s", wd, t->tm_mday,
+                      prv_auto_month(t, mon, sizeof(mon))); break;
     case 1:  snprintf(s_date_buf, sizeof(s_date_buf), "%s %d", wd, t->tm_mday); break;
     default: snprintf(s_date_buf, sizeof(s_date_buf), "%d", t->tm_mday); break;
   }
@@ -585,8 +613,12 @@ static void prv_update_thousands_sep(void) {
     return;
   }
   const char *loc = i18n_get_system_locale();
-  const uint8_t auto_lang = gal_lang_from_locale(loc);
-  const bool known = auto_lang != GAL_LANG_EN || prv_locale_is(loc, 'e', 'n');
+  uint8_t auto_lang = gal_lang_from_locale(loc);
+  bool known = auto_lang != GAL_LANG_EN || prv_locale_is(loc, 'e', 'n');
+#ifdef GALLERIA_DEBUG_AUTO_LANG
+  auto_lang = GALLERIA_DEBUG_AUTO_LANG;   /* S18: lo stesso hook di prv_auto_month finge il locale anche qui */
+  known = true;
+#endif
   s_thousands_sep = known ? datefmt_thousands_sep(auto_lang) : '.';
 }
 
@@ -963,7 +995,7 @@ void ui_time_init(Window *window) {
   s_unob_h = layer_get_unobstructed_bounds(s_root).size.h;
 
   const char *loc = i18n_get_system_locale();
-  ui_time_lang_changed();              /* S10: separatore + riga corta `ui_time: lang=%u sep=%d` (con s_layer NULL fa solo questo) */
+  ui_time_lang_changed();              /* S10: separatore + riga corta `ui_time: lang= sep= mon=` (con s_layer NULL fa solo questo) */
 
   s_batt = battery_state_service_peek();
   prv_format_battery();
@@ -976,7 +1008,7 @@ void ui_time_init(Window *window) {
   prv_pick_mode();
   /* Una riga all'init: cs=content size, loc=locale, unob=altezza non ostruita, lay/font=impostazioni */
   /* Formato di 80 caratteri: il firmware tronca il CORPO di APP_LOG a 87 (197 righe mozze nei log reali, revisione S10);
-   * la lingua sta nella riga corta `ui_time: lang= sep=` di ui_time_lang_changed(). */
+   * la lingua sta nella riga corta `ui_time: lang= sep= mon=` di ui_time_lang_changed(). */
   APP_LOG(APP_LOG_LEVEL_INFO, "ui_time: cs=%d bt=%d loc=%s %dx%d unob=%d lay=%u font=%u sty=%u mode=%u band=%d",
           (int)s_lay.content_size, (int)s_connected, loc ? loc : "?",
           (int)s_lay.full.size.w, (int)s_lay.full.size.h, (int)s_unob_h,
@@ -1051,7 +1083,15 @@ void ui_time_tick(const struct tm *t) {
 }
 
 void ui_time_set_battery(BatteryChargeState state) {
+  /* S18 (D175, prende D157): l'evento arriva anche a ogni minuto con valori identici (fw 4.47.2, 4.44.3). A video
+   * ci sono solo la percentuale e il fulmine della carica (is_plugged no): se non cambiano, niente formato,
+   * layout né ridisegno. s_batt e il suo testo sono gia' validi: li prepara ui_time_init, che gira prima
+   * dell'iscrizione al servizio (main.c). */
+  const bool same = state.charge_percent == s_batt.charge_percent && state.is_charging == s_batt.is_charging;
   s_batt = state;
+  if (same) {
+    return;
+  }
   prv_format_battery();
   if (s_layer && prv_mode_is_a()) {    /* in B la riga info non c'è: nessun ridisegno */
     prv_layout_info();
@@ -1123,7 +1163,17 @@ void ui_time_layout_changed(void) {
 
 void ui_time_lang_changed(void) {
   prv_update_thousands_sep();
-  APP_LOG(APP_LOG_LEVEL_INFO, "ui_time: lang=%u sep=%d", (unsigned)settings_get()->lang, (int)s_thousands_sep);
+  /* S18 (D173): mon = da dove viene il mese della data: f lingua forzata (datefmt_format), t automatica con la
+   * tabella (il pack non traduce i mesi), p automatica con il pack. Stesso helper della data. */
+  char mon_src = 'f';
+  if (settings_get()->lang == GAL_LANG_AUTO) {
+    char mon[12];
+    time_t now = time(NULL);
+    const struct tm *lt = localtime(&now);
+    mon_src = (lt && prv_auto_month(lt, mon, sizeof(mon)) != mon) ? 't' : 'p';
+  }
+  APP_LOG(APP_LOG_LEVEL_INFO, "ui_time: lang=%u sep=%d mon=%c", (unsigned)settings_get()->lang,
+          (int)s_thousands_sep, mon_src);
   if (!s_layer) {
     return;
   }
@@ -1159,8 +1209,4 @@ void ui_time_set_sync_progress(uint8_t index, uint8_t count) {
     }
     layer_mark_dirty(s_layer);
   }
-}
-
-int16_t ui_time_band_height(void) {
-  return s_lay.band_h;
 }

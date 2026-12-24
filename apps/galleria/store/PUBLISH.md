@@ -1,5 +1,14 @@
 # Galleria — pubblicazione con `pebble publish` (S9, P3)
 
+> **1.1.0 PRONTA AL BANCO, NON PUBBLICATA (24/12/2026, S18)** — nello store c'è ancora la **1.0.0** con la sua descrizione
+> di **827 caratteri**. `package.json` dice `1.1.0`, i test host e le due build (4.44 di release, 4.33.1 di riserva) sono
+> verdi e i collaudi in emulatore passati; **nessuna prova sull'orologio reale né su telefoni veri**. I testi sono pronti:
+> `store/description.txt` (**887 caratteri**, 888 B con il newline finale) e `store/release_notes_1.1.0.txt` (**657
+> caratteri**, 658 B), solo inglese. `pebble publish`, `PATCH` della descrizione, commit, push e tag si fanno **SOLO su
+> richiesta esplicita dell'utente**, con la procedura della sezione «Dal 24/12/2026 (S18)» qui sotto. Dalla 1.1.0 il
+> firmware minimo è **PebbleOS 4.44.3** (D168, scelta dell'utente): leggere lì il **rischio** prima di premere invio.
+> Contesto: `docs/design/galleria-s18-release-110.md` §8.
+>
 > **RELEASE 1.0.0 PUBBLICATA il 20/09/2026** — **1.0.0 pubblicata il 20/09/2026 alle 00:14 locali** (API `published_date` 2026-09-19T22:14 UTC) con `pebble publish --non-interactive --no-gif-all-platforms --version 1.0.0 --release-notes …` (`store/release_notes_1.0.0.txt`, **505 caratteri** — 506 B con il newline finale, come gli 828 B = 827 caratteri della descrizione —, solo inglese; log locale `publish_100.log`: «Release created successfully»), su richiesta dell'utente «carica su github e su pebble store» dopo la prova sul PT2 reale; commit `dd628c0` + tag `v1.0.0` su GitHub; `PATCH` della descrizione (`PUBLISH.md` §0.1, HTTP 200): online **827 caratteri = `store/description.txt`** («Three layouts», «Version 1.0.0», niente «Beta»), titolo «Galleria» invariato, verificato sull'API pubblica. Pre-check tutti verdi (make -C test, clean build 29.300/29.188 B, `make_assets.py --check`, `versionLabel 1.0.0`, `pebble login --status` collegato). Dettagli in `LISTING.md` §3.S14 e §6. **Questo paragrafo è il record unico della release 1.0.0** (dal 20/09/2026): `LISTING.md` §3.S14, `PIANO.md` §8, `docs/CONTINUA-QUI.md`, il `CLAUDE.md` dell'app e i README rimandano qui invece di copiarlo.
 >
 > **PUBBLICATA il 05/09/2026 alle 20:41** (0.1.0) e **release 0.2.0 la sera stessa** con la variante «nuova release» (`--release-notes` da `store/release_notes_0.2.0.txt`, log locale `publish_020.log`: «Resolved existing appstore app ID … Release created successfully»); con il comando di creazione (§4; testo intero in `LISTING.md` §6; esito in `apps/galleria/publish_010.log`, file locale): app **`cdf80cc3bf6745b1a310e4c8`**, pagina https://apps.rePebble.com/cdf80cc3bf6745b1a310e4c8, dashboard https://appstore-api.repebble.com/dashboard. Verificato via API (`/api/v1/apps/id/<id>`): title «Galleria for Pebble», type watchface, author «Rediro», category «Faces» (assegnata dal server), `visible: true`, release 0.1.0 con le note, `source` = repo GitHub, descrizione completa; **screenshot emery e flint online** (`hardware_platforms[].images.screenshot`); **`icon_image`/`list_image` vuoti** subito dopo la creazione (per una watchface lo store usa lo screenshot; da ricontrollare in dashboard dopo qualche minuto: il tool parlava di «icon generation may take ~2 min»). Il repo sorgente è **pubblico** dalla stessa sera (storia riscritta prima del push).
@@ -41,6 +50,175 @@
 > documentazione web. **Nessun comando di pubblicazione e nessun `pebble login` sono stati eseguiti.**
 > Ogni riga marcata **[F]** e' un fatto verificato (file:riga o comando eseguito); **[I]** e' un'ipotesi da confermare.
 > Versione dello strumento: `pebble --version` → `Pebble Tool v5.0.40 (active SDK: v4.33.1)` **[F]**.
+>
+> → **22/11/2026 (S17)**: i numeri di riga `publish.py:N` e gli altri `<PT>/…:N` di questo file sono del **5.0.40** e
+> restano così. Dal 21/11/2026 è installato il **5.2.0** (stesso percorso `<PT>/`, `Pebble Tool v5.2.0 (active SDK:
+> v4.44)`), dove `commands/publish.py` passa da 1.024 a 1.130 righe: le opzioni usate qui non cambiano,
+> `--is-published` resta inerte (`isPublished` fisso a `:598` e `:928`), si aggiungono `--pbw` (`:1090`, con il ramo
+> che salta la build a `:143-148`) e il token OIDC di GitHub Actions (`:117-118`, `:351-371`). Corrispondenza dei
+> blocchi 5.0.40 → 5.2.0: 110-215 → 112-228, 114-122 → 116-127, 124-136 → 129-141, 149-159 → 160-170, 217-235 →
+> 230-248, 237-239 → 250-252, 241-272 → 254-294, 450-465 → 494-515, 732-774 → 784-852, 982-987 → 1083-1088, 991-995 →
+> 1095-1099, 1020-1023 → 1126-1129, icone 759-760 → 837-838; `commands/base.py:59` → `:63`. Dove questo file dice che
+> `publish` ricompila sempre, vale la sezione qui sotto.
+
+---
+
+## Dal 24/12/2026 (S18): la release si costruisce con l'SDK attivo 4.44 e si pubblica con `--pbw`
+
+È la procedura **in vigore**; sostituisce quella di S17 (sezione seguente, storia). Decisioni: **D168** (dell'utente,
+22/11/2026) — dalla 1.1.0 la release si compila con l'**SDK 4.44**, timbro 5.110, e parte **solo su PebbleOS ≥ 4.44.3**;
+**D169** — il **4.33.1** resta installato e in CI come **build di riserva** (fw ≥ 4.32), quindi ancora niente API nuove
+del 4.44; **D170** — il controllo del `.pbw` qui sotto, con `--expect-version`; **D163** — `"manifestVersion": 1` resta.
+
+### Il rischio di D168
+
+Chi ha la **1.0.0 su PebbleOS 4.44.2 o più vecchio** riceve la 1.1.0 **da solo**, con la sync del locker, e **la watchface
+non parte finché non aggiorna il firmware**: Galleria si chiude, dopo circa 30 s compare il riquadro «This app requires a
+newer version of the Pebble firmware.», che torna 30 s dopo ogni Indietro e resiste a un riavvio. Se ne esce solo scegliendo
+un'altra watchface da «Watchfaces» entro quei 30 s o aggiornando il firmware (riprodotto in QEMU su 4.44.2:
+`docs/design/galleria-s17-toolchain-2026-11.md` §3). Né lo store né l'app del telefono filtrano per firmware,
+l'aggiornamento automatico del firmware è spento di serie e quanti orologi siano in questo stato **non è noto**. Le note e
+la descrizione lo dicono, ma chi si aggiorna da solo può non leggerle. L'orchestratore lo aveva sconsigliato: è una
+**scelta dell'utente** (D168).
+
+### Comandi
+
+Ogni passo da «publish» in giù è un'**azione pubblica**, e lo sono anche commit e push del passo 0: solo su richiesta
+esplicita dell'utente.
+
+0. **Prima di tutto**, se l'utente li ha chiesti: commit (S17 + S18) e push, poi aspettare che la **CI a due SDK** sia verde.
+   Non è mai girata (nulla è ancora committato): questo è il suo primo giro. Solo dopo, i comandi qui sotto.
+
+```bash
+. ~/ProgettiClaude/Pebble/tools/pebble-env.sh && cd ~/ProgettiClaude/Pebble/apps/galleria
+pebble --version                                   # atteso: (active SDK: v4.44)
+env | grep GALLERIA_DEFINES                        # atteso: vuoto
+make -C test                                       # tutto verde (~76 s)
+pebble clean && pebble build                       # SDK attivo 4.44: footprint 29.952 / 29.840 B (24/12/2026)
+python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 \
+  --expect-version 1.1.0 build/galleria.pbw        # D170: uscita 0, altrimenti NON pubblicare
+unzip -p build/galleria.pbw appinfo.json           # atteso: versionLabel 1.1.0, companyName Rediro
+python3 store/make_assets.py --check               # 8 screenshot + 3 icone, non si rigenerano
+wc -m store/description.txt store/release_notes_1.1.0.txt   # 888 e 658 (con il newline finale)
+LC_ALL=C grep -nP '[^\x00-\x7F]|"' store/description.txt store/release_notes_1.1.0.txt   # atteso: vuoto
+pebble login --status                              # account collegato
+
+# --- da qui in poi: azioni pubbliche ---
+pebble publish --pbw build/galleria.pbw --non-interactive --no-gif-all-platforms \
+  --version 1.1.0 \
+  --release-notes "$(cat store/release_notes_1.1.0.txt)"    # controllare la riga «Publish Version: 1.1.0»
+```
+
+Subito dopo, nello stesso giro:
+
+1. il **`PATCH` della descrizione** di §0.1, tale e quale (`title=Galleria` + `store/description.txt`): **dopo** il publish e
+   non prima, perché il testo nuovo dice «Needs PebbleOS 4.44.3 or newer», che per la 1.0.0 è falso;
+2. la **verifica sull'API pubblica** (`GET /api/v1/apps/id/<id>`): release 1.1.0 con le sue note, `title` «Galleria»,
+   descrizione = `store/description.txt` (887 caratteri), screenshot e icone invariati;
+3. il **record** della release in testa a questo file (unico: gli altri documenti rimandano qui) e, in `LISTING.md`, §1
+   «Versione», §2, §3.S18 e §5;
+4. **tag `v1.1.0`** e commit del record (con il suo push), se l'utente li ha chiesti.
+
+- **`--pbw FILE`** (tool 5.2.0) carica proprio il file controllato da `pbw_info.py`, senza ricompilare. **Non l'abbiamo mai
+  eseguito**: è letto nel sorgente e in `pebble publish --help`. Il tool apre comunque il progetto della cartella corrente,
+  quindi si lancia da `apps/galleria`. Senza `--pbw` ricompilerebbe con l'SDK attivo, cioè oggi ancora con il 4.44, ma
+  senza il controllo prima.
+- **`--expect-version`** (D170, dal 24/12/2026) confronta esattamente `versionLabel`: ferma una release con `package.json` non
+  aggiornato.
+
+### Ritorno indietro
+
+- **Mettere in bozza la 1.1.0** (dashboard, interruttore Publish / Mark Draft) **non riporta indietro chi l'ha già
+  ricevuta**: al più ferma i nuovi download, perché lo store offre solo la release pubblicata più recente. Dedotto dalla
+  guida dello store, mai provato.
+- L'unico rimedio vero è una **release successiva compilata con la riserva 4.33.1** (fw ≥ 4.32).
+  ⚠️ Il numero va scelto nel formato `major.minor.0` (`docs/ricerca/publishing-compat.md`: la patch deve essere 0, e
+  il binario porta solo major e minor: una 1.1.1 sarebbe timbrata «1.1» come la 1.1.0), quindi in pratica **1.2.0**
+  (le 20 foto, proposte per la 1.2.0, passerebbero allora al numero dopo). Passi:
+  1. `"version"` in `package.json`;
+  2. il requisito **4.44.3 → 4.32.0** nella config page, tutto insieme: `help_why` nelle 6 lingue di `i18n/messages.json`, la sua
+     riga nella tabella di `docs/design/galleria-s10-i18n.md` §3 e `FW_MIN` in `test/test_page.js`; poi
+     `python3 ../../tools/build_i18n.py`, `python3 ../../tools/build_config_page.py` e `make -C test` verde. Senza, la pagina
+     direbbe «PebbleOS 4.44.3» proprio a chi ha il firmware vecchio;
+  3. `store/release_notes_<numero>.txt` nuovo e `store/description.txt` corretta (numero di versione e requisito);
+  4. `pebble clean && pebble build --sdk 4.33.1`, poi `pbw_info.py --expect-sdk 5.106 --expect-manifest legacy
+     --max-fw-min 4.32.0 --expect-version <numero> build/galleria.pbw`: uscita 0;
+  5. publish con `--pbw`, `PATCH` della descrizione, infine `pebble clean`.
+
+  Come **release** non è **mai stato provato** (né che arrivi da sola a un
+  orologio bloccato). Provata è solo la **build di riserva della 1.1.0** (29.844 / 29.732 B), che il 24/12/2026 parte sul
+  firmware **4.33.2** dell'emulatore, emery e flint; su un'immagine 4.44.2 non è stata provata.
+- È un'azione pubblica anche questa: la decide l'utente.
+
+### Da sapere sui testi prima di pubblicarli
+
+- **Mese in lingua automatica**: provato solo in emulatore con l'hook `GALLERIA_DEBUG_AUTO_LANG` (firmware en_US), mai con un
+  language pack vero. Su Pebble 2 Duo in francese, con passi a 4 cifre e batteria al 100 %, il mese non entra nella riga in 5
+  delle 6 date provate (regola di larghezza che c'era già).
+- **Foto negli ultimi slot liberi**: provato solo con i test host; vale finché gli slot liberi bastano, e «free» è ciò che sa
+  il telefono, che l'orologio non l'ha ancora visto.
+- **Impostazioni del telefono nuovo**: valgono da quando orologio e telefono si sono parlati («Once connected»); una pagina
+  salvata **prima**, toccando un'impostazione, manda ancora gli altri campi dai default del telefono (residuo accettato).
+- «pick another watchface»: i testi non dicono il limite dei 30 s; «Photo upload tested on Android and iPhone» vale per le
+  versioni precedenti (iPhone il 06/09/2026, con la 0.2.0): la 1.1.0 non è mai stata su un telefono.
+
+---
+
+## Dal 22/11/2026 (S17): la release si costruisce con l'SDK 4.33.1 e si pubblica con `--pbw`
+
+> → **24/12/2026 (S18)**: **storia**, nessuna release è uscita così. **D168** rovescia D162 per le release: dalla 1.1.0 si
+> compila con l'**SDK attivo 4.44** e il 4.33.1 è la riserva (D169). Procedura, controllo e ritorno indietro in vigore sono
+> nella sezione «Dal 24/12/2026 (S18)» qui sopra; di qui restano validi i fatti sul firmware minimo, su `--pbw` e su D163.
+
+Dal 21/11/2026 l'ambiente è **pebble-tool 5.2.0 + SDK 4.44 attivo**; il 4.33.1 resta installato (lo installa anche
+`tools/setup-env.sh`). Le decisioni D162, D163 e D165 citate qui le ha prese l'orchestratore come scelte prudenti e sono **da
+confermare con l'utente**; D162 vale finché l'utente non decide di alzare il firmware minimo.
+
+- **Perché**: senza `--pbw`, `pebble publish` ricompila con l'**SDK attivo** (o con quello di `--sdk`, opzione che c'era
+  già nella 5.0.40), quindi oggi con il **4.44**. Il 4.44 timbra il binario **5.110** (il 4.33.1 **5.106**): una build
+  4.44 parte solo su **PebbleOS ≥ 4.44.3**, una build 4.33.1 da 4.32.0 a 4.47.2 (regola letta nel sorgente di ogni tag
+  e sui firmware pubblicati per PT2 e 2 Duo; in QEMU il 22/11/2026 la build 4.44 è rifiutata da 4.33.2, 4.41.3 e 4.44.2).
+- **Che cosa vedrebbe chi ha un firmware più vecchio**: l'app si installa ma non parte, e l'orologio mostra il riquadro
+  «This app requires a newer version of the Pebble firmware.». Con l'aggiornamento che arriva dallo store (riprodotto in
+  QEMU su 4.44.2) Galleria si chiude subito, dopo circa 30 s compare il riquadro, che non scade e torna 30 s dopo ogni
+  Indietro; un riavvio dell'orologio non risolve e nelle prove l'unica uscita è stata scegliere un'altra watchface dal
+  menu «Watchfaces» entro i 30 s, o aggiornare il firmware. Né l'app del telefono né lo store
+  filtrano per firmware; le app si aggiornano da sole a ogni sync del locker, l'aggiornamento automatico del firmware è
+  spento di serie.
+- **D162**: le release dello store si compilano con l'SDK **4.33.1** (firmware minimo 4.32, quello che dice già
+  `store/description.txt`); il 4.44 è l'SDK di sviluppo, emulatore, test e CI. Il codice deve compilare con tutti e
+  due: niente API nuove del 4.44.
+
+I controlli completi (test, asset, testi, login) sono in `LISTING.md` §6 «Prima»; questi sono i passi che cambiano:
+
+```bash
+cd ~/ProgettiClaude/Pebble/apps/galleria
+pebble clean && pebble build --sdk 4.33.1      # footprint 29.300 / 29.188 B; l'SDK attivo resta il 4.44
+python3 ../../tools/pbw_info.py --expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 build/galleria.pbw
+#   D165: uscita 0 = timbro 5.106 su emery e flint, manifest legacy (assente o 1), firmware minimo 4.32.0; altrimenti NON pubblicare
+pebble publish --pbw build/galleria.pbw --non-interactive --no-gif-all-platforms \
+  --version X.Y.0 \
+  --release-notes "$(cat store/release_notes_X.Y.0.txt)"
+pebble clean                                   # via la build 4.33.1: la prossima `pebble build` torna al 4.44
+```
+
+- **`--pbw FILE` non c'era nella 5.0.40** (aiuto della 5.2.0: «Publish this already-built PBW instead of building the project.
+  Screenshots come only from --screenshots; the emulator isn't run.»): il tool non ricompila e carica proprio il file
+  controllato da `pbw_info.py`. **Non l'abbiamo mai eseguito**: è letto nel sorgente e in `pebble publish --help`
+  (21–22/11/2026). Il tool apre comunque il progetto della cartella corrente (la versione pubblicata si calcola come in §4:
+  `--version`, poi `package.json`), quindi si lancia da `apps/galleria`. Le altre opzioni sono quelle di sempre (§4);
+  `--no-gif-all-platforms` resta come cintura.
+- **`--expect-manifest legacy`**: dal 22/11/2026 `package.json` porta `"manifestVersion": 1` (**D163**, opzione A: app
+  «legacy» come la 1.0.0 pubblicata; con il 4.44 e senza quella riga il `.pbw` esce con `manifestVersion: 2`).
+  L'**opzione B** — `"manifestVersion": 2` + `"usesPermissions": ["Health"]` (mai `LocalNetwork`, mai `pebble
+  convert-manifest`) — è rimandata a una release futura e vuole prima il gate della pagina di configurazione sul
+  telefono (Android e iPhone, app ≥ 2.0.0): con la v2 la pagina `data:` riceve CSP / content blocker e non è mai stata
+  provata così.
+- **Se esce per errore una build 4.44**: la guida dello store (letta il 21/11/2026) dice che ogni release ha nella
+  dashboard un interruttore **Publish / Mark Draft** e che lo store offre solo la release pubblicata più recente:
+  rimettere in bozza quella sbagliata dovrebbe far tornare la precedente; in alternativa si pubblica subito una release
+  nuova costruita con il 4.33.1 (la guida vuole un numero di versione mai usato). Comportamento del server e del
+  telefono **dedotto, mai provato**: è un'azione pubblica, solo su decisione dell'utente.
 
 ---
 
@@ -66,6 +244,9 @@ Note: un `PATCH` con `Content-Type: application/json` dà 500 («Content-Type wa
 > quindi vale **tale e quale per la 0.4.0** (D126). Il corpo del comando **non cambia di una lettera**: cambiano
 > solo il numero della release che gli sta accanto (`pebble publish --version 0.4.0`, `LISTING.md` §6) e il testo
 > di `store/description.txt`, che allora diceva «Beta 0.4.0» (dal 20/09/2026 dice «Version 1.0.0», 827 caratteri).
+> → **24/12/2026 (S18)**: il file porta ora il testo della **1.1.0** (**887 caratteri**, «Version 1.1.0», «Needs PebbleOS 4.44.3
+> or newer»), **non ancora mandato**: online resta quello della 1.0.0. Lanciare questo comando **solo insieme alla release
+> 1.1.0** e su richiesta esplicita dell'utente; il testo online di oggi è copiato in `LISTING.md` §2.
 
 **Decisione D42** (`docs/design/galleria-s11-lingue-es-pt.md`): con la **0.4.0** l'app nello store si chiama
 **«Galleria»** e non più «Galleria for Pebble». Il nome **non si cambia dalla CLI** (`--name` vale solo alla
@@ -147,10 +328,10 @@ testa a questo file.
 | 1 | Login Firebase del pebble-tool | `pebble login` apre il browser su un callback `http://localhost:60000/` **[F]** `<PT>/firebase_account.py:199-201`; con VM senza browser: `pebble login --no-open-browser` stampa l'URL **[F]** `<PT>/commands/account.py:97-98`. Verifica **senza pubblicare**: `pebble login --status` **[F]** `<PT>/commands/account.py:83`, stampa email, User ID, Developer ID e «Developer link: linked/not linked». |
 | 2 | Credenziali salvate | File `~/.local/share/pebble-sdk/firebase_oauth_storage.json` **[F]** `<PT>/firebase_account.py:38` + `<PT>/util/__init__.py:17-29`. **Oggi NON esiste** (`ls` del 05/09/2026 → «No such file or directory») **[F]**: l'account non e' ancora collegato su questa macchina. |
 | 3 | Account developer sullo store | Non serve crearlo a mano: se `/api/v1/developer/me` risponde `403 DEVELOPER_NOT_LINKED`, il tool chiama `/api/v1/developer/create` e ricontrolla **[F]** `publish.py:124-136`, `:350-360`. |
-| 4 | Progetto pronto | `pebble publish` **ricompila** con `BuildCommand` (equivalente di `pebble build`, `debug=False`) e nasconde l'output: lo mostra **solo se la build fallisce** **[F]** `publish.py:217-235`. Quindi: fare prima il gate (`pebble clean && pebble build`, `make -C test`, `python3 ../../tools/build_config_page.py --check`) e lanciare `publish` **con l'ambiente pulito, senza `GALLERIA_DEFINES`**. |
+| 4 | Progetto pronto | `pebble publish` **ricompila** con `BuildCommand` (equivalente di `pebble build`, `debug=False`) e nasconde l'output: lo mostra **solo se la build fallisce** **[F]** `publish.py:217-235`. Quindi: fare prima il gate (`pebble clean && pebble build`, `make -C test`, `python3 ../../tools/build_config_page.py --check`) e lanciare `publish` **con l'ambiente pulito, senza `GALLERIA_DEFINES`**. → **22/11/2026 (S17)**: la build interna usa l'**SDK attivo** (oggi il 4.44); la release si costruisce invece con `pebble build --sdk 4.33.1` e si passa con `--pbw` (sezione «Dal 22/11/2026 (S17)»). → **24/12/2026 (S18)**: si costruisce con `pebble build`, SDK attivo 4.44 (D168), e si passa sempre con `--pbw` (sezione «Dal 24/12/2026 (S18)»). |
 | 5 | `.pbw` atteso | `build/galleria.pbw` (il nome viene dal **basename della cartella del progetto**) **[F]** `publish.py:237-239`. La build S8 in `build_s8/` non c'entra. |
 | 6 | Asset dello store | `python3 store/make_assets.py --check` verde **dopo** aver rigenerato gli screenshot con le foto demo nuove (P1/P6). Dimensioni attuali verificate con Pillow **[F]**: `icon_48.png` 48x48 RGB, `icon_80.png` 80x80 RGB, `icon_144.png` 144x144 RGB, `emery_screenshot_1.png` 200x228 RGB, `flint_screenshot_1.png` 144x168 RGB (19/09/2026 sera: `--check` verde con 8 screenshot + 3 icone, elenco in `store/README.md`). |
-| 7 | Testi del listing | `store/LISTING.md` (P2), con i file di puro testo **gia' estratti**, cosi' i comandi sono riproducibili e la lunghezza si controlla con `wc -m` **[F]**. Oggi (20/09/2026): `store/description.txt` **828 B con il newline finale = 827 caratteri** (testo della 1.0.0 scelto dall'utente, «Version 1.0.0», nessun «Beta»; il tetto degli **800 caratteri** chiesto dall'utente per la 0.4.0 — non i 1.500/1.600 della prima stesura — e' superato di 27; storia 789 → 777 → 794 → 827 in `LISTING.md` §2) e `store/release_notes_1.0.0.txt` **506 B = 505 caratteri**; restano anche `release_notes_0.4.0.txt` (697 B = 696 caratteri), `release_notes_0.2.0.txt` (473 B) e `release_notes_0.1.0.txt` (522 B; fino al 05/09 sera si chiamava `release_notes_1.0.0.txt`: omonimo del file di oggi, altro testo). |
+| 7 | Testi del listing | `store/LISTING.md` (P2), con i file di puro testo **gia' estratti**, cosi' i comandi sono riproducibili e la lunghezza si controlla con `wc -m` **[F]**. **Oggi (24/12/2026)**, testi della **1.1.0** non ancora pubblicati, entrambi ASCII: `store/description.txt` **888 B con il newline finale = 887 caratteri** e `store/release_notes_1.1.0.txt` **658 B = 657 caratteri** (la descrizione supera di 87 gli 800 caratteri chiesti per la 0.4.0 e sta sotto i 1.600 della doc Rebble). Il **20/09/2026**, per la 1.0.0 (testo ancora online): `store/description.txt` **828 B con il newline finale = 827 caratteri** (testo della 1.0.0 scelto dall'utente, «Version 1.0.0», nessun «Beta»; il tetto degli **800 caratteri** chiesto dall'utente per la 0.4.0 — non i 1.500/1.600 della prima stesura — e' superato di 27; storia 789 → 777 → 794 → 827 in `LISTING.md` §2) e `store/release_notes_1.0.0.txt` **506 B = 505 caratteri**; restano anche `release_notes_0.4.0.txt` (697 B = 696 caratteri), `release_notes_0.2.0.txt` (473 B) e `release_notes_0.1.0.txt` (522 B; fino al 05/09 sera si chiamava `release_notes_1.0.0.txt`: omonimo del file di oggi, altro testo). |
 
 ---
 
@@ -223,6 +404,12 @@ Di quella chiamata **vale ancora** questo:
   screenshot che fa ripartire l'upload **senza immagini**) sono in §9.
 
 ### Variante «nuova release su app gia' esistente»
+
+> → **22/11/2026 (S17)**: con l'SDK 4.44 attivo il blocco qui sotto pubblicherebbe una build 4.44 (fw ≥ 4.44.3). La
+> forma di oggi — `pebble build --sdk 4.33.1`, `tools/pbw_info.py`, `pebble publish --pbw …` — e' nella sezione «Dal
+> 22/11/2026 (S17)» in testa al file. → **24/12/2026 (S18)**: dalla 1.1.0 la build 4.44 (fw ≥ 4.44.3) è **voluta** (D168); la
+> forma in vigore — `pebble build`, `tools/pbw_info.py --expect-sdk 5.110 …`, `pebble publish --pbw …` — è nella sezione
+> «Dal 24/12/2026 (S18)».
 
 Dalla 0.2.0 in poi — quindi anche per la **0.4.0** — il tool riconosce l'app dall'UUID e manda solo
 versione, note e `.pbw`; nome, descrizione, icone e sorgente **non** si aggiornano piu' dalla CLI
@@ -398,6 +585,8 @@ l'avviso Rebble: «once made public, an app cannot then be made private».
 - **Aggiungere screenshot senza sostituirli** e' il comportamento di default; `--replace-screenshots` sostituisce ed e'
   **irreversibile da CLI** (`:1020-1023`), con conferma interattiva richiesta salvo `--non-interactive` (`:510-528`).
 - **Scegliere il momento della pubblicazione** rispetto alla build: `publish` **ricompila sempre** (`:138`, `:217-235`).
+  → 22/11/2026 (S17): non piu' vero nella 5.2.0, dove `--pbw` carica un `.pbw` gia' costruito (oggi: sezione «Dal
+  24/12/2026 (S18)»).
 
 ### Trappole da conoscere prima di premere invio
 
@@ -477,6 +666,10 @@ Fonti web (**[F]** = citazione dalla pagina, **[I]** = interpretazione):
    e' uscito dal repo il 17/09/2026). Conferma finale dell'utente **dopo il gate sul telefono**
    (`docs/design/galleria-s13-ux4-gate-telefono.md`). **[chiuso 18/09/2026]**: la 0.4.0 e' uscita il 18/09/2026
    (in testa al file) senza aspettare il gate; il gate P01-P20 del runbook resta utile a release uscita (19/09/2026).
+8. **Firmware minimo [deciso dall'utente il 22/11/2026, D168]**: dalla **1.1.0** è **PebbleOS 4.44.3** (SDK 4.44, timbro 5.110);
+   fino alla 1.0.0 era 4.32 (U5, SDK 4.33.1). Rischio e ritorno indietro nella sezione «Dal 24/12/2026 (S18)».
+9. **Pubblicazione della 1.1.0 [aperta, 24/12/2026]**: pronta al banco, non pubblicata. Manca la richiesta esplicita
+   dell'utente; prima sarebbe utile una prova sul PT2 reale e su un telefono vero, mai fatta per la 1.1.0.
 
 ---
 
@@ -485,7 +678,8 @@ Fonti web (**[F]** = citazione dalla pagina, **[I]** = interpretazione):
 **Sorgente letto** (pebble-tool 5.0.40, `~/.local/share/uv/tools/pebble-tool/lib/python3.13/site-packages/pebble_tool/`):
 `commands/publish.py` (1024 righe, tutto), `commands/screenshot.py:154-160,287-406`, `commands/account.py:1-101`,
 `account.py:182-191`, `firebase_account.py:36-48,190-201`, `util/__init__.py:17-29`, `commands/base.py:34-59`,
-`sdk/project.py:100-186`, `pebble_tool-5.0.40.dist-info/METADATA`.
+`sdk/project.py:100-186`, `pebble_tool-5.0.40.dist-info/METADATA`. Riletto sul **5.2.0** il 21–22/11/2026 (S17):
+`commands/publish.py` (1.130 righe) e `pebble publish --help`; corrispondenza delle righe in testa al file.
 
 **Comandi eseguiti**: `pebble --version`; `which ffmpeg`; `git config --get remote.origin.url`;
 `ls ~/.local/share/pebble-sdk/`; `unzip -l build/galleria.pbw`; `unzip -p build/galleria.pbw appinfo.json`;

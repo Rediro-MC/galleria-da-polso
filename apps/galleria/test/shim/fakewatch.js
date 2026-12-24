@@ -10,11 +10,16 @@
  *   var replies = w.handle(dict);                    // dict con chiavi numeriche (message_keys)
  *   w.wipe(); w.slots[k]; w.settings; w.order; w.dropStatus = 1; w.idle();
  *   w.openMs = 2150;                                 // HELLO.OPEN_MS (v1.9); w.noOpenMs = orologio vecchio
+ *   w.noHelloSettings = true;                        // S18/D174: HELLO senza la tupla SETTINGS (orologio 1.0.0)
+ *   w.helloSettingsLen = 19;                         // S18: tupla SETTINGS troncata a N byte (prova del rifiuto)
  *   w.progress                                        // [k, n] di "Foto k/n" (SYNC_REQUEST{OFFSET}: F3)
  *
- * `nameKeys` (S8, bug di campo F-S8-1 del 30/08/2026): l'app Core Devices (Android) NON consegna al
- * PKJS le chiavi numeriche di pypkjs ma i NOMI ('MSG', 'PROTO', ...), e i byte array come array di
- * int8 CON SEGNO (cast Kotlin: 200 -> -56). Con `new FakeWatch({ nameKeys: true })` (o GAL_NAMEKEYS=1
+ * `nameKeys` (S8, bug di campo F-S8-1 del 30/08/2026): l'app Core Devices (Android) consegna al PKJS
+ * solo i NOMI ('MSG', 'PROTO', ...), e i byte array come array di int8 CON SEGNO (cast Kotlin:
+ * 200 -> -56). Il default (chiavi numeriche, byte 0..255) e' la forma che gv() leggeva per prima con
+ * pypkjs <= 2.0.7, che dava i numeri e in piu' i nomi; pypkjs >= 3.0.0 da' solo i nomi, con i byte
+ * 0..255: nessuna delle due modalita' la riproduce alla lettera (nomi da `nameKeys`, byte senza segno
+ * dal default). Con `new FakeWatch({ nameKeys: true })` (o GAL_NAMEKEYS=1
  * nell'ambiente, che cambia il default di TUTTI i FakeWatch del processo) ogni payload consegnato al
  * PKJS viene riscritto in quella forma; i dizionari IN USCITA dal PKJS restano numerici, come sul
  * telefono vero. Un test che legge direttamente il ritorno di handle() deve usare FakeWatch.get(d,
@@ -72,6 +77,11 @@ function FakeWatch(opts) {
    * orologio con il file sano). `noOpenMs` = orologio vecchio, che il campo non lo manda affatto. */
   this.openMs = (opts.openMs !== undefined) ? opts.openMs : 0;
   this.noOpenMs = !!opts.noOpenMs;
+  /* S18/D174: l'HELLO porta la tupla SETTINGS di 20 B (18 B delle impostazioni + CRC-16 LE, lo
+   * stesso valore della tupla CRC), scritta dopo SLOTS come in sync.c. `noHelloSettings` = orologio
+   * 1.0.0, che non la manda; `helloSettingsLen` (solo test) la tronca o la allunga. */
+  this.noHelloSettings = !!opts.noHelloSettings;
+  this.helloSettingsLen = 0;
   this.log = opts.log || function () {};
   /* F-S8-1: payload verso il PKJS con le chiavi-NOME e i byte con segno (app Core Devices). */
   this.nameKeys = (opts.nameKeys !== undefined) ? !!opts.nameKeys : NAMEKEYS_DEFAULT;
@@ -114,7 +124,7 @@ FakeWatch.prototype._status = function (code, slot, offset) {
 };
 
 FakeWatch.prototype._hello = function () {
-  var d = {}, slots = [], k, c;
+  var d = {}, slots = [], k, c, blob;
   for (k = 0; k < MAX_SLOTS; k++) {
     c = this.slots[k].state ? this.slots[k].crc : 0;
     slots.push(this.slots[k].state, c & 255, (c >>> 8) & 255, (c >>> 16) & 255, (c >>> 24) & 255);
@@ -124,6 +134,15 @@ FakeWatch.prototype._hello = function () {
   if (!this.noSettingsCrc) { d[keys.CRC] = this.settingsCrc(); }
   if (!this.noOpenMs) { d[keys.OPEN_MS] = this.openMs & 0xFFFF; }
   d[keys.SLOTS] = slots;
+  if (!this.noHelloSettings) {
+    c = this.settingsCrc();
+    blob = this.settings.slice(0, 18).concat([c & 255, (c >>> 8) & 255]);
+    if (this.helloSettingsLen) {
+      while (blob.length < this.helloSettingsLen) { blob.push(0); }
+      blob = blob.slice(0, this.helloSettingsLen);
+    }
+    d[keys.SETTINGS] = blob;
+  }
   return d;
 };
 

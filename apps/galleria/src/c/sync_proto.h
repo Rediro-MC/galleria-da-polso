@@ -27,7 +27,8 @@
 enum SyncMsg {
   SYNC_MSG_NONE         = 0,
   SYNC_MSG_JS_READY     = 1,    /* telefono → orologio: PKJS pronto */
-  SYNC_MSG_HELLO        = 2,    /* orologio → telefono: PROTO, FORMAT, MAX_CHUNK, CRC (impostazioni), OPEN_MS, SLOTS */
+  SYNC_MSG_HELLO        = 2,    /* orologio → telefono: PROTO, FORMAT, MAX_CHUNK, CRC (impostazioni), OPEN_MS, SLOTS,
+                                   SETTINGS (S18, D174: i valori correnti, 20 B) */
   SYNC_MSG_SYNC_REQUEST = 3,    /* → : COUNT foto da inviare (+ OFFSET opz. = foto già concluse: "Foto k/n"
                                    riprende da lì dopo un BUSY, F3; assente = PKJS vecchio → 0) */
   SYNC_MSG_SYNC_READY   = 4,    /* ← : MAX_CHUNK (stato SYNCING) */
@@ -93,7 +94,7 @@ typedef struct {
 } SyncIn;
 
 /* Messaggio da spedire (msg = 0: nessuno). HELLO: proto, format, max_chunk, settings_crc, open_ms
- * (v1.9), slots[slots_len]; SYNC_READY: max_chunk; STATUS: code, slot (GAL_SLOT_NONE se non
+ * (v1.9), slots[slots_len], settings (S18); SYNC_READY: max_chunk; STATUS: code, slot (GAL_SLOT_NONE se non
  * pertinente), offset, reply_to (il MSG ricevuto). */
 typedef struct {
   uint8_t        msg;
@@ -110,6 +111,10 @@ typedef struct {
   uint32_t       offset;
   const uint8_t *slots;       /* buffer statico di sync_proto: valido fino al prossimo HELLO */
   uint16_t       slots_len;
+  const uint8_t *settings;    /* HELLO (S18, D174): sizeof(GalSettings) = 20 B, i primi 18 = impostazioni correnti, gli
+                                 ultimi 2 = settings_crc little endian (mai il campo crc16 in RAM). Un telefono che non
+                                 ha impostazioni proprie mostra queste invece dei suoi default (D156). Buffer statico
+                                 di sync_proto, valido fino al prossimo HELLO; NULL negli altri messaggi */
 } SyncOut;
 
 /* Azione richiesta a sync.c. */
@@ -120,11 +125,12 @@ typedef enum {
 
 #define SYNC_SLOTS_BYTES     (GAL_MAX_SLOTS * 5)   /* HELLO.SLOTS: 12 × {state u8, crc32 u32 LE} */
 /* Byte di valore del HELLO (MSG u8 + PROTO u8 + FORMAT u8 + MAX_CHUNK u16 + CRC u16 + OPEN_MS u16 +
- * SLOTS 60) = 69 (v1.9): l'outbox di sync.c è dict_calc_buffer_size(7, 1, 1, 1, 2, 2, 2, SYNC_SLOTS_BYTES)
- * = 1 + 7·7 + 69 = 119 B (F4). Guardie: il pin di test_sync_proto.c (69/119) e test_sync.c, che dal S7
+ * SLOTS 60 + SETTINGS 20) = 89 (S18, D174; erano 69 nella v1.9): l'outbox di sync.c è
+ * dict_calc_buffer_size(8, 1, 1, 1, 2, 2, 2, SYNC_SLOTS_BYTES, sizeof(GalSettings)) = 1 + 8·7 + 89 = 146 B (F4).
+ * Guardie: il pin di test_sync_proto.c (89/146) e test_sync.c, che dal S7
  * compila sync.c su host e misura l'outbox reale; il WARNING (tripwire) di prv_pump_one al primo HELLO
  * in emulatore resta la rete di sicurezza. Un campo in più nel HELLO va aggiunto QUI, in sync_init e nei pin. */
-#define SYNC_HELLO_VALUE_BYTES (1 + 1 + 1 + 2 + 2 + 2 + SYNC_SLOTS_BYTES)   /* v1.9: + OPEN_MS u16 */
+#define SYNC_HELLO_VALUE_BYTES (1 + 1 + 1 + 2 + 2 + 2 + SYNC_SLOTS_BYTES + sizeof(GalSettings))   /* v1.9: + OPEN_MS u16; S18: + SETTINGS */
 #define SYNC_IDLE_TIMEOUT_MS 30000                 /* silenzio in SYNCING → IDLE (foto in corso abbandonata) */
 #define SYNC_MAX_CHUNK_BYTES (16u * GAL_CHUNK_BYTES)  /* 4.096 B: 16 chunk persist per messaggio (D9 rivista in S5a) */
 #define SYNC_QUOTA_PCT       75                    /* stima di occupazione ammessa in PHOTO_BEGIN */

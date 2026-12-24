@@ -3,9 +3,10 @@
 Raccolta di risorse per lo sviluppo di watchface/watchapp Pebble su Linux.
 Tutto il contenuto vive esclusivamente in questa cartella; niente è installato a livello di sistema.
 
-Ambiente verificato il 2026-08-24: Ubuntu 26.04, Python 3.14.4 di sistema, nessun `sudo`,
-niente `pip`/`ensurepip` sul Python di sistema. Sono disponibili in user space `uv`
-(`~/.local/bin/uv`), il `pebble` CLI e l'SDK con QEMU (installati da `setup-env.sh`, vedi §8).
+Ambiente verificato il 2026-08-24 e riverificato il 2026-11-22 con pebble-tool 5.2.0, SDK 4.44 (attivo) e
+4.33.1: Ubuntu 26.04, Python 3.14.4 di sistema, nessun `sudo`, niente `pip`/`ensurepip` sul Python di
+sistema. Sono disponibili in user space `uv` (`~/.local/bin/uv`), il `pebble` CLI e i due SDK con QEMU
+(installati da `setup-env.sh`, vedi §8).
 ImageMagick **non** è installato.
 
 ---
@@ -33,6 +34,8 @@ ImageMagick **non** è installato.
 | `gen_test_cards.py` | **Test card** dai numeri noti per soglie luma e LUT «vetro» di Galleria (Pillow) — §17 |
 | `build_i18n.py` | **Dizionari** della config page: `apps/galleria/i18n/messages.json` → `src/pkjs/i18n.js` + fixture dei test (S10; sei lingue da S11; tripwire di lunghezza da UX-1) — §18 |
 | `galleria_gloss_check.py` | **Tripwire del glossario** di Galleria: la tabella di `docs/design/galleria-s10-i18n.md` §3 contro `apps/galleria/i18n/messages.json` (solo stdlib, UX-4/D132) — §19 |
+| `pbw_info.py` | **Timbro SDK, firmware minimo e manifest** di un `.pbw`, con attese che fanno fallire la CI e la checklist di pubblicazione (solo stdlib, D165) — §20 |
+| `pebble-tool-constraints.txt` | **Vincoli delle dipendenze** di pebble-tool 5.2.0 (le versioni verificate dal gate del 21/11/2026), usati da `setup-env.sh` e dalla CI (D164) — §21 |
 
 ---
 
@@ -342,12 +345,36 @@ di sviluppo). Non fanno parte del materiale di riferimento vero e proprio ma viv
 
 | File | Ruolo |
 |---|---|
-| `setup-env.sh` | Installazione idempotente: `uv`, Python 3.13 gestito da uv (il Python di sistema non ha `ensurepip`), `pebble-tool` pinnato, SDK Pebble con toolchain ARM e QEMU in `~/.local/share/pebble-sdk`, librerie runtime di QEMU estratte dai `.deb` in `~/.local/lib/pebble-deps`, hook in `~/.bashrc` |
+| `setup-env.sh` | Installazione idempotente: `uv`, Python 3.13 gestito da uv (il Python di sistema non ha `ensurepip`), `pebble-tool` 5.2.0 con le dipendenze del file di vincoli (§21), **due SDK con versione esplicita** (mai `latest`) in `~/.local/share/pebble-sdk` — prima il 4.33.1 di **riserva** (fw ≥ 4.32, D169), poi il 4.44 di sviluppo e delle release dello store (fw ≥ 4.44.3, D168), che resta **attivo** —, librerie runtime di QEMU estratte dai `.deb` in `~/.local/lib/pebble-deps`, hook in `~/.bashrc`. Variabili: `PEBBLE_TOOL_VERSION`, `PEBBLE_TOOL_CONSTRAINTS` (vuota = nessun vincolo), `PEBBLE_PYTHON`, `PEBBLE_SDK_VERSION` (4.44), `PEBBLE_SDK_RELEASE` (l'SDK di riserva, 4.33.1; vuota = non installarlo; il nome è rimasto quello di S17, quando era l'SDK delle release) |
 | `pebble-env.sh` | Caricato da `~/.bashrc`: aggiunge `~/.local/bin` al `PATH` ed esporta `PEBBLE_QEMU_PATH` |
 | `qemu-pebble-wrapper` | Wrapper che imposta `LD_LIBRARY_PATH` sulle librerie estratte (libSDL2, libXss, libsndio) e lancia il `qemu-pebble` dell'SDK attivo |
 
-Stato verificato: `pebble` risponde da `~/.local/bin/pebble`, l'SDK è in
-`~/.local/share/pebble-sdk/SDKs/current` e `qemu-pebble` è presente nella toolchain.
+Stato verificato (22/11/2026): `pebble --version` → `Pebble Tool v5.2.0 (active SDK: v4.44)`, `pebble sdk
+list` → `4.44 (active)` e `4.33.1`, `~/.local/share/pebble-sdk/SDKs/current` → `SDKs/4.44`, e il
+`qemu-pebble` dell'SDK attivo (10.1.5-pebble19) trova tutte le librerie estratte, le stesse del pebble14
+del 4.33.1. `setup-env.sh` è stato provato da capo su una home vuota (`env -i HOME=<cartella nuova>`, stdin
+da `/dev/null`, due home nuove): prima corsa **70–75 s** con tutti i download (uv, Python 3.13.18, tool
+e 52 pacchetti, SDK 4.33.1 da 767 MB e 4.44 da 707 MB su disco), seconda corsa **3,6–3,8 s** senza
+installare nulla; poi
+`pebble build` e `pebble build --sdk 4.33.1` di `hello-emery` verdi (footprint 944 e 833 B).
+
+Dettagli di `setup-env.sh`:
+
+- legge la sezione «Installed SDKs:» di `pebble sdk list` e installa solo gli SDK che mancano;
+  `pebble sdk install` **attiva da solo** l'SDK che installa, quindi l'ordine è riserva (4.33.1) → sviluppo e
+  release (4.44), con un `pebble sdk activate` in coda se alla fine l'attivo non è il secondo;
+- prima di installare o attivare un SDK lancia `pebble kill`, perché il tool riusa emulatori e pypkjs
+  ancora vivi di un altro SDK (lente tool_cli F02); `pebble kill` manda SIGTERM, SIGKILL solo con
+  `--force` (lente pypkjs3 R14);
+- per la sua durata esporta `TMPDIR=~/.cache/pebble-sdk-tmp`, perché il download dell'SDK (~240 MB per
+  il 4.44) finisce in `$TMPDIR` e `/tmp` è un tmpfs piccolo; `pebble kill` però gira con il `TMPDIR` di
+  chi ha lanciato lo script, perché il tool cerca gli emulatori vivi in `<tempdir>/pb-emulator.json`;
+- salta l'installazione del tool solo se la versione coincide **e** il venv ha già tutte le versioni del
+  file di vincoli (`uv pip freeze`); `pebble sdk install` vuole `npm` ≥ 3 nel `PATH` (dipendenze JS
+  dell'SDK) e lo script si ferma con un messaggio se manca;
+- senza login `pebble sdk install 4.33.1` stampa `eng-dash SDK install failed (eng-dash has no SDK release
+  '4.33.1' available on your channel …); falling back to https://sdk.repebble.com` e lo installa dal
+  server vecchio: è normale.
 
 ---
 
@@ -526,7 +553,9 @@ Genera da TTF le **strip** delle cifre grandi della watchface **Galleria** (desi
 §3: anello spesso e ombra 3D) e l'header `apps/galleria/src/c/digit_metrics.h` che
 `src/c/ui_digits.c` include.
 
-Interprete: **`~/.local/share/uv/tools/pebble-tool/bin/python`** (freetype-py 2.5.1 su libfreetype 2.13.2 + Pillow 12.3).
+Interprete: **`~/.local/share/uv/tools/pebble-tool/bin/python`** (freetype-py 2.5.1 su libfreetype 2.13.2 + Pillow 13.0.0,
+versioni fissate in `tools/pebble-tool-constraints.txt`, §21; con Pillow 13 una rigenerazione delle strip può dare PNG
+con byte diversi a pixel uguali: confrontare i pixel, non i byte).
 Il Python di sistema **non** ha freetype-py: con `python3` il tool non parte, tranne `--selftest`,
 che non legge i TTF (gli import di freetype/Pillow sono pigri da S12).
 
@@ -638,7 +667,7 @@ ha) **più il solo `w` degli altri digit** (la griglia D25 misura la cifra più 
 **121.107 B** in 1.086 righe, di cui **105.121 caratteri** (86,8 %) sono il base64 delle maschere;
 ogni font (le sue due taglie sulle due piattaforme) vale 20,6–23,8 kB di JSON. ⚠️ La spec D45
 stimava «≈ 26 KB»: quella cifra vale per **un** font. Il modulo entra tutto nel bundle PKJS del
-`.pbw` (`build/pebble-js-app.js`: **367.502 B** il 19/09/2026 dopo S14, 367.747 B il 14/09/2026, 359.644 dopo S12), mentre
+`.pbw` (`build/pebble-js-app.js`: **383.595 B** il 24/12/2026 dopo S18, 367.502 B il 19/09/2026 dopo S14, 367.747 B il 14/09/2026, 359.644 dopo S12), mentre
 nell'URL viaggia molto meno — **43.276 caratteri** di hash su emery, **19.610** su flint, misurati
 in `docs/design/galleria-s6-config-page.md` §2.
 
@@ -977,9 +1006,12 @@ generato dall'SDK.
 ## 11. `galleria_devserver.py` – dev server di Galleria (S5b + S6)
 
 Sul telefono le foto e le impostazioni arrivano dalla **config page** (`Pebble.openURL` di un URL
-`data:`); in **emulatore** quella strada non esiste — `pebble emu-app-config` 5.0.40 non apre pagine
-`data:` — quindi il PKJS in modalità dev (`Pebble.platform === 'pypkjs'`) le chiede a questo server
-locale. Specifica: `docs/design/galleria.md` §5.1 ("Modalità dev") e §6 ("Emulatore").
+`data:`); in **emulatore** quella strada non serve alle prove — con pypkjs 3 (tool 5.2.0) un
+`openURL('data:…')` lo serve pypkjs stesso su `http://localhost:<porta>/config/<uuid>/`, ma **senza
+l'hash** che porta lo stato della pagina (lente pypkjs3 R09; già con il tool 5.0.40 e pypkjs 2.0.7
+la pagina `data:` si apriva come `file://` senza hash) — quindi il PKJS in modalità dev
+(`Pebble.platform === 'pypkjs'`) le chiede a questo server locale. Specifica: `docs/design/galleria.md`
+§5.1 ("Modalità dev") e §6 ("Emulatore").
 
 Converte le foto di `--album` con `photo_prep.py` (§9), le tiene **in memoria** (nessuno stato su
 disco: chiuderlo equivale a disinstallare l'app dal telefono) e le espone via HTTP insieme alle
@@ -1094,7 +1126,7 @@ stdout: `14:31:14.118  GET     /photo/0.raw6 -> 200  34200 B  0.2 ms`; anche que
 |---|---|
 | `GET /` | 302 → `/config.html` |
 | `GET /config.html` | pagina di prova (o il file di `--page`), `text/html; charset=utf-8` |
-| `GET /state.json` | **pool** (`--album`, o server nudo): payload **completo** `{v:1, full:true, seq, settings?, order, deleted:[], photos:[…], hooks:{scenario, open_ms?}}` — `settings` compare solo dopo `--settings` o un Save: senza, il PKJS (`album.settingsSet`) non sovrascrive le impostazioni dell'orologio. **Relay** (`--relay`, o `--page-dir` senza `--album`): `{v:1, seq, settings?, hooks:{scenario, open_ms?}}`, **senza `full`** e senza `photos`/`order`/`deleted`, così il PKJS lo applica come delta vuoto e non elimina nessuno slot |
+| `GET /state.json` | **pool** (`--album`, o server nudo): payload **completo** `{v:1, full:true, seq, settings?, order, deleted:[], photos:[…], hooks:{scenario, open_ms?}}` — `settings` compare solo dopo `--settings` o un Save: senza, il PKJS (`album.settingsSet`) non sovrascrive le impostazioni dell'orologio, e da S18 prende le sue (vedi «Impostazioni: lo specchio e la fusione»). **Relay** (`--relay`, o `--page-dir` senza `--album`): `{v:1, seq, settings?, hooks:{scenario, open_ms?}}`, **senza `full`** e senza `photos`/`order`/`deleted`, così il PKJS lo applica come delta vuoto e non elimina nessuno slot |
 | `GET /save.json` | quello che il PKJS legge dopo un Save. Prima di ogni Save — e in modalità pool — è l'**alias** di `/state.json`, come in S5b; dopo un Save della **config page vera** è il payload che la pagina ha mandato, con `seq` e `hooks` aggiunti e **senza `full`** (il PKJS lo applica come delta). Un Save della pagina di prova azzera il payload tenuto da parte e riporta `/save.json` allo stato del server |
 | `GET /pool.json` | `{pool:[{i, name, photo_id, crc6, crc1, preview, preview_flint}…], slots_max:12, settings_defaults:{layout:0, …, interval_min:30, shake_next:1, info_row:15}}` — `settings_defaults` sono i **12** default di `settings_set_defaults()` (`digit_style` e `lang` compresi; unica fonte: `SETTINGS_SPEC`): la pagina li usa quando `state.json` non porta `settings` |
 | `GET /photo/<k>.raw6` \| `.raw1` | byte dello slot `k` (`application/octet-stream`); con `?b64=1` → **base64url senza padding** come testo. 404 se lo slot è vuoto |
@@ -1189,7 +1221,8 @@ Senza `--settings` `state.json` non porta `settings` e la pagina parte dai **def
 Il primo **Salva** manda tutti e 12 i campi: da lì `settings` compare in `state.json` (`settings_set`)
 e il dev server diventa l'**autorità** delle impostazioni, come il telefono dopo il primo Save
 (design §5.1) — quelle eventualmente scritte sull'orologio (p.es. con `GALLERIA_DEBUG_SETTINGS_SAVE`)
-vengono sovrascritte al `HELLO` successivo. «Annulla» non le tocca. La pagina costruisce i campi una
+vengono sovrascritte al `HELLO` successivo (da S18 solo se il Salva cambia almeno un campo rispetto a
+quelle che il PKJS aveva quando la pagina si è aperta: vedi sotto). «Annulla» non le tocca. La pagina costruisce i campi una
 volta sola (`dataset.built`, marcato **a costruzione finita**: un errore a metà non blocca il
 re-render né lascia campi doppi) e ha un fallback per campo sui default. Elementi con `id` (per i
 test): `head`, `err`, `msg`, `pool`, `order`, `settings` (i campi sono `s_<chiave>`: `s_layout`,
@@ -1198,6 +1231,43 @@ test): `head`, `err`, `msg`, `pool`, `order`, `settings` (i campi sono `s_<chiav
 Da S14 `s_layout` ha **tre** voci (`A — ora in alto`, `B — a tutto schermo`, `C — ora in basso`:
 D136) e `s_interval_min` ne ha **nove** (`360 (6 h)` e `720 (12 h)` fra `180` e `1440`: D139); i
 conteggi li pinna `OPTION_COUNT` in `apps/galleria/test/test_devpage.js`.
+
+### Impostazioni: lo specchio e la fusione (S18, D174)
+
+Dalla 1.1.0 il telefono finto si comporta come quello vero (`docs/design/galleria-s18-release-110.md` §2.2):
+
+- **specchio**: finché non ha impostazioni proprie (`settingsSet` falso) prende quelle dell'orologio a ogni
+  `HELLO` valido e non manda `SETTINGS`; nel log esce
+  `[album] impostazioni allineate all'orologio (crc 0x…)`;
+- **fusione**: di un payload contano solo i campi **diversi** da quelli che la pagina mostrava. Se non ne
+  cambia nessuno il Salva non ha effetto e il telefono resta uno specchio; se ne cambia almeno uno, il
+  telefono diventa l'autorità.
+
+Al `ready`, però, lo stato di `GET /state.json` si applica **senza** sapere che cosa mostrava la pagina, e
+il confronto si fa con le impostazioni correnti del PKJS. Conseguenze, solo in emulatore:
+
+- `--settings` con valori **uguali** a quelli correnti non manda più `SETTINGS` e non promuove il telefono ad
+  autorità. Su un telefono finto nuovo i valori correnti sono quelli di fabbrica: `--settings` con i soli
+  default non riporta ai default un orologio che ha altro;
+- `--settings` con valori **diversi** li manda, e il server serve sempre **tutti e 12** i campi (quelli non
+  scritti valgono il default): con `--settings '{"font": 1}'` ogni altro campo diverso dal default torna al default;
+- finché `/state.json` porta `settings` — server avviato con `--settings`, o dopo un Salva della **pagina di
+  prova** con le impostazioni — il server ripropone tutti i campi a **ogni** `ready`: al riavvio del PKJS i
+  valori presi dall'orologio, o salvati nel frattempo dalla config page vera, tornano quelli del server, con un
+  `SETTINGS` che nessuno ha chiesto. Per provare «Salva senza toccare nulla» si usa la relay **senza**
+  `--settings`: lì un Salva della config page vera finisce solo in `/save.json` e `/state.json` resta senza
+  `settings` (controllato il 24/12/2026 su `DevState`; lo pinna anche il `--selftest`).
+
+Insidie del collaudo «telefono nuovo» in emulatore (24/12/2026):
+
+- al riavvio dell'emulatore la watchface già in flash fa partire il PKJS **prima** che `pebble install --logs`
+  si attacchi, e l'allineamento avviene fuori dal log: per vederlo si installa prima un'altra watchface, così il
+  primo avvio di Galleria è quello dell'install;
+- le impostazioni prese dall'orologio restano nel `localStorage` di pypkjs da una build all'altra: per rivedere
+  la riga «impostazioni allineate» serve un orologio con un CRC diverso, oppure un `pebble wipe`;
+- con una build `GALLERIA_DEBUG_INTERVAL=1` il telefono **rifiuta** le impostazioni dell'`HELLO` (un minuto non è
+  fra gli intervalli ammessi; nel log `[album] impostazioni dell'orologio rifiutate (…)`): lo specchio non si
+  prova con quella build.
 
 ### Autotest (`--selftest`)
 
@@ -1326,7 +1396,9 @@ with Browser(width=500, height=900) as br:      # close() anche in caso di eccez
 `emu_config_url(timeout=20, pattern=None, newer_than=None)` legge l'URL dal file
 `~/pebble-tool-emu-app-config-*.html` che `pebble emu-app-config` scrive
 (`<meta http-equiv="refresh" content="0;URL=…">`, con `?return_to=http://localhost:<porta>/close?`
-**prima** del frammento). Con `BROWSER=true` il pebble-tool non apre nessuna finestra: l'URL si
+**prima** del frammento; dal tool 5.1 l'URL nel meta refresh passa da `html.escape`, quindi ogni `&`
+della query diventa `&amp;`, e `emu_config_url` lo riporta a `&` con `html.unescape` solo se trova
+entità vere: lente tool_cli F05). Con `BROWSER=true` il pebble-tool non apre nessuna finestra: l'URL si
 legge solo da lì. Il file viene **cancellato quando `emu-app-config` esce** (cioè quando la pagina
 chiama `/close`): leggerlo subito dopo il lancio e passare `newer_than` = un istante *precedente* al
 lancio, per non riprendere l'URL della sessione prima.
@@ -1407,7 +1479,8 @@ da cui nascono gli indici.
 ```bash
 python3 tools/build_config_page.py                            # rigenera src/pkjs/config_page.js
 python3 tools/build_config_page.py --check                    # 0 se è aggiornato, 1 altrimenti
-python3 tools/build_config_page.py --html-out /tmp/page.html  # anche l'HTML, per il browser
+python3 tools/build_config_page.py --html-out /tmp/page.html  # anche l'HTML, per il browser (riscrive ANCHE config_page.js)
+python3 tools/build_config_page.py --html-out /tmp/page.html --out /tmp/config_page.js   # solo fuori dal repo
 python3 tools/build_config_page.py --no-strip --html-out /tmp/page_leggibile.html
 python3 tools/build_config_page.py --selftest
 ```
@@ -1416,7 +1489,7 @@ python3 tools/build_config_page.py --selftest
 |---|---|
 | `--dir DIR` | cartella delle sorgenti, con `page.html` (default `apps/galleria/src/pkjs/config`, **relativo alla posizione del tool**) |
 | `--out FILE` | modulo JS da scrivere (default `apps/galleria/src/pkjs/config_page.js`) |
-| `--html-out FILE` | scrive **anche** l'HTML inlinato: per aprirlo nel browser o darlo a `--page` del dev server |
+| `--html-out FILE` | scrive **anche** l'HTML inlinato: per aprirlo nel browser o darlo a `--page` del dev server. ⚠️ Il modulo viene riscritto lo stesso: senza `--out` verso un'altra cartella il comando rigenera `src/pkjs/config_page.js` del repo |
 | `--messages FILE` | `messages.json` del passo i18n (default: quello accanto alle sorgenti) |
 | `--check` | non scrive nulla: uscita 0 se `--out` coincide con la rigenerazione, 1 se manca o differisce (dicendo l'offset della prima differenza) |
 | `--no-strip` | non toglie commenti, righe vuote e indentazione dagli asset: pagina leggibile nel debugger |
@@ -1472,9 +1545,9 @@ Lo **strip è obbligatorio**: misurato sulle sorgenti del 30/08/2026 (fine S6) d
 e modulo `config_page.js` 60.515 B, contro **65.385 / 67.349 B** con `--no-strip` — quasi 7 KB di
 differenza, che già allora facevano la differenza fra stare e non stare nel tetto.
 
-**Misura corrente** (`python3 tools/build_config_page.py --check`, 19/09/2026, fine S14): **HTML
-inlinato 85.058 B**, **modulo `config_page.js` 87.832 B**, cioè **958 B** sotto l'avviso soft
-(86.016 B = 84 KB) e **13.246 B** sotto il tetto duro (98.304 B = 96 KB). **Il numero vero si legge sempre da
+**Misura corrente** (`python3 tools/build_config_page.py --check`, 24/12/2026, fine S18): **HTML
+inlinato 84.977 B**, **modulo `config_page.js` 87.751 B**, cioè **1.039 B** sotto l'avviso soft
+(86.016 B = 84 KB) e **13.327 B** sotto il tetto duro (98.304 B = 96 KB). **Il numero vero si legge sempre da
 `--check`**: è quello — non una stima — da riportare qui e nei documenti dopo ogni modifica alla
 pagina.
 
@@ -1491,7 +1564,8 @@ detto.
 La **storia delle misure** — 63.424 B (05/09, S8-stile), 64.222 (S9-prep), 64.699 (S10), 64.745
 (S11), 81.028 (S12, `+16.283 B` per l'anteprima), 83.865 (UX-2), 85.446 (UX-3), 85.476 (UX-4),
 85.058 (S14, `−418 B`: via le frecce del font, D137, contro «Ora in basso» e i due intervalli
-nuovi, D136/D139) — sta in `docs/design/galleria-s6-config-page.md` (riga «Budget» di §1 e i
+nuovi, D136/D139), 84.977 (S18, `−81 B`: messaggi di `pipeline.js` in inglese e regole del Duo su
+`fmt === 2`, D177) — sta in `docs/design/galleria-s6-config-page.md` (riga «Budget» di §1 e i
 blocchi «Revisione S12 / UX-2 / UX-3 / UX-4»), con il motivo di ogni salto.
 
 ### Il modulo generato, e la riproducibilità
@@ -1656,7 +1730,9 @@ vuoto («nessun evento riconosciuto»); **2** per argomenti errati o file inesis
 1. **Avvii** — `heap main` con orario; un avvio non preceduto da `heap deinit` nello stesso file è un
    **riavvio spontaneo**, in evidenza; `App fault!` con le due righe PC/LR ripulite dagli ANSI.
 2. **Orologio** — `watch: fw a.b.c model=n` e la riga `ui_time:` (content size, BT, locale, schermo,
-   area non ostruita, layout, font, mode, fascia).
+   area non ostruita, layout, font, mode, fascia); dalla 1.1.0 anche le righe `ui_time: lang= sep= mon=`,
+   se ci sono: `mon` dice da dove viene il mese della data (`f` lingua forzata, `t` tabella di
+   `datefmt.c`, `p` language pack; vuoto nei log precedenti).
 3. **Heap per fase** — `main`, `init`, `window_load`, `after first render`, `services`, `unsub`,
    `qv`, `shake`, `sync_end`, `tick`, `deinit`: primo, ultimo, minimo libero, delta e — per
    `heap tick` — campioni e pendenza in B/ora.
@@ -1672,11 +1748,15 @@ vuoto («nessun evento riconosciuto»); **2** per argomenti errati o file inesis
 8. **Rotazione** — righe `rot(…)` per motivo (init/tick/shake/focus/sync), con ultimo slot e `bad`.
 9. **Colore** — tabella `luma(…)` (mean, bad w/b, `fg`, alone) e conteggio delle decisioni per `fg`.
 10. **BT e batteria** — transizioni `bt: connected=` e righe `batt:` con la pendenza in %/h (è il
-    numero di O7).
+    numero di O7). Dalla 1.1.0 (D175) `batt:` esce solo all'avvio e quando percentuale, carica o spina
+    cambiano: righe rade non sono un buco nel log, la pendenza usa solo gli orari delle righe presenti e il
+    tempo dopo l'ultima riga di un tratto non è contato.
 11. **PKJS** — conteggio per tag (`[album]`, `[sync]`, `[config]`, `[dev]`), eventi chiave con orario
-    e statistica degli ack dei chunk, con la nota che l'app Android ne perde a raffica.
+    e statistica degli ack dei chunk, con la nota che l'app Android ne perde a raffica. Dalla 1.1.0 anche:
+    impostazioni dell'orologio allineate (conteggio) o rifiutate (con il motivo), foto nuove messe negli
+    slot alti e, come avviso, slot alti insufficienti (D174, D179).
 12. **Anomalie** — tutte le righe WARNING/ERROR deduplicate, con conteggio, prima occorrenza e file C
-    che le ha emesse.
+    che le ha emesse. Dalla 1.1.0 ci finisce anche `[album] impostazioni dell'orologio rifiutate (motivo)`.
 13. **Avvio/uscita (build M)** — le due righe di temporizzazione di `main.c` (vedi sotto): una riga
     per avvio con i campi di `init:` e di `deinit:`, poi min/media/max/p95 di ogni campo su tutti gli
     avvii dei file letti, e la riga di migrazione dello schema del manifest se c'è. Con una build di
@@ -1730,6 +1810,10 @@ fra le anomalie della sezione 12. Da lì in poi la riga `storage: quota=… sche
   tempo è reso monotono attraverso la mezzanotte e fra file consecutivi.
 - La stima `photo − avg×n` esce **`n/d`** quando sarebbe negativa: vuol dire che il campo `photo` di
   quella riga non è attendibile, non che la sync sia andata male.
+- Il prefisso `file:riga` delle righe `pkjs>` c'è solo con pypkjs ≤ 2.0.7 (`./src/pkjs/index.js:97:0`,
+  emulatore fino al tool 5.0.40) e sull'app reale (`Galleria:97` dall'app Android); con pypkjs 3 (tool
+  5.2.0) le righe dell'emulatore arrivano come `pkjs> [sync] …`, senza prefisso (lente pypkjs3 R05). Il
+  tool accetta le tre forme.
 - `[PHONESIM] [WARNING]` (pypkjs, solo in emulatore) è contato a parte e non è mai un'anomalia; le
   righe informative `digits: font=…` e `photo: bitmap …`/`resource … loaded=` nemmeno.
 - Le tabelle lunghe (luma, foto, eventi PKJS, batteria) sono tagliate a 40 righe nel testo e nel
@@ -1759,17 +1843,18 @@ Galleria — riepilogo dei log
 ### Test
 
 `make -C apps/galleria/test logstats` (dentro `make all`) esegue `galleria_logstats.py --selftest`
-— **123** controlli sui campioni incorporati (orologio, pypkjs con prefisso
+— **132** controlli sui campioni incorporati (orologio, pypkjs ≤ 2.0.7 con prefisso
 `./src/pkjs/index.js:97:0`, app Android con prefisso `Galleria:97`, PKJS senza prefisso, righe
 estranee, ANSI, un riavvio spontaneo, un `App fault!`, le righe `init:`/`deinit:` e la migrazione
-del manifest) — e poi `apps/galleria/test/test_logstats.py`, **295** controlli che lanciano il tool
-sulle **14** fixture di `apps/galleria/test/fixtures/logs/` e confrontano i numeri con quelli contati
+del manifest, le righe nuove della 1.1.0) — e poi `apps/galleria/test/test_logstats.py`, **313** controlli che lanciano il tool
+sulle **15** fixture di `apps/galleria/test/fixtures/logs/` e confrontano i numeri con quelli contati
 a mano. Le due fixture della build M del 04/09/2026 sono `run_s8_emu_m_init_emery.log` (riga `init:`
 e migrazione dello schema 1 → 2) e `run_s8_emu_m_deinit_restart.log` (il `deinit:` di un avvio e
 l'`init:` di quello dopo); sulle altre la sezione 13 deve restare vuota e tutti gli altri numeri
 identici a prima (le 11 elencate in `SENZA_BUILD_M`, fra cui **`run_tool540_emery.log`** — avvio in
 emulatore con l'album già in persist e il dev server spento, cioè il PKJS che riparte dall'album
-locale — più `run_s8_phone_fresh.log`, l'estratto dall'orologio reale). In tutto ~3 s.
+locale — più `run_s8_phone_fresh.log`, l'estratto dall'orologio reale). La quindicesima, `run_s18_sintetico.log`, **non è una cattura**: sono 25
+righe sintetiche con i formati della 1.1.0; le altre 14 non devono guadagnarne eventi né anomalie.
 
 ---
 
@@ -1892,11 +1977,11 @@ module.exports = { keys: [...], en: [...], it: [...], de: [...], fr: [...], es: 
 ES5 e **ASCII** (accenti come `\uXXXX`), array **nell'ordine del file**: l'indice di una chiave è la
 sua posizione.
 
-**Misura corrente** (19/09/2026, fine S14): **134 chiavi × 6 lingue**, `i18n/messages.json`
-**39.776 B**, `src/pkjs/i18n.js` e `test/fixture_i18n.js` **36.482 B**, **27.719 B** di JSON UTF-8
-per i soli sei array (senza `keys`: è quello che manda `index.js`) = **36.959 caratteri** di
+**Misura corrente** (24/12/2026, fine S18): **134 chiavi × 6 lingue**, `i18n/messages.json`
+**39.495 B**, `src/pkjs/i18n.js` e `test/fixture_i18n.js` **36.197 B**, **27.438 B** di JSON UTF-8
+per i soli sei array (senza `keys`: è quello che manda `index.js`) = **36.584 caratteri** di
 base64url dentro l'hash dell'URL. ⚠️ **I byte veri si leggono dalla riga che il tool stampa alla
-rigenerazione** — `build_i18n: 134 chiavi × 6 lingue (36482 B) -> src/pkjs/i18n.js,
+rigenerazione** — `build_i18n: 134 chiavi × 6 lingue (36197 B) -> src/pkjs/i18n.js,
 test/fixture_i18n.js`, e con `--check` `build_i18n --check: 134 chiavi × 6 lingue aggiornate (…)` —:
 è quel numero, non una simulazione del patch, che va riportato qui e in
 `apps/galleria/i18n/README.md` dopo ogni fusione del dizionario.
@@ -1906,17 +1991,20 @@ di S11, 135 con l'anteprima di S12, 126 dopo la potatura di UX-1 (D72), 132 con 
 con UX-3 (D116), le stesse 135 con UX-4, che tocca **una sola stringa** (`preview_stale` in
 francese, D133, +14 B), e **134 con S14**, che toglie `font_prev`/`font_next` insieme alle frecce
 del font (D137), aggiunge `opt_layout_a_bottom` per la terza disposizione (D136) e riscrive
-`lbl_info_row`, `preview_note_info` e `opt_font_leco` (D141) — sta nella tabella di
-`apps/galleria/i18n/README.md` (sessione → chiavi → byte di `messages.json`; S10 e S11 nella riga in testa, le altre cinque nella tabella); le chiavi
+`lbl_info_row`, `preview_note_info` e `opt_font_leco` (D141), le stesse 134 con S18, che riscrive nelle sei
+lingue cinque testi dell'Aiuto e dell'avviso di avvio lento (`help_sync`, `help_why`, `fix_lead`, `fix_tail`,
+`slow_lead`: 30 celle, D176) — sta nella tabella di
+`apps/galleria/i18n/README.md` (sessione → chiavi → byte di `messages.json`; S10 e S11 nella riga in testa, le altre sei nella tabella); le chiavi
 entrate e uscite passaggio per passaggio e le riallineature delle traduzioni stanno in
 `docs/design/galleria-s10-i18n.md` §3 «Storia del dizionario», che però non ha una riga per S10 né
 per S12 e non porta i byte di S11 e UX-1. Il JSON UTF-8 dei soli sei array — quello che `index.js`
-mette nell'hash — era **25.263 B** a fine UX-1, **27.686 B** a fine UX-3 e **27.700 B** a fine UX-4,
-contro i **27.719 B** di oggi. Il tool era rimasto fermo da UX-3 (D123: nessuna chiave nuova era
-una `<option>` o una `.rlab`); **S14 lo tocca in due punti** — `opt_layout_a_bottom` in `OPTIONS`
+mette nell'hash — era **25.263 B** a fine UX-1, **27.686 B** a fine UX-3, **27.700 B** a fine UX-4 e
+**27.719 B** a fine S14, contro i **27.438 B** di oggi. Il tool era rimasto fermo da UX-3 (D123: nessuna
+chiave nuova era una `<option>` o una `.rlab`); **S14 lo tocca in due punti** — `opt_layout_a_bottom` in `OPTIONS`
 (D136: la terza voce di «Disposizione» è una `<option>` come le altre) e `RENDER_ARGS['opt_hours']`
 da «3» a «12» (D139: la tendina arriva a «ogni 12 h», che è il valore più lungo che `page.js` ci
-mette) —, mentre `--selftest` resta a **32**.
+mette) —, mentre `--selftest` resta a **32**; S18 ne tocca
+solo un commento.
 
 ⚠️ **Aggiungere una chiave in mezzo cambia gli indici**: si rigenera sempre tutto insieme, e
 `make -C apps/galleria/test pagecheck` esegue questo `--check` **prima** di quello della pagina.
@@ -2083,3 +2171,180 @@ riga 161, e le sei di `preview_auto` + 3 chiavi, riga 188), 0 segnaposto incoere
 `ESITO: ALLINEATO`. Rispetto a UX-4 il glossario perde la riga delle frecce del font (D137), guadagna
 `opt_layout_a_bottom` sulla riga di «Disposizione» (D136) e riscrive tre testi (D141): una riga di
 dati in meno, sei celle in meno. `--selftest` resta a **45**.
+
+**Misure del 24/12/2026** (S18, dopo i cinque testi di D176): stessi conteggi — 134 chiavi, 810 celle —,
+`ESITO: ALLINEATO`.
+
+---
+
+## 20. `pbw_info.py` – timbro SDK, firmware minimo e manifest di un `.pbw` (D165)
+
+Il firmware lancia un'app solo se il **timbro SDK** scritto nell'header del binario ha lo stesso major
+del proprio e un minor **minore o uguale**: un `.pbw` compilato con l'SDK 4.44 (timbro `5.0x6e` = 5.110)
+parte solo da PebbleOS **4.44.3**, uno compilato con il 4.33.1 (`5.0x6a` = 5.106) parte da **4.32.0**. Su
+un firmware più vecchio l'app si installa lo stesso e al lancio compare «This app requires a newer
+version of the Pebble firmware.»; né l'app del telefono né lo store filtrano per firmware (fatti
+verificati il 21–22/11/2026, lenti `fw_minimo` e `sdk_c_abi`). Il timbro non dipende dalle API usate, lo decide
+solo l'SDK con cui si compila, e `pebble publish` compila con l'SDK **attivo** (lente tool_cli F01):
+questo tool legge il `.pbw` e con le opzioni `--expect-*` fallisce se timbro, manifest o versione
+non sono quelli attesi. Dalla 1.1.0 la **release** di Galleria si compila con il 4.44 (D168, D170); il
+4.33.1 resta la build di **riserva** per i firmware ≥ 4.32 (D169). Lo usano la CI (passo «Timbro» di `.github/workflows/build.yml`, una riga per
+SDK, D166) e, per D165, la checklist di pubblicazione di `apps/galleria/store/PUBLISH.md`. **Solo stdlib**,
+Python ≥ 3.10 (gira con il `python3` di sistema), nessun file scritto; di ogni binario legge solo i
+primi 132 byte.
+
+```bash
+python3 tools/pbw_info.py apps/galleria/build/galleria.pbw                 # riepilogo
+python3 tools/pbw_info.py --json apps/*/build/*.pbw                         # lista JSON, un oggetto per file
+python3 tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0 build/galleria.pbw   # release (D170)
+python3 tools/pbw_info.py --expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 --expect-version 1.1.0 build/galleria.pbw   # riserva 4.33.1 (D169)
+python3 tools/pbw_info.py --selftest                                        # "pbw_info selftest: 68 ok, 0 falliti"
+```
+
+| Opzione | Effetto |
+|---|---|
+| `pbw …` | uno o più file; con più file vale il codice d'uscita più alto |
+| `--json` | uscita JSON: lista di oggetti (`appinfo`, `binaries`, `failures`, `ok`; `error` per un file illeggibile) |
+| `--expect-sdk MAJ.MIN` | timbro atteso di **ogni** binario (app e worker), in decimale o esadecimale: `5.106` = `5.0x6a` |
+| `--expect-manifest 1\|2\|legacy` | `manifestVersion` di `appinfo.json`: `legacy` = campo assente **oppure** 1; `1` e `2` vogliono il campo scritto con quel valore intero (`true` non vale 1) |
+| `--max-fw-min X.Y.Z` | errore se il firmware minimo calcolato di un binario è più alto di `X.Y.Z`, o ignoto |
+| `--expect-version X.Y.Z` | errore se `versionLabel` di `appinfo.json` non è esattamente `X.Y.Z` o manca; un argomento che non è fatto di tre numeri esce con 2 |
+| `--selftest` | `.pbw` sintetici costruiti in memoria, poi esce |
+
+Uscite: **0** ok; **1** un'attesa non rispettata; **2** file illeggibile (non è uno zip, manca
+`appinfo.json` o un `pebble-app.bin`, header troncato o senza `PBLAPP`) o argomenti sbagliati. Un'attesa con
+l'argomento vuoto (per esempio una variabile di shell non impostata) esce con 2: il controllo non viene saltato.
+
+Che cosa stampa, per ogni binario (`<piatt>/pebble-app.bin`, `<piatt>/pebble-worker.bin`; un binario in
+radice è il vecchio formato aplite): versione della struct `PebbleProcessInfo`, timbro SDK, **firmware
+minimo**, versione dell'app, *load size* (byte nel flash, header compreso, senza rilocazioni),
+*virtual size* (RAM statica `.text + .data + .bss`: per Galleria è il «Total footprint in RAM» della
+build; per la 1.0.0, 29.300 B emery con il 4.33.1 e 29.408 B con il 4.44; per hello-emery 4.33.1 è 836 B contro gli
+833 della build) e flag decodificati; poi le dimensioni di binario e risorse dal `manifest.json` della
+piattaforma, con un avviso se il suo `sdk_version` non coincide con l'header. Da `appinfo.json`:
+`versionLabel`, `manifestVersion`, `usesPermissions`, `capabilities`, `targetPlatforms` e il numero di
+`appKeys`.
+
+- **Struct**: la `0x10.0x00` (SDK 4.33.1) finisce a `0x82` con `virtual_size`; la `0x10.0x01` (dal timbro
+  `0x6b`, «24-bit app load and virtual sizes» nel changelog dell'header; la scrive l'SDK 4.44) aggiunge `load_size_hi` e `virtual_size_hi` ai byte `0x82`–`0x83`, così le due
+  dimensioni hanno 24 bit. Nella `0x10.0x00` quei due byte sono riempimento del linker e il tool li ignora.
+- **Firmware minimo**: tabella minor del timbro → prima release che lo accetta, dal minor dei firmware
+  (4.32.0–4.38.4 = `0x6a`, 4.39.0–4.42.0 = `0x6b`, 4.43.0–4.44.2 = `0x6d`, 4.44.3–4.44.4 = `0x6e`,
+  4.45.0–4.47.2 = `0x6f`):
+
+  | timbro | firmware minimo |
+  |---|---|
+  | `5.0x6a` (5.106) | 4.32.0 |
+  | `5.0x6b` (5.107) | 4.39.0 |
+  | `5.0x6d` (5.109) | 4.43.0 |
+  | `5.0x6e` (5.110) | 4.44.3 |
+  | `5.0x6f` (5.111) | 4.45.0 |
+
+  Un minor fuori tabella (per esempio `0x6c`, che nessuna release ha come proprio) o un major diverso da 5
+  dà `ignoto`, e con `--max-fw-min` un firmware ignoto è un'attesa non rispettata. Un SDK nuovo con un
+  timbro nuovo vuole una riga nuova nella tabella `FW_MIN_BY_SDK_MINOR`.
+
+Esempio reale (24/12/2026): Galleria 1.1.0 compilata con il 4.44 attivo (`pebble build`), cioè la build
+della release:
+
+```
+$ python3 tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0 build/galleria.pbw
+build/galleria.pbw
+  appinfo.json: versionLabel 1.1.0, manifestVersion 1 (legacy), usesPermissions assente, capabilities [configurable, health], targetPlatforms [emery, flint], appKeys 17
+  emery app: struct 0x10.0x01, SDK 5.0x6e (5.110), firmware minimo 4.44.3, versione 1.1, load 28408 B, virtual 29952 B, flags 0x149 (watchface, js, piattaforma emery)
+    manifest.json: binario 28484 B, risorse 176668 B
+  flint app: struct 0x10.0x01, SDK 5.0x6e (5.110), firmware minimo 4.44.3, versione 1.1, load 28296 B, virtual 29840 B, flags 0x189 (watchface, js, piattaforma flint)
+    manifest.json: binario 28372 B, risorse 50596 B
+  esito: ok
+```
+
+Con `--expect-version 1.0.0` lo stesso file esce con **1**:
+
+```
+  ATTESA NON RISPETTATA: appinfo.json: versionLabel 1.1.0, atteso 1.0.0
+  esito: 1 attese non rispettate
+```
+
+e con le attese della riserva pure:
+
+```
+  ATTESA NON RISPETTATA: emery/app: SDK 5.110 (5.0x6e), atteso 5.106 (5.0x6a)
+  ATTESA NON RISPETTATA: emery/app: firmware minimo 4.44.3, massimo ammesso 4.32.0
+  ATTESA NON RISPETTATA: flint/app: SDK 5.110 (5.0x6e), atteso 5.106 (5.0x6a)
+  ATTESA NON RISPETTATA: flint/app: firmware minimo 4.44.3, massimo ammesso 4.32.0
+  esito: 4 attese non rispettate
+```
+
+La build di riserva (`pebble build --sdk 4.33.1`), qui con il codice della 1.0.0 (22/11/2026):
+
+```
+$ python3 tools/pbw_info.py --expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 build/galleria.pbw
+build/galleria.pbw
+  appinfo.json: versionLabel 1.0.0, manifestVersion 1 (legacy), usesPermissions assente, capabilities [configurable, health], targetPlatforms [emery, flint], appKeys 17
+  emery app: struct 0x10.0x00, SDK 5.0x6a (5.106), firmware minimo 4.32.0, versione 1.0, load 27800 B, virtual 29300 B, flags 0x149 (watchface, js, piattaforma emery)
+    manifest.json: binario 27876 B, risorse 176668 B
+  flint app: struct 0x10.0x00, SDK 5.0x6a (5.106), firmware minimo 4.32.0, versione 1.0, load 27688 B, virtual 29188 B, flags 0x189 (watchface, js, piattaforma flint)
+    manifest.json: binario 27764 B, risorse 50596 B
+  esito: ok
+```
+
+Sui `.pbw` del gate del 21/11/2026 dà: build 4.33.1 (`old/`) di Galleria, hello-emery e heapprobe
+`5.0x6a`, struct `0x10.0x00`, `manifestVersion` assente; build 4.44 (`new/`, con il `package.json` di
+allora senza `manifestVersion`) `5.0x6e`, struct `0x10.0x01`, `manifestVersion` 2, e per Galleria
+`virtual` 29.408 / 29.296 B contro 29.300 / 29.188.
+
+### Autotest
+
+`--selftest` costruisce in memoria `.pbw` sintetici con header delle due struct (`0x10.0x00` con byte
+di riempimento non nulli a `0x82`–`0x83`, `0x10.0x01` con dimensioni a 24 bit `0x012345`/`0x01abcd`),
+un worker, un binario in radice e i casi rotti (non zip, senza `appinfo.json`, JSON rotto, senza binari,
+senza `PBLAPP`, header troncati delle due struct, `manifest.json` assente), poi esercita parsing,
+tabella del firmware, attese (anche quelle della release, un timbro futuro `0x6f` rifiutato e
+`--expect-version`, che con 1.1.0 rifiuta 1.1.0.1, 11.1.0 e 1.1.5) e codici d'uscita passando da `main()`: **68** controlli, stampa
+`pbw_info selftest: 68 ok, 0 falliti` ed esce 0/1. Sta nel bersaglio `pyselftest` di
+`make -C apps/galleria/test`. Tredici mutanti del tool (byte alti letti anche nella `0x10.0x00`, byte alti
+mai letti, firmware sbagliato per `0x6e`, `legacy` che rifiuta la 1, `true` preso per 1, file
+illeggibile con codice 1, `--max-fw-min` disattivato; dal 24/12/2026 la versione confrontata per i primi
+3 caratteri, per prefisso, per suffisso o per sottostringa, e `--expect-sdk` o `--max-fw-min` vuoti ignorati) fanno tutti diventare rosso il selftest.
+
+---
+
+## 21. `pebble-tool-constraints.txt` – le dipendenze del tool, fissate (D164)
+
+`uv tool install pebble-tool==X` fissa **solo** il tool: le dipendenze si risolvono da capo, con le
+versioni che PyPI offre quel giorno. È successo davvero: la CI del 21/11/2026, con il pin
+`pebble-tool==5.0.40`, ha montato pypkjs 3.0.4, Pillow 13.0.0 e libpebble2 0.0.35, una combinazione mai
+provata in locale, dove la 5.0.40 girava con pypkjs 2.0.7 (inventario INV29). Questo file è un
+**constraints file** di uv/pip: contiene le versioni esatte che il gate del 21/11/2026 ha verificato con
+pebble-tool 5.2.0 e i due SDK, e `uv tool install … --constraints` le impone a ogni pacchetto che la
+risoluzione tira dentro; non aggiunge pacchetti e non contiene il tool stesso, la cui versione la danno
+`PEBBLE_TOOL_VERSION` (`setup-env.sh`) e `env.PEBBLE_TOOL_VERSION` (CI).
+
+```bash
+uv tool install "pebble-tool==5.2.0" --python 3.13 --constraints tools/pebble-tool-constraints.txt --force
+```
+
+Contenuto: **51** righe `nome==versione` (le 52 del freeze meno `pebble-tool==5.2.0`), fra cui pypkjs
+3.0.4, quickjs-ng 0.18.0.2, libpebble2 0.0.35, pillow 13.0.0, python-dateutil 4.0.0, oauthlib 4.0.1,
+freetype-py 2.5.1, pypng 0.20220715.0 e sh 2.4.0. Vale per **Python 3.13 su Linux x86_64**: pypkjs,
+quickjs-ng, gevent e pillow arrivano come wheel manylinux x86_64, cobs 1.2.2 su Linux esce solo come
+sdist e si compila con gcc (lente tool_cli F16). Verificato il 22/11/2026: su una home vuota
+`setup-env.sh` ha risolto con il file esattamente le stesse 52 versioni del freeze del gate
+(`uv pip freeze` identico riga per riga).
+
+Chi lo usa: `setup-env.sh` (§8), che salta la reinstallazione solo se versione del tool **e** versioni
+del file coincidono già con il venv, e il passo «pebble-tool» di `.github/workflows/build.yml`, che
+stampa poi le versioni di pebble-tool, pypkjs, libpebble2, quickjs-ng e pillow.
+
+Rigenerarlo solo dopo un gate che ha provato versioni nuove:
+
+```bash
+pebble kill
+uv tool install "pebble-tool==<versione>" --python 3.13 --force            # SENZA --constraints: risoluzione da capo
+uv pip freeze --python ~/.local/share/uv/tools/pebble-tool/bin/python | grep -v '^pebble-tool=='
+# rifare il gate (build emery+flint con i due SDK, flussi PKJS in emulatore), poi sostituire le righe
+# senza `#` del file con l'uscita qui sopra e aggiornare data e versioni nell'intestazione
+```
+
+Se cambia il tool vanno aggiornati insieme `PT_VERSION` in `setup-env.sh`, `PEBBLE_TOOL_VERSION` nella
+CI e l'intestazione di questo file.

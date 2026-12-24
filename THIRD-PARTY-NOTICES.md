@@ -41,12 +41,14 @@ I due port a Python 3 riportano in testa, oltre al copyright originale, la *perm
 richiesta dalla licenza; le modifiche del port sono distribuite sotto la stessa licenza MIT di
 [`LICENSE`](LICENSE).
 
-### 1.2 Scheletri generati dai template di `pebble-tool` 5.0.40
+### 1.2 Scheletri generati dai template di `pebble-tool` 5.0.40 (identici nella 5.2.0)
 
 Le app in `apps/` sono nate da `pebble new-project`. Alcuni file sono ancora, byte per byte, i
-template di `pebble-tool` 5.0.40 (pacchetto Python `pebble-tool`, `License-Expression: MIT`, il cui
-file `LICENSE` riporta «The MIT License (MIT) — Copyright (c) 2015 Pebble Technology»); i template
-si trovano in `pebble_tool/sdk/templates/app/` dentro il pacchetto installato.
+template di `pebble-tool` 5.0.40, identici nella 5.2.0 installata dal 21/11/2026 (`cmp` del
+22/11/2026 su `wscript`, `main.c`, `package.json` e `README.md` del template; pacchetto Python
+`pebble-tool`, `License-Expression: MIT` in entrambe le versioni, il cui file `LICENSE` riporta
+«The MIT License (MIT) — Copyright (c) 2015 Pebble Technology»); i template si trovano in
+`pebble_tool/sdk/templates/app/` dentro il pacchetto installato.
 
 **Nessuno di questi file porta un'intestazione di copyright** (verificato leggendo le prime 10
 righe di ciascuno): l'attribuzione è dovuta lo stesso ed è questa sezione.
@@ -230,7 +232,9 @@ sotto **CC-BY-SA-4.0**.
   sintetica a barre colorate); gli `s9_*`, gli scatti dell'orologio di `s10_*` e `s11_*` e i quattro
   `s13_ux*_emu_*` (foto demo e foto candidate **CC0 1.0**, fra cui `b01_densefog`…`b04_sprucefog`
   scelte in S9); le schermate della config page senza miniature (`rev19_page_slow_4foto.png`, i quattro
-  `s10_page_*` e i due `s11_page_*`, che mostrano solo nomi di file e segnaposto grigi).
+  `s10_page_*` e i due `s11_page_*`, che mostrano solo nomi di file e segnaposto grigi); i quindici
+  `s18_*` del 24/12/2026 (foto demo **CC0 1.0**, foto sintetiche o segnaposto grigi e, in
+  `s18_pagina_duo_scollegato_it.png`, tre miniature sintetiche).
 - `rev19_watch_francois_3d.png` (fotografia personale dell'autore) è stato **rimosso dal repository e
   dalla sua storia** il 05/09/2026: non c'è più nemmeno come oggetto git irraggiungibile.
 - Nella **storia git**: le versioni precedenti di `apps/galleria/resources/photos/demo_*` e di
@@ -278,14 +282,15 @@ approvazione da parte di Canonical, e il logo non è usato come marchio di quest
 ## 6. SDK Pebble, PebbleOS, pebble-tool
 
 **Nel repository non c'è nessun file dell'SDK Pebble** (né header, né librerie, né toolchain):
-l'SDK 4.33.1 viene installato a parte da `tools/setup-env.sh` e resta fuori dall'albero dei
-sorgenti. Anche il clone di riferimento `tools/sdk-docs/` è escluso da `.gitignore`. L'unico file
-che *nomina* l'SDK è `apps/galleria/test/shim/pebble.h`, uno **shim scritto a mano** che riproduce
-le firme necessarie ai test su host, non una copia dell'header dell'SDK.
+gli SDK 4.44 e 4.33.1 vengono installati a parte da `tools/setup-env.sh` e restano fuori
+dall'albero dei sorgenti. Anche il clone di riferimento `tools/sdk-docs/` è escluso da
+`.gitignore`. L'unico file che *nomina* l'SDK è `apps/galleria/test/shim/pebble.h`, uno **shim
+scritto a mano** che riproduce le firme necessarie ai test su host, non una copia dell'header
+dell'SDK.
 
 Citati solo come dipendenze di build:
 
 - **PebbleOS** — firmware, **Apache-2.0**, <https://github.com/coredevices/PebbleOS>
-- **pebble-tool** 5.0.40 — **MIT**, «Copyright (c) 2015 Pebble Technology» (vedi §1.2 per i file
-  generati dai suoi template)
-- **SDK Pebble 4.33.1** — distribuito con una EULA proprietaria; non ridistribuito qui
+- **pebble-tool** 5.2.0 (5.0.40 fino al 21/11/2026) — **MIT**, «Copyright (c) 2015 Pebble Technology»
+  (vedi §1.2 per i file generati dai suoi template)
+- **SDK Pebble 4.44 e 4.33.1** — distribuiti con una EULA proprietaria; non ridistribuiti qui

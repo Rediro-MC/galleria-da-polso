@@ -183,17 +183,21 @@
   }
   var SELECTS = ['lang', 'layout', 'font', 'digit_style', 'clock_mode', 'leading_zero', 'interval_min', 'order', 'text_color', 'outline'];
   /* D86 (U-10/U-11): voci che sul Pebble 2 Duo (flint) non esistono — le due cifre con ombra 3D
-   * (la strip ha 3 colori, D26) e i due colori dell'ora (lo schermo e' in bianco e nero). Restano
+   * (la strip ha 3 colori, D26) e i due colori dell'ora (lo schermo e' in bianco e nero). S18
+   * (D177): la regola guarda il FORMATO che la pagina codifica, fmt 2 = bianco e nero (Duo
+   * collegato o, a orologio scollegato, il formato dell'ultimo HELLO: index.js), non il nome
+   * della piattaforma; uno stato scritto a mano {platform:'emery', fmt:2} accende le stesse
+   * regole, cosa che index.js non genera mai. Restano
    * nel markup con id stabili ma spente in DUE modi insieme, disabled E hidden: hidden da solo
    * lo ignora Safari su iOS, disabled da solo le lascia in elenco a fare confusione. Il
    * valore scende a quello equivalente che l'orologio sa davvero fare: stile 2 -> 1 e 3 -> 0,
-   * colore 3 -> 1 e 4 -> 2, lo stesso rimappaggio di ui_time.c:683-684.
+   * colore 3 -> 1 e 4 -> 2, lo stesso rimappaggio di prv_apply_text_style in ui_time.c.
    * [valore, valore su flint, id dell'option]; l'indice in OPTS.<campo> coincide col valore. */
   var UNAVAIL = { digit_style: [[2, '1', 's_digit_style_3d1'], [3, '0', 's_digit_style_3d2']],
                   text_color: [[3, '1', 's_text_color_y'], [4, '2', 's_text_color_b']] };
   function applyUnavailable(name, sel) {
     var list = UNAVAIL[name], i, o;
-    if (!G.state || G.state.platform !== 'flint') { return; }
+    if (fmt !== 2) { return; }
     for (i = 0; i < list.length; i++) {
       o = el(list[i][2]);
       if (o) { o.disabled = true; o.hidden = true; o.textContent = T('opt_style_no_flint', OPTS[name][list[i][0]][1]); }
@@ -220,9 +224,10 @@
      * quindi su flint lo stile 2 e' sceso a 1 e il 3 a 0. */
     show(el('s_style_hint'), (sv === 1 || sv === 2) && +font.value <= 2);
     /* S9 R13: su flint l'anello e' 1 px (D26) e sul dithering si legge male: avviso in piu',
-     * solo con lo stile trasparente (sv 1: su flint il 2 e' gia' sceso a 1). */
-    show(el('styleFlintHelp'), !!G.state && G.state.platform === 'flint' && sv === 1);
-    /* D89 (S14/D136): «Sotto l'ora» esiste con «Ora in alto» e «Ora in basso», i due layout A
+     * solo con lo stile trasparente (sv 1: su flint il 2 e' gia' sceso a 1). S18: fmt 2, come
+     * applyUnavailable. */
+    show(el('styleFlintHelp'), fmt === 2 && sv === 1);
+    /* D89 (S14/D136): «Insieme all'ora» esiste con «Ora in alto» e «Ora in basso», i due layout A
      * (in basso la riga sta SOPRA le cifre, ma sono le stesse quattro caselle); nel layout B la
      * riga sparisce ma i bit restano quelli che sono (il payload li conserva: si ritrovano
      * tornando a un layout A). */
@@ -429,7 +434,7 @@
   function pickPreview(slot) { G.pvSlot = slot; updateKb(); renderTiles(); renderPreview(); scrollInto(el('wfPrev')); }
   /* seconda riga: che cosa ha deciso il calcolo automatico (SOLO i pezzi che sono davvero
    * automatici: un contorno «sempre»/«mai» scelto a mano non va presentato come esito del luma —
-   * ru), le avvertenze del motore e, alla fine, la riga sotto l'ora quando c'e' (D90).
+   * ru), le avvertenze del motore e, alla fine, la riga «Insieme all'ora» quando c'e' (D90).
    * UX-2 (D90): sparisce la coda fissa «Colori: come sull'orologio» — era vera sempre, quindi non
    * diceva niente — e i due nomi dei colori sono quelli del menu «Colore dell'ora»
    * (opt_color_white/black: preview_white e preview_black erano gli stessi testi in 6 lingue su 6).
@@ -453,7 +458,7 @@
      * sull'orologio c'e' davvero — un layout A (in alto o in basso, S14/D136) e almeno una
      * casella accesa —, elencando le SOLE caselle accese nell'ordine dei bit. L'elenco fisso di
      * prima prometteva la data (o la batteria) a chi le aveva tolte e taceva la quarta casella:
-     * le etichette sono quelle del gruppo «Sotto l'ora», quindi niente chiavi nuove e niente
+     * le etichette sono quelle del gruppo «Insieme all'ora», quindi niente chiavi nuove e niente
      * testi doppi da tradurre. */
     if (st.layout !== 1 && (st.info_row & 15) !== 0) {
       /* Le quattro etichette si chiedono per esteso, una chiamata ciascuna: il passo i18n
@@ -1106,12 +1111,14 @@
       el('status').title = String(s.error || '');
       show(el('status'), true);
     }
-    /* D82: la nota sulle impostazioni dell'orologio solo quando e' vera — nessuna impostazione
-     * arrivata con lo stato e un orologio che si e' gia' fatto le sue (CRC ≠ default). */
+    /* D82: la nota sulle impostazioni dell'orologio solo quando e' vera. S18/D174: settingsSet falso
+     * = il telefono non ha impostazioni sue E quelle mostrate non sono quelle dell'orologio (index.js,
+     * configState, passa settingsSet || mirrored: un telefono specchio arriva come vero); in piu'
+     * l'orologio deve essersi gia' fatto le sue (CRC ≠ default). */
     show(el('settingsNote'), !s.settingsSet && C.settingsDiffer(s.watch));
     writeSettings(s.settings);
     /* D88: «Altre impostazioni» si apre da solo se dentro c'e' qualcosa di diverso dalla
-     * fabbrica — le caselle «Sotto l'ora» contano solo nei due layout A (S14/D136: in alto e in
+     * fabbrica — le caselle «Insieme all'ora» contano solo nei due layout A (S14/D136: in alto e in
      * basso), dove si vedono — o se lo stato non e' arrivato (l'unico caso in cui conviene
      * mostrare tutto). Si calcola UNA volta, all'avvio: da li' in poi comanda il pulsante, la
      * pagina non ha memoria. */

@@ -5,6 +5,10 @@ che mostra a schermo intero, **a rotazione**, le foto che scegli e ritagli **dal
 grande e nitida — **in alto, in basso** oppure a tutto schermo — e il **colore del testo scelto da
 solo** (bianco o nero, in base alla foto).
 
+> **Versione**: nello store c'è la **1.0.0** (20/09/2026). Questo repository contiene la **1.1.0**, **in
+> preparazione**: provata in emulatore, non ancora su un orologio o un telefono veri, e **non pubblicata**. Le
+> novità sono qui sotto; il requisito nuovo è **PebbleOS 4.44.3 o più recente** («Requisiti»).
+
 |  |  |
 |---|---|
 | ![Galleria su emery, Ora in alto](../../docs/design/galleria/s9_emery_a_anton_scura.png)<br>**emery** — «Ora in alto», Anton, foto di esempio scura → testo bianco | ![Galleria su flint, Ora in alto](../../docs/design/galleria/s9_flint_a_anton_chiara.png)<br>**flint** — «Ora in alto», Anton, foto di esempio chiara → testo nero |
@@ -13,7 +17,7 @@ solo** (bianco o nero, in base alla foto).
 Screenshot dal gate **S9-prep** (05/09/2026), con le due foto di esempio CC0 e nessuna foto tua;
 tutti gli altri sono in `../../docs/design/galleria/`. La **pagina delle impostazioni di oggi** è
 quella del gate **S14** del **19/09/2026** (qui sotto); del gate del **14/09/2026** resta la pagina
-com'era prima di quelle novità: `s13_ux4_page_it_editor_400.png` («Ritaglio» aperto, con la
+com'era prima di quelle novità (nella 1.1.0 cambiano solo i testi della sezione «Aiuto»): `s13_ux4_page_it_editor_400.png` («Ritaglio» aperto, con la
 cornice e l'anteprima dell'orologio sotto) e `s13_ux4_page_it_adv_400.png` («Altre impostazioni»
 aperte). Dal gate della notte prima restano la pagina intera (`s13_ux3_page_it_400.png`), la tessera
 appena aggiunta (`s13_ux3_page_it_after_add_400.png`), la ✕ al primo tocco
@@ -40,20 +44,37 @@ rifacimento (`s10_page_*.png`, `s11_page_es_settings.png`, `s11_page_pt_settings
 `s11_emery_a_auto_en.png`, «Sun 6 Sep» con i passi «6,532») e l'icona di sincronizzazione con «k/n»
 (`s10_emery_a_sync.png`, `s10_emery_b_sync.png`, `s10_flint_a_sync.png`).
 
+## Che cosa cambia nella 1.1.0 (non ancora pubblicata)
+
+- **Il mese della data nella lingua giusta.** Con la lingua «Automatica» alcuni *language pack*
+  dell'orologio traducono il giorno ma lasciano il **mese in inglese** («Gio 24 Dec»). Ora, se il pack
+  non traduce i mesi, Galleria usa i suoi: vale per italiano, tedesco, francese, spagnolo e portoghese.
+- **Un telefono nuovo non azzera più le impostazioni.** Collegando l'orologio a un altro telefono (o
+  reinstallando l'app Pebble), la pagina mostra le impostazioni **che l'orologio ha già**, e «Salva»
+  cambia solo quello che hai toccato. Prima il primo Salva riportava tutto ai valori di partenza.
+- **Le foto aggiunte da un telefono che non ha ancora sentito l'orologio** vanno negli ultimi posti
+  liberi invece che nei primi, così è più difficile sovrascrivere una foto che era già al polso.
+- **Batteria**: un avviso di batteria che non cambia né la percentuale né la carica non fa più
+  ridisegnare lo schermo.
+- **Testi di aiuto** riscritti: niente più tempi di invio promessi, il requisito di PebbleOS, e
+  «rimuovi e reinstalla» solo come ultima risorsa.
+- **Requisito nuovo**: PebbleOS **4.44.3** o più recente (qui sotto).
+
 ## Requisiti
 
 - **Orologio**: Pebble Time 2 (`emery`) oppure Pebble 2 Duo (`flint`). Nessun'altra piattaforma è
   compilata (`targetPlatforms` in `package.json`).
-- **Firmware minimo**: dipende dall'SDK con cui si compila. Con l'SDK **4.33.1** di oggi il `.pbw`
-  gira solo su **PebbleOS ≥ 4.32.0**; compilando con SDK 4.17 basta fw ≥ 4.17.0
-  (`../../PIANO-SVILUPPO-PEBBLE.md` §2.4). Il minimo **non è dichiarabile** in `package.json`: è
-  l'orologio che rifiuta l'app con il popup «Incompatible SDK». Decisione **D5**: in S7 la build con
-  SDK 4.17 è risultata identica (memoria, log, emulatori 4.17 e 4.33.2), ma in campo PebbleOS
-  **4.32.0 è uscito il 29/07/2026** e **4.36.2 il 26/08/2026**, spinti dall'app al primo
-  abbinamento. **D5 è chiusa dal 05/09/2026** (risposta U5 dell'utente: «l'ultimo SDK, 4.33.1»):
-  tutte le release, dalla 0.1.0 beta alla **1.0.0**, sono compilate con **SDK 4.33.1** (fw ≥ 4.32)
-  e la build di prova con 4.17 resta solo di riferimento (`PIANO.md` §3 D5,
-  `../../docs/design/galleria.md` §2 D5).
+- **Firmware minimo**: dalla **1.1.0** serve **PebbleOS 4.44.3 o più recente**, perché da quella
+  versione le release si compilano con l'SDK **4.44** (decisione **D168**). La **1.0.0**, quella che
+  oggi è nello store, gira da PebbleOS **4.32.0** in su: era compilata, come tutte le precedenti, con
+  l'SDK 4.33.1 (decisione D5, storia in `../../docs/design/galleria.md` §2).
+- **Se il firmware è più vecchio**, la 1.1.0 si installa ma **non parte**: l'orologio mostra «This app
+  requires a newer version of the Pebble firmware.» e il riquadro può tornare ogni 30 secondi circa;
+  riavviare l'orologio non serve. Se ne esce in due modi: scegliendo un'altra watchface dal menu
+  **Watchfaces** prima che il riquadro ritorni (Galleria è l'ultima voce: si sale con **Su**), oppure
+  **aggiornando PebbleOS** dall'app Pebble; poi si può tornare a Galleria. Il firmware minimo non si
+  può dichiarare in `package.json`, e né lo store né l'app Pebble fermano l'aggiornamento: conviene
+  aggiornare prima l'orologio.
 - **Telefono**, solo per caricare le foto: app Pebble per **Android ≥ 1.8.0.7** (04/08/2026), la
   prima che apre il selettore di file nella pagina di configurazione. Per lo sviluppo serve anche
   **≥ 1.10.0**, la prima con il receiver che il trasporto `--adb` del `pebble` CLI usa per aprire
@@ -166,10 +187,10 @@ Nell'ordine in cui la scorri:
    alto» e «Ora in basso», dove la riga si vede, non con «Ora grande» — oppure se la pagina non è
    riuscita a leggere le impostazioni dell'orologio, il blocco si apre da solo.
 7. Poi c'è sempre la sezione **«Aiuto»**: una riga fissa che dice che cosa aspettarsi dopo Salva
-   («Dopo Salva, le foto passano all'orologio una alla volta (circa mezzo minuto l'una): l'orologio
-   conta 1/3, 2/3… Tieni aperta l'app Pebble fino alla fine») e, sotto, il pulsante ripiegato
-   **«Galleria si avvia lentamente?»** con la spiegazione e la procedura — le stesse due cose che
-   trovi qui sotto.
+   («Dopo Salva, le foto passano all'orologio una alla volta: l'orologio conta 1/3, 2/3… Tieni aperta
+   l'app Pebble fino alla fine») e, sotto, il pulsante ripiegato
+   **«Galleria si avvia lentamente?»**, che dice quale PebbleOS serve, consiglia di aggiornarlo e tiene
+   la procedura «rimuovi e reinstalla» come ultima risorsa — le stesse cose che trovi qui sotto.
 8. In fondo, sempre sotto il pollice, ci sono **due pulsanti**. **Salva** manda tutto all'orologio
    (sul telefono la pagina dice «Invio all'orologio…» e si chiude da sola). L'altro cambia nome
    secondo quello che hai fatto: **«Chiudi»** quando non c'è niente da perdere, **«Esci senza
@@ -191,7 +212,9 @@ cambio è **immediato**, senza ricaricare la pagina e senza passare dall'orologi
 dizionari (134 voci di testo per lingua) viaggiano nell'indirizzo della pagina.
 
 La stessa impostazione vale anche **sull'orologio**: con «Automatica» la data resta quella del
-firmware (quindi segue il *language pack* installato, anche russo o cinese), mentre scegliendo una
+firmware (quindi segue il *language pack* installato, anche russo o cinese) — dalla **1.1.0** con il
+mese preso da Galleria se il pack italiano, tedesco, francese, spagnolo o portoghese non lo traduce —,
+mentre scegliendo una
 lingua la data usa le abbreviazioni di quella lingua — «Sat 5 Sep», «Sab 5 Set», «Sa, 5. Sep»,
 «Sam 5 Sept.» e, dalla 0.4.0, «sá 5 sep» e «Sáb 5 de Set» (le stesse abbreviazioni dei *language
 pack* di PebbleOS) — e il separatore delle migliaia dei passi cambia di conseguenza (inglese
@@ -207,8 +230,8 @@ ricorda dopo Salva.
 
 In cima alla pagina compare un **avviso** se l'orologio ha impiegato più del previsto ad avviarsi:
 la soglia cresce con il numero di foto che hai sull'orologio (0,4 s senza foto tue, più 0,1 s per
-foto: 1,6 s con 12 foto). La spiegazione e la cura sono nella sezione «Aiuto» della pagina, e sono
-le stesse che trovi qui sotto.
+foto: 1,6 s con 12 foto). Con il firmware richiesto dalla 1.1.0 non ci si aspetta di vederlo. Che cosa
+fare è scritto nella sezione «Aiuto» della pagina, e più in esteso qui sotto.
 
 ### Sull'orologio
 
@@ -243,7 +266,7 @@ le stesse che trovi qui sotto.
   vale fino al riavvio di Galleria (quando esci e rientri, o riavvii l'orologio), poi la
   rotazione riprende dal suo programma, che dipende solo dall'ora. È voluto: scrivere in memoria a
   ogni scossa — ne bastano un centinaio al giorno di involontarie — è ciò che con il tempo rendeva
-  lento l'avvio (vedi sotto).
+  lento l'avvio sui firmware di allora (vedi sotto).
 - **Colore del testo**: calcolato sull'orologio a ogni cambio foto sulla fascia occupata dalle cifre
   (quella in basso con «Ora in basso»); bianco o nero, con contorno automatico quando la foto è
   troppo variegata perché un colore solo basti — cioè quando **almeno il 15 %** dei pixel della
@@ -251,7 +274,8 @@ le stesse che trovi qui sotto.
   il contorno c'è comunque sempre). Si può anche forzare (**bianco**, **nero**, **giallo chiaro**,
   **blu scuro**; sul Pebble 2 Duo restano bianco e nero).
 - **Lingua** (dalla 0.2.0; spagnolo e portoghese dalla **0.4.0**): con «Automatica» la data nella
-  riga delle info è quella del firmware (segue il *language pack* dell'orologio); scegliendo inglese,
+  riga delle info è quella del firmware (segue il *language pack* dell'orologio; dalla 1.1.0 il mese
+  viene da Galleria se il pack non lo traduce); scegliendo inglese,
   italiano, tedesco, francese, spagnolo o portoghese la data usa le abbreviazioni di quella lingua
   («do 6 sep», «Dom 6 de Set») e i passi il separatore giusto (`6,532` in inglese, `6.532` in
   italiano, tedesco, spagnolo e portoghese, `6 532` in francese). Nessuna parola compare durante la
@@ -262,30 +286,35 @@ le stesse che trovi qui sotto.
 
 ### Galleria si avvia lentamente?
 
-Se passando ad un'altra app e tornando indietro Galleria ci mette **qualche secondo** a comparire,
-non è un guasto: **la memoria dell'orologio si è riempita di vecchi dati**. Ogni volta che una foto
-viene sostituita, il vecchio contenuto resta nel file come spazio morto — l'orologio non lo libera
-mai da solo (lo ricompatta solo quando il file è quasi pieno) — e l'orologio deve scorrerlo tutto
-ogni volta che apre l'app.
+Con **PebbleOS 4.44.3 o più recente**, cioè con il firmware che la 1.1.0 richiede, non dovrebbe
+succedere. La lentezza veniva dal firmware: a ogni apertura l'orologio rileggeva tutto il file delle
+foto, compresi i dati vecchi delle foto sostituite, in un tempo che cresceva molto più in fretta del
+file. Il difetto è stato segnalato
+([`coredevices/PebbleOS#2106`](https://github.com/coredevices/PebbleOS/issues/2106)) e **corretto dalla
+4.40.0**: con la 4.47.2 e 4 foto, su un Pebble Time 2 vero, l'apertura del file misura **12 ms** (prima
+circa 90 su un file nuovo e più di 2 secondi su uno pieno di dati vecchi); con 12 foto è stata misurata
+solo in emulatore, 11 ms.
 
-**La cura è svuotare quel file, e si fa dal telefono:**
+Se tornando all'orologio Galleria ci mette comunque **qualche secondo** a comparire, non è un guasto. In
+quest'ordine:
 
-1. apri l'**app Pebble**;
-2. tocca **Galleria** nell'elenco delle app dell'orologio;
-3. **rimuovi Galleria dall'orologio** — non «aggiornarla»: un aggiornamento conserva la memoria
-   dell'app, una rimozione la cancella (il comando non si chiama allo stesso modo su iOS e Android);
-4. **reinstalla** Galleria.
+1. **aggiorna PebbleOS** dall'app Pebble: con la 1.0.0 su un firmware più vecchio di 4.40.0 è questa la
+   cura;
+2. se non basta, **come ultima risorsa**, svuota la memoria di Galleria **rimuovendola e
+   reinstallandola** dal telefono:
+   1. apri l'**app Pebble**;
+   2. tocca **Galleria** nell'elenco delle app dell'orologio;
+   3. **rimuovi Galleria dall'orologio** — non «aggiornarla»: un aggiornamento conserva la memoria
+      dell'app, una rimozione la cancella (il comando non si chiama allo stesso modo su iOS e Android);
+   4. **reinstalla** Galleria.
 
-**Le tue foto sono al sicuro nel telefono**: dopo la reinstallazione tornano da sole sull'orologio in
-pochi minuti (circa **mezzo minuto per foto**: con 12 foto sono cinque-sei minuti), insieme alle
-impostazioni.
+Dopo la reinstallazione le foto tornano da sole sull'orologio **se il telefono le ha ancora**. Riapri la
+pagina delle impostazioni: se non ci sono più, aggiungile di nuovo, controlla le impostazioni e tocca
+Salva.
 
 La pagina delle impostazioni se ne accorge da sola e te lo dice: l'avviso compare solo sopra una
 soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza foto tue, 1,6 s con
-12 foto), perché con tante foto un avvio un po' più lungo è normale e non è memoria sporca.
-
-Con questa versione capita **molto più di rado**: l'app non scrive più nulla né a ogni scossa né a
-ogni collegamento col telefono.
+12 foto).
 
 ## Limiti noti
 
@@ -303,10 +332,17 @@ ogni collegamento col telefono.
   tue su Pebble Time 2 e arrivava a **221.703** con 12 foto: molto oltre i 138 k che iOS ha aperto
   finora. La pagina di S14 è più corta di 418 B — la sua parte in base64 passa da 113.968 a **113.412**
   caratteri (⌈85.058 / 3⌉ × 4) — ma l'ordine di grandezza non cambia: i due totali
-  restano da rimisurare al prossimo gate. Vedi `PIANO.md` §7.
+  restano da rimisurare al prossimo gate. Con la 1.1.0 la parte in base64 è di **113.304** caratteri; con
+  3 foto l'indirizzo misura circa 202.000 caratteri su Pebble Time 2. Vedi `PIANO.md` §7.
 - **La memoria dell'app non si rimpicciolisce mai da sola**: eliminare o sostituire foto non libera
-  spazio nel file dell'orologio (il firmware lo ricompatta solo quando è quasi pieno). Se l'avvio
-  diventa lento, la cura è rimuovere e reinstallare l'app: vedi «Galleria si avvia lentamente?».
+  spazio nel file dell'orologio (il firmware lo ricompatta solo quando è quasi pieno). Con PebbleOS
+  4.40.0 o più recente un file cresciuto non dovrebbe più rallentare l'avvio: vedi «Galleria si avvia
+  lentamente?».
+- **Un orologio, un telefono**: Galleria è pensata per un telefono per volta. Se due telefoni hanno
+  **entrambi** salvato impostazioni proprie, vince l'ultimo che si collega; un telefono che non le ha mai
+  salvate prende invece quelle dell'orologio (dalla 1.1.0).
+- **Pebble 2 Duo in francese**: con i passi a quattro cifre e la batteria al 100 % i nomi dei mesi più
+  lunghi non entrano nella riga delle info, e la data si accorcia («Mer 30»).
 - Il salto di foto con la **scossa** non sopravvive al riavvio di Galleria (scelta voluta: vedi
   «Sull'orologio»).
 - Niente PNG sull'orologio in v1; «Ora grande» non ha la riga delle info (passi, batteria, data).
@@ -344,7 +380,8 @@ store/         quello che serve per pubblicare: icone 48/80/144 e screenshot eme
                da make_assets.py), description.txt, release_notes_*.txt, LISTING.md (il listing,
                con «affermazione → fonte») e PUBLISH.md (la ricetta di pebble publish)
 test/          test host in C (gcc) + test node + selftest Python; fixtures/ con i dati dei test,
-               fra cui logs/ (14 log veri di emulatore e orologio, per galleria_logstats.py)
+               fra cui logs/ (14 log veri di emulatore e orologio più uno sintetico, per
+               galleria_logstats.py)
 ../../tools/   photo_prep.py (foto → raw6/raw1), gen_digits.py (TTF → strip + digit_metrics.h +
                digit_masks.js), build_config_page.py (inlina la config page), build_i18n.py
                (messages.json → i18n.js + fixture), galleria_gloss_check.py (glossario ↔ dizionario),
@@ -360,6 +397,7 @@ Documenti: `PIANO.md` (piano a sessioni, memoria in §5, problemi aperti in §7)
 `../../docs/design/galleria-s12-anteprima.md` (anteprima della watchface),
 `../../docs/design/galleria-s13-ux-casual.md` (il rifacimento della pagina delle impostazioni, D49–D135),
 `../../docs/design/galleria-s14-feature-v1.md` (le cinque feature del 19/09/2026),
+`../../docs/design/galleria-s18-release-110.md` (la 1.1.0),
 `i18n/README.md`, `CLAUDE.md` (regole di lavoro sull'app).
 
 ### Dettagli tecnici
@@ -370,7 +408,8 @@ Condensed e Francois One si fermano a 61 px con «Ora in alto» e «Ora in basso
 sporgono di qualche pixel in più; l'avviso di avvio lento nasce dai millisecondi di apertura del
 file che l'orologio dichiara nel messaggio di saluto, con la soglia «0,4 s + 0,1 s per foto» di
 `src/pkjs/config/page_core.js`; i tempi di avvio misurati su un Pebble Time 2 sono in `PIANO.md`
-§4, esito S8-perf (**2,7 s** su un file gonfio contro **0,31–0,36 s** dopo la reinstallazione).
+§4, esito S8-perf (**2,7 s** su un file gonfio contro **0,31–0,36 s** dopo la reinstallazione, con
+PebbleOS 4.36.2, cioè prima della correzione del firmware).
 
 Dietro le novità del **19/09/2026** (sessione S14, cinque feature per la v1.0; spec
 `../../docs/design/galleria-s14-feature-v1.md`):
@@ -391,7 +430,19 @@ Dietro le novità del **19/09/2026** (sessione S14, cinque feature per la v1.0; 
 - Gli **intervalli «ogni 6 h» e «ogni 12 h»** (decisione **D139**) non aggiungono stato: la
   rotazione resta il conto dei minuti locali diviso l'intervallo, quindi cadono su ore tonde. Le
   **frecce del font** sono uscite (**D137**) e la pagina delle impostazioni ne è uscita più
-  leggera: **85.058 B** inlinati, con l'avviso soft a 86.016 B e il tetto a 98.304 B.
+  leggera: **85.058 B** inlinati, con l'avviso soft a 86.016 B e il tetto a 98.304 B (**84.977 B**
+  con la 1.1.0).
+
+Dietro le novità della **1.1.0** (`../../docs/design/galleria-s18-release-110.md`):
+
+- **Mese in automatico** (**D173**): Galleria chiede al firmware il nome di dicembre; se risponde «Dec»
+  e la lingua dell'orologio è una delle cinque diverse dall'inglese, il pack non traduce i mesi e il
+  nome viene dalla tabella di `src/c/datefmt.c`. Il giorno della settimana resta quello del pack.
+- **Impostazioni e telefono nuovo** (**D174**, **D178–D180**): il messaggio di saluto dell'orologio porta
+  anche le impostazioni; un telefono che non ne ha mai salvate di proprie le copia, e al Salva cambiano
+  solo i campi toccati nella pagina (`src/pkjs/album.js`, `src/pkjs/index.js`).
+- **Batteria** (**D175**): l'orologio ridisegna la riga delle info solo se cambiano la percentuale o lo
+  stato di carica.
 
 ## Build, test, emulatore
 
@@ -401,7 +452,11 @@ cd ~/ProgettiClaude/Pebble/apps/galleria
 
 make -C test pagecheck        # dizionari + config page inlinata aggiornati: PRIMA di ogni build
 python3 ../../tools/build_i18n.py   # solo i dizionari (i18n/messages.json → src/pkjs/i18n.js)
-pebble build 2>&1 | grep -A4 "MEMORY USAGE"
+pebble clean && pebble build 2>&1 | grep -A4 "MEMORY USAGE"   # SDK 4.44: sviluppo e release (PebbleOS >= 4.44.3)
+python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 \
+  --expect-version 1.1.0 build/galleria.pbw                  # controllo di release: uscita 0
+# build di riserva per PebbleOS >= 4.32 (non e' la release); alla fine pebble clean
+pebble clean && pebble build --sdk 4.33.1
 
 pebble install --emulator emery --logs
 pebble screenshot --emulator emery --no-open shot_emery.png
@@ -465,7 +520,8 @@ che invecchiano.
 - **Codice dell'app**: **MIT** — decisione **U1** presa dall'autore il **05/09/2026**. Il testo integrale è in
   **`LICENSE`** nella radice del repository («Copyright (c) 2026 **Rediro**»); il repository
   (`https://github.com/Rediro-MC/galleria-da-polso`) è pubblico (decisione **U4**).
-- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.0.0**,
+- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: nel repository la
+  **1.1.0**, in preparazione e non pubblicata; nello store la **1.0.0**,
   pubblicata il **20/09/2026** (le cinque novità di **S14**: vedi «Dettagli tecnici»); prima di lei
   la **0.4.0** del **18/09/2026** (spagnolo e portoghese più la pagina delle impostazioni rifatta;
   la 0.2.0 è stata il multilingua di S10, la **0.3.0** è stata scritta ma non è mai stata
@@ -507,7 +563,12 @@ automatico dal 15 %, «Ottimizza» spuntata di serie, via le frecce del font)**:
 caratteri — 506 B con il newline finale —, **solo in inglese**). La **1.0.0 è stata pubblicata il 20/09/2026 alle 00:14** (tag
 `v1.0.0`, commit `dd628c0`; record completo della release in `store/PUBLISH.md`, in testa).
 
-Sono cambiati anche **nome e descrizione**, ma non insieme. Il **nome è fatto**: l'app nello store si
+**Aggiornamento 1.1.0 — in preparazione, non pubblicato**: richiede **PebbleOS 4.44.3 o più recente**.
+Si compila con l'SDK 4.44, si controlla con `tools/pbw_info.py` («Build, test, emulatore») e si carica
+quel `.pbw` con `pebble publish --pbw`; note in `store/release_notes_1.1.0.txt` (solo in inglese),
+procedura in `store/PUBLISH.md`.
+
+Con la 1.0.0 sono cambiati anche **nome e descrizione**, ma non insieme. Il **nome è fatto**: l'app nello store si
 chiama **«Galleria»** (verificato il **19/09/2026**; non più «Galleria for Pebble», decisione
 **D42**), rinominata dall'utente **dalla dashboard**, non con il `PATCH`. La **descrizione online
 è quella della 1.0.0**, mandata con il `PATCH` del **20/09/2026** (dal 19/09/2026 sera c'era la
@@ -516,7 +577,8 @@ for Pebble Time 2 (colour display); also runs on Pebble 2 Duo», «Three layouts
 the bottom», «Settings page in English, Italian, German, French, Spanish and Portuguese» e «Photo
 upload tested on Android and iPhone». Nome e descrizione **non si cambiano dalla CLI**: il `PATCH`
 multipart di `store/PUBLISH.md` §0.1 li manda insieme (`--form-string "title=Galleria"` +
-`store/description.txt`, oggi 827 caratteri) ed è stato **eseguito su richiesta dell'utente**;
+`store/description.txt`: 827 caratteri per la 1.0.0, quella online; nel repository c'è già il testo
+della 1.1.0, da mandare con la release) ed è stato **eseguito su richiesta dell'utente**;
 **ogni** `PATCH` deve riportare `title=Galleria`, altrimenti l'app torna al nome vecchio.
 
 **Regola dal 18/09/2026**: le release notes dello store si scrivono **solo in inglese** (niente righe
@@ -525,14 +587,14 @@ per lingua); le sei righe della 0.4.0 e quelle della 0.2.0 restano come storia.
 Il testo definitivo del listing non sta più qui: nome, descrizione, release notes, crediti e note per
 lo store sono in **`store/LISTING.md`** (la descrizione pronta da incollare anche in
 `store/description.txt`, le note di rilascio in `store/release_notes_0.1.0.txt`,
-`store/release_notes_0.2.0.txt`, `store/release_notes_0.4.0.txt` e
-`store/release_notes_1.0.0.txt`), e la riga
+`store/release_notes_0.2.0.txt`, `store/release_notes_0.4.0.txt`, `store/release_notes_1.0.0.txt` e
+`store/release_notes_1.1.0.txt`), e la riga
 `pebble publish` con prerequisiti, limiti della CLI e passi Rebble è in **`store/PUBLISH.md`**.
 
 Le decisioni **U1–U9** sono state prese il **05/09/2026**: U1 licenza **MIT** (`LICENSE` in radice),
 U2 autore **Rediro**, U3 le due foto demo **CC0** restano, U4 repository **pubblico** →
 `--source "https://github.com/Rediro-MC/galleria-da-polso"`, U5 **SDK 4.33.1 confermato** (firmware
-≥ 4.32, D5 chiusa), U6 visibilità della prima release **gestita sul portale developer** (dalla CLI
+≥ 4.32, D5 chiusa; superata dalla **1.1.0**, che passa all'SDK 4.44: D168), U6 visibilità della prima release **gestita sul portale developer** (dalla CLI
 non si ottiene una release riservata), U7 versione **0.1.0 (beta)** con tag git `v0.1.0-beta`,
 U8 **indicatore di sync anche nel layout B** (R10, nella build della 0.1.0), U9 issue su PebbleOS
 **rimandata** (poi aperta il **20/09/2026**: `coredevices/PebbleOS#2106`,
@@ -540,5 +602,5 @@ https://github.com/coredevices/PebbleOS/issues/2106). Al 20/09/2026 resta il **g
 (runbook `../../docs/design/galleria-s13-ux4-gate-telefono.md`, lo fa l'utente quando vuole: la
 0.4.0 e la 1.0.0 sono uscite senza, ma resta utile a release uscita); nello store il nome è
 **«Galleria»**, l'ultima release è la **1.0.0 del 20/09/2026** e online c'è la sua descrizione
-(827 caratteri = `store/description.txt`). Gli altri residui sono in
+(827 caratteri). Gli altri residui sono in
 `../../docs/CONTINUA-QUI.md`.

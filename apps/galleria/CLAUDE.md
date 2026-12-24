@@ -2,9 +2,9 @@
 
 Watchface per Pebble Time 2 (`emery`) + Pebble 2 Duo (`flint`): foto dal telefono a rotazione come sfondo,
 ora grande e nitida, colore testo automatico. Valgono **tutte** le regole di `../../CLAUDE.md` (root); qui solo
-ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (S14, 19/09/2026 sera; stato dello
-store al 19/09/2026)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e
-`../../docs/design/galleria.md` §8, non questo file.
+ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (S18, 24/12/2026: build con l'SDK
+4.44 di sviluppo e release e con il 4.33.1 di riserva, heap in emulatore con fw 4.44.3; la 1.1.0 è pronta al banco, non
+pubblicata: lo store è alla 1.0.0)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
 
 ## Da leggere a inizio sessione
 1. `PIANO.md` (piano a sessioni: fare la sessione indicata in §8 "Stato", una per volta) e `../../docs/CONTINUA-QUI.md`.
@@ -18,36 +18,51 @@ store al 19/09/2026)**: la fonte unica dei numeri, con la loro storia, sono `PIA
 5. Per la config page **di oggi**: `../../docs/design/galleria-s13-ux-casual.md` §2 (principi e lessico), §3 (struttura),
    §13 (D80–D103 struttura), §14 (D104–D125 flusso della foto), §15 (D126–D135, UX-4: gate sul telefono, note di design,
    store, lettura pre-gate del 17/09); il gate sul telefono è `../../docs/design/galleria-s13-ux4-gate-telefono.md`.
+6. Per la **1.1.0** (S18: mese in automatico, impostazioni e telefono nuovo, batteria, testi, release con l'SDK 4.44):
+   `../../docs/design/galleria-s18-release-110.md` (§3 protocollo, §7 residui e limiti, §8 release, §9 decisioni D168–D180).
 
 ## Comandi
 ```bash
 . ~/ProgettiClaude/Pebble/tools/pebble-env.sh
 cd ~/ProgettiClaude/Pebble/apps/galleria
-pebble build 2>&1 | grep -A4 "MEMORY USAGE"            # annotare in PIANO.md §5
+pebble build 2>&1 | grep -A4 "MEMORY USAGE"            # annotare in PIANO.md §5; SDK attivo 4.44 = sviluppo E release (parte solo su fw ≥ 4.44.3)
+pebble clean && pebble build                             # S18/D168: build di RELEASE = SDK attivo 4.44, senza GALLERIA_DEFINES: controllo qui sotto, poi store/PUBLISH.md
+python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0 build/galleria.pbw   # D170: uscita 0
+pebble clean && pebble build --sdk 4.33.1                # S18/D169: RISERVA (fw ≥ 4.32), solo controllo di compatibilità; infine pebble clean
+python3 ../../tools/pbw_info.py --expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 --expect-version 1.1.0 build/galleria.pbw   # riserva: uscita 0
 pebble install --emulator emery --logs                   # emulatore fresco: la watchface parte
 pebble screenshot --emulator emery --no-open shot_emery.png
 pebble install --emulator flint && pebble screenshot --emulator flint --no-open shot_flint.png
 pebble emu-set-timeline-quick-view on --emulator emery   # Quick View (peek 59 px su emery)
 pebble emu-time-format --format 12h --emulator emery     # 12h|24h (NON "12"/"24": fallisce in silenzio)
 pebble emu-tap --direction x+ --emulator emery           # shake → foto successiva (S4: log "rot(shake)")
-make -C test                                             # ~60 s, tutto: test host (gcc) timefmt, crc, photo_codec (+fixture), luma, rotation, storage,
+make -C test                                             # ~75 s, tutto: test host (gcc) timefmt, crc, photo_codec (+fixture), luma, rotation, storage,
 #   sync_proto, model e sync (sync.c inalterato con lo shim AppMessage/dict; shim persist/timer/ui_fake in test/shim/; con SRC_DIR=<copia> usare anche
-#   OUT=<altra dir> RELATIVO a test/: il target run-% antepone ./) + pyselftest + jstest (b64, album, motore sync con orologio finto, smoke, index_retry,
-#   devstorage, devpage, pipeline, preview, page) + devtest (dev server --selftest) + dumbtest (dbm.dumb + SIGKILL) + pagecheck + glosscheck (UX-4/D132,
+#   OUT=<altra dir> RELATIVO a test/: il target run-% antepone ./) + pyselftest + pagecheck (dal S18 PRIMA di jstest: un artefatto vecchio si scopre lì) + jstest (b64, album, motore sync con orologio finto, smoke, index_retry,
+#   devstorage, devpage, pipeline, preview, page) + devtest (dev server --selftest) + dumbtest (dbm.dumb + pebble kill, SIGTERM) + glosscheck (UX-4/D132,
 #   tools/galleria_gloss_check.py: la tabella di docs/design/galleria-s10-i18n.md §3 deve coprire TUTTE le chiavi di messages.json con testi uguali parola
 #   per parola: ogni chiave nuova o riscritta vuole la sua riga nella tabella) + logstats (galleria_logstats.py --selftest + test_logstats.py) + cards (test_cards.py).
 #   S14/D140: in coda a `pagecheck` una tripwire testuale sull'alone automatico (`grep` di `>= LUMA_HALO_PCT` in ui_time.c e luma.c: ui_time.c non si compila su host)
+#   S18: accanto, la stessa cosa sul cablaggio C di D173 e D175 (7 `grep` su ui_time.c e main.c: prv_auto_month nella data, sonda su dicembre, log `mon=`, hook
+#   AUTO_LANG, le due guardie della batteria): chi tocca quelle righe di proposito aggiorna il Makefile e rifà il collaudo in emulatore
 python3 test/gen_sync_fixture.py                         # rigenera test/fixture_photo.js (foto sintetica raw6/raw1 in base64url per i test node; --check la verifica)
 python3 ../../tools/galleria_devserver.py --album a.jpg b.jpg [--scenario seq|dup|crc|interrupt] [--settings '{"font":1}']
 #   S5b: dev server = config page dell'emulatore (porta 8765; tools/README.md §11; --dump-page/--dump-json per i test; fermarlo con il PID,
 #   non con `pkill -f` da una Bash che contiene lo stesso testo: uccide la shell)
 #   pebble wipe && pebble install --emulator emery --logs → il PKJS legge /state.json, scarica le foto a richiesta e le sincronizza (log "[album]"/"[dev]"/"[sync]")
+#   S18: `--settings` con valori uguali ai correnti non manda più SETTINGS; con `--settings`, o dopo un Salva della PAGINA DI PROVA con le impostazioni, il server
+#   ripropone tutti i campi a ogni `ready` (può partire un SETTINGS non chiesto); un Salva della config page vera in relay no: per provare «Salva senza tocchi»
+#   usare la relay SENZA `--settings` (tools/README.md §11)
 BROWSER=true pebble emu-app-config --emulator emery &     # apre (senza browser) il ritorno della pagina: curl -X POST localhost:8765/save -d '{...}'
 #   poi curl "localhost:<porta ss -ltnp>/close?<token>" (vedi PIANO §4 S5b)
-rm ~/.local/share/pebble-sdk/4.33.1/emery/qemu_spi_flash.bin   # orologio azzerato con album del "telefono" intatto (pebble wipe cancella anche il localStorage di pypkjs)
+rm ~/.local/share/pebble-sdk/4.44/emery/qemu_spi_flash.bin   # orologio azzerato con album del "telefono" intatto (pebble wipe cancella anche il localStorage di pypkjs)
+#   S17: i dati dell'emulatore stanno sotto la versione dell'SDK ATTIVO (4.44: con un SDK nuovo l'album del "telefono" riparte vuoto; wipe
+#   tocca solo quella); un emulatore `--sdk 4.33.1` (fw 4.33.2) vuole `…/4.33.1/emery/qemu_spi_flash.bin` presente e `--sdk 4.33.1` anche negli emu-*
+#   (se manca, il tool ci copia quello del 4.44; si ricrea con `mkdir -p ~/.local/share/pebble-sdk/4.33.1/emery && bunzip2 -c
+#   ~/.local/share/pebble-sdk/SDKs/4.33.1/sdk-core/pebble/emery/qemu/qemu_spi_flash.bin.bz2 > ~/.local/share/pebble-sdk/4.33.1/emery/qemu_spi_flash.bin`)
 GALLERIA_DEFINES="GALLERIA_DEMO_INDEX=1 GALLERIA_DEBUG_OUTLINE=1" pebble build   # define di test (wscript): demo 2 fissa (album vuoto), alone forzato;
 #   anche GALLERIA_DEBUG_TEXT_COLOR=3 (giallo)/4 (Oxford), GALLERIA_DEBUG_BT_OFF, GALLERIA_DEBUG_PERSIST, GALLERIA_DEBUG_OUTBOX=100 (outbox troppo
-#   piccola → WARNING tripwire `dict_write -> 2, msg 2 incompleto`, HELLO senza SLOTS)
+#   piccola → WARNING tripwire `dict_write -> 2, msg 2 incompleto`, HELLO senza SLOTS ma con SETTINGS)
 GALLERIA_DEFINES="GALLERIA_DEBUG_SEED=1 GALLERIA_DEBUG_INTERVAL=1" pebble build   # S4: copia le demo in persist (slot 0/1, =2 riscrive) + rotazione ogni minuto
 #   anche GALLERIA_DEBUG_ORDER=1 (casuale), GALLERIA_DEBUG_SETTINGS_SAVE=1 (salva in persist gli hook FONT/LAYOUT/…: poi una build normale li rilegge),
 #   GALLERIA_DEBUG_CORRUPT_SLOT=1 (chunk 0 dello slot 1 alterato in lettura → CRC MISMATCH → fallback allo slot successivo)
@@ -58,18 +73,22 @@ python3 ../../tools/photo_prep.py --out resources/photos --name demo_1 --stats -
 GALLERIA_DEFINES="GALLERIA_DEBUG_LAYOUT=1 GALLERIA_DEBUG_FONT=4 GALLERIA_DEBUG_STYLE=2" pebble build   # layout B con Francois One trasparente 3D
 #   GALLERIA_DEBUG_LAYOUT (S14/D136): 0 A «Ora in alto», 1 B «Ora grande», 2 A in basso «Ora in basso» (=2 per gli screenshot s14_*_l2_*);
 #   GALLERIA_DEBUG_FONT: 0 Anton, 1 Bebas, 2 Barlow, 3 LECO, 4 Francois One, 5 Staatliches; GALLERIA_DEBUG_STYLE (S8-stile): 0 pieno, 1 trasparente,
-#   2 trasparente 3D, 3 pieno 3D (su flint 2 vale 1 e 3 vale 0, D26); GALLERIA_DEBUG_LANG (S10/D31, S11/D39): 0 auto (strftime del firmware),
+#   2 trasparente 3D, 3 pieno 3D (su flint 2 vale 1 e 3 vale 0, D26); GALLERIA_DEBUG_LANG (S10/D31, S11/D39): 0 auto (strftime del firmware, mese secondo D173),
 #   1 en, 2 it, 3 de, 4 fr, 5 es, 6 pt → data da datefmt.c e separatore delle migliaia
+GALLERIA_DEFINES="GALLERIA_DEBUG_AUTO_LANG=2" pebble build   # S18/D173: lingua automatica FINTA (1 en, 2 it, 3 de, 4 fr, 5 es, 6 pt): finge la lingua del locale
+#   per il mese e per il separatore delle migliaia (l'emulatore è en_US: il giorno resta inglese, «Thu 24 Dic»); senza effetto con GALLERIA_DEBUG_LANG ≠ 0
 GALLERIA_DEFINES="GALLERIA_LOG_VERBOSE=1 GALLERIA_DEBUG_HEAP=1 GALLERIA_DEBUG_TIMING=1" pebble build   # S7 (gal_log.h): LOGV = righe per chunk/strip/risorsa/bt;
 #   LOGH = `heap <fase>` (services, unsub, qv, shake, sync_end); TIMING = `draw: mode=%u full=%d %d ms` per render e `tick: %d ms` per tick.
 #   Log di produzione (≤ 80 car.): `sync: end s= c= n= commit photo ch max avg heap`, `sync: msg= f= -> act= out= code= off= st= heap`,
 #   `photo: slot %u persist crc ok|MISMATCH %u ch %d ms heap u/f`, `luma(...): m= b= h= ph= w= bad=(w/b) mean= fg= halo=`,
-#   `ui_time: cs= bt= loc= WxH unob= lay= font= mode= band=`
-python3 ../../tools/build_i18n.py                        # i18n/messages.json (134 chiavi × 6 lingue it, en, de, fr, es, pt; 39.776 B) → src/pkjs/i18n.js (36.482 B)
+#   `ui_time: cs= bt= loc= WxH unob= lay= font= mode= band=`, `ui_time: lang= sep= mon=` (S18: mon=f lingua forzata, t tabella, p pack),
+#   `batt: %u%% chg= plug= up … min` (S18: solo all'avvio e quando percentuale, carica o spina cambiano)
+python3 ../../tools/build_i18n.py                        # i18n/messages.json (134 chiavi × 6 lingue it, en, de, fr, es, pt; 39.495 B) → src/pkjs/i18n.js (36.197 B)
 #   + test/fixture_i18n.js (ASCII, array nell'ORDINE del file); --check dentro pagecheck (PRIMA di quello della pagina) con la TRIPWIRE di lunghezza
 #   D70 (liste OPTIONS 28/36 e LABELS 22 sul testo renderizzato, nessuna eccezione); --selftest 32 (anche in `make -C test pyselftest`)
 python3 ../../tools/build_config_page.py                 # S6: inlina src/pkjs/config/ → src/pkjs/config_page.js (strip dei commenti; --check = make -C test pagecheck,
-#   DA FARE PRIMA DI OGNI pebble build; --html-out per il browser; --selftest 106). S10: passo i18n = `T('chiave'` → `T(n` e `data-i18n="chiave"` →
+#   DA FARE PRIMA DI OGNI pebble build; --html-out per il browser: riscrive ANCHE config_page.js,
+#   aggiungere --out verso un'altra cartella; --selftest 106). S10: passo i18n = `T('chiave'` → `T(n` e `data-i18n="chiave"` →
 #   `data-i18n="n"` (indice in messages.json; chiave inesistente = errore) → mai scrivere T('nome') in un COMMENTO a fine riga: il tool lo converte lo stesso
 python3 ../../tools/galleria_devserver.py --page-dir src/pkjs/config [--open-ms 2150] [--lang de]
 #   S6: config page vera inlinata a ogni GET (v1.9: --open-ms N → hooks.open_ms → HELLO.openMs finto per provare l'avviso #slow; S10/S11: --lang
@@ -86,7 +105,8 @@ python3 store/make_assets.py [--check]                   # S7: icone 144/80/48 +
 # --- S8: orologio REALE via telefono (runbook docs/design/galleria-s8-runbook-android.md; spec galleria-s8-hardware.md §2.1) ---
 pebble ping --phone <IP> [-vvv 2>&1 | grep -i watchversion]   # app Pebble: Settings→Connectivity→"Use LAN developer connection" ON + scheda orologio
 #   ⋯→"Dev Connection" ON (porta 9000); `--phone` SENZA IP = CloudPebble!
-pebble install build_s8/galleria_p_0.4.0_ux4.pbw --phone <IP> --logs   # .pbw del gate sul telefono (UX-4); .pbw PRIMA delle opzioni (con --adb un percorso
+pebble install build/galleria.pbw --phone <IP> --logs   # S18: la 1.1.0, dopo `pebble clean && pebble build` e `pbw_info.py` con le attese D170; orologio con
+#   PebbleOS 4.44.3 o superiore (il .pbw storico del gate UX-4 è build_s8/galleria_p_0.4.0_ux4.pbw); .pbw PRIMA delle opzioni (con --adb un percorso
 #   dopo il flag = seriale); alternative: --adb (wireless debugging: adb pair/connect, app ≥ 1.10.0) o --cloudpebble (pebble login); il printer parte
 #   DOPO l'install: per l'avvio completo `pebble logs` + riavvio (Giù/Su)
 timeout -s INT 600 pebble logs --phone <IP> > run_s8_NN.log 2>&1   # SEMPRE -s INT (con SIGTERM il log shipping resta acceso: lo spegne solo il gestore
@@ -102,16 +122,31 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 ```
 
 ## Vincoli specifici
-- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.0.0** (storia e record delle
-  release: solo `store/PUBLISH.md`, non copiarli qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
+- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.1.0** (S18/D171: pronta
+  al banco, NON pubblicata, lo store è alla 1.0.0; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
+  qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
   finisce in `companyName` del `.pbw`);
   licenza del codice **MIT** (`LICENSE` in radice, U1; terze parti in `THIRD-PARTY-NOTICES.md`); `watchface: true`;
-  `targetPlatforms ["emery","flint"]`; `capabilities ["configurable","health"]`; `sdkVersion "3"` non toccare.
-- Budget: statico ≤ 40 KB emery / ≤ 45 KB flint (**29.300 / 29.188 B** = `arm-none-eabi-size -A` .text+.data+.bss + 256,
-  misurati in S14 con una build pulita senza define: **+220 B** su entrambe le piattaforme per «Ora in basso» e i due
-  intervalli nuovi, erano 29.080 / 28.968 da S11); risorse invariate (**176.668 / 50.596 B**, tetto 256 KB); una sola
-  foto in RAM (8Bit full-screen = 45.600 B su emery); heap libero a regime ≥ 40 KB emery (S14, dopo il primo render in
-  «Ora in basso» con Anton: **41.972 B** su emery, **24.692 B** su flint).
+  `targetPlatforms ["emery","flint"]`; `capabilities ["configurable","health"]`; `sdkVersion "3"` non toccare;
+  **`"manifestVersion": 1`** (S17/D163, tenuto anche per la 1.1.0: scelta dell'orchestratore annunciata all'utente e non
+  contestata; app «legacy» come la 1.0.0, nessun avviso di build con il 4.44; l'opzione B — `2` +
+  `"usesPermissions": ["Health"]` — è rimandata e vuole prima il gate della pagina sul telefono: `store/PUBLISH.md`; mai
+  `pebble convert-manifest`).
+- Due SDK (S18: **D168**, decisione dell'utente, rovescia D162 per le release; **D169**): **4.44** attivo per sviluppo,
+  emulatore, test, CI **e, dalla 1.1.0, release dello store** (timbro 5.110: parte solo su PebbleOS ≥ 4.44.3; su un firmware
+  più vecchio l'app si installa ma non parte); **4.33.1** resta installato e in CI come **build di riserva** (timbro 5.106,
+  fw ≥ 4.32), l'unico ritorno indietro per chi resta su un firmware vecchio → il codice compila con entrambi, **niente API
+  nuove del 4.44**.
+- Budget: statico ≤ 40 KB emery / ≤ 45 KB flint (= «Total footprint in RAM» della build pulita senza define; S18,
+  24/12/2026: **29.952 / 29.840 B con l'SDK 4.44** delle release e **29.844 / 29.732 B con il 4.33.1** di riserva —
+  `arm-none-eabi-size -A` .text+.data+.bss + 248 col 4.44, + 256 col 4.33.1; S18 è costata **+544 B** ovunque: `.text` +504,
+  soprattutto `prv_auto_month` +124, `gal_lang_from_locale` +78 non più inline, `datefmt_auto_month` +64, e `.bss` +40 =
+  `s_hello_settings` 20, `s_queue` 16, `s_batt_logged` 3 + 1; prima, S17: 29.408 / 29.296 col 4.44 e 29.300 / 29.188 col
+  4.33.1; una build con `GALLERIA_DEBUG_AUTO_LANG` occupa MENO, 29.780 B su emery: mai misurare il budget con quella);
+  risorse invariate (**176.668 / 50.596 B**, tetto 256 KB); una sola foto in RAM (8Bit
+  full-screen = 45.600 B su emery); heap libero a regime ≥ 40 KB emery (S18, build SDK 4.44 senza define, layout A con Anton,
+  dopo il primo render in emulatore: **41.300 B** su emery, **24.020 B** su flint con fw 4.44.3, erano 41.868 / 24.588 in
+  S17; 41.404 / 24.124 B con la riserva 4.33.1 sul fw 4.33.2; «Ora grande» 37.372 / 23.600 B).
 - `MINUTE_UNIT` sempre; **mai secondi**; nessun timer continuo; rotazione foto legata al contatore dei minuti; animazioni: nessuna.
 - Ridisegno mirato: al tick solo la fascia dinamica (layout A: fascia dell'ora `[0,106)`; **layout 2 «Ora in basso»
   (S14/D136): la stessa fascia, alta uguale, ancorata al fondo dell'area non ostruita — `[122,228)` su emery
@@ -130,6 +165,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   `0x7EE7`, `gal_lang_from_locale()` puro in `settings.h`; **S14/D136: `enum GalLayout` ha il terzo valore
   `GAL_LAYOUT_A_BOTTOM = 2` = `GAL_LAYOUT_LAST`** — nessun byte nuovo nel blob, CRC dei default ancora `0x7EE7`, i confronti
   con `GAL_LAYOUT_B` restano validi (2 ≠ 1) — e `prv_interval_valid` accetta anche **360** e **720**, D139).
+  ⚠️ Dal S18 il blob viaggia anche nell'HELLO e il telefono rifiuta `reserved` non nulli: chi usa un byte di `reserved`
+  aggiorna **insieme** orologio e PKJS.
   - `ui_time.c` (S14/D136): «Ora in basso» **non è una modalità nuova** — sono `MODE_A_LECO`/`MODE_A_SPRITE` più il flag
     `s_lay.bottom` —, `prv_compute_layout` e `prv_strip_fits` sono **identiche** (il parser di `gen_preview_fixture.py` legge
     la prima alla lettera) e ogni posizione passa da `prv_ay(y, h)` = `bottom ? band_y + band_h − y − h : y`, **specchio sul box
@@ -139,11 +176,23 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     `band_y + band_h`; in Quick View `prv_refresh_mode` rifà `prv_layout_time` e, in A, `prv_read_steps` + `prv_layout_info`
     **anche quando cambia solo la fascia** (la modalità non cambia). Gate 19/09: emery fascia `[122,228)`, riga info 124..146,
     inchiostro Anton 154..217 (specchio esatto delle righe 10..73 di «Ora in alto»); flint fascia `[92,168)`.
+    S18: `ui_time_band_height()` non c'è più (D177).
+  - **Mese della data in automatico** (S18/D173): con `lang` 0 e locale it/de/fr/es/pt, se `strftime("%b")` di **dicembre** dà
+    esattamente `"Dec"` (il pack non traduce i mesi) il mese viene da `MON` di `datefmt.c` per **tutti** i mesi
+    (`datefmt_auto_month`, pura; `NULL` = vale il pack); il giorno resta del pack, composto `"%s %d %s"`. Un solo helper,
+    `ui_time.c:prv_auto_month`, per la data e per il log; **nessuna cache** (il pack può cambiare a watchface accesa); inglese e
+    locale sconosciuti: nessuna sonda. Da sapere, non è una regressione: su flint in francese, con passi a 4 cifre e batteria al
+    100 %, i mesi lunghi non entrano e la data scende al livello senza mese («Wed 30»), come con la lingua forzata («Mer 30»).
+  - **Batteria** (S18/D175): due guardie, perché il firmware chiama il gestore a ogni minuto con valori identici (visto sul PT2 con
+    PebbleOS 4.47.2 e in emulatore con il 4.44.3): `main.c` scrive `batt:` solo se percentuale, carica o spina cambiano
+    (`s_batt_logged`; il peek dell'avvio logga sempre), `ui_time_set_battery` esce senza formato, layout né ridisegno se
+    percentuale e carica sono uguali.
   - Logica pura senza `pebble.h`: `timefmt.c`, `luma.c`, `crc.c`, `photo_codec.c`, `rotation.c` (S4), `sync_proto.c` (S5a:
     macchina a stati della sync), **`datefmt.c`** (S10/D34 + S11/D40: data abbreviata con la lingua forzata — tabelle
     `WDAY[6][7][5]` + `MON[6][12][7]` = 714 B, identiche ai language pack, formato per lingua «Sat 5 Sep» / «Sab 5 Set» /
     «Sa, 5. Sep» / «Sam 5 Sept.» / «sá 5 sep» / «Sáb 5 de Set» —, `DATEFMT_MAX_LEN` 14, `datefmt_thousands_sep()` en `,`
-    it/de/**es/pt** `.` fr **spazio** (D41: nessuna eccezione); in auto l'orologio resta su `strftime`) e gli header
+    it/de/**es/pt** `.` fr **spazio** (D41: nessuna eccezione); in auto l'orologio resta su `strftime`, salvo
+    il mese quando il pack non lo traduce: S18/D173, qui sopra) e gli header
     `gal_types.h`/`settings.h`; test in `test/` (`storage.c`, `settings.c` e `sync_proto.c` si testano su host con lo shim
     `test/shim/pebble.h`).
   - PKJS (S5b, ES5): `index.js` (eventi Pebble, modalità dev, retry), `album.js` (puro: album in `localStorage`, diff/piano),
@@ -187,9 +236,18 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     gli slot (fw 4.36.2: 90–94 ms e 15–62 ms su file nuovo). In emulatore con 12 foto (A/B sulle immagini QEMU delle
     release): apertura 184–218 → 10–12 ms, 12ª foto 12,3 → 0,89 s. Restano 2 passate, ricerca lineare, 256 B, 1 MiB; la
     misura con 12 foto sul polso manca. **Data in auto**: con il pack it_IT v4 (19/10) il mese esce in inglese su ogni
-    firmware (S16 §3.1); es risolto dal pack v8, fr/pt no.
+    firmware (S16 §3.1); es risolto dal pack v8, fr/pt no. → 24/12/2026 (S18): dalla 1.1.0 lo risolve la watchface (D173),
+    provato solo con l'hook in emulatore, mai con un pack vero.
+  - **22/11/2026 (S17)**: l'emulatore dell'SDK **4.44** gira la **4.44.3**, che **ha la correzione**: con 12 foto sintetiche
+    la sync finisce ~19 s dopo l'install (avvio compreso), 0,71–1,98 s per foto lato C (12ª 1,05 s), poi
+    `init: open=11 … tot=40 ms` e foto letta in 8 ms. Per il caso **senza** correzione serve l'emulatore `--sdk 4.33.1` (fw 4.33.2).
+  - **24/12/2026 (S18)**: la 1.1.0 parte solo su fw ≥ 4.44.3 (D168), quindi l'apertura lenta riguarda ormai la 1.0.0 e la build di
+    riserva; l'avviso `#slow` resta nella pagina e l'Aiuto propone prima l'aggiornamento di PebbleOS, poi, «come ultima
+    risorsa», rimuovi e reinstalla (D176).
   - ⚠️ `persist_write_int/data` ritornano i **byte scritti** (4/n) in caso di successo, non `S_SUCCESS`: controllare `< 0`
-    (verificato in S4). Le righe `APP_LOG` vengono troncate a ~100 caratteri (prefisso `file:riga` compreso).
+    (verificato in S4, riconfermato su fw 4.44.3 il 22/11/2026). Il firmware tronca il **corpo** di un `APP_LOG` a
+    **87 caratteri** (il prefisso `file:riga> ` si aggiunge dopo) e un testo formattato di **256 caratteri** manda l'app in
+    **«App fault»** (255 va bene; emery e flint, fw 4.44.3, S17; oltre 256 non provato).
 - Rotazione (S4, D10): stateless — `rotation_slot(minuti locali, manifest, formato nativo, skip_mask, intervallo, ordine, shake)`;
   ricalcolo nel tick, lettura persist **solo se lo slot cambia**; shake = `accel_tap_service` → offset solo in RAM (mai
   persistito, vale fino al riavvio della watchface); nessun cambio foto fuori focus (`app_focus_service`) né durante una sync
@@ -206,7 +264,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 - Colore testo: `ui_time_photo_changed()` a ogni cambio foto (luma a freddo), `ui_time_band_changed()` se cambia solo la fascia
   (isteresi), `ui_time_style_changed()`/`ui_time_layout_changed()` per le impostazioni e **`ui_time_lang_changed()`** (S10/D37:
   chiamata da `sync_env_settings_changed` quando cambia `lang` — ricalcola il separatore delle migliaia, riformatta la data,
-  ridisegna la fascia info; log `ui_time: lang= sep=`); mai nel tick; colore, contorno e **stile delle cifre** (`digit_style`)
+  ridisegna la fascia info; log `ui_time: lang= sep= mon=`); **`sync_env_settings_changed` esce subito se le impostazioni sono
+  identiche** (S18/D177: stesso `memcmp` di `settings_apply`, nessun ridisegno); mai nel tick; colore, contorno e **stile delle cifre** (`digit_style`)
   diventano palette in `ui_time.c:prv_apply_text_style()` (S8-stile). **S14/D140: l'alone automatico si accende già a
   `bad_pct` ≥ 15 %** (`LUMA_HALO_PCT`, era `>`): **cinque** copie della stessa regola — `luma.c`, `ui_time.c`
   (`prv_apply_text_style`), `preview.js`, `photo_prep.py`, `gen_test_cards.py` — cambiano insieme, e `pagecheck` ha la
@@ -230,14 +289,16 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     «Ora in alto» **e** «Ora in basso» (S14/D136), mai con «Ora grande».
 - AppMessage (S5a): **una sola inbox** da 4.153 B (emery: 41 B di intestazioni + 16 di margine + chunk 4.096 = 16 chunk persist
   per messaggio; flint 3.129 B) aperta in `init()` e mai chiusa: `app_message_close()` **non è nell'SDK** (D9 rivista); outbox
-  esatta **119 B** da `dict_calc_buffer_size` (v1.9 con `OPEN_MS`: `SYNC_HELLO_VALUE_BYTES` = 69 in `sync_proto.h`) con WARNING
-  tripwire se una tupla non entra; chunk rinegoziato a ogni `JS_READY`; `SYNC_REQUEST{COUNT, OFFSET}` (v1.8: "Foto k/n" riprende
+  esatta **146 B** da `dict_calc_buffer_size` (S18/D174, 8 tuple: `SYNC_HELLO_VALUE_BYTES` = 89 in `sync_proto.h`; erano 119 e
+  69) con WARNING tripwire se una tupla non entra; chunk rinegoziato a ogni `JS_READY`; `SYNC_REQUEST{COUNT, OFFSET}` (v1.8: "Foto k/n" riprende
   da k dopo un BUSY) e `PHOTO_BEGIN` porta anche `COUNT` = **k** facoltativo (numero d'ordine della foto nella sync, chiave già
   esistente: nessuna messageKey nuova, restano 17; R01: "Foto k/n" arriva a n/n contando le foto saltate, fallback al contatore
   locale se `COUNT` manca o è 0); protocollo in `sync_proto.c` (puro, stati IDLE/SYNCING, testato su host con lo shim) +
   `sync.c` (dizionari, coda outbox, timer 30 s); `HELLO` porta anche `CRC` delle impostazioni e ogni `STATUS` porta `REPLY_TO`
   = il `MSG` a cui risponde (v1.7) e `OPEN_MS` = ms della prima chiamata persist (v1.9, **17 messageKeys**: dopo un cambio
-  `pebble clean`). Il timer di silenzio non allocabile abbandona la sync (WARNING) invece di lasciarla in SYNCING con la
+  `pebble clean`). **S18/D174: l'`HELLO` porta anche i VALORI delle impostazioni**, tupla `SETTINGS` di 20 B scritta dopo
+  `SLOTS` (18 B di `GalSettings` + CRC-16 ricalcolato little endian, uguale a `HELLO.CRC`, mai il campo `crc16` in RAM; chiave
+  già esistente: restano 17, `SYNC_PROTO_VERSION` 1). Il timer di silenzio non allocabile abbandona la sync (WARNING) invece di lasciarla in SYNCING con la
   rotazione congelata; `prv_elapsed_ms` mai negativo.
   - Lato telefono (S5b, design §5.1): album in `localStorage` (`galleria.v1.album` + `galleria.v1.p<slot>.<fmt>`; S7/F12:
     `fmts[fmt].stored` dice se il payload è su disco e `plan()`/`summary()`/`state()`/`applyPayload()` non rileggono mai i
@@ -246,6 +307,23 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     sempre completo, slot estranei mai eliminati), una foto decodificata per volta, HELLO atteso 10 s dopo il JS_READY
     (2 rinvii), retry lungo per classi (`link` senza tetto, `photo` ≤ 3 consecutivi, `permanent` mai), payload nuovo scritto
     prima di toccare la foto vecchia e rollback se il JSON non si scrive.
+  - **Impostazioni e telefono nuovo (S18, D174 + D178–D180; regole per chi tocca `album.js`/`index.js` in `src/pkjs/CLAUDE.md`)**:
+    *specchio* — un telefono che non ha mai salvato impostazioni sue (`settingsSet` falso) prende quelle dell'orologio a ogni
+    HELLO valido e non manda SETTINGS —; *fusione a tre vie* al Salva: cambiano solo i campi diversi da ciò che la pagina
+    MOSTRAVA (`Album.pageShownSettings`, D178) e un Salva senza tocchi non ha effetto; *slot alti* (11, 10, …) per le foto
+    aggiunte da una pagina aperta senza snapshot dell'orologio (D179); la chiave `galleria.v1.cfg` tiene i due valori se il
+    PKJS riparte a pagina aperta (D180). Con `settingsSet` vero nulla cambia: due telefoni con impostazioni proprie → vince
+    l'ultimo che si collega (D134).
+  - **Residui accettati** (dettaglio in `galleria-s18-release-110.md` §7): un campo cambiato prima di qualunque HELLO porta con sé i
+    default del telefono; una foto locale mai inviata e tolta prima del primo HELLO può cancellare la foto che l'orologio ha in
+    quello slot; con due orologi di cui uno alla 1.0.0 la nota `settings_note` può mancare; slot liberi insufficienti → le foto
+    restano dove le ha messe la pagina; LECO con stile ≠ 0 (solo hook o dev server): cambiando il font lo stile ricompare; finché
+    il telefono non è né autorità né specchio la nota dice «valgono quando tocchi Salva» ma un Salva senza modifiche non manda nulla.
+  - **Insidie dell'emulatore (S18)**: per vedere «impostazioni allineate» su un telefono nuovo installare prima un'ALTRA
+    watchface (altrimenti il PKJS di Galleria parte prima che `pebble install --logs` si attacchi); lo specchio resta nel
+    `localStorage` di pypkjs fra una build e l'altra (serve un CRC diverso o `pebble wipe`); `settings: persist` non stampa
+    `text_color` (per verificarlo serve il CRC); con `GALLERIA_DEBUG_INTERVAL=1` il telefono rifiuta il blob dell'HELLO
+    (intervallo fuori lista): lo specchio non si prova con quella build.
   - Config page: pagina `data:` **senza `localStorage`**; in emulatore il dev server `tools/galleria_devserver.py` fa le sue
     veci (`Pebble.platform === 'pypkjs'`; `localStorage` di pypkjs = `dbm.dumb` → `removeItem`+`setItem` dev-only in
     `index.js`: il padding a 64 KiB non reggeva con nomi non ASCII).
@@ -260,7 +338,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   **Le release notes dello store si scrivono SOLO IN INGLESE** (regola dal 18/09/2026; `store/LISTING.md` §3). Il gate
   P01–P20 sul telefono (`../../docs/design/galleria-s13-ux4-gate-telefono.md`) non è mai stato fatto; P09: le impostazioni
   applicate senza riavvio si leggono da `sync: msg=10 … code=0` e `luma(band|style)`, perché `settings: persist` è
-  scritta solo in `settings_init`; un `.pbw` non è riproducibile al byte (`manifest.json` porta un timestamp).
+  scritta solo in `settings_init` (dal S18 un SETTINGS identico non dà più righe `luma`); un `.pbw` non è riproducibile al byte (`manifest.json` porta un timestamp).
 - **Screenshot nel repo** (politica dal 17/09/2026): `docs/design/galleria/` tiene **un set per gate** e ogni PNG è citato per
   nome in un `.md` (`docs/design/galleria/README.md` per le licenze delle immagini); le varianti di lingua/larghezza restano
   nell'archivio locale fuori repo (le serie `s13_ux1_*`/`s13_ux2_*` non sono versionate); `apps/*/*.png`, `*.pbw`, `build_s8/`
@@ -271,4 +349,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   libpebble2). Scrivere `si'`, `gia'`, `piu'`, `e'`, `-` nei messaggi di `index.js`/`album.js`/`sync.js` (i commenti possono
   avere accenti). **I dizionari di `i18n/messages.json` non passano MAI per `log()`** — viaggiano solo nell'hash dell'URL della
   config page; di lingua si logga il solo codice a due lettere (`[config] lang auto=it (watch it_IT)`).
+  Righe nuove di S18: `[album] impostazioni allineate all'orologio (crc 0x…)`,
+  `[album] impostazioni dell'orologio rifiutate (…)` (una per HELLO rifiutato), `[album] …: foto nuove negli slot alti (0->11,…)` o
+  `…: slot alti insufficienti…`, `[config] galleria.v1.cfg non scritta|non letta|non tolta|non valida…`; il testo delle
+  eccezioni dello storage passa da `errText` (solo ASCII, 40 caratteri).
 - Mai dichiarare una sessione finita senza build verde emery+flint, screenshot controllati e `PIANO.md`/`CONTINUA-QUI.md` aggiornati.

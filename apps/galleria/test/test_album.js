@@ -23,6 +23,8 @@
  *
  * S7 (F12): la sezione 11 pinna il campo `stored` dei metadati — plan()/summary()/state()/applyPayload()
  * non leggono piu' le chiavi dei payload (45,6 KB l'una): lo storage finto conta i getItem PER CHIAVE.
+ * S18 (D174/D178): la sezione 12 pinna lo specchio delle impostazioni dell'orologio, la fusione a tre
+ * vie, pageShownSettings e gli slot alti; i blob sono costruiti nel test, non con settingsBytes().
  * Mutation testing: GAL_ALBUM=/percorso/album.js sostituisce il modulo sotto test (la copia mutata va
  * in una cartella con accanto b64.js e crc.js, p.es. `cp -r src/pkjs /tmp/mut && sed -i ... /tmp/mut/album.js
  * && GAL_ALBUM=/tmp/mut/album.js NODE_PATH=shim node test/test_album.js`): il test DEVE diventare rosso.
@@ -198,7 +200,8 @@ function hello(o) {
   (o.valid || []).forEach(function (v) { slots[v[0]] = { state: 1, crc: v[1] >>> 0 }; });
   return { format: (o.format === undefined) ? 1 : o.format,
            maxChunk: (o.maxChunk === undefined) ? 4096 : o.maxChunk,
-           settingsCrc: o.settingsCrc, openMs: o.openMs, slots: slots };
+           settingsCrc: o.settingsCrc, openMs: o.openMs, slots: slots,
+           settings: o.settings };          /* S18: blob di 20 byte (whello), undefined = orologio 1.0.0 */
 }
 
 function planSlots(plan) { return plan.photos.map(function (p) { return p.slot; }); }
@@ -2017,8 +2020,22 @@ sec('7. plan(hello)');
   eq(a.data.settingsSet, false, 'album nuovo: settingsSet false');
   eq(a.plan(hello({ settingsCrc: 0 })).settings, null, 'mai impostate → niente SETTINGS anche con CRC diverso');
   eq(a.plan(hello({ settingsCrc: undefined })).settings, null, 'mai impostate → niente SETTINGS anche senza CRC');
-  a.applyPayload({ v: 1, settings: {} }, {});
-  eq(a.data.settingsSet, true, 'payload con settings (anche vuoto = default) → settingsSet');
+  /* S18/D174: contratto nuovo — un Salva che non tocca nessun campo (qui `{}`, cioè le correnti)
+   * NON rende il telefono autorevole (prima di S18 il pin era «settingsSet true anche con {}», che è
+   * proprio il difetto D156: un telefono nuovo rimandava i default all'orologio). Serve almeno un
+   * campo diverso da quelli mostrati; il campo toccato qui è poi riportato al default con un secondo
+   * Salva, che tocca di nuovo un campo (rispetto alle correnti): settingsSet resta vero, impostazioni
+   * di nuovo ai default, così il resto del blocco vale come prima. */
+  var r0 = a.applyPayload({ v: 1, settings: {} }, {});
+  eq(a.data.settingsSet, false, 'S18: payload con settings {} (nessun campo toccato) → settingsSet resta falso');
+  eq(r0.changed, false, 'S18: settings {} → nessuna modifica');
+  a.applyPayload({ v: 1, settings: Album.defaultSettings() }, {});
+  eq(a.data.settingsSet, false, 'S18: settings = default mostrati → settingsSet resta falso');
+  a.applyPayload({ v: 1, settings: { font: 3 } }, {});
+  eq(a.data.settingsSet, true, 'S18: un campo toccato → settingsSet');
+  a.applyPayload({ v: 1, settings: { font: 0 } }, {});
+  eq(a.data.settingsSet, true, 'payload con settings toccate (poi tornate ai default) → settingsSet resta');
+  eq(a.settingsCrc(), 0x7EE7, 'impostazioni di nuovo ai default');
   eq(new Album(f.st, function () {}).data.settingsSet, true, 'settingsSet sopravvive al riavvio');
   eq(a.plan(hello({ settingsCrc: a.settingsCrc() })).settings, null, 'stesso CRC → niente SETTINGS');
   check(a.plan(hello({ settingsCrc: undefined })).settings !== null, 'CRC assente → SETTINGS');
@@ -2645,6 +2662,422 @@ sec('11. campo stored (F12): il piano non rilegge i payload');
   eq(pstored(a, 2, 1), true, 'stored non deciso + rollback: la rilettura risonda e trova il payload');
   st.failPattern = null;
   eq(new Album(st, log).data.photos[2].fmts[1].stored, true, 'stored non deciso + rollback: riavvio con stored true');
+})();
+
+/* ============================================================ 12. S18: specchio, fusione, slot alti */
+
+sec('12. S18/D174+D178: specchio, fusione a tre vie, pageShownSettings, slot alti');
+
+/* Blob di 20 byte come lo scrive l'orologio (sync_proto.c prv_hello), costruito QUI e col CRC di
+ * riferimento bit a bit: non passa da settingsBytes, che e' sotto test. */
+var W_DEF = { layout: 0, font: 0, clock_mode: 0, leading_zero: 0, text_color: 0, outline: 0, interval_min: 30,
+              order: 0, shake_next: 1, info_row: 15, digit_style: 0, lang: 0 };
+function wset(over) {
+  var o = {}, k;
+  for (k in W_DEF) { if (Object.prototype.hasOwnProperty.call(W_DEF, k)) { o[k] = W_DEF[k]; } }
+  for (k in (over || {})) { if (Object.prototype.hasOwnProperty.call(over, k)) { o[k] = over[k]; } }
+  return o;
+}
+function wblob(over, patch) {
+  var s = wset(over), b, c, k;
+  b = [1, s.layout, s.font, s.clock_mode, s.leading_zero, s.text_color, s.outline, s.interval_min & 255,
+       s.interval_min >> 8, s.order, s.shake_next, s.info_row, s.digit_style, s.lang, 0, 0, 0, 0];
+  for (k in (patch || {})) { if (Object.prototype.hasOwnProperty.call(patch, k)) { b[+k] = patch[k]; } }
+  c = refCrc16(b);
+  return b.concat([c & 255, c >> 8]);
+}
+function bcrc(b) { return b[18] | (b[19] << 8); }
+/* HELLO di un orologio 1.1.0 con quelle impostazioni */
+function whello(over, o) {
+  var b = wblob(over), k, h = {};
+  for (k in (o || {})) { if (Object.prototype.hasOwnProperty.call(o, k)) { h[k] = o[k]; } }
+  h.settings = b; h.settingsCrc = bcrc(b);
+  return hello(h);
+}
+function asciiLogs(n) { return LOGS.slice(n).every(function (l) { return /^[\x20-\x7E]*$/.test(l); }); }
+function setsEq(got, over, what) {
+  var exp = wset(over), k, bad = [];
+  for (k in exp) { if (Object.prototype.hasOwnProperty.call(exp, k) && got[k] !== exp[k]) { bad.push(k + '=' + got[k] + ' (atteso ' + exp[k] + ')'); } }
+  check(Object.keys(got).length === 12 && !bad.length, what + ': ' + bad.join(', '));
+}
+
+(function () {
+  /* decodeSettings: ogni campo al suo offset (valori tutti diversi), intervallo LE su due byte */
+  var d = Album.decodeSettings([1, 21, 22, 23, 24, 25, 26, 0xA0, 0x05, 29, 30, 31, 32, 33, 0, 0, 0, 0, 0, 0]);
+  eqJson(d, { layout: 21, font: 22, clock_mode: 23, leading_zero: 24, text_color: 25, outline: 26, interval_min: 1440,
+              order: 29, shake_next: 30, info_row: 31, digit_style: 32, lang: 33 }, 'decodeSettings: offset di GalSettings');
+  eq(Album.decodeSettings(null), null, 'decodeSettings(null)');
+  eq(Album.decodeSettings([1, 2, 3]), null, 'decodeSettings di un array corto');
+  /* il riferimento di questo file e settingsBytes concordano sui default e su un blob pieno */
+  eq(bcrc(wblob()), 0x7EE7, 'blob di riferimento: CRC dei default');
+  var full = { layout: 2, font: 5, clock_mode: 2, leading_zero: 1, text_color: 4, outline: 2, interval_min: 720,
+               order: 1, shake_next: 0, info_row: 9, digit_style: 3, lang: 6 };
+  eqJson(Album.settingsBytes(wset(full)), wblob(full), 'settingsBytes = blob di riferimento');
+  setsEq(Album.decodeSettings(wblob(full)), full, 'decodeSettings inversa di settingsBytes');
+})();
+
+(function () {
+  /* specchio: orologio font 5 / 180 min, telefono mai salvato */
+  var f = freshAlbum(), a = f.a, n = LOGS.length, p, w0, h;
+  p = a.plan(whello({ font: 5, interval_min: 180 }));
+  eq(p.settings, null, 'specchio: nessun SETTINGS nel piano');
+  setsEq(a.state().settings, { font: 5, interval_min: 180 }, 'specchio: lo stato per la pagina ha i valori dell\'orologio');
+  eq(a.data.settingsSet, false, 'specchio: settingsSet resta falso');
+  check(/allineate/.test(logsSince(n)) && asciiLogs(n), 'specchio: riga di log ASCII');
+  setsEq(new Album(f.st, log).data.settings, { font: 5, interval_min: 180 }, 'specchio: sopravvive al riavvio del PKJS');
+  eq(new Album(f.st, log).data.settingsSet, false, 'specchio: settingsSet falso anche su disco');
+  /* HELLO identico: l'album NON si riscrive (solo lo snapshot, come sempre) */
+  w0 = f.st.writesOf(Album.KEY); h = f.st.writesOf(Album.WKEY);
+  eq(a.plan(whello({ font: 5, interval_min: 180 })).settings, null, 'HELLO identico: nessun SETTINGS');
+  eq(f.st.writesOf(Album.KEY) - w0, 0, 'HELLO identico: nessuna scrittura dell\'album');
+  eq(f.st.writesOf(Album.WKEY) - h, 1, 'HELLO identico: una scrittura dello snapshot');
+  /* secondo HELLO con valori diversi (altro telefono o altro orologio): si riallinea ancora */
+  eq(a.plan(whello({ font: 2, layout: 2, interval_min: 720 })).settings, null, 'secondo allineamento: nessun SETTINGS');
+  setsEq(a.data.settings, { font: 2, layout: 2, interval_min: 720 }, 'secondo allineamento: valori nuovi');
+  eq(a.data.settingsSet, false, 'secondo allineamento: settingsSet falso');
+  eq(f.st.writesOf(Album.KEY) - w0, 1, 'secondo allineamento: una sola scrittura dell\'album');
+  /* e anche il ritorno ai default si segue */
+  a.plan(whello());
+  setsEq(a.data.settings, {}, 'orologio tornato ai default: lo specchio lo segue');
+  /* album nuovo + orologio ai default: niente da scrivere */
+  var f2 = freshAlbum();
+  f2.a.plan(whello());
+  eq(f2.st.writesOf(Album.KEY), 0, 'telefono e orologio ai default: album mai scritto');
+  /* F12: nessuna lettura dei payload delle foto dentro plan, nemmeno quando lo specchio salva */
+  var f3 = freshAlbum();
+  f3.a.applyPayload({ v: 1, photos: [entry(0, 1, 1), entry(1, 2, 1)] }, {});
+  f3.st.resetReads();
+  p = f3.a.plan(whello({ font: 4 }));
+  eq(p.photos.length, 2, 'F12: due foto nel piano');
+  eq(f3.st.payloadReads(), 0, 'F12: lo specchio non legge i payload');
+})();
+
+(function () {
+  /* rifiuti: impostazioni intatte, nessun SETTINGS, nessuna scrittura dell'album, log ASCII corto */
+  function refused(what, h, noLog) {
+    var f = freshAlbum(), n = LOGS.length, p = f.a.plan(h), l;
+    eq(p.settings, null, what + ': nessun SETTINGS');
+    setsEq(f.a.data.settings, {}, what + ': nessun allineamento');
+    eq(f.a.data.settingsSet, false, what + ': settingsSet falso');
+    eq(f.st.writesOf(Album.KEY), 0, what + ': album non scritto');
+    l = LOGS.slice(n).filter(function (x) { return /impostazioni dell'orologio rifiutate/.test(x); });
+    eq(l.length, noLog ? 0 : 1, what + ': righe di rifiuto nel log');
+    check(asciiLogs(n) && (noLog || l[0].length <= 100), what + ': log ASCII e corto');
+  }
+  var good = wblob({ font: 5, interval_min: 180 }), b, other = wblob({ font: 2 });
+  function h(blob, c) { return hello({ settings: blob, settingsCrc: c }); }
+  b = good.slice(); b[2] = 4;                                       /* un byte alterato, CRC in coda = HELLO.CRC */
+  refused('CRC che non torna', h(b, bcrc(good)));
+  /* due HELLO in coda sull'orologio: tupla CRC del primo, blob (buffer statico) del secondo */
+  refused('HELLO incoerente (CRC di un altro)', h(good, bcrc(other)));
+  b = good.slice(0, 18).concat([other[18], other[19]]);
+  refused('byte 18-19 di un altro blob', h(b, bcrc(good)));
+  refused('byte 18-19 di un altro blob, HELLO.CRC uguale a loro', h(b, bcrc(other)));
+  b = good.slice(0, 18).concat([good[19], good[18]]);
+  refused('CRC del blob in big endian', h(b, bcrc(good)));
+  refused('blob di 19 byte', h(good.slice(0, 19), bcrc(good)));
+  refused('blob di 21 byte', h(good.concat([0]), bcrc(good)));
+  refused('blob vuoto', h([], bcrc(good)));
+  refused('HELLO senza CRC', h(good, null));
+  refused('byte non numerici', h(good.map(function (x) { return String(x); }), bcrc(good)));
+  refused('blob assente (orologio 1.0.0)', h(null, bcrc(good)), true);
+  refused('blob undefined', h(undefined, bcrc(good)), true);
+  /* CRC giusto ma contenuto non ricodificabile: un valore per volta */
+  [['schema 2', { 0: 2 }], ['layout 3', { 1: 3 }], ['font 6', { 2: 6 }], ['clock_mode 3', { 3: 3 }], ['leading_zero 3', { 4: 3 }],
+   ['text_color 5', { 5: 5 }], ['outline 3', { 6: 3 }], ['intervallo 1 (hook di debug)', { 7: 1 }],
+   ['intervallo 1441', { 7: 0xA1, 8: 5 }], ['order 2', { 9: 2 }], ['shake_next 2', { 10: 2 }], ['info_row 16', { 11: 16 }],
+   ['digit_style 4', { 12: 4 }], ['lang 7', { 13: 7 }], ['reserved[0]', { 14: 1 }], ['reserved[3]', { 17: 255 }]
+  ].forEach(function (c) {
+    var x = wblob({ font: 5 }, c[1]);
+    refused(c[0], h(x, bcrc(x)));
+  });
+  /* CRC-16 uguale ma byte diversi: due reserved scelti in modo che il CRC coincida con quello del blob
+   * NORMALIZZATO (il solo confronto dei CRC lo accetterebbe). Il CRC e' lineare: basta cercare una
+   * differenza di 3 byte (14..16) che lo lasci invariato. */
+  (function () {
+    var base = wblob({ font: 5 }), target = bcrc(base), i, j, k, x, found = null, c14, v;
+    for (i = 1; i < 256 && !found; i++) {
+      c14 = refCrc16(base.slice(0, 14).concat([i]));
+      for (j = 0; j < 256 && !found; j++) {
+        v = refCrcStep(c14, j);
+        for (k = 0; k < 256; k++) {
+          if (refCrcStep(refCrcStep(v, k), 0) === target) { found = [i, j, k]; break; }
+        }
+      }
+    }
+    check(!!found, 'collisione CRC-16 costruita');
+    if (!found) { return; }
+    x = base.slice(0, 14).concat(found, [0], base.slice(18));
+    eq(refCrc16(x.slice(0, 18)), target, 'collisione: stesso CRC-16 del blob pulito');
+    refused('collisione di CRC con reserved non nulli', h(x, target));
+  })();
+  /* dopo un rifiuto un HELLO buono riallinea; dopo un allineamento un rifiuto non tocca niente */
+  var f = freshAlbum();
+  f.a.plan(h(good, bcrc(other)));
+  f.a.plan(h(good, bcrc(good)));
+  setsEq(f.a.data.settings, { font: 5, interval_min: 180 }, 'rifiuto, poi HELLO buono: allineato');
+  f.a.plan(h(null, bcrc(other)));
+  setsEq(f.a.data.settings, { font: 5, interval_min: 180 }, 'poi un orologio 1.0.0: restano le ultime note');
+  eq(f.a.data.settingsSet, false, 'e settingsSet resta falso');
+})();
+function refCrcStep(c, byte) {
+  var k;
+  c ^= byte << 8;
+  for (k = 0; k < 8; k++) { c = (c & 0x8000) ? (((c << 1) ^ 0x1021) & 0xFFFF) : ((c << 1) & 0xFFFF); }
+  return c;
+}
+
+(function () {
+  /* settingsSet vero: il telefono resta l'autorità */
+  var f = freshAlbum(), a = f.a, p, w0;
+  a.applyPayload({ v: 1, settings: { font: 2 } }, {});
+  eq(a.data.settingsSet, true, 'autorità: settingsSet');
+  w0 = f.st.writesOf(Album.KEY);
+  p = a.plan(whello({ font: 5, interval_min: 180 }));
+  setsEq(a.data.settings, { font: 2 }, 'autorità: nessun allineamento');
+  eqJson(p.settings, wblob({ font: 2 }), 'autorità: SETTINGS con i valori del telefono');
+  eq(f.st.writesOf(Album.KEY) - w0, 0, 'autorità: album non riscritto dal piano');
+  eq(a.plan(whello({ font: 2 })).settings, null, 'autorità: CRC uguale → niente SETTINGS');
+  /* Salva invariato di un telefono autorevole: nessun effetto */
+  var r = a.applyPayload({ v: 1, settings: wset({ font: 2 }) }, { shown: wset({ font: 2 }) });
+  eq(r.changed, false, 'autorità, Salva invariato: changed falso');
+  setsEq(a.data.settings, { font: 2 }, 'autorità, Salva invariato: impostazioni uguali');
+  eq(a.data.settingsSet, true, 'autorità, Salva invariato: settingsSet resta vero');
+})();
+
+(function () {
+  /* fusione a tre vie su un telefono specchio */
+  function mirror(over) { var f = freshAlbum(); f.a.plan(whello(over)); return f; }
+  var W = { font: 5, interval_min: 180, text_color: 2, lang: 3 }, f = mirror(W), a = f.a, r, p, t;
+  r = a.applyPayload({ v: 1, settings: wset(W), order: [], deleted: [], photos: [] }, { shown: wset(W), highSlots: true });
+  eq(r.ok, true, 'Salva senza toccare nulla: ok');
+  eq(r.changed, false, 'Salva senza toccare nulla: changed falso');
+  eq(a.data.settingsSet, false, 'Salva senza toccare nulla: resta specchio');
+  eq(a.plan(whello(W)).settings, null, 'Salva senza toccare nulla: nessun SETTINGS');
+  eq(a.plan(whello({ font: 1 })).settings, null, 'Salva senza toccare nulla: nessun SETTINGS nemmeno se l\'orologio cambia');
+  setsEq(a.data.settings, { font: 1 }, 'e lo specchio continua a seguire');
+  /* UNA impostazione toccata, per ognuno dei 12 campi */
+  [['layout', 2], ['font', 1], ['clock_mode', 2], ['leading_zero', 1], ['text_color', 4], ['outline', 2], ['interval_min', 5],
+   ['order', 1], ['shake_next', 0], ['info_row', 0], ['digit_style', 3], ['lang', 0]].forEach(function (c) {
+    var g = mirror(W), sent = wset(W), exp = {}, k, q;
+    sent[c[0]] = c[1];
+    for (k in W) { if (Object.prototype.hasOwnProperty.call(W, k)) { exp[k] = W[k]; } }
+    exp[c[0]] = c[1];
+    r = g.a.applyPayload({ v: 1, settings: sent }, { shown: wset(W) });
+    eq(r.changed, true, c[0] + ' toccato: changed');
+    eq(g.a.data.settingsSet, true, c[0] + ' toccato: il telefono diventa l\'autorità');
+    q = g.a.plan(whello(W));
+    eqJson(q.settings, wblob(exp), c[0] + ' toccato: SETTINGS con quel campo e gli altri dell\'orologio');
+    eq(g.a.plan(whello(exp)).settings, null, c[0] + ' toccato: applicato → niente altro SETTINGS');
+    eq(new Album(g.st, log).data.settingsSet, true, c[0] + ' toccato: settingsSet su disco');
+  });
+  /* pagina aperta PRIMA dell'allineamento (shown = default), HELLO arrivato prima del Salva */
+  f = mirror(W); a = f.a;
+  t = wset(); t.clock_mode = 2;
+  a.applyPayload({ v: 1, settings: t }, { shown: wset() });
+  setsEq(a.data.settings, { font: 5, interval_min: 180, text_color: 2, lang: 3, clock_mode: 2 }, 'gara pagina/HELLO: cambia solo il campo toccato');
+  f = mirror(W); a = f.a;
+  r = a.applyPayload({ v: 1, settings: wset() }, { shown: wset() });
+  eq(r.changed, false, 'gara pagina/HELLO senza tocchi: nessun effetto');
+  setsEq(a.data.settings, W, 'gara pagina/HELLO senza tocchi: impostazioni dell\'orologio intatte');
+  /* il campo toccato vale gia' cosi' sull'orologio: scelta espressa, nessun SETTINGS da mandare */
+  f = mirror(W); a = f.a;
+  r = a.applyPayload({ v: 1, settings: wset({ font: 5 }) }, { shown: wset() });
+  eq(r.changed, true, 'campo toccato uguale a quello dell\'orologio: changed (cambia settingsSet)');
+  eq(a.data.settingsSet, true, 'campo toccato uguale a quello dell\'orologio: scelta espressa');
+  eq(a.plan(whello(W)).settings, null, 'campo toccato uguale a quello dell\'orologio: CRC uguale, niente SETTINGS');
+  /* shown assente (PKJS riavviato a pagina aperta): ripiego sulle correnti */
+  f = mirror(W); a = f.a;
+  eq(a.applyPayload({ v: 1, settings: wset(W) }, {}).changed, false, 'senza shown, valori correnti: nessun effetto');
+  eq(a.data.settingsSet, false, 'senza shown, valori correnti: resta specchio');
+  t = wset(W); t.order = 1;
+  a.applyPayload({ v: 1, settings: t }, {});
+  p = a.plan(whello(W));
+  t = { font: 5, interval_min: 180, text_color: 2, lang: 3, order: 1 };
+  eqJson(p.settings, wblob(t), 'senza shown, un campo diverso: solo quello cambia');
+  /* payload senza settings, con settings parziali, null, non oggetto; shown non oggetto */
+  f = mirror(W); a = f.a;
+  [{ v: 1 }, { v: 1, settings: null }, { v: 1, settings: 'x' }, { v: 1, settings: {} }].forEach(function (pl) {
+    eq(a.applyPayload(pl, { shown: wset() }).changed, false, 'payload ' + JSON.stringify(pl) + ': nessun effetto');
+    eq(a.data.settingsSet, false, 'payload ' + JSON.stringify(pl) + ': resta specchio');
+  });
+  setsEq(a.data.settings, W, 'payload senza impostazioni: valori intatti');
+  a.applyPayload({ v: 1, settings: { font: 1 } }, { shown: wset() });
+  setsEq(a.data.settings, { font: 1, interval_min: 180, text_color: 2, lang: 3 }, 'settings parziali: i campi assenti non sono toccati');
+  f = mirror(W);
+  eq(f.a.applyPayload({ v: 1, settings: wset(W) }, { shown: 'rotto' }).changed, false, 'shown non oggetto: ripiego sulle correnti');
+  /* chi chiama non si vede modificare gli oggetti passati */
+  f = mirror(W);
+  var sh = wset(), inc = wset({ font: 1 }), s1 = JSON.stringify(sh), s2 = JSON.stringify(inc);
+  f.a.applyPayload({ v: 1, settings: inc }, { shown: sh });
+  check(JSON.stringify(sh) === s1 && JSON.stringify(inc) === s2, 'shown e payload.settings non modificati');
+  /* JSON non scritto: anche la fusione torna indietro */
+  f = mirror(W); f.st.failPattern = ALBUM_RE;
+  r = f.a.applyPayload({ v: 1, settings: wset({ font: 1 }) }, { shown: wset() });
+  eq(r.ok, false, 'fusione con JSON non scritto: ok falso');
+  eq(f.a.data.settingsSet, false, 'fusione con JSON non scritto: settingsSet annullato');
+  setsEq(f.a.data.settings, W, 'fusione con JSON non scritto: valori di prima');
+})();
+
+(function () {
+  /* D178: tabella di pageShownSettings [ingresso, fmt, atteso] (solo i campi diversi dai default) */
+  var T = [
+    [{}, 1, {}], [{}, 2, {}],
+    [{ layout: 1, font: 3 }, 1, { layout: 1, font: 0 }],
+    [{ layout: 1, font: 3, digit_style: 1 }, 1, { layout: 1, font: 0, digit_style: 1 }],   /* ordine: font gia' sceso a 0, lo stile resta */
+    [{ layout: 1, font: 3, digit_style: 2 }, 2, { layout: 1, font: 0, digit_style: 1 }],
+    [{ layout: 0, font: 3, digit_style: 2 }, 1, { font: 3 }],
+    [{ layout: 0, font: 3, digit_style: 2 }, 2, { font: 3 }],                               /* 0, non 1 */
+    [{ layout: 2, font: 3, digit_style: 3 }, 1, { layout: 2, font: 3 }],
+    [{ layout: 1, font: 5, digit_style: 2 }, 1, { layout: 1, font: 5, digit_style: 2 }],
+    [{ digit_style: 1 }, 2, { digit_style: 1 }],
+    [{ digit_style: 2 }, 1, { digit_style: 2 }], [{ digit_style: 2 }, 2, { digit_style: 1 }],
+    [{ digit_style: 3 }, 1, { digit_style: 3 }], [{ digit_style: 3 }, 2, {}],
+    [{ text_color: 1 }, 2, { text_color: 1 }], [{ text_color: 2 }, 2, { text_color: 2 }],
+    [{ text_color: 3 }, 1, { text_color: 3 }], [{ text_color: 3 }, 2, { text_color: 1 }],
+    [{ text_color: 4 }, 1, { text_color: 4 }], [{ text_color: 4 }, 2, { text_color: 2 }],
+    [{ font: 3, digit_style: 2, text_color: 4, interval_min: 720, lang: 6, info_row: 0, shake_next: 0 }, 2,
+     { font: 3, text_color: 2, interval_min: 720, lang: 6, info_row: 0, shake_next: 0 }],
+    [{ interval_min: 7, font: 9 }, 1, {}]                                                  /* normalizzata */
+  ];
+  T.forEach(function (t) {
+    var inp = wset(t[0]), s0 = JSON.stringify(inp), out = Album.pageShownSettings(inp, t[1]);
+    setsEq(out, t[2], 'pageShownSettings(' + JSON.stringify(t[0]) + ', ' + t[1] + ')');
+    check(out !== inp && JSON.stringify(inp) === s0, 'pageShownSettings: argomento intatto, copia nuova');
+    eqJson(Album.pageShownSettings(out, t[1]), out, 'pageShownSettings idempotente');
+  });
+  setsEq(Album.pageShownSettings(null, 1), {}, 'pageShownSettings(null) = default');
+
+  /* fusione su un Duo specchio con stile 2 e colore 4 nelle impostazioni dell'orologio */
+  var W = { digit_style: 2, text_color: 4, font: 1 }, f = freshAlbum(), a = f.a, shown, sent, r;
+  a.plan(whello(W, { format: 2 }));
+  shown = Album.pageShownSettings(a.state().settings, 2);
+  sent = wset({ digit_style: 1, text_color: 2, font: 1 });          /* cio' che la pagina rimanda senza tocchi */
+  r = a.applyPayload({ v: 1, settings: sent }, { shown: shown });
+  eq(r.changed, false, 'D178: Salva senza tocchi su un Duo: nessun effetto');
+  eq(a.data.settingsSet, false, 'D178: resta specchio');
+  eq(a.plan(whello(W, { format: 2 })).settings, null, 'D178: nessun SETTINGS fantasma');
+  sent.interval_min = 60;
+  a.applyPayload({ v: 1, settings: sent }, { shown: shown });
+  eqJson(a.plan(whello(W, { format: 2 })).settings, wblob({ digit_style: 2, text_color: 4, font: 1, interval_min: 60 }),
+         'D178: un altro campo toccato → SETTINGS con quel campo, stile 2 e colore 4 dell\'orologio');
+  /* lo stile toccato davvero passa */
+  f = freshAlbum(); f.a.plan(whello(W, { format: 2 }));
+  f.a.applyPayload({ v: 1, settings: wset({ digit_style: 0, text_color: 2, font: 1 }) }, { shown: shown });
+  setsEq(f.a.data.settings, { digit_style: 0, text_color: 4, font: 1 }, 'D178: stile scelto davvero (0) → applicato');
+})();
+
+(function () {
+  /* slot 0: foto aggiunte senza che il telefono abbia mai visto un HELLO */
+  var O = { highSlots: true }, f, a, r, pl, s0, n;
+  function slotsOf(x) { var o = [], k; for (k = 0; k < 12; k++) { if (x.data.photos[k]) { o.push(k); } } return o; }
+  f = freshAlbum(); a = f.a;
+  eq(a.data.watch, null, 'album nuovo: watch null');
+  eq(storedAlbum({ photos: [rec(5, C6)], order: [0] }).load().data.watch, null, 'album salvato senza snapshot (1.0.0, mai un HELLO): watch null');
+  pl = { v: 1, settings: wset(), order: [0], deleted: [], photos: [entry(0, 0x21, 1)] };
+  s0 = JSON.stringify(pl); n = LOGS.length;
+  r = a.applyPayload(pl, O);
+  eqJson(slotsOf(a), [11], 'una foto: slot 11');
+  eqJson(r.added, [11], 'una foto: added [11]');
+  eqJson(a.data.order, [11], 'una foto: ordine [11]');
+  eq(JSON.stringify(pl), s0, 'il payload del chiamante non cambia');
+  check(f.st.has(PKEY(11, 1)) && !f.st.has(PKEY(0, 1)), 'payload scritto solo sotto lo slot 11');
+  check(asciiLogs(n) && /slot alti/.test(logsSince(n)), 'riga di log ASCII');
+  /* seconda pagina, ancora nessun HELLO: la pagina ripropone lo slot 0, la foto vecchia resta */
+  a.applyPayload({ v: 1, order: [0, 11], deleted: [], photos: [entry(0, 0x22, 1)] }, O);
+  eqJson(slotsOf(a), [10, 11], 'seconda foto: slot 10');
+  eqJson(a.data.order, [10, 11], 'seconda foto: ordine rimappato, nuova davanti');
+  eq(pid(a, 11), 0x21, 'la prima foto non si muove');
+  /* al primo HELLO un orologio con foto in 0 e 1 non perde niente */
+  var p = a.plan(hello({ valid: [[0, 111], [1, 222]], settingsCrc: a.settingsCrc() }));
+  eqJson(planSlots(p), [10, 11], 'primo HELLO: si mandano solo 10 e 11');
+  eqJson(a.data.watch.foreign, [0, 1], 'primo HELLO: 0 e 1 restano foto dell\'orologio');
+  eqJson(p.deletes, [], 'primo HELLO: nessuna eliminazione');
+  /* piu' foto insieme, ordine dell'utente diverso da quello di arrivo, due formati della stessa foto */
+  f = freshAlbum(); a = f.a;
+  a.applyPayload({ v: 1, order: [2, 0, 1], photos: [entry(0, 1, 1), entry(1, 2, 1), entry(1, 2, 2), entry(2, 3, 1)] }, O);
+  eqJson(slotsOf(a), [9, 10, 11], 'tre foto: 9, 10, 11');
+  eqJson(a.data.order.map(function (k) { return pid(a, k); }), [3, 1, 2], 'tre foto: ordine dell\'utente conservato');
+  var two = a.data.photos.filter(function (x) { return x && x.id === 2; })[0];
+  check(!!two && !!two.fmts[1] && !!two.fmts[2], 'due formati della stessa foto: stesso slot nuovo');
+  /* slot alti gia' usati in locale o fra le eliminazioni pendenti: saltati */
+  f = storedAlbum({ photos: [null, null, null, null, null, null, null, null, null, null, null, rec(7, C6)], order: [11], deleted: [10] });
+  a = f.load();
+  a.applyPayload({ v: 1, order: [11, 0, 1], deleted: [9], photos: [entry(0, 31, 1), entry(1, 32, 1)] }, O);
+  eqJson(slotsOf(a), [7, 8, 11], 'candidati: esclusi foto locali, eliminazioni pendenti e del payload');
+  eqJson(a.data.order, [11, 8, 7], 'candidati: ordine coerente');
+  eq(pid(a, 11), 7, 'candidati: la foto locale resta');
+  check(a.data.deleted.indexOf(10) >= 0 && a.data.deleted.indexOf(9) >= 0, 'candidati: eliminazioni conservate');
+  /* candidati insufficienti: payload com'e', nessuna foto persa */
+  var ph = [], i;
+  for (i = 0; i < 12; i++) { ph.push(i < 11 ? rec(100 + i, C6) : null); }
+  f = storedAlbum({ photos: ph, order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], deleted: [11] });
+  a = f.load(); n = LOGS.length;
+  a.applyPayload({ v: 1, order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], photos: [entry(11, 55, 1)] }, O);
+  eq(pid(a, 11), 55, 'candidati insufficienti: la foto va dove l\'ha messa la pagina');
+  eq(slotsOf(a).length, 12, 'candidati insufficienti: nessuna foto persa');
+  check(/insufficienti/.test(logsSince(n)) && asciiLogs(n), 'candidati insufficienti: log ASCII');
+  /* la pagina elimina la foto dello slot 0 e lo riusa: la nuova va in alto, la vecchia sparisce */
+  f = freshAlbum(); a = f.a;
+  a.applyPayload({ v: 1, photos: [entry(0, 61, 1)] }, {});
+  a.applyPayload({ v: 1, order: [0], deleted: [0], photos: [entry(0, 62, 1)] }, O);
+  eqJson(slotsOf(a), [11], 'slot eliminato e riusato: resta solo la nuova, in 11');
+  eq(pid(a, 11), 62, 'slot eliminato e riusato: è la nuova');
+  check(!f.st.has(PKEY(0, 1)), 'slot eliminato e riusato: payload vecchio rimosso');
+  /* id diverso su uno slot NON eliminato = sostituzione: non si sposta (la vecchia resterebbe nell'album) */
+  f = freshAlbum(); a = f.a;
+  a.applyPayload({ v: 1, photos: [entry(0, 61, 1)] }, {});
+  a.applyPayload({ v: 1, order: [0], deleted: [], photos: [entry(0, 63, 1)] }, O);
+  eqJson(slotsOf(a), [0], 'sostituzione: nessun doppione');
+  eq(pid(a, 0), 63, 'sostituzione: foto nuova');
+  /* stessa foto (stesso id): resta dov'è mentre l'aggiunta sale */
+  a.applyPayload({ v: 1, order: [1, 0], photos: [entry(0, 63, 1), entry(1, 64, 1)] }, O);
+  eqJson(a.data.order, [11, 0], 'foto già nota ferma, aggiunta in 11');
+  /* JSON non scritto: nessun payload orfano negli slot alti */
+  f = freshAlbum({ failPattern: ALBUM_RE });
+  eq(f.a.applyPayload(pl, O).ok, false, 'slot alti + JSON non scritto: ok falso');
+  eqJson(f.st.keys(), [], 'slot alti + JSON non scritto: niente orfani');
+  /* nessun rimappaggio: snapshot presente, payload completo, opts assente */
+  f = freshAlbum(); f.a.plan(hello({ settingsCrc: 0x7EE7 }));
+  f.a.applyPayload(pl, O);
+  eqJson(slotsOf(f.a), [0], 'snapshot presente: slot della pagina');
+  f = freshAlbum(); f.a.plan(hello({})); a = new Album(f.st, log); a.applyPayload(pl, O);
+  eqJson(slotsOf(a), [0], 'snapshot riletto da disco: slot della pagina');
+  f = freshAlbum(); f.a.applyPayload(pl, { highSlots: true, full: true });
+  eqJson(slotsOf(f.a), [0], 'payload completo: slot del payload');
+  f = freshAlbum(); f.a.applyPayload(pl, {});
+  eqJson(slotsOf(f.a), [0], 'senza opts.highSlots: slot del payload');
+  /* pagina aperta SENZA snapshot, HELLO arrivato prima del Salva (opts.noWatch): slot alti lo stesso,
+   * saltando quelli che l'orologio ha gia' occupato */
+  var N = { highSlots: true, noWatch: true };
+  f = freshAlbum(); a = f.a; a.plan(hello({ valid: [[0, 111], [11, 222], [9, 333]], settingsCrc: 0x7EE7 })); n = LOGS.length;
+  a.applyPayload({ v: 1, order: [1, 0], deleted: [], photos: [entry(0, 71, 1), entry(1, 72, 1)] }, N);
+  eqJson(slotsOf(a), [8, 10], 'noWatch: liberi anche sull\'orologio');
+  eqJson(a.data.order.map(function (k) { return pid(a, k); }), [72, 71], 'noWatch: ordine dell\'utente');
+  check(/pagina aperta prima dell'HELLO: foto nuove negli slot alti/.test(logsSince(n)) && asciiLogs(n), 'noWatch: log ASCII');
+  p = a.plan(hello({ valid: [[0, 111], [11, 222], [9, 333]], settingsCrc: 0x7EE7 }));
+  eqJson(planSlots(p), [8, 10], 'noWatch: il piano non tocca 0, 9 e 11');
+  eqJson(p.order.slice(0, 5), [8, 10, 0, 9, 11].map(function (k, j) { return j < 2 ? a.data.order[j] : k; }), 'noWatch: foto dell\'orologio in coda');
+  f = freshAlbum(); f.a.plan(hello({ settingsCrc: 0x7EE7 })); f.a.applyPayload(pl, { noWatch: true });
+  eqJson(slotsOf(f.a), [0], 'noWatch senza highSlots: slot del payload');
+  f = freshAlbum(); f.a.plan(hello({ settingsCrc: 0x7EE7 })); f.a.applyPayload(pl, { highSlots: true, noWatch: true, full: true });
+  eqJson(slotsOf(f.a), [0], 'noWatch, payload completo: slot del payload');
+  /* guardie di _highSlots: voce "solo metadati" (il loader del dev server scarica per slot) */
+  var meta = entry(0, 81, 1); delete meta.data; meta.url = '/photo/0.1';
+  f = freshAlbum(); a = f.a;
+  a.applyPayload({ v: 1, order: [0], photos: [meta] }, { highSlots: true, allowUrl: true });
+  eqJson(slotsOf(a), [0], 'voce solo metadati: slot del payload');
+  /* due voci sullo stesso slot, una della foto locale e una nuova: slot invariati */
+  f = freshAlbum(); a = f.a;
+  a.applyPayload({ v: 1, photos: [entry(0, 82, 1)] }, {});
+  a.applyPayload({ v: 1, order: [0], deleted: [0], photos: [entry(0, 82, 1), entry(0, 83, 1)] }, O);
+  eqJson(slotsOf(a), [0], 'slot aggiunto e tenuto insieme: slot del payload');
+  eq(pid(a, 0), 83, 'slot aggiunto e tenuto insieme: vince l\'ultima voce');
+  /* stessa foto elencata e fra le eliminazioni: resta dov'e' */
+  f = freshAlbum(); a = f.a;
+  a.applyPayload({ v: 1, photos: [entry(0, 84, 1)] }, {});
+  a.applyPayload({ v: 1, order: [0], deleted: [0], photos: [entry(0, 84, 1)] }, O);
+  eqJson(slotsOf(a), [0], 'stesso id con deleted [0]: resta nello slot 0');
 })();
 
 /* ============================================================ esito */

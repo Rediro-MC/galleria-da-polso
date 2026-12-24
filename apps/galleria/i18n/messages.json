@@ -40,20 +40,20 @@
     "pt": "Para enviar: {0} KB / {1} KB"
   },
   "slow_lead": {
-    "it": "Galleria ci mette {0} secondi ad avviarsi quando torni all'orologio. Non è un guasto e non perdi nessuna foto: vedi Aiuto, in fondo alla pagina.",
-    "en": "Galleria takes {0} seconds to start when you go back to the watch. Nothing is broken and no photo is lost: see Help, at the bottom of the page.",
-    "de": "Galleria braucht {0} Sekunden zum Starten, wenn du zur Uhr zurückkehrst. Das ist kein Defekt und kein Foto geht verloren: Siehe Hilfe unten auf der Seite.",
-    "fr": "Galleria met {0} s à démarrer quand vous revenez à la montre. Ce n'est pas une panne et aucune photo n'est perdue : voir Aide, en bas de la page.",
-    "es": "Galleria tarda {0} segundos en iniciarse cuando vuelves al reloj. No es una avería y no pierdes ninguna foto: mira Ayuda, al final de la página.",
-    "pt": "Galleria leva {0} segundos para iniciar quando você volta ao relógio. Não é um defeito e nenhuma foto se perde: veja Ajuda, no fim da página."
+    "it": "Galleria ci mette {0} secondi ad avviarsi quando torni all'orologio. Non è un guasto: vedi Aiuto, in fondo alla pagina.",
+    "en": "Galleria takes {0} seconds to start when you go back to the watch. Nothing is broken: see Help, at the bottom of the page.",
+    "de": "Galleria braucht {0} Sekunden zum Starten, wenn du zur Uhr zurückkehrst. Das ist kein Defekt: Siehe Hilfe unten auf der Seite.",
+    "fr": "Galleria met {0} s à démarrer quand vous revenez à la montre. Ce n'est pas une panne : voir Aide, en bas de la page.",
+    "es": "Galleria tarda {0} segundos en iniciarse cuando vuelves al reloj. No es una avería: mira Ayuda, al final de la página.",
+    "pt": "Galleria leva {0} segundos para iniciar quando você volta ao relógio. Não é um defeito: veja Ajuda, no fim da página."
   },
   "fix_lead": {
-    "it": "In quel caso, per sistemare:",
-    "en": "In that case, to fix it:",
-    "de": "Dann so beheben:",
-    "fr": "Dans ce cas, pour y remédier :",
-    "es": "En ese caso, para arreglarlo:",
-    "pt": "Nesse caso, para resolver:"
+    "it": "Se non basta, come ultima risorsa:",
+    "en": "If that does not help, as a last resort:",
+    "de": "Wenn das nicht hilft, als letzter Ausweg:",
+    "fr": "Si cela ne suffit pas, en dernier recours :",
+    "es": "Si no basta, como último recurso:",
+    "pt": "Se não resolver, como último recurso:"
   },
   "fix_step_1": {
     "it": "apri l'app Pebble sul telefono",
@@ -88,12 +88,12 @@
     "pt": "instale Galleria de novo"
   },
   "fix_tail": {
-    "it": "Le tue foto sono al sicuro nel telefono e torneranno da sole sull'orologio in pochi minuti (circa mezzo minuto per foto).",
-    "en": "Your photos are safe on your phone and will come back to the watch on their own in a few minutes (about half a minute per photo).",
-    "de": "Deine Fotos sind sicher auf dem Telefon und kommen in wenigen Minuten von allein auf die Uhr zurück (etwa eine halbe Minute pro Foto).",
-    "fr": "Vos photos sont en sécurité sur votre téléphone et reviendront toutes seules sur la montre en quelques minutes (environ une demi-minute par photo).",
-    "es": "Tus fotos están a salvo en el teléfono y volverán solas al reloj en unos minutos (alrededor de medio minuto por foto).",
-    "pt": "Suas fotos estão seguras no telefone e voltam sozinhas para o relógio em poucos minutos (cerca de meio minuto por foto)."
+    "it": "Le tue foto tornano da sole sull'orologio, se il telefono le ha ancora. Riapri questa pagina: se non ci sono più, aggiungile di nuovo, controlla le impostazioni e tocca Salva.",
+    "en": "Your photos come back to the watch on their own if the phone still has them. Open this page again: if they are gone, add them again, check the settings and tap Save.",
+    "de": "Deine Fotos kommen von allein auf die Uhr zurück, wenn das Telefon sie noch hat. Öffne diese Seite neu: Wenn sie nicht mehr da sind, füge sie erneut hinzu, prüfe die Einstellungen und tippe auf Speichern.",
+    "fr": "Vos photos reviennent toutes seules sur la montre si le téléphone les a encore. Rouvrez cette page : si elles n'y sont plus, ajoutez-les de nouveau, vérifiez les réglages et appuyez sur Enregistrer.",
+    "es": "Tus fotos vuelven solas al reloj si el teléfono todavía las tiene. Vuelve a abrir esta página: si ya no están, añádelas de nuevo, revisa los ajustes y toca Guardar.",
+    "pt": "Suas fotos voltam sozinhas para o relógio se o telefone ainda as tiver. Reabra esta página: se elas não estiverem mais lá, adicione-as de novo, confira as configurações e toque em Salvar."
   },
   "sec_help": {
     "it": "Aiuto",
@@ -112,12 +112,12 @@
     "pt": "Galleria inicia lentamente?"
   },
   "help_why": {
-    "it": "L'orologio tiene al massimo {0} foto e le rilegge tutte a ogni avvio: più foto ci sono, più Galleria è lenta ad avviarsi. Se ci mette molto di più del solito è perché tiene da parte anche le foto sostituite, finché la memoria non è piena.",
-    "en": "The watch holds up to {0} photos and reads them all again every time it starts: the more photos there are, the slower Galleria is to start. If it takes much longer than usual, it is because the watch also keeps the photos you replaced until the memory is full.",
-    "de": "Die Uhr fasst höchstens {0} Fotos und liest bei jedem Start alle neu ein: Je mehr Fotos, desto langsamer startet Galleria. Wenn es viel länger dauert als sonst, liegt es daran, dass die Uhr auch die ersetzten Fotos aufbewahrt, bis der Speicher voll ist.",
-    "fr": "La montre garde au maximum {0} photos et les relit toutes à chaque démarrage : plus il y a de photos, plus Galleria est lente à démarrer. Si elle met beaucoup plus de temps que d'habitude, c'est que la montre conserve aussi les photos remplacées, tant que la mémoire n'est pas pleine.",
-    "es": "El reloj guarda como máximo {0} fotos y las vuelve a leer todas cada vez que se inicia: cuantas más fotos hay, más tarda Galleria en iniciarse. Si tarda mucho más de lo normal, es porque el reloj conserva también las fotos sustituidas, hasta que la memoria se llena.",
-    "pt": "O relógio guarda no máximo {0} fotos e lê todas de novo toda vez que inicia: quanto mais fotos, mais devagar Galleria inicia. Se ela demorar muito mais do que o normal, é porque o relógio conserva também as fotos substituídas, até a memória ficar cheia."
+    "it": "L'orologio tiene al massimo {0} foto. Galleria vuole PebbleOS 4.44.3 o più recente: se l'orologio chiede un PebbleOS più nuovo, o se Galleria è lenta ad avviarsi, aggiorna PebbleOS dall'app Pebble.",
+    "en": "The watch holds up to {0} photos. Galleria needs PebbleOS 4.44.3 or newer: if the watch asks for a newer PebbleOS, or if Galleria is slow to start, update PebbleOS from the Pebble app.",
+    "de": "Die Uhr fasst höchstens {0} Fotos. Galleria braucht PebbleOS 4.44.3 oder neuer: Wenn die Uhr ein neueres PebbleOS verlangt oder Galleria langsam startet, aktualisiere PebbleOS über die Pebble-App.",
+    "fr": "La montre garde au maximum {0} photos. Galleria a besoin de PebbleOS 4.44.3 ou plus récent : si la montre demande une version plus récente de PebbleOS, ou si Galleria est lente à démarrer, mettez à jour PebbleOS depuis l'app Pebble.",
+    "es": "El reloj guarda como máximo {0} fotos. Galleria necesita PebbleOS 4.44.3 o más reciente: si el reloj pide un PebbleOS más nuevo, o si Galleria tarda en iniciarse, actualiza PebbleOS desde la app Pebble.",
+    "pt": "O relógio guarda no máximo {0} fotos. Galleria precisa do PebbleOS 4.44.3 ou mais recente: se o relógio pedir um PebbleOS mais novo, ou se Galleria iniciar lentamente, atualize o PebbleOS pelo app Pebble."
   },
   "sec_photos": {
     "it": "Le tue foto",
@@ -888,12 +888,12 @@
     "pt": "Dígitos não disponíveis: aparece apenas a foto"
   },
   "help_sync": {
-    "it": "Dopo Salva, le foto passano all'orologio una alla volta (circa mezzo minuto l'una): l'orologio conta 1/3, 2/3… Tieni aperta l'app Pebble fino alla fine.",
-    "en": "After you tap Save, photos go to the watch one at a time (about half a minute each): the watch counts 1/3, 2/3… Keep the Pebble app open until it is done.",
-    "de": "Nach dem Speichern gehen die Fotos eins nach dem anderen an die Uhr (etwa eine halbe Minute pro Foto): Die Uhr zählt 1/3, 2/3… Lass die Pebble-App geöffnet, bis alles fertig ist.",
-    "fr": "Une fois que vous avez appuyé sur Enregistrer, les photos passent à la montre une par une (environ une demi-minute chacune) : la montre compte 1/3, 2/3… Gardez l'app Pebble ouverte jusqu'à la fin.",
-    "es": "Después de Guardar, las fotos pasan al reloj de una en una (alrededor de medio minuto cada una): el reloj cuenta 1/3, 2/3… Mantén abierta la app Pebble hasta el final.",
-    "pt": "Depois de Salvar, as fotos vão para o relógio uma de cada vez (cerca de meio minuto cada): o relógio conta 1/3, 2/3… Mantenha o app Pebble aberto até o fim."
+    "it": "Dopo Salva, le foto passano all'orologio una alla volta: l'orologio conta 1/3, 2/3… Tieni aperta l'app Pebble fino alla fine.",
+    "en": "After you tap Save, photos go to the watch one at a time: the watch counts 1/3, 2/3… Keep the Pebble app open until it is done.",
+    "de": "Nach dem Speichern gehen die Fotos eins nach dem anderen an die Uhr: Die Uhr zählt 1/3, 2/3… Lass die Pebble-App geöffnet, bis alles fertig ist.",
+    "fr": "Une fois que vous avez appuyé sur Enregistrer, les photos passent à la montre une par une : la montre compte 1/3, 2/3… Gardez l'app Pebble ouverte jusqu'à la fin.",
+    "es": "Después de Guardar, las fotos pasan al reloj de una en una: el reloj cuenta 1/3, 2/3… Mantén abierta la app Pebble hasta el final.",
+    "pt": "Depois de Salvar, as fotos vão para o relógio uma de cada vez: o relógio conta 1/3, 2/3… Mantenha o app Pebble aberto até o fim."
   },
   "photos_cap_empty": {
     "it": "Senza foto tue, l'orologio mostra 2 foto di esempio: spariscono quando arriva la tua prima foto. Ne puoi mettere fino a {0}.",

@@ -16,7 +16,8 @@ void ui_time_deinit(void);
  * riposiziona la riga info e chiama layer_mark_dirty() UNA volta. */
 void ui_time_tick(const struct tm *t);
 
-/* Eventi rari (nessuna vibrazione): aggiornano lo stato e ridisegnano la fascia. */
+/* Eventi (nessuna vibrazione): aggiornano lo stato e ridisegnano la fascia solo se cambia cio' che si vede
+ * (S18/D175: l'evento della batteria arriva anche a ogni minuto con valori identici: fw 4.47.2 e 4.44.3). */
 void ui_time_set_battery(BatteryChargeState state);
 void ui_time_set_connected(bool connected);
 
@@ -47,8 +48,9 @@ void ui_time_unobstructed_changed(void);
 /* S3/S6: sono cambiati layout o font nelle impostazioni: ricarica le strip e rifà il layout. */
 void ui_time_layout_changed(void);
 /* S10 (D37): è cambiata l'impostazione della lingua (GalSettings.lang): ricalcola il separatore delle
- * migliaia dei passi, riformatta la data (datefmt.c con lingua forzata, strftime in auto) e ridisegna la
- * fascia info (solo layout A: in B la riga info non c'è). Una riga di log "ui_time: lang=". */
+ * migliaia dei passi, riformatta la data (datefmt.c con lingua forzata; in auto strftime del pack, con il mese
+ * dalla tabella di datefmt.c se il pack non lo traduce: S18/D173) e ridisegna la fascia info (solo layout A: in B
+ * la riga info non c'è). Una riga di log "ui_time: lang= sep= mon=" (mon: f forzata, t tabella, p pack). */
 void ui_time_lang_changed(void);
 
 /* S5a: avanzamento della sync nella riga info al posto di passi/icona BT; S10 (D32) senza parole: icona di
@@ -58,10 +60,5 @@ void ui_time_lang_changed(void);
  * Bold in basso a sinistra della fascia MM, 2 righe sotto il "PM"; niente in Quick View (riga singola);
  * index 0 → la fascia ridisegnata lo cancella. Ridisegna la sola fascia. Valida anche prima di ui_time_init. */
 void ui_time_set_sync_progress(uint8_t index, uint8_t count);
-
-/* Altezza della fascia dinamica (per S2: sub-bitmap della foto). Valida SOLO dopo ui_time_init()
- * (window_load): prima vale 0. Le allocazioni grandi di init() (GBitmap foto a schermo intero)
- * non devono dipendere da questo valore. */
-int16_t ui_time_band_height(void);
 
 #endif /* GALLERIA_UI_TIME_H */

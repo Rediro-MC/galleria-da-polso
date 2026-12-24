@@ -35,7 +35,10 @@ TESTS += $(if $(wildcard test_sync.c),test_sync_timing,)
 # S10 (multilingua): datefmt.c puro (data per lingua con lang forzata, separatore delle migliaia) entra in `all` solo se il test esiste.
 TESTS += $(if $(wildcard test_datefmt.c),test_datefmt,)
 
-all: $(addprefix run-,$(TESTS)) pyselftest jstest devtest dumbtest pagecheck glosscheck logstats cards
+# S18: pagecheck PRIMA di jstest: se i generati (i18n.js, fixture_i18n.js, config_page.js) non sono aggiornati lo dice
+# subito lo strumento giusto, invece di decine di fail di test_page.js sulla fixture vecchia (G45 riconosce solo un
+# artefatto assente o di struttura vecchia, non uno ben formato ma non rigenerato).
+all: $(addprefix run-,$(TESTS)) pyselftest pagecheck jstest devtest dumbtest glosscheck logstats cards
 
 # run-<test>: ricompila se serve ed esegue (FORCE: un target .PHONY non attiverebbe la regola a pattern).
 run-%: $(OUT)/% FORCE
@@ -77,7 +80,7 @@ $(OUT)/test_model: test_model.c shim/pebble.h shim/pebble_shim.c shim/ui_fake.c 
 $(OUT)/test_luma: test_luma.c $(SRC_DIR)/luma.c $(SRC_DIR)/luma.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ test_luma.c $(SRC_DIR)/luma.c
 
-$(OUT)/test_datefmt: test_datefmt.c $(SRC_DIR)/datefmt.c $(SRC_DIR)/datefmt.h | $(OUT)
+$(OUT)/test_datefmt: test_datefmt.c $(SRC_DIR)/datefmt.c $(SRC_DIR)/datefmt.h $(SRC_DIR)/settings.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ test_datefmt.c $(SRC_DIR)/datefmt.c
 
 # S7: sync.c (trasporto AppMessage) compilato INALTERATO con lo shim esteso (app_message_*/dict_*/heap_bytes_*,
@@ -93,10 +96,13 @@ $(OUT)/test_sync_timing: test_sync.c shim/pebble.h shim/pebble_shim.c shim/ui_fa
 
 
 # Autotest del tool Python (pack6/pack1/CRC32 contro i vettori noti; nessuna foto necessaria).
+# D165 (22/11/2026): anche tools/pbw_info.py --selftest (.pbw sintetici in memoria, solo stdlib; tools/README.md §20).
+PBW_INFO = ../../../tools/pbw_info.py
 pyselftest:
 	$(PYTHON) $(PHOTO_PREP) --selftest
 	@if [ -f $(BUILD_I18N) ]; then $(PYTHON) $(BUILD_I18N) --selftest; else echo "pyselftest: $(BUILD_I18N) assente, saltato"; fi
 	@if [ -f $(GLOSS_CHECK) ]; then $(PYTHON) $(GLOSS_CHECK) --selftest; else echo "pyselftest: $(GLOSS_CHECK) assente, saltato"; fi
+	@if [ -f $(PBW_INFO) ]; then $(PYTHON) $(PBW_INFO) --selftest; else echo "pyselftest: $(PBW_INFO) assente, saltato"; fi
 
 # Test node del PKJS: base64url (src/pkjs/b64.js + fixture test/fixture_photo.js generata da
 # ./gen_sync_fixture.py), album (S5b: src/pkjs/album.js + crc.js), motore di sync (S5b:
@@ -166,6 +172,22 @@ pagecheck:
 	@if grep -qF ') >= LUMA_HALO_PCT;' $(SRC_DIR)/ui_time.c && grep -qF 'r->halo = r->bad_pct >= LUMA_HALO_PCT;' $(SRC_DIR)/luma.c; then \
 	  echo "pagecheck: alone automatico >= LUMA_HALO_PCT in ui_time.c e luma.c (D140)"; \
 	else echo "pagecheck: regola dell'alone (>= LUMA_HALO_PCT, D140) cambiata in ui_time.c o luma.c"; exit 1; fi
+# S18 (D173, D175): anche il cablaggio C del mese in lingua automatica (B1) e le due guardie della batteria (B3)
+# stanno in ui_time.c e main.c, che su host non si compilano: i test host coprono solo la funzione pura
+# datefmt_auto_month. Tripwire testuale sui punti che il collaudo in emulatore ha verificato (hook
+# GALLERIA_DEBUG_AUTO_LANG, emu-battery): la data al livello 0 passa da prv_auto_month, la sonda e' su DICEMBRE,
+# il log porta mon=, l'hook finge il locale anche per il separatore delle migliaia, la UI esce subito se
+# percentuale e carica non cambiano, main.c logga solo sui cambi. Esce 1 se una riga sparisce o cambia: chi la
+# tocca di proposito aggiorna qui e rifa' il collaudo in emulatore.
+	@if grep -qF 'prv_auto_month(t, mon, sizeof(mon))' $(SRC_DIR)/ui_time.c \
+	  && grep -qF 'probe.tm_mon = 11;' $(SRC_DIR)/ui_time.c \
+	  && grep -qF '"ui_time: lang=%u sep=%d mon=%c"' $(SRC_DIR)/ui_time.c \
+	  && grep -qF 'auto_lang = GALLERIA_DEBUG_AUTO_LANG;' $(SRC_DIR)/ui_time.c \
+	  && grep -qF 'const bool same = state.charge_percent == s_batt.charge_percent && state.is_charging == s_batt.is_charging;' $(SRC_DIR)/ui_time.c \
+	  && grep -A1 -F '  if (same) {' $(SRC_DIR)/ui_time.c | grep -qF 'return;' \
+	  && grep -qF 'if (state.charge_percent != s_batt_logged.charge_percent || state.is_charging != s_batt_logged.is_charging' $(SRC_DIR)/main.c; then \
+	  echo "pagecheck: cablaggio C di S18 presente (mese in automatico D173, batteria D175)"; \
+	else echo "pagecheck: cablaggio C di S18 (mese in automatico D173 / batteria D175) cambiato in ui_time.c o main.c"; exit 1; fi
 
 # UX-4 (D132): tripwire del glossario. La tabella «viva» di docs/design/galleria-s10-i18n.md §3 deve
 # coprire TUTTE le 134 chiavi di i18n/messages.json con gli stessi testi, parola per parola: il tool

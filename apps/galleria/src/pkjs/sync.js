@@ -16,7 +16,9 @@
  * provider.onReadyFailed(why)               (opzionale: JS_READY non consegnato, o nessun HELLO dopo i rinvii)
  * hooks (solo test): beforeData(photo, offset, n) → 'skip' | 'dup' | 'stop' | undefined
  * hello = { proto, format, maxChunk, settingsCrc (null se l'orologio non lo manda), openMs (v1.9,
- *            perf 04/09: ms dell'apertura del file persist sull'orologio; null se non lo manda), slots[12] }
+ *            perf 04/09: ms dell'apertura del file persist sull'orologio; null se non lo manda), slots[12],
+ *            settings (S18/D174: i 20 B di GalSettings dell'orologio, 0..255, byte 18-19 = CRC-16 LE;
+ *            null se la tupla manca o non e' lunga 20, cioe' orologio 1.0.0) }
  *
  * Regole (D9): JS_READY → HELLO atteso entro 10 s dall'ACK (l'HELLO nasce solo dal JS_READY e l'outbox
  * dell'orologio non ritenta): 2 rinvii di JS_READY, poi provider.onReadyFailed (retry lungo di index.js);
@@ -37,9 +39,11 @@
  * come uint32. */
 var keys = require('message_keys');
 
-/* S8 (bug trovato sull'orologio reale, 30/08/2026): pypkjs consegna il payload IN INGRESSO con le
- * chiavi NUMERICHE ("10000"…), l'app Core Devices (PKJSApp.toJSData) le rimappa nei NOMI ("MSG"…).
- * gv() legge entrambe le forme; in uscita restano le chiavi numeriche (accettate da entrambi). */
+/* S8 (bug trovato sull'orologio reale, 30/08/2026): la forma delle chiavi del payload IN INGRESSO
+ * dipende da chi lo consegna. pypkjs <= 2.0.7 dava le chiavi NUMERICHE ("10000"…) e in più i NOMI
+ * ("MSG"…); pypkjs >= 3.0.0 (coredevices/pypkjs PR #4) e l'app Core Devices (PKJSApp.toJSData)
+ * danno solo i NOMI. gv() legge entrambe le forme (prima il numero, poi il nome); in uscita
+ * restano le chiavi numeriche (accettate da tutti). */
 function gv(p, name) {
   var v = p[keys[name]];
   return (v === undefined) ? p[name] : v;
@@ -195,6 +199,16 @@ function parseSlots(arr) {
   return slots;
 }
 
+/* S18/D174: la tupla SETTINGS dell'HELLO (20 B, dopo SLOTS) -> array di 20 byte 0..255 (& 0xFF:
+ * un runtime che consegna i byte con segno non deve falsare il CRC); assente o di un'altra
+ * lunghezza (orologio 1.0.0, tupla troncata) -> null. */
+function parseSettingsBlob(arr) {
+  var out = [], i;
+  if (!arr || typeof arr.length !== 'number' || arr.length !== 20) { return null; }
+  for (i = 0; i < 20; i++) { out.push(arr[i] & 0xFF); }
+  return out;
+}
+
 function parseHello(p) {
   var c = gv(p, 'CRC'), om = gv(p, 'OPEN_MS');
   return {
@@ -206,7 +220,8 @@ function parseHello(p) {
      * manda il campo -> null (la config page non mostra nessun avviso); 0 = apertura sotto il millisecondo
      * (l'orologio misura sempre). */
     openMs: (om === undefined || om === null) ? null : (om & 0xFFFF),
-    slots: parseSlots(gv(p, 'SLOTS'))
+    slots: parseSlots(gv(p, 'SLOTS')),
+    settings: parseSettingsBlob(gv(p, 'SETTINGS'))
   };
 }
 

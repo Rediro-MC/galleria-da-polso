@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """test_dumb_durability.py — durabilità del localStorage di pypkjs (un dbm.dumb di CPython) con
-un runtime che muore senza chiudere il database (`pebble kill` = SIGKILL): revisione post
+un runtime che muore senza chiudere il database (`pebble kill` = SIGTERM, `--force` = SIGKILL:
+nessuno dei due chiude il dbm.dumb, perché pypkjs non gestisce SIGTERM): revisione post
 code-review 29/08 (F11). Solo stdlib.
 
 dbm.dumb (Lib/dbm/dumb.py): __setitem__ su una chiave GIÀ presente aggiorna l'indice solo in

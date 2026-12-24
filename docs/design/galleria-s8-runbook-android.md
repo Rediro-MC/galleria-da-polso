@@ -14,6 +14,20 @@
 > **9** e la **§4**, più il punto **5** del §0 («Adatta» → «Riparti da capo», «Aggiungi all'album» → «Usa
 > questa foto»); i numeri attesi restano quelli del 30/08/2026.
 
+> **Nota (22/11/2026, S17).** L'ambiente è passato a pebble-tool 5.2.0 + SDK 4.44 (il 4.33.1 resta installato). Nel
+> sorgente della 5.2.0 i comandi di questo runbook non cambiano (`--phone` senza IP = CloudPebble, `--adb`,
+> `--cloudpebble`, il `.pbw` prima delle opzioni, l'ELF in `build/<piatt>/pebble-app.elf` per i crash); nel testo di
+> `pebble ping -vvv` può comparire `flags=` al posto di `is_recovery=`, ma `version_tag=` resta (dedotto da libpebble2
+> 0.0.35). Con il tool nuovo non sono ancora stati provati sull'orologio. Un `.pbw` ricompilato oggi con l'SDK attivo
+> (4.44) parte solo su firmware ≥ 4.44.3 (sotto, l'orologio mostra «This app requires a newer version of the Pebble
+> firmware.»); per un firmware più vecchio serve `pebble build --sdk 4.33.1` (fw ≥ 4.32), come per le release.
+
+> **Nota (24/12/2026, S18).** Dalla **1.1.0** (pronta al banco, non pubblicata) anche le release si compilano con l'SDK
+> 4.44: il `.pbw` di oggi chiede **PebbleOS 4.44.3 o superiore**, e il 4.33.1 resta solo come build di riserva. Nei log:
+> `batt:` esce **solo all'avvio e quando cambiano** percentuale, carica o spina; `ui_time: lang= sep= mon=` dice da dove
+> viene il mese; l'`HELLO` porta le impostazioni dell'orologio e il telefono può scrivere `[album] impostazioni allineate
+> all'orologio (crc 0x…)`. Le righe del §5 toccate portano la loro nota; il resto è quello di S8.
+
 ## 0. Prima di iniziare (una volta)
 
 **L'utente**
@@ -85,7 +99,9 @@ Stesso runbook, con: app Pebble per iOS (Dev Connection nel menu ⋯ dell'orolog
 |---|---|
 | `heap main: used= free=` | avvio dell'app (uno per esecuzione; due senza `heap deinit` in mezzo = riavvio spontaneo) |
 | `watch: fw 4.36.2 model=N` | firmware e modello (10 = Pebble 2 Duo, 11 = Pebble Time 2, 12 = Pebble Round 2) |
-| `batt: 87% chg=0 plug=0 up 123 min` | batteria e minuti dall'avvio (a ogni gradino del 10 %) |
+| `batt: 87% chg=0 plug=0 up 123 min` | batteria e minuti dall'avvio (a ogni gradino del 10 %; → 24/12/2026, S18: all'avvio e poi solo se cambiano percentuale, carica o spina. Per leggere `up` al passo 12 bisogna quindi aspettare un cambio, per esempio collegando il caricatore) |
+| `ui_time: lang=N sep=S mon=f\|t\|p` | (dalla 1.1.0, S18) lingua scelta (0 = automatica), codice del separatore delle migliaia, origine del mese: `f` lingua forzata, `t` tabella di Galleria, `p` language pack |
+| `[album] impostazioni allineate all'orologio (crc 0x…)` | (dalla 1.1.0, S18) questo telefono non ha impostazioni proprie e ha copiato quelle dell'orologio; `… rifiutate (…)` = blob dell'HELLO non valido, nessun allineamento |
 | `storage: quota=… album=1 … valid=k` | quota persist reale, album abilitato, k foto valide |
 | `sync: end s=slot c=0 n=9 commit C photo P ch max M avg A heap H` | foto ricevuta: P ms totali, per messaggio max M / media A ms (16 scritture persist da 256 B) |
 | `sync: gap n=8 max M avg A` (build M) | ms fra un chunk e il successivo = BLE + telefono **+ le 16 scritture persist del chunk precedente** (sottrarre `ch avg` per la sola parte radio; `n/d (salto orologio)` nel riepilogo = valore falsato dalla risincronizzazione) |

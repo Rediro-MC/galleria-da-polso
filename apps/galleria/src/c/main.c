@@ -10,14 +10,18 @@
 
 static Window *s_window;
 static time_t s_start;                            /* S8: uptime nelle righe "batt:" */
+static BatteryChargeState s_batt_logged;          /* S18 (D175): ultimo stato scritto in una riga "batt:" */
 
 static void prv_log_heap(const char *phase) {
   APP_LOG(APP_LOG_LEVEL_INFO, "heap %s: used=%u free=%u", phase,
           (unsigned)heap_bytes_used(), (unsigned)heap_bytes_free());
 }
 
-/* S8: curva di scarica sull'orologio reale. Evento raro (gradini del 10 %, carica): una riga per evento. */
+/* S8: curva di scarica sull'orologio reale: una riga all'avvio e una per ogni CAMBIO di percentuale, carica o
+ * spina. S18 (D175, prende D157): il servizio chiama il gestore anche a ogni minuto con valori identici (PT2 con
+ * fw 4.47.2; emulatore con fw 4.44.3), quindi il gestore confronta con l'ultimo stato scritto qui. */
 static void prv_log_battery(BatteryChargeState st) {
+  s_batt_logged = st;
   const time_t now = time(NULL);
   const unsigned up_min = (now > s_start) ? (unsigned)((now - s_start) / 60) : 0u;
   APP_LOG(APP_LOG_LEVEL_INFO, "batt: %u%% chg=%d plug=%d up %u min", (unsigned)st.charge_percent,
@@ -33,8 +37,11 @@ static void prv_tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 }
 
 static void prv_battery_handler(BatteryChargeState state) {
-  prv_log_battery(state);
-  ui_time_set_battery(state);
+  if (state.charge_percent != s_batt_logged.charge_percent || state.is_charging != s_batt_logged.is_charging
+      || state.is_plugged != s_batt_logged.is_plugged) {
+    prv_log_battery(state);
+  }
+  ui_time_set_battery(state);                    /* la UI ha la sua guardia: ridisegna solo se cambia cio' che mostra */
 }
 
 static void prv_connection_handler(bool connected) {

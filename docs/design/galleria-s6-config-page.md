@@ -1,5 +1,8 @@
 # Galleria — specifica S6: config page (crop, quantizzazione, anteprima, impostazioni)
 
+> → **24/12/2026 (S18, versione 1.1.0, non pubblicata)**: undicesima revisione, «Revisione S18» in fondo — testi
+> dell'Aiuto, regole del Duo su `fmt === 2`, impostazioni dell'orologio nella pagina di un telefono nuovo.
+>
 > **Stato (19/09/2026)**: v1.1 del **30/08/2026** (1.0 del 29/08 + precisazioni dall'implementazione, segnate «impl.») **più 10 revisioni fino al 19/09/2026** (S7, v1.9, S8-stile, S9-prep, S10, S12, UX-2, UX-3, UX-4, **S14**: sono le sezioni «Revisione» in fondo al file). La pagina di **oggi** è quella delle revisioni **UX-2/UX-3/UX-4** più le quattro modifiche di **S14** (D136–D141: tre disposizioni, Font senza frecce, «Ottimizza» di serie, due intervalli) e del piano `docs/design/galleria-s13-ux-casual.md` §13–§15 con la sua §16; restano contratto vivo §1–§4, di §5 l'elenco delle API e il blocco «Regole, id stabili e miniatura», §7, §8 e §9 (contratto dei test, aggiornato ai bersagli di oggi), mentre §5 bis, §6 e §10–§12 raccontano la sessione S6 com'era, con l'esito annotato in testa. Specifica operativa della sessione S6 (`apps/galleria/PIANO.md` §4 S6). Integra `docs/design/galleria.md` §6 (che a fine sessione ne riporterà la sintesi) e §5.1 (album e payload, S5b). Il riferimento byte-esatto della pipeline immagine è `tools/photo_prep.py` v1 (`tools/README.md` §9), **non** gli snippet di `docs/ricerca/galleria/05-colore-quantizzazione.md` (che per flint descrivono un packing diverso: il formato dell'orologio è raw1 = 1BitPalette MSB-first, 18 B/riga, 3.024 B, come in `photo_prep.pack1`).
 
 Percorsi relativi a `apps/galleria/` salvo indicazione. Tutto il codice della pagina è **ES5** (var, function, niente arrow/let/const/class/template literal/spread), con typed array e API canvas (la pagina gira nella WebView di configurazione dell'app Pebble: Android Chrome ≥ 80, iOS WKWebView ≥ 16; e in Firefox/Chrome desktop dal dev server). Nella pagina **niente `localStorage`/`sessionStorage`/cookie** (origine opaca del `data:` URL: l'accesso lancia SecurityError) e nessuna risorsa esterna (font, CDN, immagini remote): tutto inlinato.
@@ -56,7 +59,7 @@ state = {
   cap_kb: 900 | 200,                          // tetto del payload per Save: 900 (Android, pypkjs), 200 (iOS: D1 ❓)
   dev: true | false,                          // Pebble.platform === 'pypkjs'
   settings: { layout, font, clock_mode, leading_zero, text_color, outline, interval_min, order, shake_next, info_row, digit_style, lang },   // 12 campi: digit_style da S8-stile/D21, lang da S10/D31
-  settingsSet: bool,                          // false ⇒ la pagina mostra i default e avvisa "non ancora salvate"
+  settingsSet: bool,                          // false ⇒ la pagina mostra i default e avvisa "non ancora salvate" (→ 24/12/2026, S18/D174: vero anche per un telefono «specchio», che mostra i valori dell'orologio)
   photos: [12 × (null | { id, name, thumb?, fmts: { "1"?: {len, crc}, "2"?: {len, crc} } })],   // indice = slot (album.state().photos)
   order: [slot…],                             // ordine di rotazione locale
   deleted: [slot…],                           // eliminazioni non ancora confermate dall'orologio (la pagina le tratta come "già eliminate")
@@ -82,7 +85,7 @@ Sempre lo stesso oggetto, sui due trasporti:
 ```js
 payload = {
   v: 1,
-  settings: { …12 campi interi validati (§5) },          // SEMPRE presente: dopo il primo Salva il telefono è l'autorità (settingsSet)
+  settings: { …12 campi interi validati (§5) },          // SEMPRE presente: dopo il primo Salva il telefono è l'autorità (settingsSet) (→ S18/D174: dopo il primo Salva che CAMBIA un campo; il PKJS fonde a tre vie)
   order: [slot…],                                        // SEMPRE: ordine finale delle tessere (foto dell'album tenute + estranee tenute + nuove), senza duplicati
   deleted: [slot…],                                      // SEMPRE (anche []): slot dell'album o estranei che l'utente ha eliminato
   photos: [ { slot, photo_id, fmt, len, crc, data, name, thumb? } … ]   // SOLO foto nuove (una voce per foto, nel formato dell'orologio)
@@ -215,7 +218,7 @@ Riproducibile (nessuna data). Stampa la dimensione dell'HTML e del `.js`. Esit 1
 - **`test/gen_page_fixture.py`** (importa `tools/photo_prep.py` come modulo via `sys.path`; solo stdlib + le funzioni del tool, **niente Pillow**): genera `test/fixture_page.js` (`module.exports = {...}`): immagine sintetica 200×228 RGB deterministica (gradienti + bande + rumore LCG come `make_fixture_data`, tutti e 256 i livelli presenti su ogni canale, zone sature e neutre) in base64 dei byte RGB piatti, e una 144×168 per flint; per emery: per ogni `dither ∈ {fs, bayer, none}` × `sunlight ∈ {false, true}` × `(gamma, lift) ∈ {(1,0), (0.8,0.1), (1.6,0.3)}` ⇒ `{crc32 del raw6, photo_id}` e, per un caso, il raw6 intero in base64url (pin di `pack6` + `b64url`); per flint: `dither ∈ {fs, atkinson, none}` × le stesse 3 coppie ⇒ crc32 del raw1 (+ un raw1 intero); `toneLut` per le 3 coppie; `SUN_LUT_CRC32`; casi di `fit_rect`/`crop_rect`/`flint_rect`. `--check` verifica che la fixture su disco sia aggiornata. Lento va bene (< 60 s).
 - **`test/test_pipeline.js`** (node, `NODE_PATH=shim` non serve): carica `src/pkjs/config/pipeline.js`, `test/fixture_page.js`, `src/pkjs/crc.js`, `src/pkjs/b64.js`, `test/fixtures/rt.idx|rt.raw6|rt.bits|rt.raw1` (fixture del test C: `pack6`/`pack1` su 40×12 e 24×8 devono dare `rt.raw6`/`rt.raw1` byte a byte); round trip di ogni combinazione (CRC uguale ⇒ raw uguale); `toneLut` = fixture; `quantRaw` ai bordi (q(v) = min(3, (v+42)//85): 42→0, 43→1, 127→1, 128→2, 212→2, 213→3, 255→3 — le soglie 84|85 scritte nella prima stesura erano sbagliate); `buildSunLut` CRC = 0x48CBD990 (la LUT NON è monotona lungo i grigi: il colore di resa più vicino può essere un colore, niente test di monotonia); `crc32` = `crc.js` su vettori; `b64url` = `b64.encode` su byte casuali (incluse lunghezze ≡ 0,1,2 mod 3); `photoId` (0 ⇒ 1, bit 31 azzerato); `previewRgba` scala/colori; mutation testing a mano di ≥ 8 mutanti (serpentine spenta, `>>4` → `/16`, clamp mancante, pesi FS scambiati, tono dopo il dithering, LUT in interi, `pack6` con ordine dei bit invertito, gray con pesi diversi) che DEVONO far fallire il test. Esito: "test_pipeline: N ok, M fail", exit 1 se fail.
 - **`test/test_page.js`** (node): `page_core.js` puro (decodeState con hash valido/assente/rotto/`città`, normalizeSettings, buildTiles con foto, foreign, deleted, fmts mancante, pending; freeSlot; buildPayload; payloadKb; capMessage; truncateName; thumbFits) e `page.js` in `vm.runInNewContext` con un DOM finto sul modello di `test/test_devpage.js` (getElementById per id, createElement, appendChild, textContent, value, checked, disabled, classList minimo, addEventListener/dispatch a mano, `canvas.getContext('2d')` finto con `drawImage` no-op, `getImageData` che restituisce un `ImageData` deterministico, `toDataURL` che restituisce `data:image/jpeg;base64,AAAA`, `createImageBitmap` finto, `XMLHttpRequest` finto che registra i POST e consegna a `flush()`, `location` finta con `hash`/`search`/`protocol`): rendering delle tessere dallo stato, ▲▼✕ ⇒ `order`/`deleted`, aggiunta via `GalPage.addFile(file)` con encode vero (pipeline reale sui pixel finti) ⇒ tessera `new`, `photo_id`/`crc`/`len`/`data` coerenti, slot libero, Salva dev ⇒ un solo POST `/save` con payload completo + `navigate(return_to + token)`, Salva telefono ⇒ `pebblejs://close#` + JSON percent-encoded parsabile, Annulla nei due casi, tetto KB ⇒ Salva disabilitato + messaggio, LECO disabilitato con layout B, `settingsSet false` ⇒ avviso, album pieno ⇒ "Aggiungi" disabilitato, errori (POST 500 ⇒ messaggio e nessuna navigazione; file non decodificabile). Esito come sopra.
-- **`Makefile`** (di proprietà dell'orchestratore): `JSTESTS` include `test_pipeline.js test_page.js`; `all` = i `run-<test C>` più `pyselftest jstest devtest dumbtest pagecheck glosscheck logstats cards`. **`pagecheck`** (da lanciare prima di ogni `pebble build`) esegue in quest'ordine `build_i18n.py --check` (**S10**: per primo), `build_config_page.py --check`, `gen_page_fixture.py --check`, `gen_digits.py --check` per le maschere (con il Python del pebble-tool: se manca, il passo è saltato con un avviso) e `gen_preview_fixture.py --check`; **UX-2/D95: `gen_font_previews.py --check` è uscito dalla lista**. **`glosscheck`** (**UX-4/D132**) confronta chiave per chiave il glossario di `galleria-s10-i18n.md` §3 con `i18n/messages.json`. Fuori da `all`: `browsertest` (`tools/galleria_browser.py --selftest`) e `mutants`. I conteggi dei test non stanno qui: vivono nelle revisioni in fondo al documento.
+- **`Makefile`** (di proprietà dell'orchestratore): `JSTESTS` include `test_pipeline.js test_page.js`; `all` = i `run-<test C>` più `pyselftest jstest devtest dumbtest pagecheck glosscheck logstats cards`. **`pagecheck`** (da lanciare prima di ogni `pebble build`) esegue in quest'ordine `build_i18n.py --check` (**S10**: per primo), `build_config_page.py --check`, `gen_page_fixture.py --check`, `gen_digits.py --check` per le maschere (con il Python del pebble-tool: se manca, il passo è saltato con un avviso) e `gen_preview_fixture.py --check`; **UX-2/D95: `gen_font_previews.py --check` è uscito dalla lista**. **`glosscheck`** (**UX-4/D132**) confronta chiave per chiave il glossario di `galleria-s10-i18n.md` §3 con `i18n/messages.json`. → **24/12/2026 (S18)**: `pagecheck` gira ora **prima** di `jstest`, perché `test_page.js` riconosce un artefatto mancante o di struttura vecchia ma non uno ben formato e non rigenerato (G45, «Revisione S18»). Fuori da `all`: `browsertest` (`tools/galleria_browser.py --selftest`) e `mutants`. I conteggi dei test non stanno qui: vivono nelle revisioni in fondo al documento.
 
 ## 9. `tools/galleria_browser.py` — Firefox headless via WebDriver (solo stdlib)
 
@@ -266,7 +269,7 @@ Contratto: `docs/design/galleria-s8-stile.md` §5 (D21 stile delle cifre, D22 en
 - **`page.js`**: `OPTS.digit_style` = `pieno` / `trasparente (solo contorno)` / `trasparente 3D (contorno + ombra)` / `pieno 3D (con ombra)`; `SELECTS` include `digit_style` (fra `font` e `clock_mode`); `applyLeco()` è diventata **`applyRules()`** (non riguarda più solo LECO) e applica quattro regole a ogni cambio di impostazione (e al caricamento dello stato, che passa dalla stessa funzione via `writeSettings`):
   1. font LECO ⇒ `#s_digit_style` **disabilitato e riportato a `0`** (l'orologio ignora lo stile senza sprite);
   2. stile 1 o 2 (trasparenti) ⇒ `#s_outline` **disabilitato con il valore conservato** (l'anello è sempre disegnato, «Contorno» non ha effetto): il valore continua a viaggiare nel payload, così tornando a uno stile pieno la scelta è ancora lì; 🔁 **Superata da UX-2/D98** (già D62): `#s_outline` non è **mai** disabilitato e la riga `el('s_outline').disabled = …` è uscita da `page.js` (vedi «Revisione UX-2» in fondo);
-  3. **D26 — su `state.platform === 'flint'` niente ombra 3D**: le `<option>` 2 («trasparente 3D») e 3 («pieno 3D») prendono l'attributo `disabled` e l'etichetta con l'avvertenza «(non su Pebble 2 Duo)», e il valore scende allo stile equivalente senza ombra (**2 ⇒ 1, 3 ⇒ 0**) — sia leggendo lo stato sia a ogni `change`, così il payload porta sempre il valore normalizzato. Su `emery` e su piattaforma `unknown` non cambia nulla (opzioni attive, etichette pulite, valore conservato). Gli id delle due opzioni sono **stabili** (`s_digit_style_3d1`, `s_digit_style_3d2`), come `s_font_leco`: la tabella `NO_3D` in `page.js` tiene `[valore, valore su flint, id]` e la disabilitazione è idempotente (assegnazioni, mai append). L'orologio applicherebbe comunque 2 come 1 e 3 come 0 (`ui_digits_set_palette` ignora l'indice mancante): la pagina evita solo di far scegliere un'impostazione che non si vedrebbe.
+  3. (→ **24/12/2026, S18/D177**: la condizione è ora **`fmt === 2`**, vera anche con il Duo scollegato) **D26 — su `state.platform === 'flint'` niente ombra 3D**: le `<option>` 2 («trasparente 3D») e 3 («pieno 3D») prendono l'attributo `disabled` e l'etichetta con l'avvertenza «(non su Pebble 2 Duo)», e il valore scende allo stile equivalente senza ombra (**2 ⇒ 1, 3 ⇒ 0**) — sia leggendo lo stato sia a ogni `change`, così il payload porta sempre il valore normalizzato. Su `emery` e su piattaforma `unknown` non cambia nulla (opzioni attive, etichette pulite, valore conservato). Gli id delle due opzioni sono **stabili** (`s_digit_style_3d1`, `s_digit_style_3d2`), come `s_font_leco`: la tabella `NO_3D` in `page.js` tiene `[valore, valore su flint, id]` e la disabilitazione è idempotente (assegnazioni, mai append). L'orologio applicherebbe comunque 2 come 1 e 3 come 0 (`ui_digits_set_palette` ignora l'indice mancante): la pagina evita solo di far scegliere un'impostazione che non si vedrebbe.
   4. anteprima del font da `GalPreviews` per le chiavi note (`PREV_KEYS = ['anton','bebas','barlow','','francois','staatliches']`): chiave assente o `previews.js` non caricato ⇒ immagine nascosta, nessun errore. 🔁 **Superata da UX-2/D95**: `previews.js` è cancellato, `GalPreviews` e `PREV_KEYS` non esistono più e la pagina non mostra nessuna PNG «12:34».
   Nomi e chiavi sono quelli **definitivi** della spec S8-stile §2 (4 = **Francois One** → `francois`, 5 = **Staatliches** → `staatliches`, le stesse chiavi di `gen_font_previews.py` e `gen_digits.py`): `previews.js` ora le contiene davvero, e una chiave che mancasse lascerebbe comunque l'immagine nascosta senza errori.
 - **Select e `<option>` disabilitate**: nessuna regola CSS nuova. La cascata di `#41` riguarda i pulsanti (`FAM_BTN` in `test_page.js` §4e resta a **6 famiglie**: né una `<select>` né una `<option>` sono pulsanti, quindi non serve una voce in più); una `<select>` disabilitata prende il grigio del browser sopra il fondo bianco della regola `select`, e una `<option disabled>` il grigio del menu a tendina di sistema.
@@ -312,6 +315,7 @@ Contratto: `docs/design/galleria-s8-stile.md` §5 (D21 stile delle cifre, D22 en
   1 px: sulle foto molto dettagliate l'ora si legge male. Con quelle conviene lo stile pieno.» (l'accento sta
   nell'HTML come negli altri `<p class="help">`; `page.js` resta senza accenti e senza backtick, come vuole
   l'inliner — la regola ASCII di F-S8-2 riguarda i log del PKJS, non i testi della pagina).
+- → **24/12/2026 (S18/D177)**: oggi è `show(el('styleFlintHelp'), fmt === 2 && sv === 1)`.
 - **Condizione**: `show(el('styleFlintHelp'), !!G.state && G.state.platform === 'flint' && sv === 1)`, riga scritta
   **accanto a quella di P5** e quindi **dopo `applyNo3d(style)`**: `sv` è già normalizzato da D26 (2 ⇒ 1, 3 ⇒ 0),
   perciò su flint tutti i casi trasparenti ricadono su `sv === 1` e lo stile 3 (⇒ 0 = pieno) non mostra nulla. Su
@@ -344,6 +348,8 @@ Contratto: `docs/design/galleria-s8-stile.md` §5 (D21 stile delle cifre, D22 en
   Pebble 2 Duo scollegato non compaiono né la normalizzazione D26 delle opzioni 3D né questo avviso. Non è una
   regressione di R13: è la regola già in vigore per D26. Chiusura possibile in v1.1, **per entrambe insieme**: una
   `isFlint()` = `platform === 'flint' || (platform === 'unknown' && fmt === 2)` con i test corrispondenti.
+  → **24/12/2026 (S18/D177): chiuso**, per entrambe insieme e più semplicemente: le due regole guardano
+  `fmt === 2` («Revisione S18» in fondo).
 - **Se dopo O11 non bastasse**: in v1.1 una terza voce in `NO_3D` (`page.js`) spegne anche l'opzione «trasparente»
   su flint, senza toccare l'orologio.
 
@@ -616,7 +622,8 @@ Questa sezione è la **struttura di riferimento di oggi** e vince sull'elenco di
    anteprima della watchface sotto la cornice e blocco «Regolazioni della foto» — vedi
    §«Revisione UX-3» in fondo.
 4. **Impostazioni** (`#settings`): `h2`, nota `#settingsNote` grigia mostrata **solo se vera**
-   (D82: `!settingsSet && C.settingsDiffer(watch)`, con `DEFAULTS_CRC = 0x7EE7` in `page_core.js`);
+   (D82: `!settingsSet && C.settingsDiffer(watch)`, con `DEFAULTS_CRC = 0x7EE7` in `page_core.js`;
+   → S18/D174: `settingsSet` arriva vero anche da un telefono specchio, vedi «Revisione S18»);
    `h3` **«Aspetto dell'ora»** (`sec_look`) con Disposizione (🔁 **S14/D136: tre voci**,
    «Ora in alto» 0, «Ora in basso» 2, «Ora grande» 1), **riga del Font** (`#fontRow`:
    etichetta, ~~`#fontPrev` «‹»~~, `select#s_font`, ~~`#fontNext` «›»~~ — D87, `cycleFont(dir)` salta le
@@ -641,7 +648,7 @@ Questa sezione è la **struttura di riferimento di oggi** e vince sull'elenco di
 `applyUnavailable(name, sel)` in `page.js`, per **due** select — `digit_style` (le due con ombra) e
 `text_color` (giallo e blu) —: `disabled` **e** `hidden` insieme (mai `hidden` da solo: iOS lo
 ignora), testo avvolto da `opt_style_no_flint` «{0} (non sul Duo)» e rimappaggio del valore come in
-`ui_time.c:683–684` (3 → 1, 4 → 2). Le due option di `s_text_color` hanno gli id
+`prv_apply_text_style` di `ui_time.c` (3 → 1, 4 → 2). Le due option di `s_text_color` hanno gli id
 `s_text_color_y`/`s_text_color_b`.
 
 **Via le anteprime PNG dei font (D95/U-10)**: `src/pkjs/config/previews.js` **cancellato**, il suo
@@ -892,3 +899,32 @@ l'ora», `opt_font_leco` **«Font di sistema (tranne Ora grande)»**; chiave nuo
 `build_i18n.py --selftest` **32**, `galleria_gloss_check.py --selftest` **45**. In `pagecheck` entra una
 **tripwire nuova** (D140): `grep` di `>= LUMA_HALO_PCT` in `src/c/ui_time.c` e `src/c/luma.c`, perché le cinque
 copie della regola dell'alone restino uguali.
+
+## Revisione S18 (24/12/2026) — testi dell'Aiuto, regole del Duo su `fmt`, telefono nuovo
+
+Versione **1.1.0**, pronta al banco e **non pubblicata** (`galleria-s18-release-110.md`, decisioni **D174** e
+**D176–D180**). Struttura, id e flussi della pagina non cambiano; nessuna chiave nuova nel dizionario.
+
+1. **Cinque testi riscritti** in sei lingue (**D176**: `help_sync`, `help_why`, `fix_lead`, `fix_tail`,
+   `slow_lead`; testi in `galleria-s10-i18n.md` §3): niente più tempi di invio, il requisito PebbleOS 4.44.3,
+   «rimuovi e reinstalla» come ultima risorsa, le foto che tornano **se** il telefono le ha ancora
+   (`galleria/s18_pagina_aiuto_it_360.png`).
+2. **Regole del Duo su `fmt === 2`** (**D177**): l'avviso `#styleFlintHelp` e le option non disponibili
+   (`applyUnavailable`, D26/D86) non guardano più `platform === 'flint'`. Con un Duo **scollegato** il PKJS manda
+   `platform` «unknown» e `fmt` 2 dallo snapshot: ora le quattro voci sono spente anche lì
+   (`galleria/s18_pagina_duo_scollegato_it.png`); con «unknown» e `fmt` 1 resta tutto disponibile. Così `platform`
+   serve davvero solo all'etichetta, come dice §2.
+3. **Impostazioni mostrate** (**D174/D178**): su un telefono che non ne ha mai salvate la pagina mostra quelle
+   **dell'orologio** e la nota `#settingsNote` non compare; il PKJS ricorda che cosa la pagina mostrava
+   (`Album.pageShownSettings`, copia delle regole di `applyRules`: chi ne cambia una cambia anche l'altra) e al
+   Salva applica solo i campi toccati. Il payload di §3 non cambia forma.
+4. **G45 chiuso** (**D177**; era fra i residui lasciati da D127): `inlinedVariant` di `test_page.js` dà un **fail**
+   se `config_page.js` manca o ha una struttura di prima di UX-2, invece di saltare il giro. Un artefatto ben
+   formato ma non rigenerato non lo riconosce: lo prende `pagecheck`, che per questo gira prima di `jstest`.
+5. I quattro messaggi d'errore di `pipeline.js` sono in inglese (`need N RGB bytes (WxH), got M`,
+   `unknown dither "x"`): li legge solo chi sviluppa.
+
+**Numeri**: HTML inlinato **84.977 B** (−81 su S14; **1.039 B** sotto l'avviso soft), modulo `config_page.js`
+**87.751 B**, pagina in base64 **113.304** caratteri; sei dizionari nell'hash **36.584** caratteri. `test_page.js`
+**2.910** sui sorgenti e **2.935** sull'inlinato, `test_pipeline.js` **440**, `test_preview.js` 2.511 invariato.
+Vista in Firefox a 360 px nelle sei lingue; **mai in una WebView di telefono**.

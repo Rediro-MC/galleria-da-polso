@@ -43,8 +43,10 @@
  * Aiuto #help (riga help_sync compresa);
  * S8-stile / UX-2: 4g campo «Stile cifre» (digit_style), font 0..5 nella sola tendina (U-10,
  * rovesciata da S14/D137),
- * regola D26 (su flint le due opzioni 3D sono spente E nascoste, e il valore scende a 1/0) e
- * «Bordo di contrasto» mai disabilitato (D62/D98).
+ * regola D26 (col formato B/N, fmt 2, le due opzioni 3D sono spente E nascoste, e il valore scende
+ * a 1/0; S18/D177: conta il formato, quindi vale anche per un Duo scollegato, 'unknown' + fmt 2, con
+ * le controprove a fmt 1) e «Bordo di contrasto» mai disabilitato (D62/D98); 4h (S18/D178) parita'
+ * fra cio' che la pagina salva senza tocchi e album.pageShownSettings, su 720 combinazioni.
  * Parte 5 — S10 lingua della pagina (D33/D35/D36): 5a automatica dall'orologio e override dalla
  * select; 5b id e valori delle <option> stabili, nessun segnaposto residuo, decimali per lingua;
  * 5c il rovescio della 5b — dopo applyLang nessuna etichetta (.rlab, h2, h3, .btn) resta vuota a
@@ -57,9 +59,9 @@
  * lancia; 6f un giro con il motore vero (src/pkjs/config/preview.js), se e' gia' in cartella.
  * Parte 7 — UX-2 struttura e aspetto: 7a la riga dei KB solo da meta' tetto in su (U-03/D91);
  * 7b la riga «Questo e' l'ordine delle foto» (U-04/D93); 7c «Altre impostazioni» ripiegate,
- * l'apertura derivata dallo stato e la riga «Sotto l'ora» (U-08/D88/D89); 7d la riga del Font con
+ * l'apertura derivata dallo stato e la riga «Insieme all'ora» (U-08/D88/D89); 7d la riga del Font con
  * la sola tendina e la Disposizione a tre voci (S14/D137/D136, rovescia U-10/D87); 7e i quattro «automatico» e le
- * option che su Duo non esistono, disabled + hidden (U-11/D86). Le altre voci di UX-2 stanno
+ * option che su Duo non esistono, disabled + hidden (U-11/D86; S18/D177: fmt 2, anche scollegato). Le altre voci di UX-2 stanno
  * nelle sezioni di sempre: 1g/2c la nota sulle impostazioni (D82), 1h l'anagrafe del dizionario,
  * 2a il markup (§3 del contratto), 4e le famiglie di pulsanti nuove, 4f l'avviso di avvio lento
  * (D81), 4g gli stili con il bordo mai disabilitato (D62/D98), 6a l'anteprima (D90/D92).
@@ -75,8 +77,11 @@
  *      <script> nell'ordine pipeline -> page_core -> preview -> page (riconosciuti da quale
  *      globale assegnano), un solo <style>, nessun src=/link= rimasto, nessuna riga che inizia
  *      con «//» (lo strip dell'inliner), tetto di 96 KB. Se una foto della struttura e' sbagliata
- *      le sezioni del 2o giro si saltano (l'errore sarebbe illeggibile); se config_page.js manca
- *      il 2o giro e' «saltato» senza fallire (make resta verde).
+ *      le sezioni del 2o giro si saltano (l'errore sarebbe illeggibile). S18 (D177/G45): se
+ *      config_page.js manca o non ha i quattro script di oggi il 2o giro non si salta piu' in
+ *      silenzio: e' UN fail contato («sezione 0. lettura…», con il comando per rigenerarlo) e
+ *      uscita 1. Un artefatto solo rimasto indietro rispetto ai sorgenti ha la struttura giusta e
+ *      gira: lo dice con esattezza `build_config_page.py --check` (pagecheck), qui falliscono i pin.
  *
  * Sensibilita' verificata a mano con mutanti su page.js/page_core.js (freeSlot senza deleted,
  * token non percent-encoded, LECO non forzato, sunlight ignorato, flintRect non applicato,
@@ -101,8 +106,13 @@
  * radice di «aggiornare» (cosi' nega quel verbo, non un altro) e la radice del verbo
  * «togliere» deve comparire nella stessa riga; la sezione 4f-pin prova che il consiglio
  * ROVESCIATO («aggiorna Galleria (non rimuoverla)»), che la regola di prima lasciava passare,
- * adesso fallisce in tutte e sei le lingue; (2) F06, la stima del ritorno delle foto («in pochi
- * minuti», mai «circa un minuto», nelle sei lingue); (3) il «12»
+ * adesso fallisce in tutte e sei le lingue; (2) F06, il ritorno delle foto (S18/D176: niente piu'
+ * stima — prima «in pochi minuti» — ma la CONDIZIONE «se il telefono le ha ancora», mai la
+ * promessa «al sicuro» e nessuna unita' di tempo; nelle sei lingue con le colonne 6 (promessa),
+ * 7 (tempi) e 8 (la condizione, pretesa) di `LANG_PIN`, provate contro i testi della 1.0.0 in
+ * 4f-pin2, che pinna anche il PebbleOS minimo di `help_why`, uguale in tutte le lingue
+ * (`FW_MIN`), la frase sulle foto tolta da `slow_lead` e l'«ultima risorsa» di `fix_lead`);
+ * (3) il «12»
  * del contatore nel giro 5b (su una pagina con foto e su una senza: `photos_cap` e
  * `photos_cap_empty`). `Trx('chiave', p0, p1)` costruisce dal dizionario la regex di una riga
  * con numeri variabili (contatore KB, tempi dell'editor), cosi' nemmeno quelle cablano il testo.
@@ -111,7 +121,8 @@
  * coinciderebbero e il test resterebbe verde (in certi `contains` nasconderebbe perfino un fail).
  * Quello che `Tit` distingue e' la chiave SBAGLIATA; le chiavi mancanti le trovano
  * `tools/build_i18n.py --check` e `tools/build_config_page.py` (chiave inesistente = errore).
- * Prerequisito: `python3 tools/build_i18n.py` PRIMA di `node test_page.js` (Tit legge la fixture).
+ * Prerequisito: `python3 tools/build_i18n.py` e poi `python3 tools/build_config_page.py` PRIMA di
+ * `node test_page.js` (Tit legge la fixture, il 2o giro l'artefatto).
  *
  * UX-2 (13/09/2026, contratto ~/galleria-gate/ux/ux2/CONTRATTO-UX2.md §3 e D80–D99): la pagina
  * cambia STRUTTURA. previews.js esce dalla build (D95: niente PNG «12:34», niente #fontPreview,
@@ -119,7 +130,7 @@
  * in coda a «Le tue foto» (D51/D80) con la riga #photosHint (D93); le impostazioni si aprono con
  * l'h3 «Aspetto dell'ora» e finiscono in #misc — Lingua (D49) + «Altre impostazioni»
  * (#advBtn/#advBody, D88) con Formato ora, Zero davanti all'ora, Bordo di contrasto e la riga
- * «Sotto l'ora» (#infoRow, D89); l'avviso #slow porta solo la frase e un pulsantino che apre
+ * «Insieme all'ora» (#infoRow, D89); l'avviso #slow porta solo la frase e un pulsantino che apre
  * l'Aiuto (D81), #slowFix resta vuoto; senza stato l'avviso e il messaggio di Salva sono in
  * inglese cablato (D83: status_no_state/msg_no_state_save cancellate); #settingsNote si vede solo
  * se l'orologio ha davvero impostazioni sue (D82: C.DEFAULTS_CRC / C.settingsDiffer, con
@@ -161,7 +172,8 @@
  *   G24/G25/G26/G28/G29/G30/G31/G32 sparse nelle sezioni 8a-8f.
  *
  * Esecuzione: `node test_page.js` dalla cartella test/, oppure `make -C test jstest`.
- * Esito: "test_page: sorgenti N ok, inlinato N ok" (o «saltato»), exit 1 se un giro ha fail.
+ * Esito: "test_page: sorgenti N ok, inlinato N ok"; exit 1 se un giro ha fail o se l'inlinato non si
+ * e' potuto leggere (la riga dice allora «inlinato NON ESEGUITO»).
  */
 
 'use strict';
@@ -999,7 +1011,7 @@ function lastCall(h) { return h.env.previewCalls[h.env.previewCalls.length - 1] 
  * accesa in layout A). Con la coda e' sparita anche la vecchia expTail(). */
 function pvNoteParts(h) { return String(h.txt('wfPrevNote')).split(' \u00b7 '); }
 /* D102 (revisione UX-2, G01): `preview_note_info` ha un segnaposto e la pagina ci mette le SOLE
- * caselle accese di «Sotto l'ora», nell'ordine dei bit e unite da «, » (l'elenco fisso di prima
+ * caselle accese di «Insieme all'ora», nell'ordine dei bit e unite da «, » (l'elenco fisso di prima
  * prometteva la data a chi l'aveva tolta e taceva la quarta casella). Qui si ricompone con le
  * stesse chiavi del gruppo, cosi' il pin resta sul dizionario (U-02) e non sul testo italiano. */
 var INFO_KEYS = ['opt_info_steps', 'opt_info_battery', 'opt_info_date', 'opt_info_bt'];
@@ -1500,13 +1512,13 @@ section('2a. page.html: id, tag e vincoli del markup', function () {
   var opts4 = get('s_info_row_b0').parentNode.parentNode;
   eq(opts4.attrs.role, 'group', 'markup: le 4 caselle sono un gruppo (role=group)');
   eq(opts4.attrs['aria-labelledby'], 'infoRowLbl', 'markup: il gruppo e\' etichettato da #infoRowLbl');
-  eq(get('infoRowLbl').tagName, 'SPAN', 'markup: #infoRowLbl e\' lo span della riga «Sotto l\'ora»');
+  eq(get('infoRowLbl').tagName, 'SPAN', 'markup: #infoRowLbl e\' lo span della riga «Insieme all\'ora»');
   contains(get('infoRowLbl').className, 'rlab', 'markup: #infoRowLbl ha la classe rlab');
   var chkLabels = [], allL = flat(root, []), z;
   for (z = 0; z < allL.length; z++) {
     if (allL[z].tagName === 'LABEL' && allL[z].children[0] && allL[z].children[0].type === 'checkbox') { chkLabels.push(allL[z]); }
   }
-  eq(chkLabels.length, 6, 'markup: sei label con casella (scossa, Ottimizza, le 4 di «Sotto l\'ora»)');
+  eq(chkLabels.length, 6, 'markup: sei label con casella (scossa, Ottimizza, le 4 di «Insieme all\'ora»)');
   eq(chkLabels.filter(function (e) { return /\bchk\b/.test(e.className || ''); }).length, 6,
      'markup: tutte e sei portano la classe chk (U-09: area di tocco da 40 px)');
 
@@ -3812,17 +3824,42 @@ function liTexts(el) {
  * il contrario. Adesso servono due cose: (1) la negazione ENTRO 20 CARATTERI PRIMA della radice
  * di «aggiornare» — cioe' la negazione che nega QUEL verbo — e (2) la radice del verbo
  * «togliere» nella stessa riga. La sezione 4f-pin prova le due parti su testi veri e rovesciati.
- * F06: la stima del ritorno non promette mai «circa un minuto», in nessuna lingua.
+ * F06 (riscritto in S18/D176): il ritorno delle foto e' una CONDIZIONE («se il telefono le ha
+ * ancora»), non una promessa di sicurezza, e ne' la coda dell'Aiuto (fix_tail) ne' la riga sulla
+ * sincronizzazione (help_sync) danno tempi: nessuna lingua dice «al sicuro» (col. 6) e nessuna
+ * dice minuti o secondi in quei due testi (col. 7; help_why e slow_lead restano fuori: slow_lead
+ * porta i secondi misurati di proposito). La col. 5 («circa un minuto», F06 di UX-1) resta come
+ * rete in piu'. Tutte le regex con /i: il tedesco scrive Minute e Sekunde maiuscoli.
  * Colonne: valore della select, lingua, negazione, radice di «aggiornare» (le prime due come
- * SORGENTI di regex, per comporle), radice di «togliere», promessa vietata di F06. */
+ * SORGENTI di regex, per comporle), radice di «togliere», promessa vietata di F06 (UX-1),
+ * promessa di sicurezza vietata, unita' di tempo vietate in fix_tail e help_sync, CONDIZIONE del
+ * ritorno delle foto pretesa in fix_tail (col. 8), «ultima risorsa» pretesa in fix_lead (col. 9). */
 var LANG_PIN = [
-  ['1', 'en', '\\bnot\\b',                   'updat',              /remov/i,        /about a minute/i],
-  ['2', 'it', '\\bnon\\b',                   'aggiorn',            /rimuov|togli/i, /circa un minuto/i],
-  ['3', 'de', '\\bnicht\\b',                 'aktualis',           /entfern/i,      /etwa eine minute/i],
-  ['4', 'fr', '\\bne\\b|\\bn[\u0027\u2019]', '(mettre|mettez|mise)[\\s\\S]{0,12}jour', /retir/i, /environ une minute/i],
-  ['5', 'es', '\\bno\\b',                    'actualic|actualiz',  /quit/i,         /(alrededor|cerca) de un minuto/i],
-  ['6', 'pt', '\\bn[\u00e3a]o\\b',            'atualiz',            /remov/i,        /cerca de um minuto/i]
+  ['1', 'en', '\\bnot\\b',                   'updat',              /remov/i,        /about a minute/i,
+   /\bsafe(ly)?\b/i,               /minute|second/i,
+   /if the phone still has them/i, /last resort/i],
+  ['2', 'it', '\\bnon\\b',                   'aggiorn',            /rimuov|togli/i, /circa un minuto/i,
+   /al sicuro|sicur[ae]/i,          /minut|second/i,
+   /se il telefono le ha ancora/i, /ultima risorsa/i],
+  ['3', 'de', '\\bnicht\\b',                 'aktualis',           /entfern/i,      /etwa eine minute/i,
+   /\bsicher(heit)?\b/i,           /minute|sekunde/i,
+   /wenn das telefon sie noch hat/i, /letzter ausweg/i],
+  ['4', 'fr', '\\bne\\b|\\bn[\u0027\u2019]', '(mettre|mettez|mise)[\\s\\S]{0,12}jour', /retir/i, /environ une minute/i,
+   /s[\u00e9e]curit[\u00e9e]|en s[\u00fbu]ret[\u00e9e]/i, /minute|seconde/i,
+   /si le t\u00e9l\u00e9phone les a encore/i, /dernier recours/i],
+  ['5', 'es', '\\bno\\b',                    'actualic|actualiz',  /quit/i,         /(alrededor|cerca) de un minuto/i,
+   /a salvo|\bsegur[ao]s?\b/i,      /minuto|segundo/i,
+   /si el tel\u00e9fono todav\u00eda las tiene/i, /\u00faltimo recurso/i],
+  ['6', 'pt', '\\bn[\u00e3a]o\\b',            'atualiz',            /remov/i,        /cerca de um minuto/i,
+   /\bsegur[ao]s?\b|a salvo/i,      /minuto|segundo/i,
+   /se o telefone ainda as tiver/i, /\u00faltimo recurso/i]
 ];
+/* D176/D168: il PebbleOS minimo che help_why deve dire, uguale in tutte le lingue. Cambia con l'SDK
+ * della release (build di riserva 4.33.1 di D169: fw 4.32.0): qui E nelle sei colonne insieme. */
+var FW_MIN = '4.44.3';
+function fwNamed(txt) {                        /* tutte le versioni nominate, nell'ordine */
+  return (String(txt).match(/\d+(?:\.\d+)+/g) || []).join(' ');
+}
 var STEP3_GAP = 20;                            /* caratteri ammessi fra la negazione e il verbo */
 function langPin(code) {
   var i;
@@ -3868,6 +3905,71 @@ section('4f-pin. il pin del passo 3 (F11) boccia il consiglio rovesciato', funct
           'F11 ' + c[1] + ': ...e non passa per merito della radice di «togliere», che c\'e\' anche li\'');
     check(new RegExp(c[2], 'i').test(falso) && new RegExp(c[3], 'i').test(falso),
           'F11 ' + c[1] + ': con la regola vecchia (negazione e verbo slegati) il rovesciato sarebbe passato');
+  }
+});
+
+/* Autoprova delle colonne 6-9 (S18/D176): i testi di oggi le passano, i vecchi fix_tail (promessa
+ * «al sicuro» + «in pochi minuti (circa mezzo minuto per foto)») e i vecchi help_sync («circa
+ * mezzo minuto l'una») le falliscono in tutte e sei le lingue; lo stesso per i vecchi slow_lead
+ * («non perdi nessuna foto») e fix_lead («In quel caso, per sistemare:»). Come STEP3_ROVESCIATO, i testi
+ * vecchi stanno qui e non nel dizionario: sono mutanti del test (copiati dalla 1.0.0). */
+var FIX_TAIL_VECCHIO = {
+  en: 'Your photos are safe on your phone and will come back to the watch on their own in a few minutes (about half a minute per photo).',
+  it: 'Le tue foto sono al sicuro nel telefono e torneranno da sole sull\'orologio in pochi minuti (circa mezzo minuto per foto).',
+  de: 'Deine Fotos sind sicher auf dem Telefon und kommen in wenigen Minuten von allein auf die Uhr zur\u00fcck (etwa eine halbe Minute pro Foto).',
+  fr: 'Vos photos sont en s\u00e9curit\u00e9 sur votre t\u00e9l\u00e9phone et reviendront toutes seules sur la montre en quelques minutes (environ une demi-minute par photo).',
+  es: 'Tus fotos est\u00e1n a salvo en el tel\u00e9fono y volver\u00e1n solas al reloj en unos minutos (alrededor de medio minuto por foto).',
+  pt: 'Suas fotos est\u00e3o seguras no telefone e voltam sozinhas para o rel\u00f3gio em poucos minutos (cerca de meio minuto por foto).'
+};
+var HELP_SYNC_VECCHIO = {
+  en: 'After you tap Save, photos go to the watch one at a time (about half a minute each): the watch counts 1/3, 2/3\u2026 Keep the Pebble app open until it is done.',
+  it: 'Dopo Salva, le foto passano all\'orologio una alla volta (circa mezzo minuto l\'una): l\'orologio conta 1/3, 2/3\u2026 Tieni aperta l\'app Pebble fino alla fine.',
+  de: 'Nach dem Speichern gehen die Fotos eins nach dem anderen an die Uhr (etwa eine halbe Minute pro Foto): Die Uhr z\u00e4hlt 1/3, 2/3\u2026 Lass die Pebble-App ge\u00f6ffnet, bis alles fertig ist.',
+  fr: 'Une fois que vous avez appuy\u00e9 sur Enregistrer, les photos passent \u00e0 la montre une par une (environ une demi-minute chacune) : la montre compte 1/3, 2/3\u2026 Gardez l\'app Pebble ouverte jusqu\'\u00e0 la fin.',
+  es: 'Despu\u00e9s de Guardar, las fotos pasan al reloj de una en una (alrededor de medio minuto cada una): el reloj cuenta 1/3, 2/3\u2026 Mant\u00e9n abierta la app Pebble hasta el final.',
+  pt: 'Depois de Salvar, as fotos v\u00e3o para o rel\u00f3gio uma de cada vez (cerca de meio minuto cada): o rel\u00f3gio conta 1/3, 2/3\u2026 Mantenha o app Pebble aberto at\u00e9 o fim.'
+};
+var SLOW_LEAD_VECCHIO = {
+  en: 'Nothing is broken and no photo is lost: see Help, at the bottom of the page.',
+  it: 'Non \u00e8 un guasto e non perdi nessuna foto: vedi Aiuto, in fondo alla pagina.',
+  de: 'Das ist kein Defekt und kein Foto geht verloren: Siehe Hilfe unten auf der Seite.',
+  fr: 'Ce n\'est pas une panne et aucune photo n\'est perdue : voir Aide, en bas de la page.',
+  es: 'No es una aver\u00eda y no pierdes ninguna foto: mira Ayuda, al final de la p\u00e1gina.',
+  pt: 'N\u00e3o \u00e9 um defeito e nenhuma foto se perde: veja Ajuda, no fim da p\u00e1gina.'
+};
+var FIX_LEAD_VECCHIO = {
+  en: 'In that case, to fix it:', it: 'In quel caso, per sistemare:', de: 'Dann so beheben:',
+  fr: 'Dans ce cas, pour y rem\u00e9dier :', es: 'En ese caso, para arreglarlo:', pt: 'Nesse caso, para resolver:'
+};
+/* slow_lead non parla di foto in nessuna lingua: basta la radice (it/de/es/pt foto, en/fr photo) */
+var RE_FOTO = /foto|photo/i;
+section('4f-pin2. F06/D176 (S18): condizione, niente promesse ne\' tempi, PebbleOS minimo; i testi vecchi falliscono', function () {
+  var i, c, d, k;
+  for (i = 0; i < LANG_PIN.length; i++) {
+    c = LANG_PIN[i]; d = I18N[c[1]];
+    check(!c[6].test(Tlang(d, 'fix_tail')), 'F06 ' + c[1] + ': fix_tail di oggi senza promessa di sicurezza');
+    check(!c[7].test(Tlang(d, 'fix_tail')), 'F06 ' + c[1] + ': fix_tail di oggi senza unita\' di tempo');
+    check(!c[6].test(Tlang(d, 'help_sync')), 'F06 ' + c[1] + ': help_sync di oggi senza promessa di sicurezza');
+    check(!c[7].test(Tlang(d, 'help_sync')), 'F06 ' + c[1] + ': help_sync di oggi senza unita\' di tempo');
+    for (k = 0; k < 2; k++) {
+      check(!c[6].test(Tlang(d, ['help_why', 'slow_lead'][k], '12')),
+            'F06 ' + c[1] + ': ' + ['help_why', 'slow_lead'][k] + ' senza promessa di sicurezza');
+    }
+    check(c[8].test(Tlang(d, 'fix_tail')),
+          'F06 ' + c[1] + ': fix_tail dice la CONDIZIONE «se il telefono le ha ancora» (' + Tlang(d, 'fix_tail') + ')');
+    check(c[9].test(Tlang(d, 'fix_lead')),
+          'D176 ' + c[1] + ': fix_lead presenta la procedura come ultima risorsa (' + Tlang(d, 'fix_lead') + ')');
+    check(!RE_FOTO.test(Tlang(d, 'slow_lead')), 'D176 ' + c[1] + ': slow_lead non promette niente sulle foto');
+    contains(Tlang(d, 'help_why', '12'), 'PebbleOS ' + FW_MIN, 'D176 ' + c[1] + ': help_why, il PebbleOS minimo');
+    eq(fwNamed(Tlang(d, 'help_why', '12')), FW_MIN, 'D176 ' + c[1] + ': ...e nessun\'altra versione');
+    check(!c[8].test(FIX_TAIL_VECCHIO[c[1]]), 'F06 ' + c[1] + ': il vecchio fix_tail fallisce la col. 8 (condizione)');
+    check(!c[9].test(FIX_LEAD_VECCHIO[c[1]]), 'D176 ' + c[1] + ': il vecchio fix_lead fallisce la col. 9');
+    check(RE_FOTO.test(SLOW_LEAD_VECCHIO[c[1]]), 'D176 ' + c[1] + ': il vecchio slow_lead parlava delle foto');
+    check(c[6].test(FIX_TAIL_VECCHIO[c[1]]), 'F06 ' + c[1] + ': il vecchio fix_tail fallisce la col. 6 (promessa)');
+    check(c[7].test(FIX_TAIL_VECCHIO[c[1]]), 'F06 ' + c[1] + ': il vecchio fix_tail fallisce la col. 7 (tempi)');
+    check(c[7].test(HELP_SYNC_VECCHIO[c[1]]), 'F06 ' + c[1] + ': il vecchio help_sync fallisce la col. 7 (tempi)');
+    check(FIX_TAIL_VECCHIO[c[1]] !== Tlang(d, 'fix_tail') && HELP_SYNC_VECCHIO[c[1]] !== Tlang(d, 'help_sync'),
+          'F06 ' + c[1] + ': i mutanti sono davvero i testi VECCHI, non quelli del dizionario');
   }
 });
 
@@ -3975,10 +4077,14 @@ section('4f. v1.9 avviso di avvio lento (#slow) e sezione Aiuto (#help)', functi
     eq(passi[2], Tit('fix_step_3'), '3) terzo passo dal dizionario');
     pinStep3(passi[2], 'it', '3) Aiuto con avviso');        /* F11, pin load-bearing (U-02) */
     eq(passi[3], Tit('fix_step_4'), '4) quarto passo dal dizionario');
-    contains(fix, Tit('fix_tail'), 'la coda rassicurante e\' quella del dizionario');
-    /* F06 (pin load-bearing, U-02): con l'album pieno il ritorno delle foto dura minuti; il
-     * testo lo dice e non promette mai "circa un minuto". Restano letterali di proposito. */
-    check(fix.indexOf('in pochi minuti') >= 0, 'F06: la stima dice "in pochi minuti": ' + fix);
+    contains(fix, Tit('fix_tail'), 'la coda e\' quella del dizionario');
+    /* F06 (pin load-bearing, U-02; riscritto in S18/D176): le foto tornano da sole solo SE il
+     * telefono le ha ancora (con l'app Pebble 2.0 la rimozione puo' cancellare anche i dati del
+     * telefono, issue mobileapp #496): il testo lo dice come condizione, non promette che siano
+     * «al sicuro» e non da' tempi. Restano letterali di proposito. */
+    check(fix.indexOf('se il telefono le ha ancora') >= 0, 'F06: il ritorno e\' una condizione ("se il telefono le ha ancora"): ' + fix);
+    check(fix.indexOf('al sicuro') < 0, 'F06: niente promessa "al sicuro"');
+    check(!/minut|second/i.test(fix), 'F06: nessuna unita\' di tempo nella procedura');
     check(fix.indexOf('circa un minuto') < 0, 'F06: niente promessa di "circa un minuto"');
     /* il pulsantino dell'avviso: riusa sec_help, apre l'Aiuto e porta la sezione in vista */
     eq(h.txt('slowHelpBtn'), Tit('sec_help'), 'D81: il pulsantino dice «Aiuto» (chiave sec_help)');
@@ -4021,9 +4127,9 @@ section('4f. v1.9 avviso di avvio lento (#slow) e sezione Aiuto (#help)', functi
     eq(passi.length, 4, 'Aiuto: la stessa procedura in 4 passi');
     eq(passi[2], Tit('fix_step_3'), 'Aiuto: il terzo passo dal dizionario');
     pinStep3(passi[2], 'it', 'Aiuto');                     /* F11, pin load-bearing (U-02) */
-    contains(h.txt('helpFix'), Tit('fix_tail'), 'Aiuto: la stessa coda rassicurante');
-    check(h.txt('helpFix').indexOf('in pochi minuti') >= 0,
-          'F06: Aiuto, la stessa stima "in pochi minuti"');
+    contains(h.txt('helpFix'), Tit('fix_tail'), 'Aiuto: la stessa coda');
+    check(h.txt('helpFix').indexOf('se il telefono le ha ancora') >= 0,
+          'F06: Aiuto, la stessa condizione "se il telefono le ha ancora"');
     /* U-15: la spiegazione e' quella del dizionario, parola per parola, con il massimo delle
      * foto al posto di {0} (il vecchio pin — «non dice più di rado», «e' lunga» — lasciava
      * passare qualunque altro testo, segnaposto non sostituito compreso). Che il testo non
@@ -4069,16 +4175,28 @@ section('4f. v1.9 avviso di avvio lento (#slow) e sezione Aiuto (#help)', functi
     eq(h.env.scrolls[0].id, 'helpBody', '#42 riaprendolo si scorre anche con l\'avviso visibile');
   })();
   /* F11 e F06 in tutte e sei le lingue (U-02): i due fatti load-bearing dell'Aiuto non
-   * dipendono dall'italiano. Sostituiscono i vecchi pin letterali del passo 3. */
+   * dipendono dall'italiano. Sostituiscono i vecchi pin letterali del passo 3. S18: F06 anche
+   * con le colonne 6 (promessa di sicurezza) e 7 (tempi) sul testo A SCHERMO della procedura e
+   * della riga help_sync, la col. 6 anche su help_why, la col. 8 (condizione) sulla procedura e
+   * il PebbleOS minimo su help_why. */
   (function () {
-    var h = pageOpenMs(0), i, c, passi;
+    var h = pageOpenMs(0), i, c, passi, fix, sync;
     for (i = 0; i < LANG_PIN.length; i++) {
       c = LANG_PIN[i];
       h.select('s_lang', c[0]);
       passi = liTexts(h.el('helpFix'));
+      fix = h.txt('helpFix'); sync = helpSyncNode(h).textContent;
       eq(passi.length, 4, 'F11 ' + c[1] + ': la procedura ha 4 passi');
       pinStep3(passi[2], c[1], 'Aiuto');
-      check(!c[5].test(h.txt('helpFix')), 'F06 ' + c[1] + ': nessuna promessa di "circa un minuto"');
+      check(!c[5].test(fix), 'F06 ' + c[1] + ': nessuna promessa di "circa un minuto"');
+      eq(sync, Tlang(I18N[c[1]], 'help_sync'), 'F06 ' + c[1] + ': help_sync a schermo nella lingua scelta');
+      check(!c[6].test(fix), 'F06 ' + c[1] + ': Aiuto senza promessa di sicurezza (' + fix + ')');
+      check(!c[6].test(sync), 'F06 ' + c[1] + ': help_sync senza promessa di sicurezza');
+      check(!c[6].test(h.txt('helpWhy')), 'F06 ' + c[1] + ': help_why senza promessa di sicurezza');
+      check(c[8].test(fix), 'F06 ' + c[1] + ': Aiuto con la condizione «se il telefono le ha ancora» (' + fix + ')');
+      contains(h.txt('helpWhy'), 'PebbleOS ' + FW_MIN, 'D176 ' + c[1] + ': il PebbleOS minimo a schermo');
+      check(!c[7].test(fix), 'F06 ' + c[1] + ': Aiuto senza unita\' di tempo (' + fix + ')');
+      check(!c[7].test(sync), 'F06 ' + c[1] + ': help_sync senza unita\' di tempo (' + sync + ')');
     }
   })();
 
@@ -4323,22 +4441,110 @@ section('4g. S8-stile: stile cifre (digit_style) e font 0..5', function () {
   eq(hf.el('s_font_leco').disabled, true, 'flint: layout Tutto schermo disabilita LECO (regola invariata)');
   eq(hf.el('s_digit_style_3d1').disabled, true, 'flint: le opzioni 3D restano spente dopo altri cambi');
 
-  /* orologio sconosciuto: la regola vale solo per flint */
+  /* S18 (D177), pin ROVESCIATO: conta il formato, non il nome della piattaforma. Un Pebble 2 Duo
+   * scollegato arriva come 'unknown' + fmt 2 (index.js prende il formato dell'ultimo HELLO) e si
+   * comporta come flint; prima qui si pretendeva il contrario. */
   var hu = loadPage({ state: mkState({ platform: 'sconosciuta', fmt: 2, settingsSet: true,
                                        settings: { font: 0, digit_style: 2 } }),
                       search: DEV_SEARCH });
-  eq(hu.G.state.platform, 'unknown', 'piattaforma sconosciuta: platform "unknown"');
-  eq(hu.el('s_digit_style').value, '2', 'piattaforma sconosciuta: stile 2 conservato');
-  eq(hu.el('s_digit_style_3d1').disabled, false, 'piattaforma sconosciuta: opzioni 3D attive');
-  eq(hu.el('s_digit_style_3d2').disabled, false, 'piattaforma sconosciuta: nessuna disabilitazione');
-  check(!hu.el('s_digit_style_3d1').hidden, 'D86: piattaforma sconosciuta, nessuna option nascosta');
-  eq(hu.el('s_digit_style_3d2').textContent, Tit('opt_style_solid_3d'),
-     'piattaforma sconosciuta: etichetta invariata');
-  eq(hu.G.buildPayload().settings.digit_style, 2, 'piattaforma sconosciuta: payload con stile 2');
-  eq(hu.disp('s_style_hint'), '', 'piattaforma sconosciuta: stile 2, aiuto visibile');
-  eq(hu.disp('styleFlintHelp'), 'none', 'piattaforma sconosciuta: nessun avviso sul contorno');
+  eq(hu.G.state.platform, 'unknown', 'Duo scollegato: platform "unknown"');
+  eq(hu.G.state.fmt, 2, 'Duo scollegato: fmt 2');
+  eq(hu.el('s_digit_style').value, '1', 'Duo scollegato: stile 2 normalizzato a 1');
+  eq(hu.el('s_digit_style_3d1').disabled, true, 'Duo scollegato: «contorno con ombra» spenta');
+  eq(hu.el('s_digit_style_3d2').disabled, true, 'Duo scollegato: «pieno con ombra» spenta');
+  check(!!hu.el('s_digit_style_3d1').hidden, 'Duo scollegato: e nascosta (hidden INSIEME a disabled)');
+  check(!!hu.el('s_digit_style_3d2').hidden, 'Duo scollegato: idem per l\'altra');
+  eq(hu.el('s_digit_style_3d1').textContent, Tit('opt_style_no_flint', Tit('opt_style_transp_3d')),
+     'Duo scollegato: l\'etichetta dice «(non sul Duo)»');
+  eq(hu.el('s_digit_style_3d2').textContent, Tit('opt_style_no_flint', Tit('opt_style_solid_3d')),
+     'Duo scollegato: anche sul pieno con ombra');
+  eq(hu.G.buildPayload().settings.digit_style, 1, 'Duo scollegato: payload con stile 1');
+  eq(hu.disp('s_style_hint'), '', 'Duo scollegato: stile 2 sceso a 1, aiuto sui font visibile');
+  eq(hu.disp('styleFlintHelp'), '', 'Duo scollegato: avviso sul contorno sottile visibile');
+  eq(hu.txt('styleFlintHelp'), FLINT_HELP, 'Duo scollegato: ed e\' lo stesso testo di flint');
+  hu.select('s_digit_style', '3');
+  eq(hu.el('s_digit_style').value, '0', 'Duo scollegato: al change lo stile 3 diventa 0');
+  eq(hu.disp('styleFlintHelp'), 'none', 'Duo scollegato + pieno: avviso nascosto');
   hu.select('s_digit_style', '1');
-  eq(hu.disp('styleFlintHelp'), 'none', 'piattaforma sconosciuta + stile trasparente: nessun avviso');
+  eq(hu.disp('styleFlintHelp'), '', 'Duo scollegato: tornando al contorno l\'avviso ricompare');
+
+  /* controprove a fmt 1: orologio scollegato di cui si sa solo che e' a colori (o niente) ed emery
+   * collegato. Nessuna regola del Duo, anche con lo stile a contorno: e' il comportamento di prima */
+  [['sconosciuta', 'unknown'], ['emery', 'emery']].forEach(function (c) {
+    var w = c[1] + ' + fmt 1: ', k = loadPage({ state: mkState({ platform: c[0], fmt: 1, settingsSet: true,
+                                                                 settings: { font: 0, digit_style: 2 } }),
+                                                search: DEV_SEARCH });
+    eq(k.G.state.platform, c[1], w + 'piattaforma');
+    eq(k.el('s_digit_style').value, '2', w + 'stile 2 conservato');
+    eq(k.el('s_digit_style_3d1').disabled, false, w + '«contorno con ombra» attiva');
+    eq(k.el('s_digit_style_3d2').disabled, false, w + '«pieno con ombra» attiva');
+    check(!k.el('s_digit_style_3d1').hidden, w + 'nessuna option nascosta');
+    check(!k.el('s_digit_style_3d2').hidden, w + 'nemmeno l\'altra');
+    eq(k.el('s_digit_style_3d1').textContent, Tit('opt_style_transp_3d'), w + 'etichetta senza avvertenza');
+    eq(k.el('s_digit_style_3d2').textContent, Tit('opt_style_solid_3d'), w + 'idem per l\'altra');
+    eq(k.G.buildPayload().settings.digit_style, 2, w + 'payload con stile 2');
+    eq(k.disp('s_style_hint'), '', w + 'stile 2, aiuto sui font visibile');
+    eq(k.disp('styleFlintHelp'), 'none', w + 'nessun avviso sul contorno');
+    k.select('s_digit_style', '3');
+    eq(k.el('s_digit_style').value, '3', w + 'lo stile 3 si sceglie e resta');
+    k.select('s_digit_style', '1');
+    eq(k.disp('styleFlintHelp'), 'none', w + 'stile a contorno: ancora nessun avviso');
+  });
+});
+
+/* S18 (D178): `shown`, la base della fusione a tre vie del PKJS, e' cio' che la pagina MOSTRA. La
+ * calcola album.pageShownSettings, che ripete le regole di applyRules: se le due copie si
+ * allontanano, un Salva senza tocchi conta come modifica e il telefono manda un SETTINGS fantasma.
+ * Qui si apre la pagina con ogni combinazione dei campi toccati dalle regole, si preme Salva senza
+ * toccare altro e si confronta il payload VERO (l'URL pebblejs://close#) campo per campo.
+ * Le tre regole stanno anche qui sotto, scritte a mano: sono il contratto (SPEC S18 §8.2) e dicono
+ * quale delle due parti si e' mossa. */
+function pageShownRef(s, f) {
+  var o = clone(s);
+  if (o.layout === 1 && o.font === 3) { o.font = 0; }
+  if (o.font === 3) { o.digit_style = 0; }
+  if (f === 2) {
+    if (o.digit_style === 2) { o.digit_style = 1; } else if (o.digit_style === 3) { o.digit_style = 0; }
+    if (o.text_color === 3) { o.text_color = 1; } else if (o.text_color === 4) { o.text_color = 2; }
+  }
+  return o;
+}
+section('4h. D178: Salva senza tocchi = album.pageShownSettings (720 combinazioni)', function () {
+  var album = require(path.join(__dirname, '..', 'src', 'pkjs', 'album.js'));
+  var f, la, fo, st, co, s, prima, h, got, n = 0, moved = 0, badRef = [], badAlbum = [], mutated = 0;
+  /* gli altri campi tutti fuori dal valore di fabbrica: un campo perso o rimesso al default si vede */
+  var base = { layout: 0, font: 0, clock_mode: 1, leading_zero: 2, text_color: 0, outline: 2,
+               interval_min: 720, order: 1, shake_next: 0, info_row: 5, digit_style: 0, lang: 4 };
+  eq(typeof album.pageShownSettings, 'function', 'D178: album.js esporta pageShownSettings');
+  function diff(a, b) {
+    return SETTINGS_KEYS.filter(function (k) { return !b || a[k] !== b[k]; })
+      .map(function (k) { return k + ' ' + a[k] + '/' + (b ? b[k] : '-'); }).join(' ');
+  }
+  for (f = 1; f <= 2; f++) {
+    for (la = 0; la <= 2; la++) { for (fo = 0; fo <= 5; fo++) { for (st = 0; st <= 3; st++) { for (co = 0; co <= 4; co++) {
+      s = clone(base); s.layout = la; s.font = fo; s.digit_style = st; s.text_color = co;
+      h = loadPage({ state: mkState({ platform: f === 2 ? 'flint' : 'emery', fmt: f, dev: false, settings: s }),
+                     search: '', protocol: 'data:', preview: false });
+      h.click('save');
+      got = (h.navs.length === 1) ? JSON.parse(decodeURIComponent(h.navs[0].slice('pebblejs://close#'.length))).settings : {};
+      n++;
+      if (diff(got, s)) { moved++; }
+      if (diff(got, pageShownRef(s, f))) { badRef.push([f, la, fo, st, co].join('') + ': ' + diff(got, pageShownRef(s, f))); }
+      if (typeof album.pageShownSettings === 'function') {
+        prima = JSON.stringify(s);
+        if (diff(got, album.pageShownSettings(s, f))) {
+          badAlbum.push([f, la, fo, st, co].join('') + ': ' + diff(got, album.pageShownSettings(s, f)));
+        }
+        if (JSON.stringify(s) !== prima) { mutated++; }
+      }
+    } } } }
+  }
+  eq(n, 720, 'D178: provate tutte le combinazioni');
+  check(moved > 0 && moved < n, 'D178: le regole cambiano qualcosa in alcune combinazioni e non in tutte (' + moved + ')');
+  eq(badRef.length, 0, 'D178: la pagina segue le tre regole del contratto (fmt,layout,font,stile,colore: pagina/atteso) ' +
+     badRef.slice(0, 4).join('; '));
+  eq(badAlbum.length, 0, 'D178: album.pageShownSettings dice la stessa cosa della pagina ' + badAlbum.slice(0, 4).join('; '));
+  eq(mutated, 0, 'D178: pageShownSettings non modifica l\'argomento');
 });
 
 /* ======================= 5. S10: lingua della config page (D33, D35, D36) =============== */
@@ -4591,7 +4797,7 @@ section('6a. S12 anteprima: che cosa riceve il motore, canvas 2x, didascalia sen
   eq(h.disp('wfPreview'), '', 'canvas visibile');
   eq(h.txt('wfPrevCap'), Tit('preview_cap_none'), 'didascalia: nessuna foto e nessuna tessera');
   /* U-12/D90: la nota non ha piu' NESSUNA coda fissa. Con layout A e riga info accesa resta la
-   * riga che dice che cosa compare sotto l'ora; «Colori: come sull'orologio» e' sparita. */
+   * riga che dice che cosa compare insieme all'ora; «Colori: come sull'orologio» e' sparita. */
   contains(h.txt('wfPrevNote'), noteInfo(15), 'nota: layout A con riga info accesa (D102: le quattro voci)');
   eqJson(pvNoteParts(h), [noteInfo(15)],
          'D90 senza foto (niente colore automatico) la nota e\' una riga sola: nessuna coda');
@@ -4974,7 +5180,7 @@ section('6f. S12 motore vero (src/pkjs/config/preview.js) se e\' gia\' in cartel
 /* ====================== 7. UX-2: struttura e aspetto (U-03, U-04, U-08, U-10, U-11) ===== */
 /* Le voci che cambiano COMPORTAMENTO, non solo markup. Ognuna sta nel contratto UX-2 §1 con la
  * sua decisione: D91 (riga dei KB), D93 (riga sull'ordine delle foto), D88/D89 («Altre
- * impostazioni» e «Sotto l'ora»), D87 (frecce del font), D86 (option che su Duo non esistono). */
+ * impostazioni» e «Insieme all'ora»), D87 (frecce del font), D86 (option che su Duo non esistono). */
 
 /* il primo figlio con classe arrow del pulsante (D88: ▾ chiuso, ▴ aperto) */
 function arrowOf(e) {
@@ -4982,7 +5188,7 @@ function arrowOf(e) {
   for (k = 0; k < c.length; k++) { if (/\barrow\b/.test(c[k].className || '')) { return c[k]; } }
   return null;
 }
-/* testo della casella i-esima della riga «Sotto l'ora»: <label class="chk"><input><span></label> */
+/* testo della casella i-esima della riga «Insieme all'ora»: <label class="chk"><input><span></label> */
 function chkText(h, id) {
   var lab = h.el(id).parentNode;
   return lab.children[1] ? lab.children[1].textContent : '';
@@ -5079,7 +5285,7 @@ section('7b. U-04 (D93): la riga «Questo e\' l\'ordine delle foto»', function 
   })();
 });
 
-section('7c. U-08 (D88/D89): «Altre impostazioni» ripiegate e la riga «Sotto l\'ora»', function () {
+section('7c. U-08 (D88/D89): «Altre impostazioni» ripiegate e la riga «Insieme all\'ora»', function () {
   function adv(over) { return loadPage({ state: mkState({ settingsSet: true, settings: over }), search: DEV_SEARCH }); }
   var h = adv({}), h2, h3;
   eq(h.disp('advBody'), 'none', 'D88 valori di fabbrica: blocco chiuso');
@@ -5123,9 +5329,9 @@ section('7c. U-08 (D88/D89): «Altre impostazioni» ripiegate e la riga «Sotto 
   eq(h2.disp('advBody'), 'none',
      'D88 l\'apertura si calcola una volta sola all\'avvio: cambiare un valore non riapre il blocco');
 
-  /* D89: la riga «Sotto l'ora» esiste solo con «Ora in alto»; i bit restano nel payload */
+  /* D89: la riga «Insieme all'ora» esiste nei due layout A, non con «Ora grande»; i bit restano nel payload */
   h3 = adv({ layout: 0, info_row: 7 });
-  eq(h3.disp('infoRow'), '', 'D89 layout A: riga «Sotto l\'ora» visibile');
+  eq(h3.disp('infoRow'), '', 'D89 layout A: riga «Insieme all\'ora» visibile');
   h3.select('s_layout', '1');
   eq(h3.disp('infoRow'), 'none', 'D89 layout B: riga nascosta');
   eq(h3.G.buildPayload().settings.info_row, 7, 'D89 i bit restano nel payload anche da nascosti');
@@ -5135,7 +5341,7 @@ section('7c. U-08 (D88/D89): «Altre impostazioni» ripiegate e la riga «Sotto 
   /* S14/D136: e in «Ora in basso» (2) la riga c'e' come in «Ora in alto»: a nasconderla e' il
    * solo layout B, cioe' il confronto che in page.js e' diventato «!== 1». */
   h3.select('s_layout', '2');
-  eq(h3.disp('infoRow'), '', 'D89/D136 layout 2 (ora in basso): riga «Sotto l\'ora» visibile');
+  eq(h3.disp('infoRow'), '', 'D89/D136 layout 2 (ora in basso): riga «Insieme all\'ora» visibile');
   eq(h3.G.buildPayload().settings.layout, 2, 'D136 il payload porta il layout 2');
   eq(h3.G.buildPayload().settings.info_row, 7, 'D136 e i bit della riga info sono sempre quelli');
   eqJson([0, 1, 2, 3].map(function (i) { return h3.el('s_info_row_b' + i).checked; }),
@@ -5193,7 +5399,7 @@ section('7d. S14 (D137/D136): il Font ha la sola tendina, la Disposizione tre vo
   kb = h.kbNum();
   h.select('s_layout', '2');
   eq(h.el('s_font_leco').disabled, false, 'D136 con «Ora in basso» LECO resta scegliibile (come in alto)');
-  eq(h.disp('infoRow'), '', 'D136 e la riga «Sotto l\'ora» si vede');
+  eq(h.disp('infoRow'), '', 'D136 e la riga «Insieme all\'ora» si vede');
   check(h.env.previewCalls.length > n, 'D136 il cambio di layout ridisegna l\'anteprima');
   eq(lastCall(h).settings.layout, 2, 'D136 al motore dell\'anteprima va layout 2');
   eq(h.G.buildPayload().settings.layout, 2, 'D136 e il payload porta layout 2');
@@ -5236,7 +5442,7 @@ section('7e. U-11 (D86): i quattro «automatico» e i colori che su Duo non esis
   h.select('s_text_color', '4');
   eq(h.G.buildPayload().settings.text_color, 4, 'emery: e anche il blu');
 
-  /* flint: i due colori non esistono; la pagina rimappa come ui_time.c:683-684 (3 -> 1, 4 -> 2) */
+  /* flint: i due colori non esistono; la pagina rimappa come prv_apply_text_style di ui_time.c (3 -> 1, 4 -> 2) */
   hf = loadPage({ state: mkState({ platform: 'flint', fmt: 2, settingsSet: true, settings: { text_color: 3 } }),
                   search: DEV_SEARCH });
   eq(hf.el('s_text_color').value, '1', 'D86 flint: il giallo scende a bianco (3 -> 1) gia\' all\'apertura');
@@ -5271,13 +5477,34 @@ section('7e. U-11 (D86): i quattro «automatico» e i colori che su Duo non esis
   eq(hf2.el('s_text_color').value, '1', 'D86 flint: anche al change il 3 diventa 1');
   hf2.select('s_text_color', '4');
   eq(hf2.el('s_text_color').value, '2', 'D86 flint: e il 4 diventa 2');
-  /* orologio sconosciuto: nessuna regola, come per le option 3D */
+  /* S18 (D177), pin ROVESCIATO come in 4g: Duo scollegato = 'unknown' + fmt 2, stesse regole */
   hu = loadPage({ state: mkState({ platform: 'sconosciuta', fmt: 2, settingsSet: true, settings: { text_color: 3 } }),
                   search: DEV_SEARCH });
-  eq(hu.el('s_text_color').value, '3', 'piattaforma sconosciuta: il giallo resta');
-  eq(hu.el('s_text_color_y').disabled, false, 'piattaforma sconosciuta: nessuna option spenta');
-  check(!hu.el('s_text_color_y').hidden, 'piattaforma sconosciuta: nessuna option nascosta');
-  eq(hu.el('s_text_color_y').textContent, Tit('opt_color_yellow'), 'piattaforma sconosciuta: etichetta invariata');
+  eq(hu.G.state.platform, 'unknown', 'Duo scollegato: platform "unknown"');
+  eq(hu.el('s_text_color').value, '1', 'Duo scollegato: il giallo scende a bianco');
+  eq(hu.G.buildPayload().settings.text_color, 1, 'Duo scollegato: payload con 1');
+  eq(hu.el('s_text_color_y').disabled, true, 'Duo scollegato: giallo spento');
+  eq(hu.el('s_text_color_b').disabled, true, 'Duo scollegato: blu spento');
+  check(!!hu.el('s_text_color_y').hidden, 'Duo scollegato: giallo nascosto');
+  check(!!hu.el('s_text_color_b').hidden, 'Duo scollegato: blu nascosto');
+  eq(hu.el('s_text_color_y').textContent, Tit('opt_style_no_flint', Tit('opt_color_yellow')),
+     'Duo scollegato: etichetta «(non sul Duo)» sul giallo');
+  eq(hu.el('s_text_color_b').textContent, Tit('opt_style_no_flint', Tit('opt_color_blue')),
+     'Duo scollegato: e sul blu');
+  hu.select('s_text_color', '4');
+  eq(hu.el('s_text_color').value, '2', 'Duo scollegato: al change il blu diventa nero');
+  /* controprove a fmt 1 (scollegato a colori, emery): il giallo resta e nessuna voce si spegne */
+  [['sconosciuta', 'unknown'], ['emery', 'emery']].forEach(function (c) {
+    var w = c[1] + ' + fmt 1: ', k = loadPage({ state: mkState({ platform: c[0], fmt: 1, settingsSet: true,
+                                                                 settings: { text_color: 3 } }), search: DEV_SEARCH });
+    eq(k.G.state.platform, c[1], w + 'piattaforma');
+    eq(k.el('s_text_color').value, '3', w + 'il giallo resta');
+    eq(k.G.buildPayload().settings.text_color, 3, w + 'payload con 3');
+    eq(k.el('s_text_color_y').disabled, false, w + 'giallo scegliibile');
+    eq(k.el('s_text_color_b').disabled, false, w + 'blu scegliibile');
+    check(!k.el('s_text_color_y').hidden && !k.el('s_text_color_b').hidden, w + 'nessuna option nascosta');
+    eq(k.el('s_text_color_y').textContent, Tit('opt_color_yellow'), w + 'etichetta invariata');
+  });
 });
 
 /* ============ 8. UX-3: il flusso della foto (U-04, U-05, U-06, U-07, U-13, U-14) ======== */
@@ -6109,25 +6336,24 @@ function sourceVariant() {
 }
 
 /* 2o giro: l'HTML che il PKJS spedisce davvero (src/pkjs/config_page.js, generato da
- * tools/build_config_page.py con lo strip delle righe di commento). null se il modulo manca. */
+ * tools/build_config_page.py con lo strip delle righe di commento). S18 (D177/G45): se il modulo
+ * manca o e' vecchio lancia, e runGuard ne fa un fail contato (uscita 1): prima il giro si saltava
+ * con una riga di log e la suite restava verde senza aver provato l'artefatto spedito. */
+var REGEN = 'python3 ../../tools/build_config_page.py dalla cartella apps/galleria';
 function inlinedVariant() {
   var raw, html, parts, scripts = [], styles = [], src = {}, i;
-  if (!fs.existsSync(MOD)) { return null; }
+  if (!fs.existsSync(MOD)) { throw new Error(MOD + ' assente: ' + REGEN); }
   raw = fs.readFileSync(MOD, 'utf8');
   html = require(MOD);
   if (typeof html !== 'string' || !html) { throw new Error('config_page.js non esporta la stringa dell\'HTML'); }
   parts = splitTags(html);
   for (i = 0; i < parts.length; i++) { (parts[i].tag === 'script' ? scripts : styles).push(parts[i]); }
-  /* UX-2 (come in S12): finche' l'artefatto non viene rigenerato con lo SCRIPT_ORDER nuovo
-   * (senza previews.js) il modulo e' quello di prima e ogni sezione fallirebbe dicendo la stessa
-   * cosa: meglio saltarlo e dirlo una volta. */
+  /* un artefatto con un altro elenco di script (previews.js di prima di UX-2, preview.js assente)
+   * farebbe fallire ogni sezione dicendo la stessa cosa: meglio un fail solo, che dice il rimedio */
   var bodies = scripts.map(function (x) { return x.body; }).join('');
   if (/root\.GalPreviews\s*=/.test(bodies) || scripts.length < ROLES.length ||
       !/root\.GalPreview\s*=/.test(bodies)) {
-    console.log('test_page: src/pkjs/config_page.js non e\' ancora quello di UX-2 (' + scripts.length +
-                ' script): giro sull\'inlinato saltato ' +
-                '(python3 ../../tools/build_config_page.py dalla cartella apps/galleria per rigenerarlo)');
-    return null;
+    throw new Error(MOD + ' e\' vecchio (' + scripts.length + ' script, struttura di prima di UX-2): ' + REGEN);
   }
   for (i = 0; i < SCRIPTS.length && i < scripts.length; i++) { src[SCRIPTS[i]] = scripts[i].body; }
   return { name: 'inlinato', inlined: true, html: html, src: src, raw: raw, parts: parts,
@@ -6232,14 +6458,9 @@ function tally(r) { return r.ok + ' ok' + (r.fail ? ' e ' + r.fail + ' fail' : '
 var R_SRC = runVariant(sourceVariant()), R_INL = null, V_INL;
 g_tag = '[inlinato] ';
 V_INL = runGuard('0. lettura di src/pkjs/config_page.js', inlinedVariant);
-if (V_INL) {
-  R_INL = runVariant(V_INL);
-} else if (!fs.existsSync(MOD)) {
-  console.log('test_page: ' + MOD + ' assente, giro sull\'inlinato saltato ' +
-              '(python3 ../../tools/build_config_page.py dalla cartella apps/galleria per generarlo)');
-}
+if (V_INL) { R_INL = runVariant(V_INL); }        /* altrimenti il fail e' gia' contato da runGuard */
 
 /* ============================================================ riepilogo ================= */
 
-console.log('test_page: sorgenti ' + tally(R_SRC) + ', inlinato ' + (R_INL ? tally(R_INL) : 'saltato'));
+console.log('test_page: sorgenti ' + tally(R_SRC) + ', inlinato ' + (R_INL ? tally(R_INL) : 'NON ESEGUITO'));
 process.exit(g_fail > 0 ? 1 : 0);

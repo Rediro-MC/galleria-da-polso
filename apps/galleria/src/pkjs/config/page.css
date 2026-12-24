@@ -32,7 +32,7 @@ label { font-size: 15px; }
  * Mai «.row label» nudo: batterebbe .btn della label «Aggiungi foto». */
 .chk { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; }
 /* UX-2 (G02): con le caselle alte 40 px e .opts su piu' righe, l'align-items: center di
- * .row porterebbe «Sotto l'ora» nel vuoto FRA due righe (a 360 px finisce accanto a
+ * .row porterebbe «Insieme all'ora» nel vuoto FRA due righe (a 360 px finisce accanto a
  * «data»). flex-start + line-height 40px la mettono sulla PRIMA riga di caselle, con la
  * stessa altezza di riga di una .chk e senza aggiungere altezza alla pagina. Dichiara solo
  * align-self/line-height: fuori dalla cascata dei pulsanti (#41 / §4e dei test). */

@@ -1,0 +1,25 @@
+[08:00:00] main.c:15> heap main: used=24 free=103288
+[08:00:00] main.c:101> watch: fw 4.47.2 model=12
+[08:00:00] main.c:27> batt: 90% chg=0 plug=0 up 0 min
+[08:00:00] storage.c:283> storage: quota=1048576 album=1 schema=2 manifest=persist valid=4
+[08:00:00] settings.c:93> settings: persist layout=0 font=0 sty=0 interval=30 order=0 shake=1 lang=0
+[08:00:00] ui_time.c:1175> ui_time: lang=0 sep=46 mon=t
+[08:00:00] ui_time.c:1012> ui_time: cs=2 bt=1 loc=it_IT 200x228 unob=228 lay=0 font=0 sty=0 mode=1 band=106
+[08:00:00] sync.c:491> sync: open(4153/146) -> 0 chunk=4096 heap 58992/44320 (cost 4400)
+[08:00:01] pkjs> Galleria:193:28) [album] pronto (telefono): 0 foto [] ordine [] eliminazioni [] settings crc 0x7ee7
+[08:00:02] sync.c:376> sync: msg=1 f=0 -> act=1 out=2 code=0 off=0 st=0 heap 44400
+[08:00:02] pkjs> Galleria:193:28) [sync] HELLO proto=1 maxChunk=4096 open=12ms slots=8cd476b2,-,-,-,-,-,-,-,-,-,-,-
+[08:00:02] pkjs> Galleria:193:28) [album] impostazioni allineate all'orologio (crc 0xcca7)
+[08:00:02] pkjs> Galleria:193:28) [album] piano: 0 foto, 0 eliminazioni, ordine no, impostazioni mai impostate, estranei [0]
+[08:00:30] pkjs> Galleria:193:28) [album] pagina aperta prima dell'HELLO: foto nuove negli slot alti (0->11,1->10)
+[08:05:00] pkjs> Galleria:193:28) [album] nessun HELLO ancora: foto nuove negli slot alti (2->9)
+[08:06:00] pkjs> Galleria:193:28) [album] nessun HELLO ancora: slot alti insufficienti, foto nuove dove le ha messe la pagina
+[08:10:00] ui_time.c:1175> ui_time: lang=1 sep=44 mon=f
+[09:00:00] pkjs> Galleria:193:28) [sync] HELLO proto=1 maxChunk=4096 open=12ms slots=8cd476b2,-,-,-,-,-,-,-,-,-,-,-
+[09:00:00] pkjs> Galleria:193:28) [album] impostazioni dell'orologio rifiutate (crc del blob 0x1234, HELLO 0x7ee7)
+[09:30:00] pkjs> Galleria:193:28) [album] impostazioni dell'orologio rifiutate (lunghezza 18)
+[13:00:00] main.c:27> batt: 80% chg=0 plug=0 up 300 min
+[18:00:00] main.c:27> batt: 70% chg=0 plug=0 up 600 min
+[18:30:00] main.c:27> batt: 70% chg=1 plug=1 up 630 min
+[19:00:00] main.c:27> batt: 80% chg=1 plug=1 up 660 min
+[23:00:00] main.c:15> heap deinit: used=6440 free=96872

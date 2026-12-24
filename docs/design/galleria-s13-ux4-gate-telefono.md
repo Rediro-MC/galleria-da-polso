@@ -22,6 +22,25 @@
 > sull'API). Sono superate anche la domanda 10 di §1.1 (publish e `PATCH` sono usciti senza il gate), la domanda 7
 > di §1.1 e la scelta (a)/(b) di §4: se P15 non regge, l'RLE delle maschere va in una release successiva (o il limite
 > «su iPhone fino a N foto» nel listing).
+>
+> → **24/12/2026 (S18)**: per un gate sul telefono fatto **oggi** il `.pbw` è la **1.1.0** (pronta al banco, non
+> pubblicata; build con l'SDK 4.44, controllo in `apps/galleria/store/PUBLISH.md`) e l'orologio deve avere **PebbleOS
+> 4.44.3 o superiore**: sotto, l'app si installa ma non parte. Nelle prove qui sotto, scritte per la 0.4.0, cambiano:
+> - **file e versione**: nei comandi `pebble install` qui sotto sostituire `build_s8/galleria_p_0.4.0_ux4.pbw` con
+>   `build/galleria.pbw` (build pulita con il 4.44); la versione attesa è **1.1.0**, non 0.4.0;
+> - **log dell'orologio**: `batt:` esce **solo all'avvio e quando cambiano** percentuale, carica o spina; c'è la riga
+>   `ui_time: lang= sep= mon=` (`mon=f` lingua forzata, `t` nostra tabella, `p` pack); `sync: open(4153/146)`;
+> - **impostazioni**: l'`HELLO` le porta, e un telefono che non ne ha mai salvate di proprie logga `[album]
+>   impostazioni allineate all'orologio (crc 0x…)` (solo se erano diverse), le mostra nella pagina e **non** manda
+>   `SETTINGS`; un Salva senza modifiche non fa partire nessun `sync: msg=10`. Un telefono che ne ha già salvate si
+>   comporta come descritto in §0;
+> - **numeri di riferimento**: statico **29.952 / 29.840 B**, heap in emulatore 41.300 B su emery («Ora in alto»,
+>   Anton), pagina **84.977 B**, `test_page` **2.910 / 2.935**, URL con 3 foto ≈ 202.000 caratteri su emery (album
+>   vuoto e 12 foto non rimisurati);
+> - **pagina**: valgono anche le modifiche di S14 (tre disposizioni, niente frecce del font, «Ottimizza» già
+>   spuntata) e i testi nuovi dell'Aiuto.
+>
+> Le cose che la 1.1.0 aggiunge a questo gate sono in `galleria-s18-release-110.md` §10.
 
 ## 0. Che cosa si prova e perché
 
@@ -126,7 +145,7 @@ Sono i numeri con cui le prove si confrontano: **già misurati il 14/09/2026**, 
 
 | # | Che cos'è | Valore atteso / esito |
 |---|---|---|
-| **B1** | il `.pbw` del gate (già pronto) e la riconferma della build | si installa **`build_s8/galleria_p_0.4.0_ux4.pbw`** (1.088.314 B, 14/09/2026) con gli ELF in `build_s8/p040/{emery,flint}.elf`: `grep versionLabel <(unzip -p build_s8/galleria_p_0.4.0_ux4.pbw appinfo.json)` → **0.4.0**, `companyName` Rediro. Un `pebble clean && pebble build` serve solo a **riconfermare** lo statico (**29.080 B emery / 28.968 B flint**, zero C in UX-4) insieme a B2: **nessun `cp` sopra il `.pbw` del gate**, che non è riproducibile al byte (i `manifest.json` portano il timestamp: la build del 17/09 a sorgenti identici dà 1.088.312 B). Se il `.pbw` mancasse (clone pulito: `build_s8/` non è versionata, `.gitignore:31`), rifare `pebble clean && pebble build`, usare il `.pbw` nuovo e annotarne i byte, sapendo che **non sarà identico** a quello del 14/09 |
+| **B1** | il `.pbw` del gate (già pronto) e la riconferma della build | si installa **`build_s8/galleria_p_0.4.0_ux4.pbw`** (1.088.314 B, 14/09/2026) con gli ELF in `build_s8/p040/{emery,flint}.elf`: `grep versionLabel <(unzip -p build_s8/galleria_p_0.4.0_ux4.pbw appinfo.json)` → **0.4.0**, `companyName` Rediro. Un `pebble clean && pebble build` serve solo a **riconfermare** lo statico (**29.080 B emery / 28.968 B flint**, zero C in UX-4) insieme a B2: **nessun `cp` sopra il `.pbw` del gate**, che non è riproducibile al byte (i `manifest.json` portano il timestamp: la build del 17/09 a sorgenti identici dà 1.088.312 B). Se il `.pbw` mancasse (clone pulito: `build_s8/` non è versionata, `.gitignore:31`), rifare `pebble clean && pebble build`, usare il `.pbw` nuovo e annotarne i byte, sapendo che **non sarà identico** a quello del 14/09. → **22/11/2026 (S17)**: con l'SDK 4.44 attivo sia la riconferma sia il `.pbw` di ripiego vogliono `pebble clean && pebble build --sdk 4.33.1` (con i sorgenti della 1.0.0: 29.300 / 29.188 B; una build 4.44 dà 29.408 / 29.296 B e parte solo su firmware ≥ 4.44.3); timbro da controllare con `python3 ../../tools/pbw_info.py --expect-sdk 5.106 <file>.pbw` |
 | **B2** | suite e pagina | `make -C test` verde (≈ 60 s), `test_page` **2.687 sorgenti / 2.712 inlinato**; `python3 ../../tools/build_config_page.py --check` → pagina **85.476 B** (modulo `config_page.js` 88.284 B; avviso soft 86.016, tetto 98.304) |
 | **B3** | URL «zero» (album vuoto) | **195.223 caratteri su emery**, **171.556 su flint** = 36 (prefisso) + **113.968** (pagina in base64) + 1 + stato **81.218 / 57.551**. È lo zero di P03: il telefono deve starci a ±100 caratteri (cambiano solo `dev:false`, `openMs` e lo snapshot dell'orologio) |
 | **B4** | URL con 12 foto | **221.703 emery / 198.020 flint** con le miniature vere del gate (1.235–1.887 caratteri l'una); **292.908 / 269.225** con 12 miniature al tetto (6.000 caratteri: caso peggiore). Con 4 foto: **204.033 / 180.361** |
@@ -217,7 +236,7 @@ un'apertura della pagina. I `run_*.log` **non sono versionati** (`.gitignore:5`)
 | L'utente fa | §1.4: «Use LAN developer connection» ON, «Dev Connection» ON sulla scheda dell'orologio, detta l'**IP**; annota **modello del telefono, versione di Android/iOS, versione dell'app Pebble** (per l'iPhone non sono mai state annotate). |
 | Claude lancia | `pebble ping --phone $IP` ; `grep -i watchversion <(pebble ping --phone $IP -vvv 2>&1)` |
 | Ci aspettiamo | `Pong!`; `WatchVersion(... version_tag=v4.36.2 ...)` o più recente. |
-| Criterio | **PASS** = `Pong!` e firmware **≥ 4.32** (l'app è costruita con l'SDK 4.33.1). **FAIL** = `Connection refused` dopo 3 tentativi con i due interruttori ricontrollati → via C. |
+| Criterio | **PASS** = `Pong!` e firmware **≥ 4.32** (l'app è costruita con l'SDK 4.33.1). **FAIL** = `Connection refused` dopo 3 tentativi con i due interruttori ricontrollati → via C. → **22/11/2026 (S17)**: ≥ 4.32 vale per il `.pbw` 0.4.0 e per ogni `.pbw` costruito con il 4.33.1; un `.pbw` costruito con l'SDK 4.44 vuole firmware **≥ 4.44.3** (`python3 ../../tools/pbw_info.py <file>.pbw` stampa il minimo). → **24/12/2026 (S18)**: la 1.1.0 è costruita con il 4.44, quindi **≥ 4.44.3**. |
 | Se va storto | §1.4 (IP cambiato, isolamento dei client Wi‑Fi, interruttore spento e riacceso). Firmware < 4.32: aggiornare l'orologio dall'app prima di continuare. |
 | Screenshot | nessuno |
 
@@ -511,6 +530,14 @@ Nell'ordine:
 
 > 19/09/2026: i punti 2–4 sono superati (0.4.0 pubblicata il 18/09, titolo «Galleria» online — verificato il
 > 19/09 — e descrizione nuova online dal 19/09 sera).
+>
+> → 22/11/2026 (S17): per una release futura build e comando del punto 3 sono cambiati (`pebble clean && pebble
+> build --sdk 4.33.1`, controllo con `tools/pbw_info.py`, `pebble publish --pbw build/galleria.pbw …`):
+> `store/PUBLISH.md`, sezione «Dal 22/11/2026 (S17)», e `store/LISTING.md` §6.
+>
+> → 24/12/2026 (S18): dalla 1.1.0 la release si compila con l'SDK **4.44** (`pebble clean && pebble build`, D168) e si
+> controlla con `pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0`; il
+> 4.33.1 resta solo come build di riserva. Procedura in `store/PUBLISH.md`.
 
 1. **Risultati**: le righe di §3 in `apps/galleria/PIANO.md` §8 (tabella dei costi misurati) e il riassunto in
    `docs/design/galleria-s13-ux-casual.md` §15; i riepiloghi con `galleria_logstats.py --md run_s13_ux4_*.log`; gli

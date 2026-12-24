@@ -8,10 +8,13 @@
  * test non consegna l'esito). sync_proto.c, storage.c, settings.c, model.c e rotation.c sono quelli
  * VERI (F1 end-to-end: l'hold della rotazione si osserva sulle chiamate finte di ui_photo/ui_time).
  *
- * Copre (spec S7 §2.7): F4 (outbox esatto 119 B, HELLO completo — con OPEN_MS decodificata dal
- * dizionario e forzata ≠ 0 dall'orologio finto dello shim (v1.9, F13/F49), anche con l'album
- * disabilitato e fra le tuple superstiti del tripwire —, tripwire "incompleto" con outbox forzato
- * a 100 dopo l'apertura; JS_READY → HELLO senza ricerche persist), F2 (timer di silenzio: reschedule, scaduto-non-consumato,
+ * Copre (spec S7 §2.7): F4 (outbox esatto 146 B dal S18 — 119 nella v1.9 —, HELLO completo — con OPEN_MS
+ * decodificata dal dizionario e forzata ≠ 0 dall'orologio finto dello shim (v1.9, F13/F49), anche con l'album
+ * disabilitato e fra le tuple superstiti del tripwire —, S18 (D174): tupla SETTINGS di 20 B dopo SLOTS con
+ * le impostazioni correnti e il CRC little endian RICALCOLATO (mai il campo crc16 in RAM), anche dopo un
+ * SETTINGS applicato e fra le tuple superstiti del tripwire —, tripwire "incompleto" con outbox forzato
+ * a 100 dopo l'apertura; JS_READY → HELLO senza ricerche persist), S18 (D177, R03(a)): SETTINGS identiche
+ * = nessuna notifica e nessun ridisegno, F2 (timer di silenzio: reschedule, scaduto-non-consumato,
  * callback stantio, timeout vero, nessun orfano), F1 (rotazione congelata durante la sostituzione
  * dello slot mostrato e un solo ricaricamento a fine sync), coda outbox (4 messaggi, il 5o scartato,
  * drenaggio, NOT_CONNECTED che svuota, SEND_TIMEOUT che prosegue, outbox_begin fallita), decodifica
@@ -61,7 +64,7 @@ static int g_ok, g_fail;
 #define INBOX_MAX_STD 8200u                  /* app Core / emulatore */
 #define OVERHEAD      41u                    /* dict_calc_buffer_size(4, 4, 4, 4, 0) */
 #define SLACK         16u                    /* SYNC_INBOX_SLACK */
-#define OUTBOX_EXACT  119u                   /* F4: dict_calc_buffer_size del HELLO (v1.9: + OPEN_MS) */
+#define OUTBOX_EXACT  146u                   /* F4: dict_calc_buffer_size del HELLO (v1.9: + OPEN_MS = 119; S18: + SETTINGS 20 B) */
 #define INBOX_EMERY   (OVERHEAD + SLACK + MAX_CHUNK)   /* 4.153 */
 
 /* ---- payload deterministici (LCG, come test_sync_proto.c) ---- */
@@ -160,6 +163,33 @@ static void force_open_ms(uint16_t ms) {
 }
 
 #define HELLO_FIELDS (SHIM_S_MSG | SHIM_S_PROTO | SHIM_S_FORMAT | SHIM_S_MAX_CHUNK | SHIM_S_CRC | SHIM_S_OPEN_MS)
+
+/* S18 (D174): la tupla SETTINGS di un HELLO spedito. Contratto: TUPLE_BYTE_ARRAY di sizeof(GalSettings) = 20 B,
+ * byte 0..17 = settings_get() AL MOMENTO del HELLO, byte 18..19 = CRC-16/CCITT-FALSE di quei 18 B ricalcolato,
+ * little endian, uguale alla tupla CRC dello stesso messaggio. Il CRC atteso e' ricalcolato QUI sui byte di
+ * settings_get() (non letto dal campo crc16 in RAM, che i default lasciano a 0). Ritorna i fallimenti. */
+static int check_hello_settings(const ShimSentMsg *m) {
+  const int f0 = g_fail;
+  const uint8_t *cur = (const uint8_t *)settings_get();
+  const uint16_t crc = crc16_ccitt(cur, (uint32_t)(sizeof(GalSettings) - 2));
+  CHECK_EQ(sizeof(GalSettings), 20u);
+  CHECK(m->fields & SHIM_S_SETTINGS);
+  CHECK_EQ(m->settings_len, sizeof(GalSettings));
+  CHECK_EQ(m->settings_type, TUPLE_BYTE_ARRAY);
+  int diff = 0;
+  for (unsigned i = 0; i < sizeof(GalSettings) - 2; i++) {
+    if (m->settings[i] != cur[i]) {
+      diff++;
+      printf("  settings[%u] = %u, atteso %u\n", i, m->settings[i], cur[i]);
+    }
+  }
+  CHECK_EQ(diff, 0);
+  CHECK_EQ(m->settings[18], (uint8_t)(crc & 0xFF));          /* LE: byte basso prima */
+  CHECK_EQ(m->settings[19], (uint8_t)(crc >> 8));
+  CHECK_EQ((uint16_t)(m->settings[18] | (m->settings[19] << 8)), m->crc);   /* = tupla CRC */
+  CHECK_EQ(m->crc, crc);
+  return g_fail - f0;
+}
 
 /* Consegna l'esito positivo a tutti i messaggi in volo (il telefono ACKa tutto). */
 static void ack_all(void) {
@@ -271,16 +301,21 @@ static void test_init_sizes(void) {
   CHECK(shim_am_is_open());
   CHECK_EQ(shim_am_last_open_result(), APP_MSG_OK);
   CHECK_EQ(shim_am_callbacks_registered(), 4);
-  /* F4: outbox ESATTO = dict_calc_buffer_size del HELLO = 119 B (v1.9: + OPEN_MS u16) */
+  /* F4: outbox ESATTO = dict_calc_buffer_size del HELLO = 146 B (v1.9: + OPEN_MS u16 = 119; S18/D174: + SETTINGS 20 B) */
   CHECK_EQ(shim_am_outbox_size(), OUTBOX_EXACT);
-  CHECK_EQ(dict_calc_buffer_size(7, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
-                                 (size_t)SYNC_SLOTS_BYTES), OUTBOX_EXACT);
-  CHECK_EQ(1u + 7u * 7u + SYNC_HELLO_VALUE_BYTES, OUTBOX_EXACT);
-  /* una tupla in piu' NON entrerebbe: il tripwire deve scattare, non consumare margine */
+  CHECK_EQ(shim_am_outbox_size(), 146u);
   CHECK_EQ(dict_calc_buffer_size(8, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
-                                 (size_t)SYNC_SLOTS_BYTES, (size_t)1), 127u);
-  CHECK(dict_calc_buffer_size(8, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
-                              (size_t)SYNC_SLOTS_BYTES, (size_t)1) > OUTBOX_EXACT);
+                                 (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings)), OUTBOX_EXACT);
+  CHECK_EQ(1u + 8u * 7u + SYNC_HELLO_VALUE_BYTES, OUTBOX_EXACT);
+  CHECK_EQ(SYNC_HELLO_VALUE_BYTES, 89u);
+  /* l'outbox della v1.9 (7 tuple, 119 B) non basterebbe piu': SETTINGS resterebbe fuori */
+  CHECK(dict_calc_buffer_size(7, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
+                              (size_t)SYNC_SLOTS_BYTES) < OUTBOX_EXACT);
+  /* una tupla in piu' (9) NON entrerebbe: il tripwire deve scattare, non consumare margine */
+  CHECK_EQ(dict_calc_buffer_size(9, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
+                                 (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings), (size_t)1), 154u);
+  CHECK(dict_calc_buffer_size(9, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
+                              (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings), (size_t)1) > OUTBOX_EXACT);
   /* inbox: overhead (41) + slack (16) + chunk di piattaforma (4.096) = 4.153 su emery */
   CHECK_EQ(dict_calc_buffer_size(4, (size_t)4, (size_t)4, (size_t)4, (size_t)0), OVERHEAD);
   CHECK_EQ(shim_am_inbox_size(), INBOX_EMERY);
@@ -319,8 +354,21 @@ static void test_hello(void) {
   CHECK(m != NULL);
   if (m) {
     CHECK_EQ(m->msg, SYNC_MSG_HELLO);
-    CHECK_EQ(m->tuples, 7);                  /* MSG, PROTO, FORMAT, MAX_CHUNK, CRC, OPEN_MS, SLOTS */
-    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS);
+    CHECK_EQ(m->tuples, 8);                  /* MSG, PROTO, FORMAT, MAX_CHUNK, CRC, OPEN_MS, SLOTS, SETTINGS (S18) */
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS);
+    CHECK_EQ(check_hello_settings(m), 0);    /* S18: default del file nuovo -> CRC 0x7EE7 */
+    CHECK_EQ(m->crc, 0x7EE7);
+    CHECK_EQ(m->settings[18], 0xE7);
+    CHECK_EQ(m->settings[19], 0x7E);
+    CHECK_EQ(m->settings[0], GAL_SETTINGS_SCHEMA);
+    {   /* S18: ordine sul filo — SETTINGS per ULTIMA, dopo SLOTS (contratto D174: con un outbox corto SLOTS salta e
+         * SETTINGS resta; un ordine diverso cambierebbe che cosa sopravvive al tripwire) */
+      static const uint32_t ORDER[8] = { MESSAGE_KEY_MSG, MESSAGE_KEY_PROTO, MESSAGE_KEY_FORMAT, MESSAGE_KEY_MAX_CHUNK,
+                                         MESSAGE_KEY_CRC, MESSAGE_KEY_OPEN_MS, MESSAGE_KEY_SLOTS, MESSAGE_KEY_SETTINGS };
+      for (int i = 0; i < 8; i++) {
+        CHECK_EQ(m->keys[i], ORDER[i]);
+      }
+    }
     CHECK(m->fields & SHIM_S_OPEN_MS);       /* v1.9 (F13): OPEN_MS sul filo, con la chiave giusta... */
     CHECK_EQ(m->open_ms, 2150);              /* ...e il valore di storage_open_ms (u16) */
     CHECK_EQ(m->open_ms, storage_open_ms());
@@ -363,6 +411,7 @@ static void test_hello(void) {
     CHECK_EQ(m->slots[3 * 5 + 4], (uint8_t)((g_crc_a >> 24) & 0xFF));
     CHECK_EQ(m->slots[0], 0);
     CHECK_EQ(m->bytes, OUTBOX_EXACT);
+    CHECK_EQ(check_hello_settings(m), 0);
   }
 
   /* album disabilitato (quota < 1 MiB): HELLO con MAX_CHUNK 0 — e OPEN_MS comunque presente: e'
@@ -376,8 +425,9 @@ static void test_hello(void) {
   if (m) {
     CHECK_EQ(m->msg, SYNC_MSG_HELLO);
     CHECK_EQ(m->max_chunk, 0);
-    CHECK_EQ(m->tuples, 7);
-    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS);
+    CHECK_EQ(m->tuples, 8);
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS);
+    CHECK_EQ(check_hello_settings(m), 0);    /* S18: le impostazioni viaggiano anche con l'album disabilitato */
     CHECK(m->fields & SHIM_S_OPEN_MS);
     CHECK_EQ(m->open_ms, 2150);
     CHECK_EQ(m->bytes, OUTBOX_EXACT);
@@ -409,17 +459,18 @@ static void test_outbox_tripwire(void) {
   CHECK(m != NULL);
   if (m) {
     CHECK_EQ(m->msg, SYNC_MSG_HELLO);
-    CHECK_EQ(m->tuples, 6);                  /* SLOTS (67 B) non entra in 100 B */
+    CHECK_EQ(m->tuples, 7);                  /* SLOTS (67 B) non entra in 100 B; SETTINGS (27 B) si' (S18) */
     CHECK_EQ(m->slots_len, 0);
     CHECK_EQ(m->fields & SHIM_S_SLOTS, 0);
-    CHECK_EQ(m->fields, HELLO_FIELDS);       /* OPEN_MS resta fra le 6 tuple superstiti (F13) */
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SETTINGS);   /* OPEN_MS resta fra le tuple superstiti (F13) */
     CHECK_EQ(m->open_ms, 3000);
-    CHECK_EQ(m->bytes, 52u);                 /* 1 + 6 tuple: MSG, PROTO, FORMAT, MAX_CHUNK, CRC, OPEN_MS */
+    CHECK_EQ(m->bytes, 79u);                 /* 1 + 6 tuple (52 B: MSG, PROTO, FORMAT, MAX_CHUNK, CRC, OPEN_MS) + SETTINGS 7 + 20 */
+    CHECK_EQ(check_hello_settings(m), 0);    /* scritta DOPO lo SLOTS scartato: integra */
     CHECK_EQ(m->max_chunk, MAX_CHUNK);       /* le tuple scritte PRIMA restano valide */
     CHECK_EQ(m->proto, SYNC_PROTO_VERSION);
   }
   ack_all();
-  /* outbox rimessa a 119: il HELLO successivo e' di nuovo completo e senza WARNING */
+  /* outbox rimessa a 146: il HELLO successivo e' di nuovo completo e senza WARNING */
   shim_log_reset();
   shim_am_force_outbox_size(OUTBOX_EXACT);
   js_ready();
@@ -428,13 +479,43 @@ static void test_outbox_tripwire(void) {
   m = shim_am_last_sent();
   CHECK(m != NULL);
   if (m) {
-    CHECK_EQ(m->tuples, 7);
+    CHECK_EQ(m->tuples, 8);
     CHECK_EQ(m->slots_len, SYNC_SLOTS_BYTES);
-    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS);
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS);
     CHECK_EQ(m->open_ms, 3000);
     CHECK_EQ(m->bytes, OUTBOX_EXACT);
+    CHECK_EQ(check_hello_settings(m), 0);
   }
   ack_all();
+  /* S18: l'outbox della v1.9 (119 B): SLOTS entra (119 B al byte), SETTINGS no -> WARNING, 7 tuple senza SETTINGS.
+   * Un sync_init che dimenticasse la tupla nuova nel calcolo dell'outbox finirebbe qui sull'orologio. */
+  shim_log_reset();
+  shim_am_force_outbox_size(119);
+  js_ready();
+  CHECK_EQ(shim_log_warnings(), 1);
+  CHECK_EQ(shim_log_find("incompleto"), 1);
+  m = shim_am_last_sent();
+  CHECK(m != NULL);
+  if (m) {
+    CHECK_EQ(m->tuples, 7);
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS);
+    CHECK_EQ(m->settings_len, 0);
+    CHECK_EQ(m->bytes, 119u);                /* 1 + 6 tuple (52) + SLOTS 67 = 119 al byte: la v1.9 */
+  }
+  ack_all();
+  /* 145 B (un byte in meno dell'esatto): SETTINGS non entra, WARNING */
+  shim_log_reset();
+  shim_am_force_outbox_size(OUTBOX_EXACT - 1u);
+  js_ready();
+  CHECK_EQ(shim_log_warnings(), 1);
+  m = shim_am_last_sent();
+  CHECK(m != NULL);
+  if (m) {
+    CHECK_EQ(m->tuples, 7);
+    CHECK_EQ(m->fields & SHIM_S_SETTINGS, 0);
+  }
+  ack_all();
+  shim_am_force_outbox_size(OUTBOX_EXACT);
 
   /* outbox ridicola (10 B): non entra nemmeno MSG, ma il messaggio parte lo stesso (vuoto) */
   shim_log_reset();
@@ -529,6 +610,9 @@ static void test_status_reply_to(void) {
     CHECK_EQ(m->slot, 12);
     CHECK_EQ(m->offset, 0);
     CHECK_EQ(m->reply_to, SYNC_MSG_ALBUM_DELETE);
+    /* S18: niente SETTINGS (ne' SLOTS) negli STATUS */
+    CHECK_EQ(m->fields, SHIM_S_MSG | SHIM_S_CODE | SHIM_S_SLOT | SHIM_S_OFFSET | SHIM_S_REPLY_TO);
+    CHECK_EQ(m->settings_len, 0);
   }
   ack_all();
   /* MSG ignoto: NOT_SUPPORTED con REPLY_TO uguale al MSG ricevuto */
@@ -542,6 +626,33 @@ static void test_status_reply_to(void) {
     CHECK_EQ(m->reply_to, 99);
   }
   ack_all();
+  /* S18: subito dopo un HELLO (che ha riempito il buffer statico delle impostazioni) uno STATUS e un SYNC_READY
+   * restano senza la tupla SETTINGS e della loro misura (44 e 18 B) */
+  js_ready();
+  ack_all();
+  ping(12);
+  m = shim_am_last_sent();
+  CHECK(m != NULL);
+  if (m) {
+    CHECK_EQ(m->msg, SYNC_MSG_STATUS);
+    CHECK_EQ(m->fields & SHIM_S_SETTINGS, 0);
+    CHECK_EQ(m->bytes, 44u);
+  }
+  ack_all();
+  sync_request(1);
+  m = shim_am_last_sent();
+  CHECK(m != NULL);
+  if (m) {
+    CHECK_EQ(m->msg, SYNC_MSG_SYNC_READY);
+    CHECK_EQ(m->tuples, 2);
+    CHECK_EQ(m->fields, SHIM_S_MSG | SHIM_S_MAX_CHUNK);
+    CHECK_EQ(m->settings_len, 0);
+    CHECK_EQ(m->bytes, 18u);
+  }
+  ack_all();
+  in_msg(SYNC_MSG_SYNC_DONE);
+  CHECK(deliver());
+  CHECK_EQ(sync_proto_state(), SYNC_ST_IDLE);
   /* PHOTO_BEGIN fuori da SYNCING: BUSY, REPLY_TO = 5 */
   photo_begin(0, 1u, FMT_RAW6, PHOTO_LEN, g_crc_a);
   m = shim_am_last_sent();
@@ -1274,7 +1385,11 @@ static void test_env_settings(void) {
   s = base; s.digit_style = GAL_STYLE_OUTLINE; s.layout = GAL_LAYOUT_B;
   env_case("stile+layout", base, s, 0, 1, 0, 0, 0);  /* layout vince anche sullo stile */
   s = base;
-  env_case("nessun cambiamento", base, s, 0, 0, 0, 1, 0);   /* comportamento attuale: redraw prudente */
+  env_case("nessun cambiamento", base, s, 0, 0, 0, 0, 0);   /* S18 (R03(a)): identiche -> nessuna notifica, nessun ridisegno */
+  {   /* il confronto esclude SOLO il campo crc16 (come settings_apply): un crc16 diverso in `before` non e' un cambiamento */
+    GalSettings bc = base; bc.crc16 = (uint16_t)(settings_get()->crc16 ^ 0xA5A5u);
+    env_case("solo crc16 diverso", bc, s, 0, 0, 0, 0, 0);
+  }
   s = base; s.clock_mode = GAL_CLOCK_24H; s.font = GAL_FONT_BEBAS;
   env_case("clock+font", base, s, 1, 1, 0, 0, 0);
   s = base; s.text_color = GAL_TEXT_BLACK; s.layout = GAL_LAYOUT_B;
@@ -1289,7 +1404,7 @@ static void test_env_settings(void) {
     env_case("layout A basso -> B", s, b2, 0, 1, 0, 0, 0);
     env_case("layout B -> A basso", b2, s, 0, 1, 0, 0, 0);
   }
-  env_case("layout A basso -> A basso", s, s, 0, 0, 0, 1, 0);
+  env_case("layout A basso -> A basso", s, s, 0, 0, 0, 0, 0);   /* S18 (R03(a)): identiche, nessun ridisegno */
   {
     GalSettings s2 = base; s2.text_color = GAL_TEXT_BLACK; s2.digit_style = GAL_STYLE_OUTLINE; s2.layout = GAL_LAYOUT_A_BOTTOM;
     env_case("colore+stile+layout basso", base, s2, 0, 1, 0, 0, 0);
@@ -1304,7 +1419,7 @@ static void test_env_settings(void) {
   {
     GalSettings s7 = base; s7.interval_min = 720;
     env_case("intervallo 360 -> 720", s, s7, 0, 0, 0, 1, 1);
-    env_case("intervallo 720 -> 720", s7, s7, 0, 0, 0, 1, 0);
+    env_case("intervallo 720 -> 720", s7, s7, 0, 0, 0, 0, 0);   /* S18 (R03(a)): identiche, nessun ridisegno */
     s7.layout = GAL_LAYOUT_A_BOTTOM;
     env_case("intervallo 720 + layout basso", base, s7, 0, 1, 0, 0, 1);
   }
@@ -1345,12 +1460,12 @@ static void test_env_settings(void) {
     GalSettings fr = base; fr.lang = GAL_LANG_FR;
     s = base; s.lang = GAL_LANG_DE;
     env_case_l("lang fr -> de", fr, s, 1, 0, 0, 0, 1, 0);            /* forzata -> forzata */
-    env_case_l("lang de -> de", s, s, 0, 0, 0, 0, 1, 0);             /* lang identico: nessuna notifica */
+    env_case_l("lang de -> de", s, s, 0, 0, 0, 0, 0, 0);             /* identiche: nessuna notifica (S18: nemmeno il redraw) */
     GalSettings es = base; es.lang = GAL_LANG_ES;
     s = base; s.lang = GAL_LANG_PT;
     env_case_l("lang es -> pt", es, s, 1, 0, 0, 0, 1, 0);            /* S11: fra le due lingue nuove */
     env_case_l("lang pt -> es", s, es, 1, 0, 0, 0, 1, 0);
-    env_case_l("lang pt -> pt", s, s, 0, 0, 0, 0, 1, 0);
+    env_case_l("lang pt -> pt", s, s, 0, 0, 0, 0, 0, 0);
     s = base; s.lang = GAL_LANG_FR;
     env_case_l("lang es -> fr", es, s, 1, 0, 0, 0, 1, 0);            /* nuova -> vecchia */
   }
@@ -1402,8 +1517,73 @@ static void test_settings_message(void) {
   CHECK(m != NULL);
   if (m) {
     CHECK_EQ(m->crc, crc16_ccitt((const uint8_t *)settings_get(), (uint32_t)(sizeof(GalSettings) - 2)));
+    /* S18 (D174): ...e i VALORI nuovi nella tupla SETTINGS (font cambiato, il resto come all'avvio) */
+    CHECK_EQ(check_hello_settings(m), 0);
+    CHECK_EQ(m->settings[2], s.font);
+    CHECK(m->settings[2] != font0);
+    CHECK_EQ(memcmp(m->settings, blob, 18), 0);
   }
   ack_all();
+  /* S18: il campo crc16 in RAM NON finisce sul filo. Lo si sporca a mano (gli hook GALLERIA_DEBUG_* e i default
+   * lo lasciano gia' incoerente sull'orologio): i byte 18-19 devono restare il CRC RICALCOLATO dei 18 B. */
+  {
+    GalSettings *ram = (GalSettings *)settings_get();   /* solo test: lo shim non protegge la RAM */
+    const uint16_t keep = ram->crc16;
+    const uint16_t good = crc16_ccitt((const uint8_t *)ram, (uint32_t)(sizeof(GalSettings) - 2));
+    ram->crc16 = (uint16_t)(good ^ 0x5AA5u);
+    js_ready();
+    m = shim_am_last_sent();
+    CHECK(m != NULL);
+    if (m) {
+      CHECK_EQ(m->msg, SYNC_MSG_HELLO);
+      CHECK_EQ(m->crc, good);
+      CHECK_EQ(m->settings[18], (uint8_t)(good & 0xFF));
+      CHECK_EQ(m->settings[19], (uint8_t)(good >> 8));
+      CHECK((uint16_t)(m->settings[18] | (m->settings[19] << 8)) != ram->crc16);
+    }
+    ack_all();
+    ram->crc16 = keep;
+  }
+  /* S18: HELLO ancora IN CODA mentre arriva un SETTINGS. Il blob e' una COPIA presa al momento del JS_READY, quindi
+   * esce coerente con la SUA tupla CRC (valori vecchi, CRC vecchio); un puntatore alle impostazioni vive darebbe
+   * valori nuovi con il CRC vecchio e il telefono lo scarterebbe. L'HELLO successivo porta i valori nuovi. */
+  {
+    GalSettings n = *settings_get();
+    const uint8_t old_outline = n.outline;
+    const uint16_t old_crc = crc16_ccitt((const uint8_t *)&n, (uint32_t)(sizeof(GalSettings) - 2));
+    n.outline = (uint8_t)(old_outline == GAL_OUTLINE_ALWAYS ? GAL_OUTLINE_NEVER : GAL_OUTLINE_ALWAYS);
+    n.crc16 = 0;
+    ping(12);                                /* occupa l'outbox: l'HELLO resta in coda */
+    CHECK(shim_am_in_flight());
+    const int sent = shim_am_sent_count();
+    js_ready();
+    CHECK_EQ(shim_am_sent_count(), sent);
+    in_msg(SYNC_MSG_SETTINGS);
+    CHECK(shim_in_bytes(MESSAGE_KEY_SETTINGS, (const uint8_t *)&n, sizeof(n)));
+    CHECK(deliver());
+    CHECK_EQ(settings_get()->outline, n.outline);
+    CHECK(shim_am_outbox_sent());            /* parte l'HELLO accodato */
+    m = shim_am_last_sent();
+    CHECK(m != NULL);
+    if (m) {
+      CHECK_EQ(m->msg, SYNC_MSG_HELLO);
+      CHECK_EQ(m->crc, old_crc);
+      CHECK_EQ(m->settings[6], old_outline);
+      CHECK_EQ(crc16_ccitt(m->settings, 18), m->crc);
+      CHECK_EQ((uint16_t)(m->settings[18] | (m->settings[19] << 8)), m->crc);
+    }
+    ack_all();
+    js_ready();
+    m = shim_am_last_sent();
+    CHECK(m != NULL);
+    if (m) {
+      CHECK_EQ(check_hello_settings(m), 0);
+      CHECK_EQ(m->settings[6], n.outline);
+      CHECK(m->crc != old_crc);
+    }
+    ack_all();
+    storage_flush();
+  }
   /* impostazioni non valide: BAD_FORMAT e nessuna notifica */
   shim_ui_reset_counters();
   memset(blob, 0xFF, sizeof(blob));
@@ -1446,13 +1626,14 @@ static void test_settings_message(void) {
     CHECK(m->crc != 0x7EE7);
   }
   ack_all();
-  /* lo stesso blob di nuovo: OK, ma lang identico -> nessuna notifica di lingua */
+  /* lo stesso blob di nuovo: OK, impostazioni identiche -> nessuna notifica, nemmeno il redraw (S18, R03(a)) */
   shim_ui_reset_counters();
   in_msg(SYNC_MSG_SETTINGS);
   CHECK(shim_in_bytes(MESSAGE_KEY_SETTINGS, blob, sizeof(blob)));
   CHECK(deliver());
   CHECK_EQ(last()->code, SYNC_CODE_OK);
   CHECK_EQ(shim_ui_lang_calls(), 0);
+  CHECK_EQ(shim_ui_time_calls(), 0);
   CHECK_EQ(settings_get()->lang, GAL_LANG_DE);
   ack_all();
   storage_flush();
@@ -1500,20 +1681,25 @@ static void test_settings_message(void) {
   CHECK_EQ(shim_ui_tick_calls(), 0);
   ack_all();
   storage_flush();
-  /* lo stesso blob es di nuovo: OK, lang identico -> nessuna notifica di lingua; resta solo il redraw
-   * prudente che sync_env_settings_changed fa per OGNI SETTINGS accettata (come "lang de -> de") */
+  /* lo stesso blob es di nuovo: STATUS OK (P09 legge `sync: msg=10 … code=0`), impostazioni identiche ->
+   * S18 (D177, R03(a)): sync_env_settings_changed esce subito, nessuna notifica ui_time_* e nessun ridisegno
+   * (fino alla 1.0.0 restava il redraw prudente per OGNI SETTINGS accettata); nessuna scrittura persist */
   shim_ui_reset_counters();
+  shim_reset_write_count();
   in_msg(SYNC_MSG_SETTINGS);
   CHECK(shim_in_bytes(MESSAGE_KEY_SETTINGS, blob, sizeof(blob)));
   CHECK(deliver());
   CHECK_EQ(last()->code, SYNC_CODE_OK);
+  CHECK_EQ(last()->reply_to, SYNC_MSG_SETTINGS);
   CHECK_EQ(shim_ui_lang_calls(), 0);
   CHECK_EQ(shim_ui_lang_order(), 0);
-  CHECK_EQ(shim_ui_full_redraw_calls(), 1);
-  CHECK_EQ(shim_ui_time_calls(), 1);
+  CHECK_EQ(shim_ui_full_redraw_calls(), 0);
+  CHECK_EQ(shim_ui_time_calls(), 0);
   CHECK_EQ(settings_get()->lang, GAL_LANG_ES);
   ack_all();
+  CHECK(!shim_timer_pending());                    /* nessun debounce armato... */
   storage_flush();
+  CHECK_EQ(shim_write_count(), 0);                 /* ...e niente da scrivere */
   /* pt (6): idem, es -> pt notificata */
   shim_ui_reset_counters();
   blob[13] = GAL_LANG_PT;
@@ -1567,6 +1753,41 @@ static void test_settings_message(void) {
   CHECK_EQ(shim_ui_lang_order(), 1);
   ack_all();
   storage_flush();
+  /* S18: anche reserved[] torna al telefono nell'HELLO (i 18 B grezzi: il CRC li comprende) */
+  js_ready();
+  m = shim_am_last_sent();
+  CHECK(m != NULL);
+  if (m) {
+    CHECK_EQ(check_hello_settings(m), 0);
+    CHECK_EQ(m->settings[14], 0xAA);
+    CHECK_EQ(m->settings[17], 0x55);
+  }
+  ack_all();
+  /* S18 (R03(a)): un blob diverso in UN SOLO byte di reserved[] (14..17, uno per volta) non e' «identico»: il confronto
+   * di sync_env_settings_changed copre gli stessi 18 B di settings_apply -> applicato, scritto e UN ridisegno intero
+   * (ramo di default), senza lang/layout/style/tick. Cosi' un campo futuro preso da reserved[] non resta senza ridisegno.
+   * Ogni byte resta cambiato fino a fine ciclo: ripristinarlo subito farebbe differire due byte al giro dopo. */
+  for (int i = 14; i < 18; i++) {
+    blob[i] ^= 1;
+    shim_ui_reset_counters();
+    shim_reset_write_count();
+    in_msg(SYNC_MSG_SETTINGS);
+    CHECK(shim_in_bytes(MESSAGE_KEY_SETTINGS, blob, sizeof(blob)));
+    CHECK(deliver());
+    CHECK_EQ(last()->code, SYNC_CODE_OK);
+    CHECK_EQ(settings_get()->reserved[i - 14], blob[i]);
+    CHECK_EQ(shim_ui_full_redraw_calls(), 1);
+    CHECK_EQ(shim_ui_lang_calls(), 0);
+    CHECK_EQ(shim_ui_layout_calls(), 0);
+    CHECK_EQ(shim_ui_style_calls(), 0);
+    CHECK_EQ(shim_ui_tick_calls(), 0);
+    ack_all();
+    storage_flush();
+    CHECK(shim_write_count() > 0);
+  }
+  for (int i = 14; i < 18; i++) {
+    blob[i] ^= 1;
+  }
   /* ritorno ad auto (0): notificato anche questo (l'orologio torna a strftime e al locale di sistema) */
   shim_ui_reset_counters();
   blob[13] = GAL_LANG_AUTO;
@@ -1584,7 +1805,7 @@ static void test_settings_message(void) {
 
   /* --- S14 (D136): byte 1 del blob = layout. 2 («Ora in basso») via SETTINGS -> OK, applicato, ui_time_layout_changed
    * UNA volta (come B), niente style/tick/lang; 3 e 255 -> BAD_FORMAT e il layout resta 2; lo stesso blob di nuovo ->
-   * OK senza layout_changed (solo il redraw prudente). (D139): byte 7..8 = interval_min little endian: 720 (0xD0 0x02)
+   * OK senza alcuna notifica (S18, R03(a)). (D139): byte 7..8 = interval_min little endian: 720 (0xD0 0x02)
    * e 360 (0x68 0x01) -> OK, 361 e 719 -> BAD_FORMAT. Il HELLO successivo porta il CRC nuovo. --- */
   shim_ui_reset_counters();
   s = *settings_get();
@@ -1612,6 +1833,15 @@ static void test_settings_message(void) {
     CHECK_EQ(m->msg, SYNC_MSG_HELLO);
     CHECK_EQ(m->crc, crc16_ccitt((const uint8_t *)settings_get(), (uint32_t)(sizeof(GalSettings) - 2)));
     CHECK(m->crc != 0x7EE7);
+    /* S18 (D174): l'HELLO dopo un SETTINGS applicato porta i VALORI nuovi (non quelli dell'avvio) */
+    CHECK_EQ(check_hello_settings(m), 0);
+    CHECK_EQ(m->settings[1], GAL_LAYOUT_A_BOTTOM);
+    CHECK_EQ(m->settings[13], blob[13]);
+    int same = 0;
+    for (int i = 0; i < 18; i++) {
+      same += (m->settings[i] == blob[i]);
+    }
+    CHECK_EQ(same, 18);                      /* = i 18 B del blob ricevuto e applicato */
   }
   ack_all();
   /* layout 3: BAD_FORMAT, resta 2, nessuna notifica */
@@ -1637,7 +1867,7 @@ static void test_settings_message(void) {
   CHECK_EQ(shim_ui_time_calls(), 0);
   ack_all();
   storage_flush();
-  /* lo stesso blob con layout 2: OK, layout identico -> nessuna layout_changed, solo il redraw prudente */
+  /* lo stesso blob con layout 2: OK, impostazioni identiche -> S18 (R03(a)): nessuna notifica e nessun ridisegno */
   shim_ui_reset_counters();
   blob[1] = GAL_LAYOUT_A_BOTTOM;
   in_msg(SYNC_MSG_SETTINGS);
@@ -1645,8 +1875,8 @@ static void test_settings_message(void) {
   CHECK(deliver());
   CHECK_EQ(last()->code, SYNC_CODE_OK);
   CHECK_EQ(shim_ui_layout_calls(), 0);
-  CHECK_EQ(shim_ui_full_redraw_calls(), 1);
-  CHECK_EQ(shim_ui_time_calls(), 1);
+  CHECK_EQ(shim_ui_full_redraw_calls(), 0);
+  CHECK_EQ(shim_ui_time_calls(), 0);
   CHECK_EQ(settings_get()->layout, GAL_LAYOUT_A_BOTTOM);
   ack_all();
   storage_flush();

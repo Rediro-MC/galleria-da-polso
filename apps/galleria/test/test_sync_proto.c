@@ -7,7 +7,8 @@
  * Le tre funzioni d'ambiente sync_env_* sono implementate qui come stub che contano le chiamate e
  * registrano gli argomenti.
  *
- * Copre: HELLO (proto/max_chunk/SLOTS), SYNC_REQUEST (idempotenza, album disabilitato, chunk 0),
+ * Copre: HELLO (proto/max_chunk/SLOTS; S18/D174: SETTINGS = 18 B di impostazioni + CRC LE ricalcolato, NULL in ogni
+ * altro messaggio), SYNC_REQUEST (idempotenza, album disabilitato, chunk 0),
  * PHOTO_BEGIN (campi mancanti, slot/format/length/photo_id invalidi, quota, ripresa), PHOTO_DATA
  * (sequenza, duplicati, pezzi validi/invalidi, scrittura byte-esatta dei chunk, CRC progressivo,
  * E_OUT_OF_STORAGE / errore generico), PHOTO_END (SEQ_ERR, CRC_ERR, commit, commit fallito),
@@ -103,12 +104,35 @@ static void fill_photos(void) {
 
 static SyncOut g_out;
 
+/* S18 (D174): out.settings di un HELLO = 20 B: 0..17 = settings_get() adesso, 18..19 = CRC-16 di QUEI 18 B,
+ * ricalcolato e little endian, uguale a out.settings_crc. Mai un puntatore dentro le impostazioni vive (il campo
+ * crc16 in RAM finirebbe sul filo). Ritorna i fallimenti. */
+static int check_hello_settings(const SyncOut *o) {
+  const int f0 = g_fail;
+  const uint8_t *cur = (const uint8_t *)settings_get();
+  const uint16_t crc = crc16_ccitt(cur, (uint32_t)(sizeof(GalSettings) - 2));
+  CHECK(o->settings != NULL);
+  if (o->settings) {
+    CHECK(o->settings != cur);
+    CHECK(memcmp(o->settings, cur, 18) == 0);
+    CHECK_EQ(o->settings[18], (uint8_t)(crc & 0xFF));
+    CHECK_EQ(o->settings[19], (uint8_t)(crc >> 8));
+  }
+  CHECK_EQ(o->settings_crc, crc);
+  return g_fail - f0;
+}
+
 static SyncAction handle(const SyncIn *in) {
   SyncAction act = sync_proto_handle(in, &g_out);
   if (g_out.msg == SYNC_MSG_STATUS) {
     CHECK_EQ(g_out.reply_to, in->msg);       /* S5b: ogni STATUS dice a quale messaggio risponde */
   } else {
     CHECK_EQ(g_out.reply_to, 0);
+  }
+  if (g_out.msg == SYNC_MSG_HELLO) {         /* S18 (D174): i VALORI delle impostazioni viaggiano solo nell'HELLO */
+    CHECK_EQ(check_hello_settings(&g_out), 0);
+  } else {
+    CHECK(g_out.settings == NULL);           /* STATUS, SYNC_READY e «nessuna risposta» */
   }
   return act;
 }
@@ -410,12 +434,13 @@ static void test_hello(void) {
   CHECK_EQ(g_out.slots_len, SYNC_SLOTS_BYTES);
   CHECK_EQ(SYNC_SLOTS_BYTES, 60);
   /* F4: l'outbox di sync.c e' dimensionata sul HELLO (il messaggio piu' grande) con
-   * dict_calc_buffer_size(7, 1, 1, 1, 2, 2, 2, SYNC_SLOTS_BYTES) = 1 + 7 tuple x 7 B di intestazione +
-   * 69 B di valori = 119 B (v1.9; emery e flint: log "sync: open(4153/119)" / "open(3129/119)"). Questo pin
-   * fissa solo il valore atteso: sync.c NON e' compilato su host, quindi un campo aggiunto senza
-   * aggiornare la chiamata di sync_init lo rileva solo il tripwire WARNING in emulatore (gate). */
-  CHECK_EQ(SYNC_HELLO_VALUE_BYTES, 69);                 /* v1.9: + OPEN_MS u16 */
-  CHECK_EQ(1 + 7 * 7 + SYNC_HELLO_VALUE_BYTES, 119);
+   * dict_calc_buffer_size(8, 1, 1, 1, 2, 2, 2, SYNC_SLOTS_BYTES, sizeof(GalSettings)) = 1 + 8 tuple x 7 B di
+   * intestazione + 89 B di valori = 146 B (S18/D174; 69 e 119 nella v1.9; emery e flint: log "sync: open(4153/146)" /
+   * "open(3129/146)"). Questo pin fissa solo il valore atteso: l'outbox vera di sync_init e le tuple scritte le
+   * misura test_sync.c, che dal S7 compila sync.c su host. */
+  CHECK_EQ(SYNC_HELLO_VALUE_BYTES, 89);                 /* v1.9: + OPEN_MS u16; S18: + SETTINGS 20 B */
+  CHECK_EQ(1 + 8 * 7 + SYNC_HELLO_VALUE_BYTES, 146);
+  CHECK_EQ(sizeof(GalSettings), 20);
   CHECK(g_out.slots != NULL);
   CHECK_EQ(g_out.slot, GAL_SLOT_NONE);       /* SLOT non pertinente in HELLO */
   /* S5b: CRC-16/CCITT-FALSE dei primi 18 B delle impostazioni correnti (qui i default) */
@@ -1652,6 +1677,63 @@ static void test_settings_msg(void) {
   CHECK_EQ(g_album_changed, 1);
 }
 
+/* S18 (D174): out.settings dell'HELLO. Gli attesi sono LETTERALI (posizioni e CRC scritti a mano, il CRC calcolato
+ * con binascii.crc_hqx di Python): un campo spostato in GalSettings o i byte del CRC scambiati non passano. */
+static void test_hello_settings(void) {
+  static const uint8_t DEF[20] = { 1, 0, 0, 0, 0, 0, 0, 30, 0, 0, 1, 15, 0, 0, 0, 0, 0, 0, 0xE7, 0x7E };
+  static const uint8_t NEW[20] = { 1, 2, 5, 2, 1, 4, 2, 0xD0, 0x02, 1, 0, 5, 3, 6, 0xDE, 0xAD, 0xBE, 0xEF, 0x29, 0x9A };
+  fresh(QUOTA_OK, MAX_CHUNK);
+  SyncIn js = mk(SYNC_MSG_JS_READY);
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  CHECK(g_out.settings != NULL && memcmp(g_out.settings, DEF, 20) == 0);
+  CHECK_EQ(g_out.settings_crc, 0x7EE7);
+
+  /* tutti i campi cambiati, con un crc16 SPORCO nel blob ricevuto: finisce in RAM ma non nell'HELLO */
+  GalSettings s;
+  memcpy(&s, NEW, sizeof(s));
+  s.crc16 = 0xDEAD;
+  const uint8_t *first = g_out.settings;     /* buffer del primo HELLO: valido fino al prossimo HELLO */
+  CHECK_EQ(send_settings(&s, (uint16_t)sizeof(s)), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.msg, SYNC_MSG_STATUS);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK(first != NULL && memcmp(first, DEF, 20) == 0);   /* copia, non vista: un HELLO in coda resta coerente */
+  CHECK_EQ(settings_get()->crc16, 0xDEAD);   /* premessa del caso: la RAM e' davvero sporca */
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);      /* secondo HELLO: valori NUOVI nel buffer statico */
+  CHECK(g_out.settings != NULL && memcmp(g_out.settings, NEW, 20) == 0);
+  CHECK_EQ(g_out.settings_crc, 0x9A29);
+
+  /* un solo byte diverso (l'ultimo coperto dal CRC), poi un blob rifiutato: l'HELLO segue le impostazioni APPLICATE */
+  s.reserved[3] ^= 1;
+  CHECK_EQ(send_settings(&s, (uint16_t)sizeof(s)), SYNC_ACT_SEND);
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.settings[17], 0xEE);
+  CHECK(g_out.settings_crc != 0x9A29);
+  GalSettings bad = s;
+  bad.layout = 3;
+  CHECK_EQ(send_settings(&bad, (uint16_t)sizeof(bad)), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_BAD_FORMAT);
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.settings[1], 2);
+
+  /* in SYNCING: SYNC_READY e STATUS senza settings (li controlla handle()), l'HELLO le porta ancora */
+  CHECK_EQ(sync_request(1), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.msg, SYNC_MSG_SYNC_READY);
+  CHECK(g_out.settings == NULL);
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.msg, SYNC_MSG_HELLO);
+  CHECK_EQ(sync_proto_state(), SYNC_ST_SYNCING);
+
+  /* riavvio con chunk 0 (sync non supportata): le impostazioni lette dal persist arrivano comunque nell'HELLO */
+  storage_flush();
+  CHECK(storage_init());
+  settings_init();
+  sync_proto_init(FMT_RAW6, 0);
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.max_chunk, 0);
+  CHECK_EQ(g_out.settings[2], 5);
+  CHECK_EQ(g_out.settings[17], 0xEE);
+}
+
 /* ALBUM_ORDER. */
 static void test_album_order(void) {
   fresh(QUOTA_OK, MAX_CHUNK);
@@ -2078,6 +2160,7 @@ int main(void) {
   run("commit_failure",      test_commit_failure);
   run("done_and_timeout",    test_done_and_timeout);
   run("settings_msg",        test_settings_msg);
+  run("hello_settings",      test_hello_settings);
   run("album_order",         test_album_order);
   run("album_delete",        test_album_delete);
   run("unknown_msg",         test_unknown_msg);

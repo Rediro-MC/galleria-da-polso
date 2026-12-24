@@ -39,8 +39,21 @@
  *      modulo assente / malformato / senza la piattaforma → `masks: null` e la pagina si apre lo stesso
  *   p  S12 (D44): sul telefono l'URL è `data:text/html;charset=utf-8;base64,<pagina>#<hash>` —
  *      corpo = config_page.js byte a byte, hash ancora base64url, log invariato
+ *   q  S18 (D177): orologio scollegato → platform 'unknown' e fmt dallo snapshot dell'ultimo HELLO
+ *   r  S18 (D174): telefono nuovo + orologio con impostazioni sue → la pagina le mostra, Salva
+ *      invariato non manda SETTINGS, un campo toccato ne manda uno solo con gli altri dell'orologio
+ *   s  S18: pagina aperta prima dell'HELLO, cfgShown valido per una sola chiusura, orologio 1.0.0
+ *   t  S18 (D178): Duo con stile/colore che la pagina normalizza → nessun SETTINGS fantasma
+ *   u  S18: foto aggiunta senza aver mai visto un HELLO → slot 11, la foto 0 dell'orologio resta
+ *   u2 S18: come u, ma l'HELLO arriva a pagina aperta (prima del Salva); il flag vale una chiusura
+ *   v  S18: PKJS riavviato a pagina aperta su un Duo → ripiego sulle correnti COME LE MOSTRA la pagina
+ *   w  S18: seconda apertura con lo stato non costruibile → shown/noWatch della prima non restano
+ *   x  S18, dev: token della pagina → fusione a tre vie e slot alti anche nel ramo /save.json
+ *   y1-y8  S18 (D180): PKJS ricreato a pagina aperta, chiave galleria.v1.cfg — impostazioni (y1), slot
+ *      alti (y2), vita della chiave (y3), chiave rovinata (y4), storage che lancia o assente (y5),
+ *      webviewclosed prima del 'ready' (y6), nessun accesso in HELLO e sync (y7), ramo dev (y8)
  *
- * I casi j-l girano con platform 'pypkjs' e devserver.js stubbato via require.cache (nessun server:
+ * I casi j-l, x e y8 girano con platform 'pypkjs' e devserver.js stubbato via require.cache (nessun server:
  * lo stato dev arriva da devStub.state / devStub.saveState), come in test_devstorage.js.
  *
  * Esecuzione: cd test && NODE_PATH=shim node test_index_retry.js (oppure make -C test jstest). */
@@ -880,6 +893,622 @@ cases.push(['p S12/D44: sul telefono la pagina viaggia in base64 (data:...;base6
   origLog('  p: URL ' + url.length + ' car. (pagina ' + body.length + ' + hash ' + hash.length +
           '), percent sarebbe ' + (encodeURIComponent(page).length + PFX.length + 1 + hash.length));
   next();
+}]);
+
+/* ---- S18: Duo scollegato, specchio delle impostazioni e slot 0, end-to-end (ramo telefono) ---- */
+
+cases.push(['q S18/D177: formato della pagina con l\'orologio scollegato = snapshot dell\'ultimo HELLO', function (next) {
+  /* index.js configState(): getActiveWatchInfo() nullo -> platform 'unknown' e fmt = watch.format.
+   * Le regole B/N della pagina (fmt === 2) poggiano su questo ripiego. */
+  function snapEnv(format, info) {
+    return env({ watchInfo: info, setup: function () {
+      var slots = [], k;
+      for (k = 0; k < 12; k++) { slots.push({ state: 0, crc: 0 }); }
+      if (format !== null) {
+        global.localStorage.setItem(Album.WKEY, JSON.stringify({ at: 1, format: format, maxChunk: 3072, settingsCrc: 0x7EE7,
+                                                                 openMs: 0, slots: slots, foreign: [] }));
+      }
+    } });
+  }
+  function row(format, info, plat, fmt, what) {
+    var st = pageState(snapEnv(format, info)) || {};
+    eq(st.platform, plat, 'q: ' + what + ', platform');
+    eq(st.fmt, fmt, 'q: ' + what + ', fmt');
+  }
+  row(2, null, 'unknown', 2, 'scollegato, snapshot 2');
+  row(1, null, 'unknown', 1, 'scollegato, snapshot 1');
+  row(null, null, 'unknown', 1, 'scollegato, nessuno snapshot');
+  row(3, null, 'unknown', 1, 'scollegato, snapshot con un formato ignoto');
+  row(2, WATCH_EMERY, 'emery', 1, 'PT2 collegato, snapshot 2 (vince il collegato)');
+  row(1, WATCH_FLINT, 'flint', 2, 'Duo collegato, snapshot 1 (vince il collegato)');
+  /* getActiveWatchInfo che lancia: come scollegato */
+  var en = snapEnv(2, null), st;
+  en.pebble.getActiveWatchInfo = function () { throw new Error('no watch'); };
+  st = pageState(en) || {};
+  eq(st.platform + ' ' + st.fmt, 'unknown 2', 'q: getActiveWatchInfo che lancia, snapshot 2');
+  next();
+}]);
+
+/* Save della pagina VERA (ramo telefono): payload {v:1, settings, order, deleted, photos} percent-encoded
+ * come lo manda pebblejs://close#. cb(dizionari spediti da qui in poi). */
+var MSG_SETTINGS = 10;
+function pageSave(en, payload, cb) {
+  var l = logs.length, n0 = en.pebble.outbox.length;
+  en.pebble.fire('webviewclosed', { response: encodeURIComponent(JSON.stringify(payload)) });
+  waitFor(function () { return findLog(en, FINE, l) >= 0; }, function (err) {
+    check(!err, 'pageSave: sync conclusa');
+    cb(en.pebble.outbox.slice(n0), l);
+  });
+}
+function settingsMsgs(out) { return out.filter(function (d) { return (d[keys.MSG] | 0) === MSG_SETTINGS; }); }
+function savedAlbum() { return new Album(global.localStorage, function () {}).data; }
+function copy(o) { return JSON.parse(JSON.stringify(o)); }
+/* telefono vuoto + orologio con impostazioni sue (i byte di GalSettings passati in `patch`) */
+function phoneEnv(patch, opts) {
+  opts = opts || {};
+  return env({ watchInfo: opts.watchInfo, setup: function (en) {
+    var k;
+    global.localStorage = memStorage();
+    if (opts.format) { en.watch.format = opts.format; en.watch.maxChunk = 3072; }
+    for (k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) { en.watch.settings[+k] = patch[k]; } }
+    if (opts.setup) { opts.setup(en); }
+  } });
+}
+
+cases.push(['r S18/D174: telefono nuovo, orologio con font 5 e 180 min -> pagina giusta, Salva invariato muto, poi un campo', function (next) {
+  var en = phoneEnv({ 2: 5, 7: 180, 8: 0 });
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) {
+    var st = pageState(en) || { settings: {} }, before = JSON.stringify(en.watch.settings), sent;
+    check(!err, 'r: prima sync conclusa');
+    eq(count(en, MSG_SETTINGS), 0, 'r: nessun SETTINGS al primo collegamento');
+    eq(st.settings.font, 5, 'r: la pagina riceve il font dell\'orologio');
+    eq(st.settings.interval_min, 180, 'r: la pagina riceve l\'intervallo dell\'orologio');
+    eq(st.settingsSet, true, 'r: settingsSet vero per la pagina (mirrored): nessuna nota');
+    eq(savedAlbum().settingsSet, false, 'r: ma l\'album resta specchio');
+    pageSave(en, { v: 1, settings: copy(st.settings), order: [], deleted: [], photos: [] }, function (out) {
+      eq(settingsMsgs(out).length, 0, 'r: Salva invariato -> nessun SETTINGS');
+      eq(JSON.stringify(en.watch.settings), before, 'r: Salva invariato -> orologio intatto');
+      eq(savedAlbum().settingsSet, false, 'r: Salva invariato -> album ancora specchio');
+      sent = copy((pageState(en) || { settings: {} }).settings);
+      sent.clock_mode = 2;
+      pageSave(en, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out2) {
+        var m = settingsMsgs(out2), b = m.length ? m[0][keys.SETTINGS] : [];
+        eq(m.length, 1, 'r: un campo toccato -> un solo SETTINGS');
+        eq(b.slice(0, 18).join(','), '1,0,5,2,0,0,0,180,0,0,1,15,0,0,0,0,0,0', 'r: SETTINGS = orologio + clock_mode 2');
+        eq(en.watch.settings.join(','), '1,0,5,2,0,0,0,180,0,0,1,15,0,0,0,0,0,0', 'r: l\'orologio le applica');
+        eq(savedAlbum().settingsSet, true, 'r: ora il telefono e\' l\'autorita\'');
+        check(logs.slice(en.logStart).every(function (x) { return /^[\x20-\x7E]*$/.test(x); }), 'r: log solo ASCII');
+        next();
+      });
+    });
+  });
+}]);
+
+cases.push(['s S18: pagina aperta prima dell\'HELLO, orologio 1.0.0, PKJS riavviato a pagina aperta', function (next) {
+  /* 1) la pagina si apre a orologio scollegato (default), poi l'HELLO arriva, poi Salva con un campo */
+  var en = phoneEnv({ 2: 5, 7: 180, 8: 0 }, { setup: function (e) { e.pebble.nackNext = 1000; } }), st = pageState(en) || { settings: {} };
+  eq(st.settings.font, 0, 's: pagina aperta prima dell\'HELLO = default');
+  eq(st.settingsSet, false, 's: nessuno snapshot -> settingsSet falso');
+  en.pebble.nackNext = 0;
+  sync._reset();
+  en.pebble.fire('ready');
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) {
+    var sent = copy(st.settings);
+    check(!err, 's: sync conclusa a pagina aperta');
+    eq(savedAlbum().settings.font, 5, 's: allineato mentre la pagina era aperta');
+    sent.order = 1;
+    pageSave(en, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out) {
+      var m = settingsMsgs(out), en2, crcNote;
+      eq(m.length, 1, 's: un solo SETTINGS');
+      eq(m.length ? m[0][keys.SETTINGS].slice(0, 18).join(',') : '', '1,0,5,0,0,0,0,180,0,1,1,15,0,0,0,0,0,0', 's: cambia solo `order`');
+      /* cfgShown vale per UNA chiusura: un secondo webviewclosed senza apertura ripiega sulle correnti */
+      sent = copy(savedAlbum().settings); sent.font = 0;      /* 0 = il valore dello `shown` vecchio: se restasse in vita, non conterebbe */
+      pageSave(en, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out1) {
+        eq(settingsMsgs(out1).length, 1, 's: seconda chiusura senza apertura: confronto con le correnti -> un SETTINGS');
+        eq(savedAlbum().settings.font + ',' + savedAlbum().settings.interval_min, '0,180', 's: seconda chiusura: cambia solo il font');
+        /* 2) orologio 1.0.0 (nessuna tupla SETTINGS) con impostazioni sue */
+        en2 = phoneEnv({ 2: 5 }, { setup: function (e) { e.watch.noHelloSettings = true; } });
+        waitFor(function () { return countLog(en2, FINE) >= 1; }, function (err2) {
+          check(!err2, 's: orologio 1.0.0, sync conclusa');
+          crcNote = pageState(en2) || { settings: {} };
+          eq(crcNote.settings.font, 0, 's: orologio 1.0.0 -> la pagina mostra i default, come prima');
+          eq(crcNote.settingsSet, false, 's: orologio 1.0.0 -> settingsSet falso, la nota compare');
+          eq(count(en2, MSG_SETTINGS), 0, 's: orologio 1.0.0 -> nessun SETTINGS spontaneo');
+          next();
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['t S18/D178: Duo con stile 2 e colore 3 -> la pagina normalizza, il Salva senza tocchi resta muto', function (next) {
+  var en = phoneEnv({ 5: 3, 12: 2 }, { format: 2, watchInfo: WATCH_FLINT });
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) {
+    var st = pageState(en) || { settings: {} }, sent;
+    check(!err, 't: prima sync conclusa');
+    eq(st.fmt, 2, 't: fmt 2');
+    eq(st.settings.digit_style, 2, 't: alla pagina arriva il valore dell\'orologio, non quello normalizzato');
+    sent = copy(st.settings); sent.digit_style = 1; sent.text_color = 1;       /* applyUnavailable della pagina */
+    pageSave(en, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out) {
+      eq(settingsMsgs(out).length, 0, 't: nessun SETTINGS fantasma');
+      eq(savedAlbum().settingsSet, false, 't: album ancora specchio');
+      pageState(en);
+      sent.interval_min = 60;
+      pageSave(en, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out2) {
+        var m = settingsMsgs(out2);
+        eq(m.length, 1, 't: intervallo toccato -> un SETTINGS');
+        eq(m.length ? m[0][keys.SETTINGS].slice(0, 18).join(',') : '', '1,0,0,0,0,3,0,60,0,0,1,15,2,0,0,0,0,0',
+           't: intervallo nuovo, stile 2 e colore 3 dell\'orologio');
+        next();
+      });
+    });
+  });
+}]);
+
+cases.push(['u S18: foto aggiunta senza aver mai visto un HELLO -> slot 11, la foto 0 dell\'orologio resta', function (next) {
+  var en = phoneEnv({}, { setup: function (e) {
+    e.pebble.nackNext = 1000;
+    e.watch.slots[0] = { state: 1, crc: 0x1234, photoId: 9, generation: 1 };
+    e.watch.order = [0];
+  } });
+  pageState(en);
+  en.pebble.nackNext = 0;
+  sync._reset();
+  var l = logs.length;
+  en.pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, settings: Album.defaultSettings(), order: [0], deleted: [],
+    photos: [{ slot: 0, photo_id: 0x77, fmt: 1, len: 34200, crc: crcA, data: fixture.raw6.b64, name: 'n' }] }) });
+  check(hasLog(en, '[album] nessun HELLO ancora: foto nuove negli slot alti (0->11)', l), 'u: log del rimappaggio');
+  en.pebble.fire('ready');
+  waitFor(function () { return findLog(en, FINE, l) >= 0; }, function (err) {
+    check(!err, 'u: sync conclusa');
+    eq(en.watch.slots[0].state + ':' + en.watch.slots[0].crc, '1:' + 0x1234, 'u: foto 0 dell\'orologio intatta');
+    eq(en.watch.slots[11].crc, crcA, 'u: foto nuova nello slot 11');
+    eq(en.watch.order.join(','), '11,0', 'u: ordine sull\'orologio');
+    next();
+  });
+}]);
+
+/* Orologio con impostazioni sue e una foto nello slot `slot`; la pagina si apre PRIMA dell'HELLO, che
+ * arriva e viene elaborato a pagina aperta. cb(stato ricevuto dalla pagina). */
+function openBeforeHello(en, what, cb) {
+  var st = pageState(en) || { settings: {} };
+  eq(st.watch, null, what + ': pagina partita senza snapshot');
+  en.pebble.nackNext = 0;
+  sync._reset();
+  en.pebble.fire('ready');
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) {
+    check(!err, what + ': HELLO elaborato a pagina aperta');
+    check(savedAlbum().watch !== null, what + ': ora lo snapshot c\'e\'');
+    cb(st);
+  });
+}
+function newPhoto(slot, id) { return { slot: slot, photo_id: id, fmt: 1, len: 34200, crc: crcA, data: fixture.raw6.b64, name: 'n' }; }
+
+cases.push(['u2 S18: pagina aperta prima dell\'HELLO, Salva dopo -> la foto 0 dell\'orologio resta', function (next) {
+  var en = phoneEnv({}, { setup: function (e) {
+    e.pebble.nackNext = 1000;
+    e.watch.slots[0] = { state: 1, crc: 0x1234, photoId: 9, generation: 1 };
+    e.watch.order = [0];
+  } });
+  openBeforeHello(en, 'u2', function (st) {
+    pageSave(en, { v: 1, settings: copy(st.settings), order: [0], deleted: [], photos: [newPhoto(0, 0x77)] }, function () {
+      eq(en.watch.slots[0].state + ':' + en.watch.slots[0].crc, '1:' + 0x1234, 'u2: foto 0 dell\'orologio intatta');
+      eq(en.watch.slots[11].crc, crcA, 'u2: foto nuova nello slot 11');
+      eq(en.watch.order.join(','), '11,0', 'u2: ordine sull\'orologio');
+      /* noWatch vale per UNA chiusura: senza una nuova apertura non resta in vita */
+      pageSave(en, { v: 1, settings: copy(st.settings), order: [1, 11], deleted: [], photos: [newPhoto(1, 0x78)] }, function () {
+        eq(en.watch.slots[1].state + ',' + en.watch.slots[10].state, '1,0', 'u2: seconda chiusura senza apertura: slot del payload');
+        /* la pagina riaperta ha lo snapshot: sceglie lei uno slot libero e il PKJS non lo sposta */
+        check(!!(pageState(en) || {}).watch, 'u2: pagina riaperta con lo snapshot');
+        pageSave(en, { v: 1, settings: copy(st.settings), order: [2, 1, 11], deleted: [], photos: [newPhoto(2, 0x79)] }, function () {
+          eq(en.watch.slots[2].state + ',' + en.watch.slots[10].state, '1,0', 'u2: pagina con lo snapshot: slot scelto dalla pagina');
+          next();
+        });
+      });
+    });
+  });
+}]);
+
+/* Il sistema ricrea il runtime del PKJS a pagina aperta: stesso localStorage e stesso orologio, variabili di
+ * modulo perse. restart() non manda il 'ready'; reload() lo manda e aspetta la fine della sync. */
+var CFG = 'galleria.v1.cfg';
+function restart(en) {
+  var old = en.pebble;
+  sweepTimers();
+  sync._reset();
+  en.pebble = new FakePebble(en.watch, { platform: old.platform, watchInfo: old.watchInfo });
+  global.Pebble = en.pebble;
+  delete require.cache[INDEX];
+  require(INDEX);
+}
+function reload(en, cb) {
+  var l;
+  restart(en);
+  l = logs.length;
+  en.pebble.fire('ready');
+  waitFor(function () { return findLog(en, FINE, l) >= 0; }, cb);
+}
+
+cases.push(['v S18: PKJS riavviato a pagina aperta su un Duo -> nessun SETTINGS fantasma', function (next) {
+  var en = phoneEnv({ 5: 3, 12: 2 }, { format: 2, watchInfo: WATCH_FLINT });
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) {
+    var sent = copy((pageState(en) || { settings: {} }).settings);
+    check(!err, 'v: prima sync conclusa');
+    sent.digit_style = 1; sent.text_color = 1;
+    /* D180: senza la copia su disco (qui tolta a mano) vale il ripiego sulle correnti */
+    global.localStorage.removeItem(CFG);
+    reload(en, function (err2) {
+      check(!err2, 'v: sync del runtime nuovo conclusa');
+      pageSave(en, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out) {
+        eq(settingsMsgs(out).length, 0, 'v: nessun SETTINGS');
+        eq(savedAlbum().settingsSet, false, 'v: album ancora specchio');
+        eq(en.watch.settings[12] + ',' + en.watch.settings[5], '2,3', 'v: stile e colore dell\'orologio intatti');
+        sent.interval_min = 60;
+        pageSave(en, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out2) {
+          var m = settingsMsgs(out2);
+          eq(m.length ? m[0][keys.SETTINGS].slice(0, 18).join(',') : '', '1,0,0,0,0,3,0,60,0,0,1,15,2,0,0,0,0,0', 'v: un campo toccato -> solo quello');
+          next();
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['w S18: seconda apertura senza stato -> niente resta della prima', function (next) {
+  var en = phoneEnv({ 2: 5 }, { setup: function (e) { e.pebble.nackNext = 1000; } });
+  openBeforeHello(en, 'w', function (st) {
+    var orig = Album.prototype.state, l = logs.length;
+    Album.prototype.state = function () { throw new Error('stato rotto (test)'); };
+    en.pebble.fire('showConfiguration');
+    Album.prototype.state = orig;
+    check(hasLog(en, /^\[config\] stato non serializzabile/, l), 'w: seconda apertura senza stato');
+    eq(global.localStorage.getItem(CFG), null, 'w: via anche la copia su disco della prima (D180)');
+    /* font 0 = valore mostrato dalla PRIMA pagina: con il suo `shown` non conterebbe come toccato */
+    pageSave(en, { v: 1, settings: copy(st.settings), order: [0], deleted: [], photos: [newPhoto(0, 0x79)] }, function (out) {
+      eq(settingsMsgs(out).length, 1, 'w: confronto con le correnti (font 5 -> 0): un SETTINGS');
+      eq(en.watch.settings[2], 0, 'w: font applicato');
+      eq(en.watch.slots[0].state + ',' + en.watch.slots[11].state, '1,0', 'w: noWatch della prima apertura non resta');
+      next();
+    });
+  });
+}]);
+
+/* Ambiente dev (pypkjs) senza /state.json: album vuoto, orologio irraggiungibile finche' il caso non lo sblocca. */
+function devEnv(patch, setup) {
+  return env({ platform: 'pypkjs', setup: function (en) {
+    var k;
+    global.localStorage = memStorage();
+    en.pebble.nackNext = 1000;
+    for (k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) { en.watch.settings[+k] = patch[k]; } }
+    if (setup) { setup(en); }
+  } });
+}
+
+cases.push(['x S18: ramo dev, token della pagina -> fusione a tre vie e slot alti', function (next) {
+  var en = devEnv({ 2: 5, 7: 180, 8: 0 });
+  openBeforeHello(en, 'x', function (st) {
+    var n0 = en.pebble.outbox.length, sent = copy(st.settings);
+    sent.order = 1;
+    devSave(en, { v: 1, seq: 1, settings: sent, order: [], deleted: [], photos: [] }, function () {
+      var m = settingsMsgs(en.pebble.outbox.slice(n0)), en2, l;
+      eq(m.length, 1, 'x: un solo SETTINGS');
+      eq(m.length ? m[0][keys.SETTINGS].slice(0, 18).join(',') : '', '1,0,5,0,0,0,0,180,0,1,1,15,0,0,0,0,0,0', 'x: cambia solo `order`');
+      /* foto nello slot 0: prima senza alcun HELLO, poi (en3) con l'HELLO a pagina aperta */
+      function occupied(e) { e.watch.slots[0] = { state: 1, crc: 0x1234, photoId: 9, generation: 1 }; e.watch.order = [0]; }
+      function slotsAre(e, what) {
+        eq(e.watch.slots[0].crc, 0x1234, what + ': foto 0 dell\'orologio intatta');
+        eq(e.watch.slots[11].crc, crcA, what + ': foto nuova nello slot 11');
+      }
+      en2 = devEnv({}, occupied);
+      pageState(en2);
+      en2.pebble.nackNext = 0;
+      sync._reset();
+      l = logs.length;
+      devStub.saveState = { v: 1, seq: 2, settings: Album.defaultSettings(), order: [0], deleted: [], photos: [newPhoto(0, 0x7A)] };
+      en2.pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, dev: true, seq: 2 }) });
+      en2.pebble.fire('ready');
+      waitFor(function () { return findLog(en2, FINE, l) >= 0; }, function (err) {
+        var en3;
+        check(!err, 'x: sync conclusa');
+        slotsAre(en2, 'x, nessun HELLO');
+        en3 = devEnv({}, occupied);
+        openBeforeHello(en3, 'x', function () {
+          devSave(en3, { v: 1, seq: 3, settings: Album.defaultSettings(), order: [0], deleted: [], photos: [newPhoto(0, 0x7B)] }, function () {
+            slotsAre(en3, 'x, HELLO a pagina aperta');
+            next();
+          });
+        });
+      });
+    });
+  });
+}]);
+
+/* ---- S18/D180: PKJS ricreato a pagina aperta, copia di shown/noWatch in galleria.v1.cfg ---- */
+
+/* localStorage con contatori per 'operazione chiave' e guasti a scelta: st.bad[op](chiave) -> true lancia. */
+function countedStorage() {
+  var m = memStorage(), st = { n: {}, bad: {} };
+  function wrap(op) {
+    st[op] = function (k, v) {
+      st.n[op + ' ' + k] = (st.n[op + ' ' + k] || 0) + 1;
+      if (st.bad[op] && st.bad[op](k)) { throw new Error('storage gi\u00e0 pieno (test)'); }
+      return m[op](k, v);
+    };
+  }
+  wrap('getItem'); wrap('setItem'); wrap('removeItem');
+  st.cfg = function () { return ['getItem', 'setItem', 'removeItem'].map(function (op) { return st.n[op + ' ' + CFG] || 0; }).join(','); };
+  return st;
+}
+function isCfg(k) { return k === CFG; }
+var OWN = { 2: 5, 7: 180, 8: 0 };                     /* orologio con font 5 e 180 min */
+function blob(m) { return m.length ? m[0][keys.SETTINGS].slice(0, 18).join(',') : ''; }
+/* orologio irraggiungibile finche' il caso non lo sblocca; `photo0` = ha gia' una foto nello slot 0 */
+function lateEnv(patch, photo0, storage) {
+  return phoneEnv(patch, { setup: function (e) {
+    if (storage) { global.localStorage = storage; }
+    e.pebble.nackNext = 1000;
+    if (photo0) { e.watch.slots[0] = { state: 1, crc: 0x1234, photoId: 9, generation: 1 }; e.watch.order = [0]; }
+  } });
+}
+/* pagina aperta coi default, HELLO a pagina aperta, PKJS ricreato. cb(en, stato della pagina) */
+function openHelloReload(en, what, cb) {
+  openBeforeHello(en, what, function (st) {
+    eq(st.settings.font, 0, what + ': la pagina mostra i default');
+    eq(savedAlbum().settings.font, en.watch.settings[2], what + ': specchio allineato a pagina aperta');
+    reload(en, function (err) { check(!err, what + ': sync del runtime nuovo conclusa'); cb(st); });
+  });
+}
+
+cases.push(['y1 D180: aperta prima dell\'HELLO, PKJS ricreato -> Salva muto; un campo toccato -> solo quello', function (next) {
+  var en = lateEnv(OWN), before = JSON.stringify(en.watch.settings);
+  openHelloReload(en, 'y1', function (st) {
+    pageSave(en, { v: 1, settings: copy(st.settings), order: [], deleted: [], photos: [] }, function (out) {
+      var en2;
+      eq(settingsMsgs(out).length, 0, 'y1: Salva senza tocchi -> nessun SETTINGS');
+      eq(savedAlbum().settingsSet, false, 'y1: album ancora specchio');
+      eq(savedAlbum().settings.font, 5, 'y1: impostazioni dell\'album invariate');
+      eq(JSON.stringify(en.watch.settings), before, 'y1: orologio invariato');
+      en2 = lateEnv(OWN);
+      openHelloReload(en2, 'y1b', function (st2) {
+        var sent = copy(st2.settings);
+        sent.clock_mode = 2;
+        pageSave(en2, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out2) {
+          var m = settingsMsgs(out2);
+          eq(m.length, 1, 'y1: un campo toccato -> un solo SETTINGS');
+          eq(blob(m), '1,0,5,2,0,0,0,180,0,0,1,15,0,0,0,0,0,0', 'y1: clock_mode 2, il resto dell\'orologio');
+          next();
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['y2 D180: aperta senza snapshot, HELLO, PKJS ricreato, foto nuova -> slot 11, slot 0 intatto', function (next) {
+  var en = lateEnv({}, true);
+  openHelloReload(en, 'y2', function (st) {
+    pageSave(en, { v: 1, settings: copy(st.settings), order: [0], deleted: [], photos: [newPhoto(0, 0x77)] }, function () {
+      eq(en.watch.slots[0].state + ':' + en.watch.slots[0].crc, '1:' + 0x1234, 'y2: foto 0 dell\'orologio intatta');
+      eq(en.watch.slots[11].crc, crcA, 'y2: foto nuova nello slot 11');
+      eq(en.watch.order.join(','), '11,0', 'y2: ordine sull\'orologio');
+      /* controprova: aperta CON lo snapshot, noWatch falso sopravvive al riavvio e lo slot resta quello scelto */
+      check(!!(pageState(en) || {}).watch, 'y2: riaperta con lo snapshot');
+      eq(JSON.parse(global.localStorage.getItem(CFG)).noWatch, false, 'y2: noWatch falso nella chiave');
+      reload(en, function () {
+        pageSave(en, { v: 1, settings: copy(st.settings), order: [1, 11, 0], deleted: [], photos: [newPhoto(1, 0x78)] }, function () {
+          eq(en.watch.slots[1].state + ',' + en.watch.slots[10].state, '1,0', 'y2: con lo snapshot lo slot e\' quello della pagina');
+          next();
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['y3 D180: la chiave vive da showConfiguration a webviewclosed, qualunque sia la risposta', function (next) {
+  var en = lateEnv(OWN), k, o, i, st,
+      bad = [undefined, { response: '' }, { response: '{rotto' }, { response: '%E0%A4%A' }, { response: 'null' },
+             { response: '{"v":2}' }, { response: '{"v":1,"dev":true,"seq":1}' }];
+  st = pageState(en) || { settings: {} };
+  k = global.localStorage.getItem(CFG);
+  try { o = JSON.parse(k); } catch (e) { o = null; }
+  eq(o && Object.keys(o).sort().join(','), 'noWatch,shown', 'y3: forma della chiave');
+  eq(o && JSON.stringify(o.shown), JSON.stringify(Album.pageShownSettings(st.settings, st.fmt)), 'y3: shown = i 12 campi mostrati');
+  eq(o && o.noWatch, true, 'y3: noWatch vero');
+  for (i = 0; i < bad.length; i++) {
+    global.localStorage.setItem(CFG, k);
+    en.pebble.fire('webviewclosed', bad[i]);
+    eq(global.localStorage.getItem(CFG), null, 'y3: chiave tolta, risposta ' + JSON.stringify(bad[i]));
+  }
+  openHelloReload(en, 'y3', function (st2) {
+    check(global.localStorage.getItem(CFG) !== null, 'y3: HELLO, sync e riavvio non la toccano');
+    en.pebble.fire('webviewclosed', { response: '' });
+    eq(global.localStorage.getItem(CFG), null, 'y3: tolta anche dal runtime nuovo con risposta vuota');
+    /* seconda chiusura senza apertura: ripiego sulle correnti (font 5), quindi i default contano come tocchi */
+    pageSave(en, { v: 1, settings: copy(st2.settings), order: [0], deleted: [], photos: [newPhoto(0, 0x77)] }, function (out) {
+      eq(settingsMsgs(out).length, 1, 'y3: seconda chiusura: confronto con le correnti -> un SETTINGS');
+      eq(en.watch.slots[0].state + ',' + en.watch.slots[11].state, '1,0', 'y3: seconda chiusura: noWatch falso');
+      next();
+    });
+  });
+}]);
+
+cases.push(['y4 D180: chiave rovinata -> ignorata con un log, ripiego sulle correnti; shown fuori scala normalizzato', function (next) {
+  var ok = Album.defaultSettings(), en, bad = [
+    '{"shown":', '', 'null', '7', '"x"', '[]', '{}',
+    JSON.stringify({ noWatch: true }), JSON.stringify({ shown: null, noWatch: true }),
+    JSON.stringify({ shown: 'font', noWatch: true }), JSON.stringify({ shown: 3, noWatch: true }),
+    JSON.stringify({ shown: [], noWatch: true }),
+    JSON.stringify({ shown: ok }), JSON.stringify({ shown: ok, noWatch: 'true' }),
+    JSON.stringify({ shown: ok, noWatch: 1 }), JSON.stringify({ shown: ok, noWatch: null })];
+  (function one(i) {
+    if (i >= bad.length) { return good(); }
+    en = phoneEnv(OWN);
+    waitFor(function () { return countLog(en, FINE) >= 1; }, function () {
+      global.localStorage.setItem(CFG, bad[i]);
+      /* con i default come `shown` il font 0 non conterebbe; con noWatch vero la foto andrebbe nello slot 11 */
+      pageSave(en, { v: 1, settings: copy(ok), order: [0], deleted: [], photos: [newPhoto(0, 0x77)] }, function (out, l) {
+        eq(settingsMsgs(out).length, 1, 'y4: ' + bad[i] + ': ripiego sulle correnti');
+        eq(en.watch.slots[0].state + ',' + en.watch.slots[11].state, '1,0', 'y4: ' + bad[i] + ': noWatch falso');
+        eq(countLog(en, /^\[config\] galleria\.v1\.cfg non valida: ignorata$/, l), 1, 'y4: ' + bad[i] + ': una riga di log');
+        eq(global.localStorage.getItem(CFG), null, 'y4: ' + bad[i] + ': chiave tolta');
+        one(i + 1);
+      });
+    });
+  })(0);
+  function good() {
+    en = phoneEnv(OWN);
+    waitFor(function () { return countLog(en, FINE) >= 1; }, function () {
+      global.localStorage.setItem(CFG, JSON.stringify({ shown: { font: '5', interval_min: 180, layout: 99, altro: 1 }, noWatch: false }));
+      pageSave(en, { v: 1, settings: copy(savedAlbum().settings), order: [], deleted: [], photos: [] }, function (out, l) {
+        eq(settingsMsgs(out).length, 0, 'y4: shown normalizzato: nessun SETTINGS');
+        eq(savedAlbum().settingsSet, false, 'y4: shown normalizzato: nessun campo conta come toccato');
+        check(!hasLog(en, /non valida/, l), 'y4: shown normalizzato: chiave accettata');
+        next();
+      });
+    });
+  }
+}]);
+
+cases.push(['y5 D180: storage che lancia o assente -> la pagina si apre, il Salva si applica, basta la memoria', function (next) {
+  var st = countedStorage(), en = lateEnv(OWN, true, st), l = logs.length;
+  st.setItem(CFG, JSON.stringify({ shown: Album.normalizeSettings({ font: 2 }), noWatch: false }));   /* apertura precedente mai chiusa */
+  st.bad.setItem = isCfg;
+  openBeforeHello(en, 'y5', function (page) {
+    eq(en.pebble.opened.length, 1, 'y5: setItem che lancia: pagina aperta');
+    check(hasLog(en, /^\[config\] galleria\.v1\.cfg non scritta \([\x20-\x7E]*\): solo in memoria$/, l), 'y5: log ASCII della scrittura fallita');
+    eq(st.getItem(CFG), null, 'y5: la copia dell\'apertura precedente non resta');
+    st.bad.setItem = null;
+    st.setItem(CFG, JSON.stringify({ shown: Album.normalizeSettings({ font: 2 }), noWatch: false }));    /* la memoria vince sulla chiave */
+    pageSave(en, { v: 1, settings: copy(page.settings), order: [0], deleted: [], photos: [newPhoto(0, 0x77)] }, function (out) {
+      eq(settingsMsgs(out).length, 0, 'y5: con la memoria il Salva senza tocchi resta muto');
+      eq(en.watch.slots[0].crc + ',' + en.watch.slots[11].crc, 0x1234 + ',' + crcA, 'y5: noWatch dalla memoria');
+      removeFails();
+    });
+  });
+  function removeFails() {
+    var st2 = countedStorage(), en2 = lateEnv(OWN, false, st2), l2 = logs.length;
+    st2.bad.removeItem = isCfg;
+    openBeforeHello(en2, 'y5b', function (page) {
+      var sent = copy(page.settings);
+      eq(en2.pebble.opened.length, 1, 'y5: removeItem che lancia: pagina aperta');
+      sent.order = 1;
+      pageSave(en2, { v: 1, settings: sent, order: [], deleted: [], photos: [] }, function (out, l3) {
+        eq(blob(settingsMsgs(out)), '1,0,5,0,0,0,0,180,0,1,1,15,0,0,0,0,0,0', 'y5: removeItem che lancia: Salva applicato');
+        check(hasLog(en2, /^\[config\] galleria\.v1\.cfg non tolta \([\x20-\x7E]*\)$/, l3), 'y5: log ASCII della rimozione fallita');
+        check(logs.slice(l2).every(function (x) { return /^[\x20-\x7E]*$/.test(x); }), 'y5: log solo ASCII');
+        getFails();
+      });
+    });
+  }
+  function getFails() {
+    var st3 = countedStorage(), en3 = phoneEnv(OWN, { setup: function () { global.localStorage = st3; } });
+    waitFor(function () { return countLog(en3, FINE) >= 1; }, function () {
+      st3.bad.getItem = isCfg;
+      pageSave(en3, { v: 1, settings: Album.defaultSettings(), order: [], deleted: [], photos: [] }, function (out, l4) {
+        eq(settingsMsgs(out).length, 1, 'y5: getItem che lancia: ripiego sulle correnti');
+        check(hasLog(en3, /^\[config\] galleria\.v1\.cfg non letta \([\x20-\x7E]*\)$/, l4), 'y5: log ASCII della lettura fallita');
+        noStorage();
+      });
+    });
+  }
+  function noStorage() {
+    var en4 = lateEnv(OWN), st4;
+    global.localStorage = undefined;
+    restart(en4);
+    st4 = pageState(en4) || { settings: {} };
+    eq(st4.settings.font, 0, 'y5: senza localStorage la pagina si apre');
+    en4.pebble.fire('ready');
+    waitFor(function () { return countLog(en4, FINE) >= 1; }, function (err) {
+      check(!err, 'y5: senza localStorage, sync conclusa');
+      pageSave(en4, { v: 1, settings: copy(st4.settings), order: [], deleted: [], photos: [] }, function (out) {
+        eq(settingsMsgs(out).length, 0, 'y5: senza localStorage il Salva senza tocchi resta muto');
+        global.localStorage = memStorage();
+        next();
+      });
+    });
+  }
+}]);
+
+cases.push(['y6 D180: webviewclosed in un runtime ricreato, prima del ready', function (next) {
+  /* a) con la chiave: nessun HELLO mai visto, foto nello slot 0 e un campo toccato */
+  var en = lateEnv(OWN, true), st = pageState(en) || { settings: {} }, sent = copy(st.settings), l, n0;
+  sent.order = 1;
+  restart(en);
+  l = logs.length;
+  en.pebble.fire('webviewclosed', { response: encodeURIComponent(JSON.stringify({ v: 1, settings: sent, order: [0], deleted: [], photos: [newPhoto(0, 0x77)] })) });
+  eq(en.pebble.outbox.length, 0, 'y6: nessun invio prima del ready');
+  eq(savedAlbum().settingsSet, true, 'y6: Salva scritto prima del ready');
+  check(!!savedAlbum().photos[11] && !savedAlbum().photos[0], 'y6: foto nello slot 11');
+  eq(global.localStorage.getItem(CFG), null, 'y6: chiave tolta');
+  en.pebble.fire('ready');
+  waitFor(function () { return findLog(en, FINE, l) >= 0; }, function (err) {
+    var en2;
+    check(!err, 'y6: il ready fa partire la sync');
+    eq(en.watch.slots[0].crc + ',' + en.watch.slots[11].crc, 0x1234 + ',' + crcA, 'y6: foto 0 intatta, nuova nello slot 11');
+    /* b) HELLO gia' visto dal runtime precedente: conta la chiave, non le correnti */
+    en2 = lateEnv(OWN);
+    openBeforeHello(en2, 'y6b', function (page) {
+      restart(en2);
+      l = logs.length; n0 = en2.pebble.outbox.length;
+      en2.pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, settings: copy(page.settings), order: [], deleted: [], photos: [] }) });
+      en2.pebble.fire('ready');
+      waitFor(function () { return findLog(en2, FINE, l) >= 0; }, function (err2) {
+        check(!err2, 'y6: b, sync conclusa');
+        eq(settingsMsgs(en2.pebble.outbox.slice(n0)).length, 0, 'y6: b, Salva senza tocchi muto');
+        eq(en2.watch.settings[2], 5, 'y6: b, orologio invariato');
+        /* c) senza chiave: ripiego sulle correnti, nessuna eccezione */
+        restart(en2);
+        l = logs.length;
+        sent = copy(savedAlbum().settings); sent.order = 1;
+        en2.pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, settings: sent, order: [], deleted: [], photos: [] }) });
+        en2.pebble.fire('ready');
+        waitFor(function () { return findLog(en2, FINE, l) >= 0; }, function (err3) {
+          check(!err3, 'y6: c, sync conclusa');
+          eq(blob(settingsMsgs(en2.pebble.outbox)), '1,0,5,0,0,0,0,180,0,1,1,15,0,0,0,0,0,0', 'y6: c, solo il campo toccato');
+          next();
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['y7 D180: nessun accesso alla chiave durante HELLO e sync', function (next) {
+  var st = countedStorage(), en = phoneEnv(OWN, { setup: function () { global.localStorage = st; } });
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) {
+    var page, c1;
+    check(!err, 'y7: prima sync conclusa');
+    eq(st.cfg(), '0,0,0', 'y7: avvio, HELLO e sync: get/set/del della chiave');
+    page = pageState(en) || { settings: {} };
+    c1 = st.cfg();
+    eq(st.n['setItem ' + CFG], 1, 'y7: una sola scrittura per apertura');
+    en.pebble.fire('ready');
+    waitFor(function () { return countLog(en, FINE) >= 2; }, function (err2) {
+      check(!err2, 'y7: HELLO a pagina aperta');
+      eq(st.cfg(), c1, 'y7: HELLO a pagina aperta: nessun accesso');
+      pageSave(en, { v: 1, settings: copy(page.settings), order: [0], deleted: [], photos: [newPhoto(0, 0x77)] }, function () {
+        eq(en.watch.slots[0].crc, crcA, 'y7: foto sincronizzata');
+        eq(st.n['setItem ' + CFG], 1, 'y7: chiusura e sync con una foto: nessuna scrittura');
+        eq(st.n['getItem ' + CFG] || 0, 0, 'y7: con la memoria la chiave non si legge');
+        eq(st.getItem(CFG), null, 'y7: chiave tolta');
+        next();
+      });
+    });
+  });
+}]);
+
+cases.push(['y8 D180: ramo dev con il PKJS ricreato -> fusione e slot alti dalla chiave', function (next) {
+  var en = devEnv(OWN, function (e) { e.watch.slots[0] = { state: 1, crc: 0x1234, photoId: 9, generation: 1 }; e.watch.order = [0]; });
+  openHelloReload(en, 'y8', function (st) {
+    var n0 = en.pebble.outbox.length, sent = copy(st.settings);
+    sent.order = 1;
+    devSave(en, { v: 1, seq: 1, settings: sent, order: [0], deleted: [], photos: [newPhoto(0, 0x77)] }, function () {
+      var m = settingsMsgs(en.pebble.outbox.slice(n0));
+      eq(m.length, 1, 'y8: un solo SETTINGS');
+      eq(blob(m), '1,0,5,0,0,0,0,180,0,1,1,15,0,0,0,0,0,0', 'y8: cambia solo `order`');
+      eq(en.watch.slots[0].crc + ',' + en.watch.slots[11].crc, 0x1234 + ',' + crcA, 'y8: foto 0 intatta, nuova nello slot 11');
+      eq(global.localStorage.getItem(CFG), null, 'y8: chiave tolta');
+      next();
+    });
+  });
 }]);
 
 (function run(i) {

@@ -10,7 +10,7 @@
  * app_message.c, letto il 29/08/2026), quindi la si può aprire anche senza telefono connesso. Il
  * chunk annunciato in HELLO viene rinegoziato a ogni JS_READY da app_message_inbox_size_maximum()
  * (dipende dalle capability del telefono connesso: 8.200 con l'app Core / emulatore). L'outbox è
- * esatto (regola 7, F4): dict_calc_buffer_size del HELLO (119 B, v1.9), che è per costruzione il messaggio
+ * esatto (regola 7, F4): dict_calc_buffer_size del HELLO (146 B dal S18: + SETTINGS 20 B, D174), che è per costruzione il messaggio
  * più grande; gli esiti delle dict_write_* sono accumulati e un messaggio incompleto lascia un
  * WARNING (tripwire per l'emulatore) ma parte comunque (OUT_WRITING si chiude solo con send). */
 #include <pebble.h>
@@ -30,7 +30,7 @@
 static bool      s_inited;
 static uint32_t  s_inbox_size;       /* aperta in init: overhead + slack + chunk massimo */
 static uint32_t  s_overhead;         /* dict_calc_buffer_size(4, 4, 4, 4, 0) + slack */
-static uint32_t  s_outbox_size;      /* F4: dict_calc_buffer_size del HELLO (119 B, v1.9), il messaggio più grande */
+static uint32_t  s_outbox_size;      /* F4: dict_calc_buffer_size del HELLO (146 B, S18), il messaggio più grande */
 static AppTimer *s_idle_timer;
 static uint8_t   s_idle_gen;         /* F2: generazione del timer di silenzio (contesto del callback) */
 static SyncOut   s_queue[SYNC_OUT_QUEUE];
@@ -142,7 +142,7 @@ static void prv_pump_one(void) {
    * scartata in silenzio da dict_write_* (PebbleOS dict.c) e il messaggio partirebbe tronco. */
   DictionaryResult dr = dict_write_uint8(it, MESSAGE_KEY_MSG, o->msg);
   switch (o->msg) {
-    case SYNC_MSG_HELLO:                       /* 1 + 7·7 + SYNC_HELLO_VALUE_BYTES = 119 B = outbox esatto */
+    case SYNC_MSG_HELLO:                       /* 1 + 8·7 + SYNC_HELLO_VALUE_BYTES = 146 B = outbox esatto */
       dr |= dict_write_uint8(it, MESSAGE_KEY_PROTO, o->proto);
       dr |= dict_write_uint8(it, MESSAGE_KEY_FORMAT, o->format);
       dr |= dict_write_uint16(it, MESSAGE_KEY_MAX_CHUNK, o->max_chunk);
@@ -150,6 +150,9 @@ static void prv_pump_one(void) {
       dr |= dict_write_uint16(it, MESSAGE_KEY_OPEN_MS, o->open_ms);     /* v1.9 (perf 04/09) */
       if (o->slots && o->slots_len) {
         dr |= dict_write_data(it, MESSAGE_KEY_SLOTS, o->slots, o->slots_len);
+      }
+      if (o->settings) {                       /* S18 (D174): impostazioni correnti (18 B + CRC), DOPO SLOTS */
+        dr |= dict_write_data(it, MESSAGE_KEY_SETTINGS, o->settings, sizeof(GalSettings));
       }
       break;
     case SYNC_MSG_SYNC_READY:                  /* 1 + 2·7 + 3 = 18 B */
@@ -427,6 +430,9 @@ void sync_env_album_changed(void) {
 
 void sync_env_settings_changed(const GalSettings *b) {
   const GalSettings *n = settings_get();
+  if (memcmp(b, n, sizeof(GalSettings) - 2) == 0) {
+    return;                                  /* S18 (D177, R03(a)): SETTINGS identiche (stesso confronto di settings_apply): nessun ridisegno */
+  }
   if (b->lang != n->lang) {
     ui_time_lang_changed();                  /* S10 (D37): separatore delle migliaia, data, fascia info (prima dei rami sotto) */
   }
@@ -466,13 +472,13 @@ void sync_init(void) {
   s_overhead = dict_calc_buffer_size(4, (size_t)4, (size_t)4, (size_t)4, (size_t)0) + SYNC_INBOX_SLACK;
   s_inbox_size = s_overhead + prv_platform_chunk();
   /* Outbox esatto (regola 7, F4): HELLO {PROTO u8, FORMAT u8, MAX_CHUNK u16, CRC u16, OPEN_MS u16,
-   * SLOTS 60 B} = 1 + 7·7 + SYNC_HELLO_VALUE_BYTES = 119 B è per costruzione il messaggio più grande (STATUS 44 B,
+   * SLOTS 60 B, SETTINGS 20 B (S18, D174)} = 1 + 8·7 + SYNC_HELLO_VALUE_BYTES = 146 B è per costruzione il messaggio più grande (STATUS 44 B,
    * SYNC_READY 18 B), quindi basta a tutti. Un campo in più senza aggiornare questa riga fa scattare
    * il tripwire di prv_pump_one al primo HELLO in emulatore invece di consumare margine in silenzio. */
-  s_outbox_size = dict_calc_buffer_size(7, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
-                                        (size_t)SYNC_SLOTS_BYTES);
+  s_outbox_size = dict_calc_buffer_size(8, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
+                                        (size_t)SYNC_SLOTS_BYTES, sizeof(GalSettings));
 #ifdef GALLERIA_DEBUG_OUTBOX
-  s_outbox_size = GALLERIA_DEBUG_OUTBOX;     /* build di test: outbox forzato (p.es. 100 → HELLO senza SLOTS + WARNING) */
+  s_outbox_size = GALLERIA_DEBUG_OUTBOX;     /* build di test: outbox forzato (p.es. 100 → HELLO senza SLOTS ma con SETTINGS + WARNING) */
 #endif
   sync_proto_init(ui_photo_native_format(), prv_negotiate_chunk());
   /* Callback PRIMA di open (regola 7). Una sola apertura per esecuzione (vedi intestazione). */

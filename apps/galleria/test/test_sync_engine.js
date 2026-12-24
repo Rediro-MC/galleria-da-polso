@@ -32,6 +32,7 @@
  *      bytes diretti di lunghezza sbagliata
  *  11  parseSlots / parseHello (settingsCrc assente o presente), PROTO diverso
  *  11b parseHello: OPEN_MS (v1.9) = 0, valore, oltre 16 bit, assente (orologio vecchio)
+ *  11d parseHello: tupla SETTINGS dell'HELLO (S18/D174) = 20 B 0..255 (anche da int8), assente, 19/21 B -> null
  *  11c chiavi-NOME dell'app Core Devices (bug di campo F-S8-1, 30/08/2026): sync completa (SETTINGS,
  *      ALBUM_ORDER, ALBUM_DELETE, 2 foto con chunk rinegoziato) con i payload IN INGRESSO consegnati
  *      per NOME ('MSG', 'PROTO', ...) e i byte array in int8 con segno -> parseHello (OPEN_MS, CRC,
@@ -53,6 +54,9 @@
  * GAL_NAMEKEYS=1 nell'ambiente fa girare TUTTA la suite nella forma dell'app Core Devices (chiavi-NOME
  * e byte con segno in ingresso: shim/fakewatch.js): l'esito deve essere identico, perche' src/pkjs/
  * sync.js legge le due forme con gv(). I dizionari IN USCITA dal PKJS restano numerici in entrambe.
+ * Senza GAL_NAMEKEYS i payload in ingresso hanno le chiavi numeriche, la forma che gv() leggeva per
+ * prima con pypkjs <= 2.0.7 (numeri e in piu' nomi); pypkjs >= 3.0.0 consegna solo i nomi, con i byte
+ * 0..255 (shim/fakewatch.js, commento di `nameKeys`).
  */
 
 var FakeWatch = require('fakewatch');
@@ -339,8 +343,9 @@ function lastLogIndex(en, re) {
   return -1;
 }
 
-/* Campo di un payload CONSEGNATO AL PKJS, in qualunque forma: chiavi numeriche (pypkjs) o chiavi-NOME
- * (app Core Devices, caso 11c e GAL_NAMEKEYS=1). E' l'equivalente di gv() in src/pkjs/sync.js: i test
+/* Campo di un payload CONSEGNATO AL PKJS, in qualunque forma: chiavi numeriche (default dei test; con
+ * pypkjs <= 2.0.7 c'erano insieme ai nomi) o chiavi-NOME (app Core Devices e pypkjs >= 3.0.0; qui caso
+ * 11c e GAL_NAMEKEYS=1). E' l'equivalente di gv() in src/pkjs/sync.js: i test
  * che ispezionano il ritorno di watch.handle() devono passare di qui per valere in tutte e due le
  * modalita' (i dizionari in USCITA dal PKJS, in FakePebble.outbox, sono sempre numerici). */
 function inField(d, name) { return FakeWatch.get(d, name); }
@@ -1545,14 +1550,70 @@ testcase('11b parseHello: OPEN_MS (0, valore, oltre 16 bit, assente)', function 
   });
 });
 
+/* ---- 11d. tupla SETTINGS dell'HELLO (S18/D174) --------------------------------------------- */
+
+testcase('11d parseHello: tupla SETTINGS (20 B, int8 con segno, assente, 19/21 B, non array)', function (next) {
+  /* unita' diretta: parseHello e' esportato. Blob con byte > 127 (intervallo 720 = 0xD0 0x02, CRC) */
+  var blob = [1, 2, 5, 1, 2, 3, 1, 0xD0, 0x02, 1, 0, 9, 1, 2, 0, 0, 0, 0], c = crc.crc16(blob), full, p, h, signed;
+  full = blob.concat([c & 0xFF, (c >> 8) & 0xFF]);
+  p = {}; p[keys.MSG] = MSG.HELLO; p[keys.PROTO] = 1; p[keys.CRC] = c; p[keys.SETTINGS] = full;
+  h = sync.parseHello(p);
+  eq(JSON.stringify(h.settings), JSON.stringify(full), '20 B (chiave numerica) -> stessi byte');
+  check(h.settings !== full, 'copia, non lo stesso array del payload');
+  signed = full.map(function (x) { return (x << 24) >> 24; });
+  check(signed.some(function (x) { return x < 0; }), 'il blob di prova ha davvero byte negativi in int8');
+  h = sync.parseHello({ MSG: 2, PROTO: 1, CRC: c, SETTINGS: signed });
+  eq(JSON.stringify(h.settings), JSON.stringify(full), 'int8 con segno per NOME -> rimascherati 0..255');
+  eq(h.settings[7], 0xD0, 'byte 7 (0xD0) da -48');
+  eq(sync.parseHello({ MSG: 2, PROTO: 1 }).settings, null, 'tupla assente (orologio 1.0.0) -> null');
+  eq(sync.parseHello({ MSG: 2, SETTINGS: full.slice(0, 19) }).settings, null, '19 B -> null');
+  eq(sync.parseHello({ MSG: 2, SETTINGS: full.concat([0]) }).settings, null, '21 B -> null');
+  eq(sync.parseHello({ MSG: 2, SETTINGS: 12345 }).settings, null, 'non array -> null');
+  eq(sync.parseHello({ MSG: 2, SETTINGS: [] }).settings, null, 'array vuoto -> null');
+  /* attraverso il motore e il finto orologio (forma nameKeys = app Core Devices: int8 con segno) */
+  var en = env({ nameKeys: true }), pr = mkProvider({});
+  en.watch.settings[7] = 0xD0; en.watch.settings[8] = 0x02;           /* intervallo 720 */
+  startSync(en, pr);
+  waitIdle(function (err) {
+    var hh = pr.hellos[0] || {}, wc = en.watch.settingsCrc();
+    check(!err, 'sync terminata');
+    eq(JSON.stringify(hh.settings), JSON.stringify(en.watch.settings.slice(0, 18).concat([wc & 0xFF, wc >> 8])),
+       'hello.settings = 18 B del finto orologio + CRC LE');
+    eq((hh.settings ? (hh.settings[18] | (hh.settings[19] << 8)) : -1), hh.settingsCrc, 'byte 18-19 LE = hello.settingsCrc');
+    /* orologio 1.0.0: nessuna tupla */
+    sync._reset();
+    var en2 = env({}), pr2 = mkProvider({});
+    en2.watch.noHelloSettings = true;
+    startSync(en2, pr2);
+    waitIdle(function (err2) {
+      check(!err2, 'seconda sync terminata');
+      eq(pr2.hellos[0] && pr2.hellos[0].settings, null, 'noHelloSettings -> hello.settings null');
+      check(pr2.hellos[0] && pr2.hellos[0].settingsCrc !== null, 'il CRC resta');
+      /* tupla troncata a 19 B */
+      sync._reset();
+      var en3 = env({}), pr3 = mkProvider({});
+      en3.watch.helloSettingsLen = 19;
+      startSync(en3, pr3);
+      waitIdle(function (err3) {
+        check(!err3, 'terza sync terminata');
+        eq(pr3.hellos[0] && pr3.hellos[0].settings, null, 'tupla di 19 B -> hello.settings null');
+        checkNoTimers();
+        next();
+      });
+    });
+  });
+});
+
 /* ---- 11c. chiavi-NOME dell'app Core Devices (F-S8-1, 30/08/2026) --------------------------- */
 
 testcase('11c chiavi-NOME (app Core Devices): sync completa (SETTINGS/ORDER/DELETE + 2 foto) con byte int8', function (next) {
   /* Bug di campo del 30/08/2026: sull'orologio VERO il PKJS gira dentro l'app Core Devices, che
    * (PKJSApp.toJSData) consegna i payload in ingresso con le chiavi-NOME ('MSG', 'PROTO', ...) e i
-   * byte array come array di int8 CON SEGNO (cast Kotlin: 200 -> -56); pypkjs invece manda le chiavi
-   * numeriche e i byte 0..255. src/pkjs/sync.js legge le due forme con gv() e rimaschera i byte in
-   * u32le: qui l'INTERA sync gira nella forma dell'app Core Devices, non solo il parseHello.
+   * byte array come array di int8 CON SEGNO (cast Kotlin: 200 -> -56); pypkjs invece manda i byte
+   * 0..255, con le chiavi numeriche e in piu' i nomi fino alla 2.0.7 e con i soli nomi dalla 3.0.0
+   * (il default di questo file usa le chiavi numeriche). src/pkjs/sync.js legge le due forme con
+   * gv() e rimaschera i byte in u32le: qui l'INTERA sync gira nella forma dell'app Core Devices, non
+   * solo il parseHello.
    * Vale in entrambi i sensi: se gv() sparisse da una chiave, il caso diventa rosso. */
   var en = env({ nameKeys: true });
 

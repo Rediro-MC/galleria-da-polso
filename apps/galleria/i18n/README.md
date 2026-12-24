@@ -1,4 +1,4 @@
-# `i18n/` — dizionari della config page (S10/D35; S11: es e pt; S12: anteprima; UX-1: lessico unico; UX-2: struttura; UX-3: flusso della foto; UX-4: una stringa fr; S14: «Ora in basso», via le frecce del font)
+# `i18n/` — dizionari della config page (S10/D35; S11: es e pt; S12: anteprima; UX-1: lessico unico; UX-2: struttura; UX-3: flusso della foto; UX-4: una stringa fr; S14: «Ora in basso», via le frecce del font; S18: Aiuto senza tempi e con PebbleOS 4.44.3)
 
 `messages.json` è la **sorgente unica** dei testi della config page di Galleria in **italiano,
 inglese, tedesco, francese, spagnolo e portoghese**. Sta fuori da `src/pkjs/` di proposito:
@@ -10,7 +10,8 @@ webpack non deve imbarcarlo com'è, il PKJS carica il modulo generato.
 }
 ```
 
-Oggi: **134 chiavi × 6 lingue**, 39.776 B (`wc -c i18n/messages.json`, 19/09/2026, S14 —
+Oggi: **134 chiavi × 6 lingue**, 39.495 B (`wc -c i18n/messages.json`, 24/12/2026, S18 —
+cinque voci riscritte, **D176**: −281 B; erano 39.776 B in S14, quando
 entra `opt_layout_a_bottom` (**D136**, terza voce di «Disposizione») ed escono `font_prev` e
 `font_next` con le frecce del font (**D137**): 135 − 2 + 1 = 134; **D141** riscrive inoltre i testi
 di `opt_font_leco`, `lbl_info_row` e `preview_note_info` senza muovere nessun indice; in tutto
@@ -18,9 +19,9 @@ di `opt_font_leco`, `lbl_info_row` e `preview_note_info` senza muovere nessun in
 UX-4, 39.820 B a fine
 UX-3, 132 × 6 e 38.127 B a fine UX-2, 126 × 6 e 36.573 B a fine UX-1, 135 × 6 e 37.529 B dopo S12,
 121 × 6 e 33.326 B prima di S12, 121 × 4 e 23.128 B nella 0.2.0).
-Testo per lingua: it 3.951 car., en 3.858, de 4.369, fr 4.516, es 4.012, pt 4.086 (la voce più lunga
-è `help_why` in tutte e sei le lingue, fra 238 e 284 caratteri; il francese è cresciuto di 14
-caratteri con D133).
+Testo per lingua: it 3.918 car., en 3.786, de 4.345, fr 4.465, es 3.935, pt 4.063 (la voce più lunga
+è `help_why`: it 197 caratteri, en 184, fr 232, es 202, pt 204; solo in tedesco è `fix_tail`, 204, con
+`help_why` a 196. Fino a S14 `help_why` andava da 238 a 284).
 Le **13** chiavi dell'anteprima della watchface (S12, D46/D47; in UX-2 due sono uscite e una è
 entrata) sono `sec_preview`, `preview_cap_photo`, `preview_cap_none`,
 **`preview_cap_none_album`**, `preview_auto`, `preview_outline_on`, `preview_outline_off`,
@@ -52,6 +53,7 @@ testi di oggi ed è una tripwire (`tools/galleria_gloss_check.py`, D132). Qui re
 | **UX-3** (13/09, notte) | 132 → **135** | 38.127 → 39.820 B | flusso della foto: 8 eliminate (la prima è `edit_name`, che era la chiave 45), 11 nuove in coda, nessuna riscritta (**D116**) |
 | **UX-4** (14/09/2026) | 135 → **135** | 39.820 → **39.834 B** | una sola stringa, `preview_stale` in francese: «… c'est le recadrage **dans le cadre** qui compte» (**D133**, +14 B) |
 | **S14** (19/09/2026) | 135 → **134** | 39.834 → **39.776 B** | cinque feature per la v1.0: entra `opt_layout_a_bottom` («Ora in basso, info sopra», **D136**) subito dopo `opt_layout_a`, escono `font_prev` e `font_next` con le frecce accanto al font (**D137**), e **tre sono riscritte** a indici fermi (**D141**, il lessico delle tre disposizioni): `opt_font_leco` «tranne Ora grande», `lbl_info_row` «Insieme all'ora» e `preview_note_info` «sopra o sotto l'ora» («Accanto all'ora», prima scelta del 19/09 sera, diceva una posizione che l'orologio non fa mai) |
+| **S18** (24/12/2026) | 134 → **134** | 39.776 → **39.495 B** | cinque voci riscritte per la 1.1.0, a indici fermi (**D176**): `help_sync` e `fix_tail` senza tempi, `fix_tail` con la condizione «se il telefono le ha ancora» al posto di «al sicuro», `help_why` con il requisito PebbleOS 4.44.3, `fix_lead` «come ultima risorsa», `slow_lead` senza promesse sulle foto |
 
 ⚠️ Una chiave che esce o entra **in mezzo** sposta gli indici di tutte quelle dopo (UX-1 da
 `msg_crop_cancel`, UX-2 da `watch_flint`, UX-3 da `edit_name`): `src/pkjs/i18n.js`,
@@ -76,14 +78,14 @@ make -C test pagecheck                       # build_i18n --check + build_config
 
 I due file generati sono identici e **ASCII** (accenti come `\uXXXX`):
 `module.exports = { keys: [...], en: [...], it: [...], de: [...], fr: [...], es: [...], pt: [...] }`,
-array **nell'ordine del file**. `src/pkjs/i18n.js` (**36.482 B** misurati il 19/09/2026 in S14;
-36.500 B a fine UX-4, 36.486 B a fine UX-3, 34.859 B a fine UX-2, 33.589 B a fine UX-1, 34.031 B con 135 chiavi dopo S12,
+array **nell'ordine del file**. `src/pkjs/i18n.js` (**36.197 B** misurati il 24/12/2026 in S18;
+36.482 B in S14, 36.500 B a fine UX-4, 36.486 B a fine UX-3, 34.859 B a fine UX-2, 33.589 B a fine UX-1, 34.031 B con 135 chiavi dopo S12,
 30.124 prima di S12)
 finisce nello stato dell'hash della pagina (tutte e sei le lingue: il cambio lingua nella pagina è
-istantaneo, senza tornare al PKJS; i sei dizionari pesano **36.959 caratteri** di base64url
-— 27.719 B di JSON UTF-8 × 4/3 —, erano 36.934 a fine UX-4, 36.915 a fine UX-3, 35.024 a fine UX-2, 33.684 a fine UX-1,
+istantaneo, senza tornare al PKJS; i sei dizionari pesano **36.584 caratteri** di base64url
+— 27.438 B di JSON UTF-8 × 4/3 —, erano 36.959 in S14, 36.934 a fine UX-4, 36.915 a fine UX-3, 35.024 a fine UX-2, 33.684 a fine UX-1,
 ≈ 33,4 k con le 135 chiavi di S12, ≈ 30,0 k con 121 e ≈ 19,9 k con quattro lingue);
-`test/fixture_i18n.js` è la stessa cosa per i test node (stessi 36.482 B).
+`test/fixture_i18n.js` è la stessa cosa per i test node (stessi 36.197 B).
 Nell'hash viaggiano i **soli sei array** (`i18nDicts()` in `src/pkjs/index.js` scarta `keys`): la
 misura si rifà con `JSON.stringify({en,it,de,fr,es,pt})` passato per `b64.encodeUtf8`.
 
@@ -119,7 +121,7 @@ rimasto indietro.
   Brasile/Portogallo che vince. Oggi la parola è in `preview_stale` (ex `preview_off`, UX-3), `preview_note_leco` e
   `preview_eye` (in es «vista previa» nelle stesse tre); `lbl_preview` è diventata «Colori» in UX-1
   e `msg_preview_err` è sparita con la fusione in `msg_err`.
-- **Nomi propri fuori dal dizionario**: Galleria, Pebble, Pebble Time 2, Pebble 2 Duo, Anton, Bebas
+- **Nomi propri fuori dal dizionario**: Galleria, Pebble, PebbleOS, Pebble Time 2, Pebble 2 Duo, Anton, Bebas
   Neue, Barlow Condensed, Francois One, Staatliches, LECO, Floyd–Steinberg, Atkinson, Bayer 4×4,
   «KB». Da UX-2 (**D99**) anche la riga dell'orologio nell'intestazione: «Pebble Time 2» è **cablato
   in `page.js`** (`watch_emery` cancellata), mentre `watch_flint` resta in dizionario solo perché

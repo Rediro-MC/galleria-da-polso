@@ -30,6 +30,7 @@ function check(c, what) { if (c) { pass++; } else { fail++; origLog('FAIL ' + wh
 
 var PROBE = 'galleria.v1.probe';
 var KEY = Album.KEY, WKEY = Album.WKEY, P01 = Album.payloadKey(0, 1);
+var CFG = 'galleria.v1.cfg';               /* S18/D180: tolta a ogni webviewclosed, anche se non c'e' */
 var raw6 = b64.decode(fixture.raw6.b64), crcA = crc.crc32(raw6);
 var THUMB = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
@@ -173,9 +174,10 @@ steps.push(function (next) {
       check(countOp(calls, 'set', KEY) >= 2 && countOp(calls, 'set', WKEY) >= 2 && countOp(calls, 'set', P01) === 1, 'dev: scritte album, watch e payload p0.1');
       check(setsPrecededByDel(st.calls) === countOp(calls, 'set'), 'dev: OGNI setItem(k) è preceduto immediatamente da removeItem(k), got ' + setsPrecededByDel(st.calls) + '/' + countOp(calls, 'set'));
       /* gli unici removeItem NON seguiti dal setItem della stessa chiave sono quelli di album.js: la
-       * rimozione (rimandata a dopo _save, F6) del payload dell'altro formato della foto nuova, p0.2 */
-      check(standaloneDels(st.calls).join(',') === Album.payloadKey(0, 2), 'dev: removeItem "da soli" = solo il payload p0.2 di album.js, got [' + standaloneDels(st.calls).join(',') + ']');
-      check(countOp(calls, 'del') === countOp(calls, 'set') + 1, 'dev: removeItem = setItem + 1 (p0.2), got ' + countOp(calls, 'del') + '/' + countOp(calls, 'set'));
+       * rimozione (rimandata a dopo _save, F6) del payload dell'altro formato della foto nuova, p0.2 —
+       * e quello di galleria.v1.cfg a ogni webviewclosed (D180), qui uno solo e prima di toccare l'album */
+      check(standaloneDels(st.calls).join(',') === [CFG, Album.payloadKey(0, 2)].join(','), 'dev: removeItem "da soli" = galleria.v1.cfg e il payload p0.2 di album.js, got [' + standaloneDels(st.calls).join(',') + ']');
+      check(countOp(calls, 'del') === countOp(calls, 'set') + 2, 'dev: removeItem = setItem + 2 (cfg, p0.2), got ' + countOp(calls, 'del') + '/' + countOp(calls, 'set'));
       v = lastSet(st.calls, KEY);
       check(v !== null && v.charAt(v.length - 1) === '}' && v.charAt(0) === '{', 'dev: album JSON nudo (senza padding)');
       check(v !== null && JSON.parse(v).photos[0].name === 'città', 'dev: nome "città" nel JSON');
@@ -191,6 +193,11 @@ steps.push(function (next) {
       check(a2.data.order.join(',') === '0' && a2.data.orderDirty === false, 'dev: ordine [0] confermato');
       check(a2.data.settingsSet === true && a2.data.settings.font === 1, 'dev: impostazioni salvate');
       check(st.keys().sort().join(',') === [KEY, P01, WKEY].sort().join(','), 'dev: chiavi in localStorage: album, p0.1, watch (got ' + st.keys().sort().join(',') + ')');
+      /* D180: anche galleria.v1.cfg passa da removeItem + setItem, pure riaprendo senza chiudere */
+      en.pebble.fire('showConfiguration');
+      en.pebble.fire('showConfiguration');
+      calls = albumCalls(st.calls);
+      check(countOp(calls, 'set', CFG) === 2 && setsPrecededByDel(st.calls) === countOp(calls, 'set'), 'dev: galleria.v1.cfg scritta a ogni apertura con removeItem + setItem');
       next();
     });
   });
@@ -210,7 +217,7 @@ steps.push(function (next) {
       check(probeOk(st.calls), 'android: probe di safeStorage = set + del');
       check(countOp(calls, 'set') >= 5, 'android: almeno 5 setItem, got ' + countOp(calls, 'set'));
       check(setsPrecededByDel(st.calls) === 0, 'android: nessun setItem preceduto da removeItem');
-      check(countOp(calls, 'del') === 1 && standaloneDels(st.calls).join(',') === Album.payloadKey(0, 2), 'android: l\'unico removeItem è quello di album.js (p0.2), got ' + countOp(calls, 'del'));
+      check(countOp(calls, 'del') === 2 && standaloneDels(st.calls).join(',') === [CFG, Album.payloadKey(0, 2)].join(','), 'android: gli unici removeItem sono galleria.v1.cfg (D180) e p0.2 di album.js, got ' + countOp(calls, 'del'));
       v = lastSet(st.calls, KEY);
       check(v !== null && v.charAt(v.length - 1) === '}' && JSON.parse(v).photos[0].name === 'città', 'android: album JSON nudo con "città"');
       check(lastSet(st.calls, P01) === fixture.raw6.b64, 'android: payload a lunghezza esatta');
