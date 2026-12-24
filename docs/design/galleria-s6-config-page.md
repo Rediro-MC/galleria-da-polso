@@ -1,6 +1,6 @@
 # Galleria — specifica S6: config page (crop, quantizzazione, anteprima, impostazioni)
 
-> → **24/12/2026 (S18, versione 1.1.0, non pubblicata)**: undicesima revisione, «Revisione S18» in fondo — testi
+> → **24/12/2026 (S18, versione 1.1.0, pubblicata il 24/12/2026)**: undicesima revisione, «Revisione S18» in fondo — testi
 > dell'Aiuto, regole del Duo su `fmt === 2`, impostazioni dell'orologio nella pagina di un telefono nuovo.
 >
 > **Stato (19/09/2026)**: v1.1 del **30/08/2026** (1.0 del 29/08 + precisazioni dall'implementazione, segnate «impl.») **più 10 revisioni fino al 19/09/2026** (S7, v1.9, S8-stile, S9-prep, S10, S12, UX-2, UX-3, UX-4, **S14**: sono le sezioni «Revisione» in fondo al file). La pagina di **oggi** è quella delle revisioni **UX-2/UX-3/UX-4** più le quattro modifiche di **S14** (D136–D141: tre disposizioni, Font senza frecce, «Ottimizza» di serie, due intervalli) e del piano `docs/design/galleria-s13-ux-casual.md` §13–§15 con la sua §16; restano contratto vivo §1–§4, di §5 l'elenco delle API e il blocco «Regole, id stabili e miniatura», §7, §8 e §9 (contratto dei test, aggiornato ai bersagli di oggi), mentre §5 bis, §6 e §10–§12 raccontano la sessione S6 com'era, con l'esito annotato in testa. Specifica operativa della sessione S6 (`apps/galleria/PIANO.md` §4 S6). Integra `docs/design/galleria.md` §6 (che a fine sessione ne riporterà la sintesi) e §5.1 (album e payload, S5b). Il riferimento byte-esatto della pipeline immagine è `tools/photo_prep.py` v1 (`tools/README.md` §9), **non** gli snippet di `docs/ricerca/galleria/05-colore-quantizzazione.md` (che per flint descrivono un packing diverso: il formato dell'orologio è raw1 = 1BitPalette MSB-first, 18 B/riga, 3.024 B, come in `photo_prep.pack1`).
@@ -902,7 +902,7 @@ copie della regola dell'alone restino uguali.
 
 ## Revisione S18 (24/12/2026) — testi dell'Aiuto, regole del Duo su `fmt`, telefono nuovo
 
-Versione **1.1.0**, pronta al banco e **non pubblicata** (`galleria-s18-release-110.md`, decisioni **D174** e
+Versione **1.1.0**, **pubblicata il 24/12/2026** (`galleria-s18-release-110.md`, decisioni **D174** e
 **D176–D180**). Struttura, id e flussi della pagina non cambiano; nessuna chiave nuova nel dizionario.
 
 1. **Cinque testi riscritti** in sei lingue (**D176**: `help_sync`, `help_why`, `fix_lead`, `fix_tail`,

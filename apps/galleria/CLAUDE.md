@@ -3,8 +3,8 @@
 Watchface per Pebble Time 2 (`emery`) + Pebble 2 Duo (`flint`): foto dal telefono a rotazione come sfondo,
 ora grande e nitida, colore testo automatico. Valgono **tutte** le regole di `../../CLAUDE.md` (root); qui solo
 ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (S18, 24/12/2026: build con l'SDK
-4.44 di sviluppo e release e con il 4.33.1 di riserva, heap in emulatore con fw 4.44.3; la 1.1.0 è pronta al banco, non
-pubblicata: lo store è alla 1.0.0)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
+4.44 di sviluppo e release e con il 4.33.1 di riserva, heap in emulatore con fw 4.44.3; la 1.1.0 è nello
+store dal 24/12/2026, mai provata su hardware)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
 
 ## Da leggere a inizio sessione
 1. `PIANO.md` (piano a sessioni: fare la sessione indicata in §8 "Stato", una per volta) e `../../docs/CONTINUA-QUI.md`.
@@ -105,7 +105,8 @@ python3 store/make_assets.py [--check]                   # S7: icone 144/80/48 +
 # --- S8: orologio REALE via telefono (runbook docs/design/galleria-s8-runbook-android.md; spec galleria-s8-hardware.md §2.1) ---
 pebble ping --phone <IP> [-vvv 2>&1 | grep -i watchversion]   # app Pebble: Settings→Connectivity→"Use LAN developer connection" ON + scheda orologio
 #   ⋯→"Dev Connection" ON (porta 9000); `--phone` SENZA IP = CloudPebble!
-pebble install build/galleria.pbw --phone <IP> --logs   # S18: la 1.1.0, dopo `pebble clean && pebble build` e `pbw_info.py` con le attese D170; orologio con
+pebble install build/galleria.pbw --phone <IP> --logs   # S18: la 1.1.0; il file in build/ è proprio il .pbw pubblicato il 24/12/2026 finché non si ricompila
+#   (poi: `pebble clean && pebble build` e `pbw_info.py` con le attese D170); orologio con
 #   PebbleOS 4.44.3 o superiore (il .pbw storico del gate UX-4 è build_s8/galleria_p_0.4.0_ux4.pbw); .pbw PRIMA delle opzioni (con --adb un percorso
 #   dopo il flag = seriale); alternative: --adb (wireless debugging: adb pair/connect, app ≥ 1.10.0) o --cloudpebble (pebble login); il printer parte
 #   DOPO l'install: per l'avvio completo `pebble logs` + riavvio (Giù/Su)
@@ -122,8 +123,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 ```
 
 ## Vincoli specifici
-- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.1.0** (S18/D171: pronta
-  al banco, NON pubblicata, lo store è alla 1.0.0; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
+- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.1.0** (S18/D171:
+  pubblicata il 24/12/2026; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
   qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
   finisce in `companyName` del `.pbw`);
   licenza del codice **MIT** (`LICENSE` in radice, U1; terze parti in `THIRD-PARTY-NOTICES.md`); `watchface: true`;

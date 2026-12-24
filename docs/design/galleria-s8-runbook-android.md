@@ -22,7 +22,7 @@
 > (4.44) parte solo su firmware ≥ 4.44.3 (sotto, l'orologio mostra «This app requires a newer version of the Pebble
 > firmware.»); per un firmware più vecchio serve `pebble build --sdk 4.33.1` (fw ≥ 4.32), come per le release.
 
-> **Nota (24/12/2026, S18).** Dalla **1.1.0** (pronta al banco, non pubblicata) anche le release si compilano con l'SDK
+> **Nota (24/12/2026, S18).** Dalla **1.1.0** (pubblicata il 24/12/2026) anche le release si compilano con l'SDK
 > 4.44: il `.pbw` di oggi chiede **PebbleOS 4.44.3 o superiore**, e il 4.33.1 resta solo come build di riserva. Nei log:
 > `batt:` esce **solo all'avvio e quando cambiano** percentuale, carica o spina; `ui_time: lang= sep= mon=` dice da dove
 > viene il mese; l'`HELLO` porta le impostazioni dell'orologio e il telefono può scrivere `[album] impostazioni allineate

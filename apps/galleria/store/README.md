@@ -128,8 +128,8 @@ Non sono generati: si scrivono a mano, solo in **inglese** e solo **ASCII**, e h
 
 | File | Caratteri (`wc -m`, con il newline finale) | Stato |
 |---|---|---|
-| `description.txt` | 888 | testo della **1.1.0** (24/12/2026), **pronto al banco, non pubblicato**: online resta quello della 1.0.0 (827 caratteri senza newline, `LISTING.md` §2) |
-| `release_notes_1.1.0.txt` | 658 | note della **1.1.0** (24/12/2026), **non pubblicate** |
+| `description.txt` | 888 | testo della **1.1.0**, **online dal 24/12/2026** (887 caratteri senza newline, `LISTING.md` §2.1); quello della 1.0.0 (827) è in `LISTING.md` §2 |
+| `release_notes_1.1.0.txt` | 658 | note della **1.1.0**, **pubblicate il 24/12/2026** (record in testa a `PUBLISH.md`) |
 | `release_notes_1.0.0.txt`, `release_notes_0.4.0.txt`, `release_notes_0.2.0.txt`, `release_notes_0.1.0.txt` | 506, 697, 473, 522 | pubblicate con le rispettive release |
 
 ### Nome degli screenshot
@@ -174,4 +174,5 @@ trappole (visibilità, GIF, sostituzione degli screenshot, procedura Rebble), st
 [`PUBLISH.md`](PUBLISH.md). Galleria è una **watchface**: nessun banner richiesto. Dal
 24/12/2026 (S18, D168) la release si costruisce con l'**SDK attivo 4.44** (`pebble build`; parte solo su
 PebbleOS ≥ 4.44.3), si controlla con `tools/pbw_info.py` e si carica con `pebble publish --pbw`
-(`PUBLISH.md`, sezione «Dal 24/12/2026 (S18)»); il 4.33.1 resta come build di riserva (D169).
+(`PUBLISH.md`, sezione «Dal 24/12/2026 (S18)»): così è uscita la **1.1.0** il 24/12/2026, senza toccare icone e
+screenshot; il 4.33.1 resta come build di riserva (D169).

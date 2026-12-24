@@ -23,11 +23,12 @@
 > di §1.1 e la scelta (a)/(b) di §4: se P15 non regge, l'RLE delle maschere va in una release successiva (o il limite
 > «su iPhone fino a N foto» nel listing).
 >
-> → **24/12/2026 (S18)**: per un gate sul telefono fatto **oggi** il `.pbw` è la **1.1.0** (pronta al banco, non
-> pubblicata; build con l'SDK 4.44, controllo in `apps/galleria/store/PUBLISH.md`) e l'orologio deve avere **PebbleOS
-> 4.44.3 o superiore**: sotto, l'app si installa ma non parte. Nelle prove qui sotto, scritte per la 0.4.0, cambiano:
+> → **24/12/2026 (S18)**: per un gate sul telefono fatto **oggi** il `.pbw` è la **1.1.0** (pubblicata
+> il 24/12/2026 senza questo gate; build con l'SDK 4.44, record in `apps/galleria/store/PUBLISH.md`) e
+> l'orologio deve avere **PebbleOS 4.44.3 o superiore**: sotto, l'app si installa ma non parte. Nelle prove qui sotto, scritte per la 0.4.0, cambiano:
 > - **file e versione**: nei comandi `pebble install` qui sotto sostituire `build_s8/galleria_p_0.4.0_ux4.pbw` con
->   `build/galleria.pbw` (build pulita con il 4.44); la versione attesa è **1.1.0**, non 0.4.0;
+>   `build/galleria.pbw` (build pulita con il 4.44: finché non si ricompila è il file pubblicato);
+>   la versione attesa è **1.1.0**, non 0.4.0;
 > - **log dell'orologio**: `batt:` esce **solo all'avvio e quando cambiano** percentuale, carica o spina; c'è la riga
 >   `ui_time: lang= sep= mon=` (`mon=f` lingua forzata, `t` nostra tabella, `p` pack); `sync: open(4153/146)`;
 > - **impostazioni**: l'`HELLO` le porta, e un telefono che non ne ha mai salvate di proprie logga `[album]

@@ -458,8 +458,8 @@ nell'hash 36.959 caratteri).
 
 ## 17. Che cosa ha rovesciato o rivisto S18 (24/12/2026)
 
-Nota aggiunta dalla sessione **S18** (`galleria-s18-release-110.md`, decisioni **D168–D180**; versione 1.1.0, pronta
-al banco e **non pubblicata**). Le sezioni §1–§16 restano come sono state scritte, salvo le note
+Nota aggiunta dalla sessione **S18** (`galleria-s18-release-110.md`, decisioni **D168–D180**; versione 1.1.0,
+**pubblicata il 24/12/2026**). Le sezioni §1–§16 restano come sono state scritte, salvo le note
 datate «→ 24/12/2026».
 
 | Che cosa diceva S13 | Che cosa vale dal 24/12/2026 | Decisione |

@@ -1,9 +1,9 @@
 # S18 — Galleria 1.1.0: release con l'SDK 4.44, mese tradotto, telefono nuovo che non azzera le impostazioni
 
-> **Stato: 1.1.0 pronta al banco, NON pubblicata (24/12/2026).** Codice, test host, build e collaudi in emulatore sono
-> completi; commit e push fatti il 24/12/2026 su richiesta dell'utente (`27fbced`, S17 e S18 insieme), **CI a due SDK verde** al
-> primo giro. Lo store è ancora alla **1.0.0**: tag, `pebble publish` e `PATCH` della descrizione solo su richiesta esplicita
-> dell'utente. **Nessuna prova sull'orologio reale né su telefoni veri** (§10).
+> **Stato: 1.1.0 PUBBLICATA nello store il 24/12/2026 alle 14:17**, su richiesta dell'utente (record unico in
+> `apps/galleria/store/PUBLISH.md`, in testa; esito in §8). Codice, test host, build e collaudi in emulatore completi; codice e
+> documenti della sessione in `27fbced`, **CI a due SDK verde** al primo giro. Il 24/12/2026, su richiesta dell'utente, il record della
+> release è stato committato e pushato e il tag `v1.1.0` messo sul commit `1885716`. **Nessuna prova sull'orologio reale né su telefoni veri**, né prima né dopo (§10).
 > Decisioni **D168–D180** in §9: D168, D171 (la versione) e D172 sono dell'utente, le altre dell'orchestratore, che le ha
 > annunciate: l'utente può rovesciarle. I dati di partenza sono quelli di S17 (`galleria-s17-toolchain-2026-11.md`).
 
@@ -420,20 +420,32 @@ Limiti:
   telefono lo scarta e si riallinea al successivo. Dedotto dal codice, mai riprodotto; è lo schema già accettato di `s_slots_buf`.
 - **Due telefoni** (D134): se entrambi hanno salvato impostazioni proprie vince l'ultimo che si collega.
 
-## 8. Release 1.1.0: stato e procedura
+## 8. Release 1.1.0: esito, rischio e testi
 
-**Stato: pronta al banco, NON pubblicata.** La procedura, con i comandi e i testi da mandare, sta in
-`apps/galleria/store/PUBLISH.md` (sezione «Dal 24/12/2026 (S18)»); i testi in `store/description.txt` (888 caratteri) e
-`store/release_notes_1.1.0.txt` (658), contati con `wc -m`, newline finale compreso. In breve: `pebble clean && pebble build` con
-l'SDK attivo 4.44, poi il controllo di D170, poi `pebble publish --pbw`:
+**Esito: pubblicata il 24/12/2026 alle 14:17**, su richiesta dell'utente, che conosceva le riserve qui sotto e ha scelto di non
+aspettare la prova sull'orologio reale. Build pulita con l'SDK 4.44, controllo di D170 con uscita 0, `pebble publish --pbw`, poi
+`PATCH` della descrizione; l'API pubblica dà la 1.1.0 con le sue note (657 caratteri), la descrizione nuova (887), titolo e
+immagini invariati. **Il record completo sta in `apps/galleria/store/PUBLISH.md`, in testa**; i testi in
+`store/description.txt` e `store/release_notes_1.1.0.txt`. Il controllo di D170:
 
 ```bash
 python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0 build/galleria.pbw
 ```
 
-Il 24/12/2026 esce con 0 sul candidato (timbro 5.0x6e, firmware minimo 4.44.3, `manifestVersion` 1, `versionLabel` 1.1.0) e, con
-le attese `--expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 --expect-version 1.1.0`, anche sulla riserva. Alla
-pubblicazione si ricompila: i `.pbw` archiviati sono solo candidati.
+La riserva 4.33.1, con le attese `--expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 --expect-version 1.1.0`, lo
+passa anch'essa (al banco, 24/12/2026).
+
+**Che cosa si è imparato pubblicando** (pebble-tool 5.2.0):
+- con `--pbw` il tool non compila e non lancia l'emulatore, ma **non confronta UUID e versione** del `.pbw` con
+  `package.json`: la versione la controlla prima `pbw_info.py --expect-version`, l'UUID si legge a mano in `appinfo.json`
+  (`unzip -p build/galleria.pbw appinfo.json`);
+- la release non tocca titolo, descrizione, icone e screenshot: la descrizione vuole il `PATCH`;
+- la richiesta **non è idempotente** e l'API pubblica può restare indietro di qualche decina di secondi (cinque secondi dopo dava
+  ancora la 1.0.0): dopo un errore o un timeout si guarda l'API, non si rilancia il publish;
+- per la verifica finale serve il confronto esatto prima/dopo: il `grep -m2` che stava nella ricetta di
+  §0.1 non leggeva mai il titolo (ricetta corretta il 24/12/2026);
+- `pebble-js-app.js.map` dentro il `.pbw` contiene un percorso assoluto dell'SDK (`/home/<utente>/...`), scritto dal webpack
+  dell'SDK: nessuna credenziale né email.
 
 **Il rischio di D168.** Le app si aggiornano da sole a ogni sync del locker, l'aggiornamento automatico del firmware è spento di
 serie, né lo store né l'app del telefono filtrano per firmware (S17 §3). Chi ha la 1.0.0 su PebbleOS ≤ 4.44.2 riceve quindi la
@@ -449,7 +461,7 @@ Indietro, anche dopo un riavvio. Quanti siano questi orologi non è noto.
   1.1.0 (`store/PUBLISH.md`, «Ritorno indietro»); le 20 foto, proposte per la 1.2.0, passerebbero allora al numero dopo.
   Mettere la 1.1.0 in bozza («Mark Draft») al più ferma i nuovi download. Nessuna delle due strade è mai stata provata.
 
-**Riserve sui testi dello store, da dire all'utente prima di pubblicare**: il mese in automatico è verificato solo con l'hook,
+**Riserve sui testi dello store**, dette all'utente prima di pubblicare e valide per i testi ora online: il mese in automatico è verificato solo con l'hook,
 mai con un language pack vero, e sul Duo in francese, con passi a 4 cifre e batteria al 100 %, cade in 5 delle 6 date provate; le
 foto negli ultimi slot liberi sono provate solo su host; la descrizione dice «pick another watchface» senza il limite dei 30 s;
 «Photo upload tested on Android and iPhone» è vero per le versioni precedenti (iPhone il 06/09/2026, con la 0.2.0), non per la
@@ -478,12 +490,13 @@ foto negli ultimi slot liberi sono provate solo su host; la descrizione dice «p
 ## 10. Non fatto e prossimi passi
 
 **Non fatto**
-- **Nessuna prova sull'orologio reale né su telefoni veri per la 1.1.0**: il mese con un language pack italiano vero, l'evento
+- **Nessuna prova sull'orologio reale né su telefoni veri per la 1.1.0**, uscita senza: il mese con un language pack italiano vero, l'evento
   della batteria sul PT2 con 4.47.2, lo specchio con l'app Pebble (Android e iPhone), l'HELLO da 146 B attraverso l'app vera.
 - Il gate P01–P20 sul telefono (mai fatto), O5/O6 (F11), P15 su iPhone: come prima.
 - La build di riserva 4.33.1 non è stata provata su un'immagine 4.44.2, solo sul 4.33.2 dell'emulatore.
-- `pebble publish --pbw` e «Mark Draft» non sono mai stati eseguiti da noi.
-- Nessun tag, `PATCH` della descrizione o `pebble publish`.
+- «Mark Draft» e una release dalla build di riserva non sono mai stati provati.
+- Tag `v1.1.0` e commit del record della release: solo su richiesta dell'utente → 24/12/2026: fatti, tag `v1.1.0` su `1885716`.
+- I tre screenshot flint rifatti il 20/09/2026 restano da caricare dalla dashboard (utente).
 
 **Fatto dopo la prima stesura (24/12/2026)**, su richiesta esplicita dell'utente: commit `27fbced` su `main` (S17 e S18 insieme,
 90 file: 69 modificati e 21 nuovi) e push su `origin/main`. **Primo giro della CI a due SDK: verde**, dalle 13:01:48 alle 13:03:39
@@ -494,10 +507,13 @@ UTC, 7 job su 7: Galleria, `hello-emery` e `heapprobe` con il 4.44 e con il 4.33
 | SDK 4.44 (release) | 29.952 / 29.840 B | 5.110 | 4.44.3 | ok (`versionLabel` 1.1.0, `manifestVersion` 1) |
 | SDK 4.33.1 (riserva) | 29.844 / 29.732 B | 5.106 | 4.32.0 | ok |
 
-**Prossimi passi, tutti dell'utente o su sua richiesta**: (1) installare il candidato sul PT2 dal telefono e guardare le quattro
-cose qui sopra; (2) dire se le riserve sui testi dello store (§8) vanno bene e se si accetta
-l'heap di «Ora grande» sotto la soglia di D28 (§6); (3) chiedere la pubblicazione, con la
-procedura di `store/PUBLISH.md`, poi `PATCH`, record e tag.
+Poi, lo stesso giorno alle 14:17 e sempre su sua richiesta, la **pubblicazione** e il `PATCH` della descrizione (§8); infine,
+sempre su sua richiesta, commit e push del record della release e tag `v1.1.0` su `1885716`, il commit dal cui albero pulito è
+stato compilato il `.pbw` pubblicato.
+
+**Prossimi passi**: (1) installare la 1.1.0 pubblicata sul PT2 e guardare le quattro cose della prima voce; (2) ascoltare le
+segnalazioni di chi resta su PebbleOS ≤ 4.44.2 (§8, vie d'uscita); (3) ridiscutere con l'utente l'heap di «Ora grande» sotto
+la soglia di D28 (§6).
 
 ## 11. Come è stata condotta la sessione
 
@@ -506,7 +522,8 @@ codice C scritto dall'orchestratore, lente «correttezza» sul C, testi tradotti
 C) erano al lavoro quando l'utente ha messo tutto **in pausa alle 19:47**, con i file a metà; stato e diff sono stati
 fotografati. Il **24/12/2026**: albero identico al byte alla fotografia, quindi ripresa. Chi riprendeva un file doveva
 **verificarlo riga per riga contro la specifica**, non fidarsi: così sono usciti i due difetti del PKJS di §4. A lavoro finito
-l'utente ha chiesto commit e push: `27fbced`, CI verde (§10).
+l'utente ha chiesto commit e push (`27fbced`, CI verde, §10) e poi la pubblicazione, fatta alle 14:17 (§8), e infine la
+chiusura del record (commit, push e tag `v1.1.0`, §10).
 
 **Regola dei modelli (D172).** *Alta* → **Fable**: specifica e contratti, codice C dell'orologio, D178–D180, triage dei rilievi,
 controllo degli screenshot. *Tutto il resto* → **Opus**: completamento di PKJS, pagina e test del C, revisori e mutanti, lenti sul
@@ -521,6 +538,9 @@ C, collaudi e verificatori, strumenti, documenti. Nessun subagente Fable.
 | Collaudo del lato telefono, pagina nel browser, verificatore | 3 | 0,58 M | 23 min |
 | Documenti (verifica della scheda dei fatti, 8 redattori, 4 revisori, 6 correttori, controllo finale) | 22 | 4,97 M | 17 min |
 | Rifiniture finali dei documenti (redattore e verificatore) | 2 | non misurato | non misurato |
+| Registrazione del commit e della CI | 2 | 0,25 M | 2,6 min |
+| Preflight della pubblicazione | 3 | 0,38 M | 1,5 min |
+| Record della release | 5–6 | non misurato | non misurato |
 
 Il 22/11/2026: inventario 28 agenti (4,36 M), dossier di progetto 12 agenti (1,49 M), due workflow interrotti alla pausa (4 + 4
 agenti, 0,58 M + 0,56 M).

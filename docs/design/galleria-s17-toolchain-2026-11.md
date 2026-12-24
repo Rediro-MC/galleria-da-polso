@@ -11,7 +11,9 @@
 > → **24/12/2026 (S18)**: **D162 è rovesciata per le release da D168** (scelta dell'utente: dalla 1.1.0 si compila con
 > l'SDK **4.44**, solo PebbleOS 4.44.3 o superiore); il 4.33.1 è la **build di riserva** (D169, aggiorna D166) e D165 è
 > aggiornata da D170. Vedi `galleria-s18-release-110.md` §8–§9. Le modifiche di S17 sono state **committate e pushate il
-> 24/12/2026** con `27fbced`, insieme a S18, e la **CI a due SDK** ha girato per la prima volta: **verde**.
+> 24/12/2026** con `27fbced`, insieme a S18, e la **CI a due SDK** ha girato per la prima volta: **verde**. La
+> **1.1.0** è stata pubblicata il 24/12/2026 con l'SDK 4.44 e `pebble publish --pbw` (record in
+> `apps/galleria/store/PUBLISH.md`).
 
 ## 0. Metodo
 
@@ -240,7 +242,8 @@ fino al minuto successivo, al più 60 s; sull'orologio reale non provato; (d) ri
 
 - Nessuna release, nessun commit, nessun push. **La CI nuova non è mai girata**: matrice e passo «Timbro» si vedranno al
   primo push. **Nessuna prova sull'orologio reale** con build nuove (il PT2 dell'utente ha PebbleOS 4.47.2, che accetta
-  sia le build 4.33.1 sia le build 4.44). **`pebble publish --pbw` mai eseguito.** Opzione B non applicata.
+  sia le build 4.33.1 sia le build 4.44). **`pebble publish --pbw` mai eseguito** (→ 24/12/2026: eseguito per la
+  1.1.0, record in `apps/galleria/store/PUBLISH.md`). Opzione B non applicata.
 - Tutto ciò che viene dall'emulatore vale come **rapporti e comportamenti**, non come tempi dell'orologio (ms di QEMU).
 - **Gate `final` sul repo modificato** (22/11, 10:51–11:27, `final/`): build delle tre app verdi su emery e flint
   (Galleria 29.408 / 29.296 B, nessun avviso `usesPermissions`, `.pbw` 1.089.004 B), `make -C test` verde in 63 s,
