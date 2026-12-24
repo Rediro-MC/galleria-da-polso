@@ -3,8 +3,9 @@
 Watchface per Pebble Time 2 (`emery`) + Pebble 2 Duo (`flint`): foto dal telefono a rotazione come sfondo,
 ora grande e nitida, colore testo automatico. Valgono **tutte** le regole di `../../CLAUDE.md` (root); qui solo
 ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (S18, 24/12/2026, sulla 1.1.0: build con l'SDK
-4.44, heap in emulatore con fw 4.44.3; la 1.1.0 è nello store dal 24/12/2026, mai provata su hardware; la 1.2.0,
-in preparazione, non cambia il C (D192) e al banco di S20 dà gli stessi numeri)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
+4.44, heap in emulatore con fw 4.44.3; la 1.2.0, nello store dal 24/12/2026 al posto della 1.1.0,
+non cambia il C (D192) e al banco di S20 dà gli stessi numeri; il 25/12/2026 tutte e due hanno
+girato sul Pebble Time 2 dell'utente, PebbleOS 4.48.3 e telefono Android, con una foto sola: che cosa si è visto e che cosa no è in fondo a questo file)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
 
 ## Da leggere a inizio sessione
 1. `PIANO.md` (piano a sessioni: fare la sessione indicata in §8 "Stato", una per volta) e `../../docs/CONTINUA-QUI.md`.
@@ -21,7 +22,7 @@ in preparazione, non cambia il C (D192) e al banco di S20 dà gli stessi numeri)
 6. Per la **1.1.0** (S18: mese in automatico, impostazioni e telefono nuovo, batteria, testi, release con l'SDK 4.44):
    `../../docs/design/galleria-s18-release-110.md` (§3 protocollo, §7 residui e limiti, §8 release, §9 decisioni D168–D180).
 7. Per il **blocco in corso** (S20, 1.2.0: un solo SDK, pebble-tool 5.5.1, permessi nuovi):
-   `../../docs/design/galleria-s20-base-nuova-120.md` (§1 decisioni D185–D203, §2 contratti, §3 gate, §5 risultati: banco verde il 24/12/2026, prova su Android ancora da fare) e il runbook della
+   `../../docs/design/galleria-s20-base-nuova-120.md` (§1 decisioni D185–D204, §2 contratti, §3 gate, §5 risultati: banco verde, 1.2.0 pubblicata il 24/12/2026 e prova su Android con l'app dello store, D204, fatta il 25/12/2026) e il runbook della
    prova sul telefono, `../../docs/design/galleria-s20-prova-android.md`. Per i **blocchi successivi** (S21–S24, Pebble Round 2):
    `../../docs/design/galleria-s19-piano-blocchi.md` (§3 regole comuni, §4 blocchi, §5 decisioni dell'utente: le domande 1–7
    hanno risposta, D185–D191).
@@ -138,7 +139,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 
 ## Vincoli specifici
 - `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.2.0** (S20/D194,
-  **non ancora pubblicata**: online c'è la 1.1.0, del 24/12/2026; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
+  **online dal 24/12/2026**; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
   qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
   finisce in `companyName` del `.pbw`);
   licenza del codice **MIT** (`LICENSE` in radice, U1; terze parti in `THIRD-PARTY-NOTICES.md`); `watchface: true`;
@@ -146,7 +147,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   **`"manifestVersion": 2`** e **`"usesPermissions": [{"name": "Health", "reason": "To show today's steps on the watchface"}]`**
   (S20: D182, che rovescia D163; motivo deciso dall'utente, D189), senza `required`: `Health` è l'unico permesso, e l'app Pebble
   legge `usesPermissions` solo con `manifestVersion` ≥ 2; mai `LocalNetwork`, mai `pebble convert-manifest` (aggiungerebbe
-  proprio `LocalNetwork`, e non `Health`). La 1.1.0 online ha ancora manifest 1 e nessun permesso.
+  proprio `LocalNetwork`, e non `Health`). La 1.1.0 aveva manifest 1 e nessun permesso.
 - **Un solo SDK, il 4.44** (S20: **D185**; D168 resta, D169 cade), per sviluppo, emulatore, test, CI **e release dello store**
   (timbro 5.110: parte solo su PebbleOS ≥ 4.44.3; su un firmware più vecchio l'app si installa ma non parte). Il 4.33.1 non è
   più la build di riserva, e con la riserva cade la regola «niente API nuove del 4.44». Per chi resta su un firmware vecchio c'è solo il
@@ -160,7 +161,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 - **Release = file congelato** (S20/D192, D203): si pubblica con `pebble publish --pbw` proprio il file controllato, con il
   suo SHA-256, senza ricompilare; prima servono la prova su Android (si salta solo se l'utente lo decide esplicitamente, D197), commit e
   push su richiesta dell'utente e la CI verde
-  (`store/PUBLISH.md`, «Dal blocco 1 (S20): release 1.2.0»).
+  (`store/PUBLISH.md`, «Dal blocco 1 (S20): release 1.2.0»). La 1.2.0 è uscita così il 24/12/2026, senza la prova su Android per
+  decisione dell'utente (D204).
 - Budget: statico ≤ 40 KB emery / ≤ 45 KB flint (= «Total footprint in RAM» della build pulita senza define; S18,
   24/12/2026: **29.952 / 29.840 B**; footprint, risorse e heap rimisurati sulla 1.2.0 in S20: identici —
   `arm-none-eabi-size -A` .text+.data+.bss + 248; S18 è costata **+544 B** ovunque: `.text` +504,
@@ -170,7 +172,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   risorse invariate (**176.668 / 50.596 B**, tetto 256 KB); una sola foto in RAM (8Bit
   full-screen = 45.600 B su emery); heap libero a regime (S18, build SDK 4.44 senza define, layout A con Anton,
   dopo il primo render in emulatore: **41.300 B** su emery, **24.020 B** su flint con fw 4.44.3, erano 41.868 / 24.588 in
-  S17; «Ora grande» 37.372 / 23.600 B). **Soglie per piattaforma** (S20/D200, stesse condizioni; sostituiscono quella di D28):
+  S17; «Ora grande» 37.372 / 23.600 B); sull'orologio vero (Time 2, PebbleOS 4.48.3, 1.2.0 dello store, layout di serie, album
+  vuoto, 25/12/2026) **41.300 B**, come in emulatore. **Soglie per piattaforma** (S20/D200, stesse condizioni; sostituiscono quella di D28):
   emery «Ora in alto» e «Ora in basso» **≥ 40.000 B**, «Ora grande» con il font peggiore **≥ 35.000 B** (oggi 35.764 con
   Francois One); flint **≥ 23.500 B**, «Ora grande» **≥ 22.500 B** (oggi 23.080). Con la Quick View aperta in «Ora grande» su
   emery il valore è solo stimato (≈ 28 KB): nessuna soglia finché non si misura (blocco 2).
@@ -264,7 +267,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     release): apertura 184–218 → 10–12 ms, 12ª foto 12,3 → 0,89 s. Restano 2 passate, ricerca lineare, 256 B, 1 MiB; la
     misura con 12 foto sul polso manca. **Data in auto**: con il pack it_IT v4 (19/10) il mese esce in inglese su ogni
     firmware (S16 §3.1); es risolto dal pack v8, fr/pt no. → 24/12/2026 (S18): dalla 1.1.0 lo risolve la watchface (D173),
-    provato solo con l'hook in emulatore, mai con un pack vero.
+    provato solo con l'hook in emulatore, mai con un pack vero. → 25/12/2026 (S20): visto anche sul Time 2 vero (PebbleOS 4.48.3)
+    con il pack italiano, lingua automatica: `mon=t` nel log e data «Ven 25 Dic»; con i pack fr/es/pt/de mai visto.
   - **22/11/2026 (S17)**: l'emulatore dell'SDK **4.44** gira la **4.44.3**, che **ha la correzione**: con 12 foto sintetiche
     la sync finisce ~19 s dopo l'install (avvio compreso), 0,71–1,98 s per foto lato C (12ª 1,05 s), poi
     `init: open=11 … tot=40 ms` e foto letta in 8 ms. Per il caso **senza** correzione serve l'emulatore `--sdk 4.33.1` (fw 4.33.2).
@@ -274,6 +278,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   - **24/12/2026 (S18)**: la 1.1.0 parte solo su fw ≥ 4.44.3 (D168), quindi l'apertura lenta riguarda ormai la 1.0.0 e la build di
     riserva; l'avviso `#slow` resta nella pagina e l'Aiuto propone prima l'aggiornamento di PebbleOS, poi, «come ultima
     risorsa», rimuovi e reinstalla (D176). → 24/12/2026 (S20): tolta la build di riserva (D185), riguarda solo la 1.0.0.
+  - **25/12/2026 (S20)**: sul Time 2 vero con PebbleOS 4.48.3 e al massimo una foto: `open` 1–3 ms (148 ms al primissimo avvio su un
+    file nuovo), foto letta in 13 ms, sync di una foto in 1,6–1,7 s (9 messaggi). Con 12 foto sul polso resta da misurare.
   - ⚠️ `persist_write_int/data` ritornano i **byte scritti** (4/n) in caso di successo, non `S_SUCCESS`: controllare `< 0`
     (verificato in S4, riconfermato su fw 4.44.3 il 22/11/2026). Il firmware tronca il **corpo** di un `APP_LOG` a
     **87 caratteri** (il prefisso `file:riga> ` si aggiunge dopo) e un testo formattato di **256 caratteri** manda l'app in
@@ -369,7 +375,10 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   `test/test_preview.js`, `i18n/messages.json`, `../../tools/build_config_page.py` o `../../tools/build_i18n.py`.
 - Stato dei lavori e delle release: `PIANO.md` §8, `../../docs/CONTINUA-QUI.md`, `store/PUBLISH.md` (non duplicarli qui).
   **Le release notes dello store si scrivono SOLO IN INGLESE** (regola dal 18/09/2026; `store/LISTING.md` §3). Il gate
-  P01–P20 sul telefono (`../../docs/design/galleria-s13-ux4-gate-telefono.md`) non è mai stato fatto; P09: le impostazioni
+  P01–P20 sul telefono (`../../docs/design/galleria-s13-ux4-gate-telefono.md`) non è mai stato fatto. **Visto dal vivo
+  il 25/12/2026** (Time 2 + Android, 1.2.0 dello store): installazione, avvio, passi, data, config page, una foto, «Ora in basso» applicata
+  senza riavvio; **non visti**: aggiornamento sopra un'installazione esistente, permesso negato, più foto, Quick View, «Ora grande», Pebble 2 Duo,
+  iPhone (dettaglio: `../../docs/design/galleria-s20-base-nuova-120.md` §5.9). P09: le impostazioni
   applicate senza riavvio si leggono da `sync: msg=10 … code=0` e `luma(band|style)`, perché `settings: persist` è
   scritta solo in `settings_init` (dal S18 un SETTINGS identico non dà più righe `luma`); un `.pbw` non è riproducibile al byte (`manifest.json` porta un timestamp).
 - **Screenshot nel repo** (politica dal 17/09/2026): `docs/design/galleria/` tiene **un set per gate** e ogni PNG è citato per

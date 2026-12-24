@@ -1,8 +1,76 @@
 # Galleria — pubblicazione con `pebble publish` (S9, P3)
 
-**Prossima release: 1.2.0, preparata e non pubblicata** → procedura, verifiche e ritorno indietro nella sezione «Dal blocco 1 (S20):
-release 1.2.0», subito dopo i record qui sotto.
+**Online: la 1.2.0**, pubblicata il 24/12/2026 alle 23:36 → record qui sotto; procedura eseguita, verifiche e ritorno indietro nella
+sezione «Dal blocco 1 (S20): release 1.2.0», subito dopo i record. Prova con l'app installata dallo store: fatta su
+Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò che è stato visto (nel record).
 
+> **RELEASE 1.2.0 PUBBLICATA il 24/12/2026 alle 23:36 locali** (API `published_date` 2026-12-24T22:36:37 UTC), su richiesta
+> dell'utente («publish direttamente su pebble store, facciamo la prova direttamente con app installata da store»): ha scelto di
+> uscire **senza** la prova su Android con «Galleria Test» e di fare la prova dopo, con l'app dello store (**D204**, la deroga prevista da
+> D197). Permessi nuovi di Pebble: manifest 2 con il solo `Health`. Il firmware minimo resta **PebbleOS 4.44.3**.
+>
+> - **Comando**: il blocco autosufficiente di «Pubblicazione (azioni pubbliche)», così com'era scritto (albero pulito a `7b88741` =
+>   `origin/main`, pebble-tool 5.5.1, SDK attivo 4.44). I 7 controlli sono passati, poi è partito `pebble publish --pbw <file congelato>
+>   --non-interactive --no-gif-all-platforms --version 1.2.0 --release-notes "$(cat store/release_notes_1.2.0.txt)"`: uscita 0. Log
+>   locale `publish_120.log` (copia in `~/galleria-gate/s20-2026-12-24/release/`): «Using PBW: …/galleria_1.2.0_candidato.pbw», «PBW
+>   Version: 1.2.0», «Publish Version: 1.2.0», «Platforms: emery, flint», «Resolved existing appstore app ID:
+>   cdf80cc3bf6745b1a310e4c8», «Release created successfully». Nessuna build, nessun emulatore, nessuno screenshot caricato. È la
+>   **prima esecuzione di `pebble publish` con il 5.5.1**.
+> - **`.pbw`**: il **file congelato** `~/galleria-gate/s20-2026-12-24/release/galleria_1.2.0_candidato.pbw`, **1.123.907 B**, sha256
+>   `9789f7aecc5d807cd53ae23f1cbd87c980ec77da8659acd819bf606288700991`; `pbw_info.py` uscita 0 con tutte le attese: timbro 5.110,
+>   `manifestVersion` 2, solo `Health`, emery e flint, firmware minimo 4.44.3, versione 1.2.0, UUID vero. Il file che lo store serve,
+>   scaricato alle 23:40, è **identico al byte**.
+> - **Altri controlli di «Prima»**, tutti con l'esito atteso: `git status` vuoto; sorgenti uguali al tag `v1.1.0` (a parte
+>   `src/pkjs/CLAUDE.md`, che è un documento) e in `package.json` solo `version`, `manifestVersion` e `usesPermissions`; **CI verde** su
+>   `7b88741` (run 51678281136, 4 job su 4); `make -C test` e `make_assets.py --check` verdi; testi ASCII; `pebble login --status`
+>   collegato; stato di prima salvato in `prima.json` (1.1.0, manifest 1, nessun permesso, descrizione di 887 caratteri).
+> - **Descrizione**: portata alla **variante B**, senza «Photo upload tested on Android.» (**941 caratteri**, 942 con il newline finale),
+>   dopo il publish: nel commit `7b88741` il file ha ancora la variante A. Caricata alle 23:40 con `pebble app-update --name Galleria
+>   --description "$DESC"`, uscita 0, alla **prima esecuzione** di `pebble app-update`; il `PATCH` di §0.1 non è servito.
+> - **Verifica finale** con il confronto esatto di «Verifiche dopo»: **24 voci su 24 OK**, uscita 0. Titolo «Galleria»; descrizione =
+>   `store/description.txt`, anche nelle due piattaforme; note = `store/release_notes_1.2.0.txt`; changelog 1.2.0, 1.1.0, 1.0.0, 0.4.0,
+>   0.2.0, 0.1.0; file servito = file congelato; manifest 2; solo `Health`, con il motivo «To show today's steps on the watchface»;
+>   timbro 5.110 su emery e flint; `settings_page_state` `no_page`; capabilities, immagini, icone e gli altri campi invariati.
+>   `battery_impact`: `None`. Pagina web, letta alle 23:41: «Permissions Health», «Updated 2026-12-24», «Version 1.2.0», «Battery Impact:
+>   Not enough data yet».
+> - **Che cosa si è imparato**: l'API pubblica sta dietro una **cache** (`s-maxage=300`, `stale-while-revalidate=300`). Per alcuni minuti
+>   dopo il publish l'indirizzo senza parametri ha dato ancora la 1.1.0 (6 letture in 2 minuti, poi ancora a 4 minuti); con un parametro
+>   qualunque in coda (`?nc=1`) dava subito la 1.2.0, e anche `pebble app-update` senza opzioni la mostrava subito. Quindi dopo un
+>   publish non si rilancia: si guarda in uno di questi due modi.
+> - **Prova con l'app dello store** (notte fra il 24 e il 25/12/2026, dalle 23:59 alle 00:12; «facciamo test su mio pebble»): Pebble Time 2
+>   dell'utente con PebbleOS **4.48.3** in italiano, telefono Android. Dal computer non è stato installato niente: solo log e scatti, che
+>   restano nell'archivio locale. **Superata per ciò che è stato visto**, nessun difetto trovato.
+>   - **1.1.0** (per la prima volta su un orologio vero; album vuoto): la pagina si apre e si salva, una foto arriva in 9 messaggi e
+>     1.552 ms, CRC giusto.
+>   - Poi l'utente ha **disinstallato e reinstallato** l'app dallo store, due volte. A ogni avvio da zero: album vuoto, impostazioni di
+>     serie, nessun errore. Dopo la seconda volta la scheda diceva **1.2.0** ed è comparsa l'autorizzazione a leggere i dati sulla salute.
+>   - **1.2.0**: avvio senza errori, 41.300 B di heap libero dopo il primo render (come in emulatore), 0 B ancora allocati alla chiusura;
+>     la riga delle informazioni mostra un numero di passi, non «-», quindi il permesso `Health` funziona; data «Ven 25 Dic», con il mese
+>     preso dalla tabella della watchface (D173, per la prima volta con un language pack italiano vero); la pagina delle impostazioni si
+>     apre anche con il **manifest 2**; una foto arriva in 9 messaggi e 1.719 ms, CRC giusto; «Ora in basso» applicata subito, senza
+>     riavvio. L'utente riferisce che la scheda non parla più di autorizzazioni «legacy» e mostra quella ai dati sulla salute, concessa.
+>   - **NON visto**: l'**aggiornamento sopra l'installazione esistente** (1.1.0 → 1.2.0) con foto e impostazioni che restano; il permesso
+>     negato e poi ridato; più di una foto e l'album da 12; Quick View; «Ora grande»; Pebble 2 Duo; iPhone. Non annotata la versione
+>     dell'app Pebble.
+> - **Tag e record su GitHub**: record e documenti committati e pushati il 25/12/2026, su richiesta dell'utente («committa e pusha su
+>   github»). La CI riparte con quel push: esito con `gh run list --branch main`. Il tag `v1.2.0` **non è stato messo**: si mette su
+>   richiesta dell'utente, sul commit `7b88741`.
+> - **NON fatto**: nessuna prova della 1.2.0 su telefoni o orologi veri **prima** del publish; dopo, restano le cose «NON visto» qui sopra.
+>   iPhone non provato (D188). La descrizione online resta la **variante B**: la frase «Photo upload tested on Android.» della A ora
+>   sarebbe vera, ma rimetterla è una modifica pubblica e si fa solo su richiesta dell'utente.
+> - **Da tenere d'occhio**:
+>   - l'aggiornamento sul telefono. Chi ha la Galleria dello store riceve la 1.2.0 come aggiornamento: in emulatore il passaggio
+>     1.1.0 → 1.2.0 tiene foto e impostazioni, su un telefono vero non è mai stato visto, nemmeno nella prova del 25/12/2026
+>     (installazione da zero). Si guarda alla prossima release. Se va male: «Ritorno indietro (dalla 1.2.0)», azione pubblica che decide l'utente;
+>   - se la Galleria sul telefono risulta **«installata manualmente»** (le prove di settembre fatte dal computer), lo store non la aggiorna
+>     da solo e per passare alla versione dello store l'app Pebble chiede «Sostituisci», che cancella foto e impostazioni (letto nel
+>     sorgente dell'app, mai provato): prima servono le foto originali a portata di mano;
+>   - `battery_impact`: si rilegge **lunedì 11/01/2027**, poi una volta al mese (D190);
+>   - chi è su PebbleOS 4.44.2 o precedente: non cambia nulla rispetto alla 1.1.0 («Il rischio di D168», più sotto).
+>
+> **Questo è il record unico della release 1.2.0**: gli altri documenti rimandano qui. Contesto:
+> `docs/design/galleria-s20-base-nuova-120.md`.
+>
 > **RELEASE 1.1.0 PUBBLICATA il 24/12/2026 alle 14:17 locali** (API `published_date` 2026-12-24T13:17:01 UTC), su richiesta
 > dell'utente («carica su pebble store»), che conosceva le riserve — rischio di D168, testi, heap di «Ora grande», nessuna prova
 > su hardware — e ha scelto di uscire senza la prova sull'orologio reale. Dalla 1.1.0 il firmware minimo è **PebbleOS 4.44.3**.
@@ -27,7 +95,8 @@ release 1.2.0», subito dopo i record qui sotto.
 > - **Tag e record su GitHub**: il 24/12/2026, su richiesta dell'utente, questo record è stato committato e pushato e il tag
 >   annotato `v1.1.0` messo sul commit `1885716`, quello dal cui albero pulito è stato compilato il `.pbw` pubblicato.
 > - **NON fatto**: **nessuna prova della 1.1.0 su orologio o telefono reali**, né prima né dopo; i tre
->   `flint_screenshot` rifatti il 20/09/2026 restano da caricare dalla dashboard (utente).
+>   `flint_screenshot` rifatti il 20/09/2026 restano da caricare dalla dashboard (utente). → 25/12/2026 (S20): la 1.1.0 dello store è
+>   stata vista per pochi minuti su un Pebble Time 2 con Android, prima di passare alla 1.2.0 (record qui sopra).
 > - **Da tenere d'occhio**: chi ha la 1.0.0 su PebbleOS 4.44.2 o precedente riceve la 1.1.0 dal locker e la watchface non parte
 >   finché non aggiorna il firmware («Il rischio di D168», qui sotto).
 >
@@ -90,10 +159,10 @@ release 1.2.0», subito dopo i record qui sotto.
 
 ## Dal blocco 1 (S20): release 1.2.0
 
-> **Scritta il 24/12/2026: preparata, NON pubblicata.** Vale per la 1.2.0 al posto della sezione «Dal 24/12/2026 (S18)», di cui
+> **Scritta il 24/12/2026: eseguita il 24/12/2026 alle 23:36** (record in testa al file). Vale per la 1.2.0 al posto della sezione «Dal 24/12/2026 (S18)», di cui
 > restano validi il rischio di D168, i fatti su `--pbw` e le insidie. Decisioni: D185 (niente più riserva 4.33.1), D187 (pebble-tool
-> 5.5.1), D188 (prova solo su Android), D190 (batteria), D192 (file congelato), D193 («Galleria Test»), D194 (numero 1.2.0);
-> specifica in `docs/design/galleria-s20-base-nuova-120.md`. Il binario dell'orologio è quello della 1.1.0, cambia il manifest:
+> 5.5.1), D188 (prova solo su Android), D190 (batteria), D192 (file congelato), D193 («Galleria Test»), D194 (numero 1.2.0),
+> D204 (dell'utente: publish senza la prova su Android); specifica in `docs/design/galleria-s20-base-nuova-120.md`. Il binario dell'orologio è quello della 1.1.0, cambia il manifest:
 > `"manifestVersion": 2` e `usesPermissions` con il solo `Health`.
 
 **Condizioni**: prova su Android superata con «Galleria Test»; richiesta esplicita dell'utente. Se dopo la prova cambia un sorgente,
@@ -101,11 +170,15 @@ si rifanno file congelato e prova. Prima del publish, su richiesta dell'utente (
 solo SDK 4.44) e nessuna differenza in `src/`, `resources/`, `package.json` e `wscript` fra quel commit e i sorgenti da cui è stato
 costruito il file congelato: è il commit su cui va il tag `v1.2.0`.
 
+→ **24/12/2026 notte (S20)**: la prova su Android con «Galleria Test» **non è stata fatta**, per decisione dell'utente (**D204**, deroga
+prevista da D197): si prova dopo, con l'app installata dallo store. Le altre condizioni c'erano tutte: richiesta esplicita, commit e push
+(`7b88741`), CI verde, sorgenti uguali. → 25/12/2026: prova con l'app dello store fatta, esito e limiti nel record in testa.
+
 ### Prima
 
 Si pubblica il **file congelato**, **senza ricompilare**: niente `pebble build` in questa procedura. Questi comandi si leggono uno per
 uno: se uno non dà l'esito scritto accanto, ci si ferma. Lo SHA-256 del file si scrive **solo qui**, nella riga `SHA=`: il blocco del
-publish lo legge da questa riga.
+publish lo legge da questa riga (→ dopo il publish è anche nel record in testa).
 
 ```bash
 . ~/ProgettiClaude/Pebble/tools/pebble-env.sh && cd ~/ProgettiClaude/Pebble/apps/galleria   # il publish vuole la cartella del progetto
@@ -130,11 +203,14 @@ pebble login --status                              # account collegato
 curl -sS https://appstore-api.repebble.com/api/v1/apps/id/cdf80cc3bf6745b1a310e4c8 > "$REL/prima.json"   # stato di PRIMA
 ```
 
-**La frase sui telefoni** nella descrizione. L'iPhone non è dichiarato (D188). Il file porta la **variante A**, vera **solo dopo** una
+**La frase sui telefoni** nella descrizione. L'iPhone non è dichiarato (D188). → **24/12/2026 notte (S20)**: è uscita la **variante B**
+(D204) e il file oggi porta quella; prima del publish portava la A. Regola: **variante A**, vera **solo dopo** una
 prova riuscita: «Photo upload tested on Android. Settings page in English, …» (973 caratteri). Se la prova **fallisce** per uno dei
 criteri di D198 non si pubblica, con nessuna variante. **Variante B**, solo se l'utente decide esplicitamente di uscire **senza** la
 prova, in deroga alle condizioni qui sopra (D197): si toglie «Photo upload tested on Android. » e la riga prosegue da «Settings page in
 English, …» (941 caratteri); va tolta anche dal blocco di `LISTING.md` §2.2.
+→ **25/12/2026 (S20)**: dopo la prova con l'app dello store la frase della variante A è **vera** per Android (una foto caricata con la
+1.2.0). Online resta la B: la A si carica solo su richiesta dell'utente.
 
 ### Pubblicazione (azioni pubbliche)
 
@@ -172,14 +248,18 @@ prova su Android: quelli restano in «Condizioni» e «Prima».
 #   nel log: «PBW Version: 1.2.0», «Publish Version: 1.2.0», «Resolved existing appstore app ID: cdf80cc3…», «Release created successfully»
 ```
 
-⚠️ **Dopo un errore o un timeout non rilanciare**: guardare prima l'API pubblica, che può ritardare di qualche decina di secondi.
+⚠️ **Dopo un errore o un timeout non rilanciare**: guardare prima `pebble app-update` senza opzioni (sola lettura, lato sviluppatore) o
+l'API pubblica con un parametro in coda (`…/cdf80cc3bf6745b1a310e4c8?nc=<numero>`, ogni volta un numero diverso). Senza parametro risponde
+una cache, che il 24/12/2026 dava ancora la 1.1.0 quattro minuti dopo un publish riuscito.
 Se la 1.2.0 c'è, il publish è riuscito: si passa alla descrizione e alle verifiche. Se dopo qualche minuto l'ultima release è ancora la 1.1.0, si
 conserva `publish_120.log` con un altro nome (un secondo lancio lo sovrascrive), si legge l'errore, si guarda anche la dashboard con
 l'utente e si rilancia solo se lo decide lui.
 L'invio non è idempotente.
 
 **Descrizione**, dopo aver visto la 1.2.0 sull'API. Con il pebble-tool 5.5.1 c'è `pebble app-update` (con il 5.2.0 no: resta il
-`PATCH`). Letto nel sorgente, **mai eseguito**: senza opzioni fa una sola lettura.
+`PATCH`). **Eseguito il 24/12/2026 alle 23:40**, la prima volta: senza opzioni legge soltanto (uscita 0, stampa la scheda in JSON con le
+release e `is_published`); con `--name` e `--description` scrive subito e stampa solo «Updated app cdf80cc3bf6745b1a310e4c8.» (uscita 0).
+Nessun 401 con l'account collegato: il `PATCH` di §0.1 non è servito.
 
 ```bash
 . ~/ProgettiClaude/Pebble/tools/pebble-env.sh && cd ~/ProgettiClaude/Pebble/apps/galleria
@@ -199,9 +279,19 @@ Se la lettura dà **401**, vale il **`PATCH` di §0.1**, che ha già funzionato 
 
 ### Verifiche dopo
 
+> → **24/12/2026 notte (S20)**: fatti i punti 1 (24 voci su 24 OK), 2 e 5; il punto 4 ha la data: **lunedì 11/01/2027**.
+> → **25/12/2026 (S20)**: fatto il punto 3, con un limite: l'utente ha disinstallato e reinstallato l'app, quindi si è vista
+> un'**installazione da zero**, non l'aggiornamento; che foto e impostazioni restino non è stato visto. Del punto 5 è fatto anche il
+> commit, con il push; il tag `v1.2.0` no (su richiesta dell'utente).
+>
+> **Cache dell'API**: per alcuni minuti dopo il publish l'indirizzo senza parametri può dare ancora la release di prima (`s-maxage=300`).
+> Per le release future il `curl` di `dopo.json` va fatto con un parametro in coda (`?nc=<numero>`, aggiunto al comando qui sotto dopo
+> questa release) o dopo 10 minuti.
+
 1. **API pubblica**, con il confronto qui sotto: uscita 0. Se cambia solo la descrizione, `prima.json` resta quello di prima del publish.
 2. **Pagina web** https://apps.rePebble.com/cdf80cc3bf6745b1a310e4c8: riga **Permissions** con il solo Health.
-3. **L'utente** apre la Galleria dello store sul telefono e controlla che foto e impostazioni siano rimaste.
+3. **L'utente** apre la Galleria dello store sul telefono e controlla che foto e impostazioni siano rimaste:
+   `docs/design/galleria-s20-prova-android.md`, «Prova con l'app dello store».
 4. **`battery_impact`**: si rilegge il **primo lunedì a partire dal 14° giorno** dall'uscita, poi **una volta al mese** (D190; `LISTING.md`
    §8). La data si calcola il giorno della release e si scrive nel record e in `docs/CONTINUA-QUI.md`:
    `python3 -c "import datetime as d; g=d.date.today()+d.timedelta(14); print(g+d.timedelta(-g.weekday()%7))"`.
@@ -210,7 +300,7 @@ Se la lettura dà **401**, vale il **`PATCH` di §0.1**, che ha già funzionato 
 ```bash
 cd ~/ProgettiClaude/Pebble/apps/galleria
 REL=~/galleria-gate/s20-2026-12-24/release; PBW=$REL/galleria_1.2.0_candidato.pbw
-curl -sS https://appstore-api.repebble.com/api/v1/apps/id/cdf80cc3bf6745b1a310e4c8 > "$REL/dopo.json"
+curl -sS "https://appstore-api.repebble.com/api/v1/apps/id/cdf80cc3bf6745b1a310e4c8?nc=$(date +%s)" > "$REL/dopo.json"   # ?nc=: salta la cache
 # il file servito dallo store e' quello congelato? (con -L: senza, il download e' vuoto; per la 1.1.0 era identico al byte)
 curl -sSL -o "$REL/servito.pbw" "$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['data'][0]['latest_release']['pbw_file'])" "$REL/dopo.json")"
 python3 - "$REL/prima.json" "$REL/dopo.json" "$REL/servito.pbw" "$PBW" <<'PY'
@@ -244,7 +334,7 @@ sys.exit(not all(c.values()))
 PY
 ```
 
-`settings_page_state` oggi (1.1.0, manifest 1) è `no_page`, come per tutte le 876 app con manifest 2 e impostazioni viste il 24/12/2026;
+`settings_page_state` con la 1.1.0 (manifest 1) era `no_page` e con la 1.2.0 lo è ancora, come per tutte le 876 app con manifest 2 e impostazioni viste il 24/12/2026;
 se diventasse `page_doesnt_load` l'app mostrerebbe un avviso, e il confronto dà `NO`. Se fra `prima` e `dopo` l'utente
 cambia gli screenshot flint dalla dashboard, «immagini» dà `NO` per quel motivo.
 
@@ -327,7 +417,7 @@ dell'SDK e la build (24/12/2026, sotto «L'SDK 4.33.1»).
 > → **24/12/2026 (S20)**: è la procedura con cui è uscita la **1.1.0**. Per la 1.2.0 vale la sezione qui sopra. Dal blocco 1 la
 > **build di riserva 4.33.1 non fa più parte del progetto** (**D185**: tolta da setup, CI e documenti e, il 24/12/2026 alle 20:38,
 > dal disco): dove questa sezione la dà per installata, o parla di «CI a due SDK», è storia. Il
-> `"manifestVersion": 1` di D163 diventa 2 con la 1.2.0.
+> `"manifestVersion": 1` di D163 è 2 dalla 1.2.0.
 
 Era la procedura **in vigore** fino al blocco 1 (→ S20: dalla 1.2.0 vale la sezione qui sopra): **eseguita la prima volta il 24/12/2026**
 per la 1.1.0 (record in testa al file). Sostituisce quella di S17 (sezione seguente, storia). Decisioni: **D168** (dell'utente,
@@ -387,6 +477,8 @@ pebble publish --pbw build/galleria.pbw --non-interactive --no-gif-all-platforms
 ⚠️ **Dopo un errore o un timeout (300 s) del publish NON rilanciare subito**: la POST non è idempotente e la release potrebbe
 esserci già. Guardare **prima** l'API pubblica, che può ritardare di qualche decina di secondi: il 24/12/2026, cinque secondi dopo
 il publish, dava ancora la 1.0.0 e alle 14:17:34 (33 s dopo) la 1.1.0. Se non c'è ancora si riprova la GET, non il publish.
+→ 24/12/2026 notte (S20): con la 1.2.0 la cache ha ritardato di più di 4 minuti: leggere con `?nc=<numero>` in coda («Verifiche dopo»
+della sezione «Dal blocco 1 (S20)»).
 
 Subito dopo, nello stesso giro:
 
@@ -483,14 +575,15 @@ PY
 > → 24/12/2026: testi della 1.1.0 **pubblicati** così; le riserve qui sotto restano aperte.
 
 - **Mese in lingua automatica**: provato solo in emulatore con l'hook `GALLERIA_DEBUG_AUTO_LANG` (firmware en_US), mai con un
-  language pack vero. Su Pebble 2 Duo in francese, con passi a 4 cifre e batteria al 100 %, il mese non entra nella riga in 5
+  language pack vero (→ 25/12/2026, S20: visto con il pack italiano vero sul Pebble Time 2, «Ven 25 Dic»; le altre lingue no). Su Pebble 2 Duo in francese, con passi a 4 cifre e batteria al 100 %, il mese non entra nella riga in 5
   delle 6 date provate (regola di larghezza che c'era già).
 - **Foto negli ultimi slot liberi**: provato solo con i test host; vale finché gli slot liberi bastano, e «free» è ciò che sa
   il telefono, che l'orologio non l'ha ancora visto.
 - **Impostazioni del telefono nuovo**: valgono da quando orologio e telefono si sono parlati («Once connected»); una pagina
   salvata **prima**, toccando un'impostazione, manda ancora gli altri campi dai default del telefono (residuo accettato).
 - «pick another watchface»: i testi non dicono il limite dei 30 s; «Photo upload tested on Android and iPhone» vale per le
-  versioni precedenti (iPhone il 06/09/2026, con la 0.2.0): la 1.1.0 non è mai stata su un telefono.
+  versioni precedenti (iPhone il 06/09/2026, con la 0.2.0): la 1.1.0 non è mai stata su un telefono
+  (→ 25/12/2026, S20: una foto caricata da Android con la 1.1.0 dello store; iPhone no).
 
 ---
 
@@ -545,7 +638,7 @@ pebble clean                                   # via la build 4.33.1: la prossim
   L'**opzione B** — `"manifestVersion": 2` + `"usesPermissions": ["Health"]` (mai `LocalNetwork`, mai `pebble
   convert-manifest`) — è rimandata a una release futura e vuole prima il gate della pagina di configurazione sul
   telefono (Android e iPhone, app ≥ 2.0.0): con la v2 la pagina `data:` riceve CSP / content blocker e non è mai stata
-  provata così.
+  provata così. → 25/12/2026 (S20): con la 1.2.0 (manifest 2) la pagina si apre e salva su Android; iPhone non provato.
 - **Se esce per errore una build 4.44**: la guida dello store (letta il 21/11/2026) dice che ogni release ha nella
   dashboard un interruttore **Publish / Mark Draft** e che lo store offre solo la release pubblicata più recente:
   rimettere in bozza quella sbagliata dovrebbe far tornare la precedente; in alternativa si pubblica subito una release
@@ -576,15 +669,15 @@ Note: un `PATCH` con `Content-Type: application/json` dà 500 («Content-Type wa
 > quindi vale **tale e quale per la 0.4.0** (D126). Il corpo del comando **non cambia di una lettera**: cambiano
 > solo il numero della release che gli sta accanto (`pebble publish --version 0.4.0`, `LISTING.md` §6) e il testo
 > di `store/description.txt`, che allora diceva «Beta 0.4.0» (dal 20/09/2026 dice «Version 1.0.0», 827 caratteri).
-> → **24/12/2026 (S18)**: il file porta il testo della **1.1.0** (**887 caratteri**, «Version 1.1.0», «Needs PebbleOS 4.44.3 or
+> → **24/12/2026 (S18)**: il file porta il testo della **1.1.0** (→ 24/12/2026 notte, S20: ora ha quello della 1.2.0, `LISTING.md` §2.2) (**887 caratteri**, «Version 1.1.0», «Needs PebbleOS 4.44.3 or
 > newer»), **mandato lo stesso giorno** (esito sotto). Dal 24/12/2026 il blocco ha tre accorgimenti — lunghezza controllata
 > prima, codici HTTP stampati, token passato a `curl` da stdin — e il punto 4 è il confronto esatto; le due chiamate allo store sono
 > quelle di sempre.
 
 **Decisione D42** (`docs/design/galleria-s11-lingue-es-pt.md`): con la **0.4.0** l'app nello store si chiama
-**«Galleria»** e non più «Galleria for Pebble». Il nome **non si cambia con `pebble publish`** (→ 24/12/2026, S20: dal pebble-tool 5.5.1 lo farebbe `pebble app-update --name`, mai eseguito) (`--name` vale solo alla
+**«Galleria»** e non più «Galleria for Pebble». Il nome **non si cambia con `pebble publish`** (→ 24/12/2026, S20: dal pebble-tool 5.5.1 lo fa `pebble app-update --name`, eseguito la prima volta il 24/12/2026 con lo stesso nome) (`--name` vale solo alla
 creazione, §9): lo cambia il campo **`title`** di questo `PATCH`, che è **obbligatorio in ogni chiamata** — quindi
-**lo stesso comando** rinomina l'app *e* carica la descrizione nuova (`store/description.txt`: 794 caratteri per la 0.4.0, 827 per la 1.0.0, **887 dal 24/12/2026**).
+**lo stesso comando** rinomina l'app *e* carica la descrizione nuova (`store/description.txt`: 794 caratteri per la 0.4.0, 827 per la 1.0.0, 887 per la 1.1.0, **941 per la 1.2.0, dalla notte del 24/12/2026**).
 ⚠️ Da qui in poi, ogni `PATCH` futuro deve portare `title=Galleria`: rimettere il vecchio testo rinominerebbe
 l'app all'indietro. `store/LISTING.md` §1 (riga «Nome nello store») e §5 (riga 30) sono già allineati al nome nuovo.
 
@@ -646,6 +739,9 @@ testa a questo file.
 200, `PATCH` HTTP 200; online **887 caratteri = `store/description.txt`** («Version 1.1.0», «Needs PebbleOS 4.44.3 or newer»),
 titolo «Galleria» invariato, verificato alle 14:18:03 con il confronto esatto. Record della release in testa a questo file.
 
+→ **24/12/2026 notte (S20)**: per la **1.2.0** questo comando **non è servito**: la descrizione (941 caratteri) è andata con `pebble
+app-update` (sezione «Dal blocco 1 (S20)»).
+
 ## 1. Sintesi in cinque righe
 
 1. `pebble publish` **ricostruisce da solo** il progetto, carica `build/galleria.pbw` e — se l'UUID non e' gia' noto
@@ -672,7 +768,7 @@ titolo «Galleria» invariato, verificato alle 14:18:03 con il confronto esatto.
 | 4 | Progetto pronto | `pebble publish` **ricompila** con `BuildCommand` (equivalente di `pebble build`, `debug=False`) e nasconde l'output: lo mostra **solo se la build fallisce** **[F]** `publish.py:217-235`. Quindi: fare prima il gate (`pebble clean && pebble build`, `make -C test`, `python3 ../../tools/build_config_page.py --check`) e lanciare `publish` **con l'ambiente pulito, senza `GALLERIA_DEFINES`**. → **22/11/2026 (S17)**: la build interna usa l'**SDK attivo** (oggi il 4.44); la release si costruisce invece con `pebble build --sdk 4.33.1` e si passa con `--pbw` (sezione «Dal 22/11/2026 (S17)»). → **24/12/2026 (S18)**: si costruisce con `pebble build`, SDK attivo 4.44 (D168), e si passa sempre con `--pbw` (sezione «Dal 24/12/2026 (S18)»). → **24/12/2026 (S20)**: la riserva 4.33.1 non fa più parte del progetto (D185); per la 1.2.0 si pubblica il file congelato, senza ricompilare (sezione «Dal blocco 1 (S20)»). |
 | 5 | `.pbw` atteso | `build/galleria.pbw` (il nome viene dal **basename della cartella del progetto**) **[F]** `publish.py:237-239`. La build S8 in `build_s8/` non c'entra. |
 | 6 | Asset dello store | `python3 store/make_assets.py --check` verde **dopo** aver rigenerato gli screenshot con le foto demo nuove (P1/P6). Dimensioni attuali verificate con Pillow **[F]**: `icon_48.png` 48x48 RGB, `icon_80.png` 80x80 RGB, `icon_144.png` 144x144 RGB, `emery_screenshot_1.png` 200x228 RGB, `flint_screenshot_1.png` 144x168 RGB (19/09/2026 sera: `--check` verde con 8 screenshot + 3 icone, elenco in `store/README.md`). |
-| 7 | Testi del listing | `store/LISTING.md` (P2), con i file di puro testo **gia' estratti**, cosi' i comandi sono riproducibili e la lunghezza si controlla con `wc -m` **[F]**. → 24/12/2026 (S20): nei file ci sono ora i testi della **1.2.0**, non pubblicati (`description.txt` 973 caratteri, `release_notes_1.2.0.txt` 250, senza il newline). **Per la 1.1.0 (24/12/2026)**, pubblicati lo stesso giorno, entrambi ASCII: `store/description.txt` **888 B con il newline finale = 887 caratteri** e `store/release_notes_1.1.0.txt` **658 B = 657 caratteri** (la descrizione supera di 87 gli 800 caratteri chiesti per la 0.4.0 e sta sotto i 1.600 della doc Rebble). Il **20/09/2026**, per la 1.0.0 (testo online fino al 24/12/2026): `store/description.txt` **828 B con il newline finale = 827 caratteri** (testo della 1.0.0 scelto dall'utente, «Version 1.0.0», nessun «Beta»; il tetto degli **800 caratteri** chiesto dall'utente per la 0.4.0 — non i 1.500/1.600 della prima stesura — e' superato di 27; storia 789 → 777 → 794 → 827 in `LISTING.md` §2) e `store/release_notes_1.0.0.txt` **506 B = 505 caratteri**; restano anche `release_notes_0.4.0.txt` (697 B = 696 caratteri), `release_notes_0.2.0.txt` (473 B) e `release_notes_0.1.0.txt` (522 B; fino al 05/09 sera si chiamava `release_notes_1.0.0.txt`: omonimo del file di oggi, altro testo). |
+| 7 | Testi del listing | `store/LISTING.md` (P2), con i file di puro testo **gia' estratti**, cosi' i comandi sono riproducibili e la lunghezza si controlla con `wc -m` **[F]**. → 24/12/2026 (S20): nei file ci sono ora i testi della **1.2.0**, pubblicati il 24/12/2026 (`description.txt` 941 caratteri, variante B; `release_notes_1.2.0.txt` 250; senza il newline). **Per la 1.1.0 (24/12/2026)**, pubblicati lo stesso giorno, entrambi ASCII: `store/description.txt` **888 B con il newline finale = 887 caratteri** e `store/release_notes_1.1.0.txt` **658 B = 657 caratteri** (la descrizione supera di 87 gli 800 caratteri chiesti per la 0.4.0 e sta sotto i 1.600 della doc Rebble). Il **20/09/2026**, per la 1.0.0 (testo online fino al 24/12/2026): `store/description.txt` **828 B con il newline finale = 827 caratteri** (testo della 1.0.0 scelto dall'utente, «Version 1.0.0», nessun «Beta»; il tetto degli **800 caratteri** chiesto dall'utente per la 0.4.0 — non i 1.500/1.600 della prima stesura — e' superato di 27; storia 789 → 777 → 794 → 827 in `LISTING.md` §2) e `store/release_notes_1.0.0.txt` **506 B = 505 caratteri**; restano anche `release_notes_0.4.0.txt` (697 B = 696 caratteri), `release_notes_0.2.0.txt` (473 B) e `release_notes_0.1.0.txt` (522 B; fino al 05/09 sera si chiamava `release_notes_1.0.0.txt`: omonimo del file di oggi, altro testo). |
 
 ---
 
@@ -922,8 +1018,8 @@ l'avviso Rebble: «once made public, an app cannot then be made private».
 - **Modificare il listing di un'app gia' creata**: nome, descrizione, sorgente, icone e categoria vengono inviati
   **solo nella chiamata di creazione** (`:836-859`); la chiamata di release manda soltanto `version`, `releaseNotes`,
   `isPublished`, `replaceScreenshots`, il `.pbw` e gli screenshot (`:544-568`). Tutto il resto si corregge in dashboard.
-  → 24/12/2026 (S20): il pebble-tool 5.5.1 ha `pebble app-update` (titolo, descrizione, sito, sorgente, categoria, icone), mai eseguito:
-  sezione «Dal blocco 1 (S20)».
+  → 24/12/2026 (S20): il pebble-tool 5.5.1 ha `pebble app-update` (titolo, descrizione, sito, sorgente, categoria, icone), eseguito
+  la prima volta il 24/12/2026 per la descrizione della 1.2.0: sezione «Dal blocco 1 (S20)».
 - **Caricare un banner / header image**, un **sito web**, una **e-mail di supporto**, una **companion app**, o
   **tradurre** il listing: nessun flag corrispondente (`:978-1024`).
 - **Aggiungere screenshot senza sostituirli** e' il comportamento di default; `--replace-screenshots` sostituisce ed e'
@@ -945,7 +1041,7 @@ l'avviso Rebble: «once made public, an app cannot then be made private».
 - **Analytics**: ogni comando manda un evento `invoke_command_publish` (`<PT>/commands/base.py:59`).
   → 24/12/2026: nel sorgente 5.2.0 l'evento viene **accodato e non inviato** (`_should_track` risponde sempre `False`).
 - **Errore o timeout dopo l'inizio dell'invio** (→ 24/12/2026): prima di rilanciare guardare l'API pubblica (sezione «Dal
-  24/12/2026 (S18)», avviso sotto i comandi).
+  24/12/2026 (S18)», avviso sotto i comandi; con `?nc=<numero>` in coda, per saltare la cache: «Dal blocco 1 (S20)»).
 - **[I]** Descrizione con accenti: `requests` invia il multipart in UTF-8, quindi il testo italiano dovrebbe passare
   intero. La regola «solo ASCII» del progetto (F-S8-2) riguarda i log del PKJS, non questo campo.
 
@@ -1017,11 +1113,15 @@ Fonti web (**[F]** = citazione dalla pagina, **[I]** = interpretazione):
    fino alla 1.0.0 era 4.32 (U5, SDK 4.33.1). Rischio nella sezione «Dal 24/12/2026 (S18)»; ritorno indietro in «Dal blocco 1
    (S20)».
 9. **Pubblicazione della 1.1.0 [chiuso 24/12/2026]**: pubblicata alle 14:17 su richiesta esplicita dell'utente (record in testa
-   al file), senza la prova sul PT2 reale né su un telefono vero, che resta utile a release uscita. Tag `v1.1.0` (su
+   al file), senza la prova sul PT2 reale né su un telefono vero, che resta utile a release uscita (→ 25/12/2026: vista
+   per pochi minuti su PT2 e Android, record della 1.2.0). Tag `v1.1.0` (su
    `1885716`), commit e push del record: fatti il 24/12/2026, su richiesta dell'utente.
-10. **Pubblicazione della 1.2.0 [aperta, 24/12/2026]**: commit e push fatti la notte del 24/12/2026, su richiesta dell'utente; la CI è
-    partita con quel push, esito da leggere con `gh run list --branch main`. Mancano la prova su Android con «Galleria Test» (D188, D193), la CI
-    verde (D203) e la richiesta dell'utente; la variante B della descrizione serve solo se l'utente decide di uscire senza la prova (D197). Procedura: «Dal blocco 1 (S20)».
+10. **Pubblicazione della 1.2.0 [chiuso 24/12/2026]**: pubblicata alle 23:36 su richiesta esplicita dell'utente (record in testa al
+    file), dal commit `7b88741` con la CI verde, senza la prova su Android con «Galleria Test» (D204) e quindi con la variante B della
+    descrizione (D197). Prova con l'app dello store: fatta la notte fra il 24 e il 25/12/2026 su Android e Pebble Time 2, superata per ciò
+    che è stato visto. Commit e push del record: fatti il 25/12/2026, su richiesta dell'utente. Restano: l'aggiornamento sopra
+    un'installazione esistente e le altre cose «NON visto» del record; l'iPhone, non provato; su richiesta dell'utente, il tag `v1.2.0`
+    (sul commit `7b88741`) e la frase su Android nella descrizione; `battery_impact`, da rileggere l'11/01/2027.
 
 ---
 

@@ -128,8 +128,8 @@ Non sono generati: si scrivono a mano, solo in **inglese** e solo **ASCII**, e h
 
 | File | Caratteri (`wc -m`, con il newline finale) | Stato |
 |---|---|---|
-| `description.txt` | 974 | testo della **1.2.0**, **non online** (24/12/2026, S20; 973 caratteri senza newline, `LISTING.md` §2.2); quello online è della **1.1.0** (887, `LISTING.md` §2.1), quello della 1.0.0 (827) è in `LISTING.md` §2 |
-| `release_notes_1.2.0.txt` | 251 | note della **1.2.0**, **non pubblicate** (24/12/2026, S20; `LISTING.md` §3.S20) |
+| `description.txt` | 942 | testo della **1.2.0**, **online dal 24/12/2026** (S20, variante B; 941 caratteri senza newline, `LISTING.md` §2.2); quello della **1.1.0** (887) è in `LISTING.md` §2.1, quello della 1.0.0 (827) è in `LISTING.md` §2 |
+| `release_notes_1.2.0.txt` | 251 | note della **1.2.0**, **pubblicate il 24/12/2026** (S20; record in testa a `PUBLISH.md`) |
 | `release_notes_1.1.0.txt` | 658 | note della **1.1.0**, **pubblicate il 24/12/2026** (record in testa a `PUBLISH.md`) |
 | `release_notes_1.0.0.txt`, `release_notes_0.4.0.txt`, `release_notes_0.2.0.txt`, `release_notes_0.1.0.txt` | 506, 697, 473, 522 | pubblicate con le rispettive release |
 
@@ -176,5 +176,5 @@ trappole (visibilità, GIF, sostituzione degli screenshot, procedura Rebble), st
 24/12/2026 (S18, D168) la release si costruisce con l'**SDK attivo 4.44** (`pebble build`; parte solo su
 PebbleOS ≥ 4.44.3), si controlla con `tools/pbw_info.py` e si carica con `pebble publish --pbw`
 (`PUBLISH.md`, sezione «Dal 24/12/2026 (S18)»): così è uscita la **1.1.0** il 24/12/2026, senza toccare icone e
-screenshot. → 24/12/2026 (S20): la build di riserva 4.33.1 non fa più parte del progetto (D185); per la **1.2.0** si pubblica il file
-congelato, senza ricompilare (`PUBLISH.md`, sezione «Dal blocco 1 (S20): release 1.2.0»).
+screenshot. → 24/12/2026 (S20): la build di riserva 4.33.1 non fa più parte del progetto (D185); la **1.2.0** è uscita la notte del 24/12/2026
+dal file congelato, senza ricompilare e senza toccare icone e screenshot (`PUBLISH.md`, sezione «Dal blocco 1 (S20): release 1.2.0»).

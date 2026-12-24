@@ -2,13 +2,19 @@
 
 > **Per l'utente, con Claude al computer. Circa 50 minuti per le parti A, B, C e il ripristino finale (§3), preparazione (§0) esclusa.
 > La parte D (≈ 5 minuti) è facoltativa; la parte E (≈ 8 minuti) si può fare un altro giorno.**
-> Scritto il 24/12/2026 e corretto la sera stessa dopo una revisione indipendente. Da eseguire.
-> Serve a decidere se la **1.2.0** può uscire: il programma dell'orologio è quello della 1.1.0, cambia il modo in cui
+> Scritto il 24/12/2026 e corretto la sera stessa dopo una revisione indipendente. La prova con «Galleria Test» non è stata eseguita: vedi la nota del 24/12/2026 notte.
+> Serviva a decidere se la **1.2.0** poteva uscire (è già uscita, vedi la nota qui sotto): il programma dell'orologio è quello della 1.1.0, cambia il modo in cui
 > l'app dichiara i permessi. Solo Android (D188). Specifica: `galleria-s20-base-nuova-120.md` §2.9.
 >
 > **Come leggere**: «Tu» = telefono e orologio; «Claude» = comandi dal computer. Si fa un passo per volta, in ordine.
 > I nomi dei pulsanti vengono dal codice dell'app Pebble del 22/12/2026, in italiano (fra parentesi l'inglese).
 > Dove c'è **[mai visto]** la schermata è attesa dal codice, ma nessuno di noi l'ha mai vista: se è diversa, dillo e basta.
+
+> → **24/12/2026 notte (S20)**: **la 1.2.0 è pubblicata nello store dal 24/12/2026, ore 23:36.** L'utente ha deciso di pubblicare subito e di provare
+> dopo, con l'app installata dallo store (**D204**). Quella prova è stata **fatta il 25/12/2026**, poco dopo la mezzanotte: esiti in `galleria-s20-base-nuova-120.md` §5.9.
+> Il paragrafo **«Prova con l'app dello store (dal 24/12/2026)»**, subito dopo il §0, resta come procedura per rifarla.
+> I paragrafi con «Galleria Test» (§1, §2, §3 e §4) non sono stati eseguiti e restano come procedura per le prossime release
+> e per chi vuole il confronto fra 1.1.0 e 1.2.0. Lì «la versione di oggi» è la 1.1.0 e «la versione nuova» è la 1.2.0.
 
 ## 0. Prima di cominciare
 
@@ -68,6 +74,106 @@ Se l'indirizzo comincia per `10.` può essere quello della rete mobile (già suc
 - **Non rimuovere la Galleria vera** e non installarla né dal computer né da un file.
 - **Non toccare l'orologio mentre la pagina delle impostazioni è aperta**: la pagina si chiude e le foto non salvate si perdono.
 - Claude non lancia mai `pebble wipe`, `pebble kill`, comandi `emu-*` né `pebble publish` durante la prova.
+
+## Prova con l'app dello store (dal 24/12/2026)
+
+> **Com'è andata il 25/12/2026** (notte fra il 24 e il 25; Pebble Time 2 con PebbleOS 4.48.3, telefono Android). Superata per ciò che è stato visto, nessun
+> difetto trovato. Numeri e dettagli: `galleria-s20-base-nuova-120.md` §5.9.
+>
+> - **Fatti**: S2 (versione 1.1.0 dello store, poi 1.2.0); S3, ma con disinstallazione e reinstallazione, **non** con l'aggiornamento; S5; S6; S7 (una foto, e in più
+>   «Ora in basso»); S8 (riferito dall'utente); S11 e S12 (log e scatti, nell'archivio locale).
+> - **Non applicabile**: S4, perché l'album era vuoto e l'app è stata reinstallata. **Non fatti**: S9 e S10 (permesso negato e ridato).
+> - **Quindi non si è visto** se, sul telefono vero, un aggiornamento sopra l'installazione esistente tiene foto e impostazioni.
+>
+> **Per chi la rifà**:
+>
+> - l'indirizzo mostrato in «Connessione sviluppatore» può essere quello della rete mobile anche con la Wi-Fi accesa (§0.2): è successo di nuovo;
+> - alla prima installazione della 1.2.0 nell'app Pebble compare l'autorizzazione a leggere i dati sulla salute;
+> - dopo una disinstallazione album e impostazioni ripartono da zero, sul telefono e sull'orologio (nel log `schema=0` e `valid=0`): per vedere l'aggiornamento
+>   **non bisogna disinstallare**;
+> - il log può restare aperto mentre l'utente usa la pagina: si vedono l'apertura della pagina, il Salva e la sync.
+
+Qui si prova la **Galleria vera**, quella dello store, senza installare niente dal computer (D204). La procedura resta per rifare la prova, per esempio alla
+prossima release, per vedere l'aggiornamento sopra un'installazione esistente: in emulatore dalla 1.1.0 alla 1.2.0 foto e impostazioni restano, sul telefono non
+si sa ancora. I numeri di versione qui sotto sono quelli della 1.2.0.
+
+**Prima di tutto, anche di guardare se c'è l'aggiornamento:**
+
+- **le foto originali** della tua Galleria a portata di mano (§0.1, punto 1);
+- **gli appunti** sulla tua Galleria: quante foto, quale font, quale disposizione (§0.1, punto 2). Se l'app si è già aggiornata da sola, scrivi quello
+  che ricordi di prima;
+- **app Pebble** 2.0.0 o più recente e **orologio carico**, al polso, con il conteggio dei passi attivo (§0.1, punti 3 e 4);
+- **una foto di prova** nel telefono;
+- telefono e computer sulla stessa Wi-Fi (§0.1, punto 7, e §0.2) **solo se vuoi che Claude legga il log** (S11 e S12).
+
+**PebbleOS**: la 1.2.0 vuole la **4.44.3 o superiore**, come la 1.1.0. Per questa prova non è obbligatorio passare alla 4.48.3. Se decidi di aggiornare, fallo
+dopo gli appunti e segui il §0.1, punti 5 e 6, con il suo avviso: la 4.48.3, non la 4.48.0 né la 4.48.1; se ne esce una più nuova, prima si leggono le novità.
+
+**Che cosa non fare**: vale il §0.3. «Sostituisci» si tocca solo se lo decidiamo insieme al passo S2. Claude non lancia mai `pebble install` con un file della
+Galleria vera, nemmeno se l'aggiornamento non arriva. Dove c'è scritto «lo guardiamo insieme» non sappiamo ancora che cosa mostra l'app.
+
+| Passo | Tu | Claude | Che cosa ci aspettiamo | Esito |
+|---|---|---|---|---|
+| **S1** appunti | Rileggi gli appunti e controlla di avere le foto originali | annota foto, font e disposizione | Appunti completi e foto originali trovate. Se mancano, ci si ferma qui | ☐ |
+| **S2** da dove viene la tua Galleria | App Pebble → scheda di **Galleria** → leggi la riga **VERSIONE** | annota il numero e la scritta | Un numero, forse seguito da **«(installata manualmente)»** **[mai visto]**. Se c'è quella scritta, **fermati** e leggi qui sotto prima di S3 | ☐ |
+| **S3** arriva l'aggiornamento? | Guarda di nuovo la riga **VERSIONE**. **Non disinstallare l'app: si perderebbe proprio ciò che vogliamo vedere** | annota l'ora | **1.2.0**. Se il numero è più vecchio, non installare niente e non rimuovere niente: si annota e lo guardiamo insieme | ☐ |
+| **S4** foto e aspetto | Guarda l'orologio. Scuoti il polso più volte, finché hai visto tutte le foto. Confronta con gli appunti | annota | **Le stesse foto, lo stesso font, la stessa disposizione di prima.** È il controllo più importante | ☐ |
+| **S5** passi | Guarda la riga delle informazioni, quella con la data | annota | Si vede il numero dei passi (anche 0), non «-» | ☐ |
+| **S6** pagina | App Pebble → **Galleria** → Impostazioni. Conta le foto, poi lascia la pagina aperta | annota | La pagina si apre e ci sono le foto di prima | ☐ |
+| **S7** una foto nuova | «Aggiungi foto» → scegli **una** foto → «Usa questa foto» → **Salva**. Tieni aperta l'app Pebble. Se le foto sono già 12, l'album è pieno: tocca «Chiudi» e lo guardiamo insieme | annota | La foto nuova arriva sull'orologio; le altre e l'aspetto restano come prima | ☐ |
+| **S8** scheda dei permessi | Scheda di **Galleria** → sezione **«Autorizzazioni»** (Permissions). Fai uno screenshot dal telefono | annota | **Una sola voce**: «Leggere i tuoi dati sulla salute» (è il permesso Health), con il motivo *To show today's steps on the watchface*. Se il titolo è «Autorizzazioni (app legacy)», sul telefono c'è ancora una versione vecchia: torna a S3 **[mai visto]** | ☐ |
+| **S9** negare | Solo se nella riga della salute ci sono i pulsanti **✕** e **✓**: tocca la **✕** (Nega) e guarda l'orologio per **2 minuti** | annota dopo quanti minuti | Al cambio di minuto i passi diventano **«-»**. Se restano, si annota | ☐ |
+| **S10** ridare | Nella stessa riga tocca la **✓** (Consenti) e guarda l'orologio per **2 minuti**. Non saltarlo se hai fatto S9 | annota dopo quanti minuti | Al cambio di minuto il numero dei passi **torna**, senza riavviare | ☐ |
+| **S11** log, facoltativo | Accendi il collegamento (§0.2) e detta l'indirizzo. Quando Claude lo dice, **riavvia la Galleria**, passando da TicToc (§1). Non aprire la pagina delle impostazioni | crea `env.sh` con il primo blocco del §1 e l'indirizzo dettato; `. ~/galleria-gate/s20-2026-12-24/android/env.sh; pebble ping --phone $IP`; poi, **prima** del riavvio, `. ~/galleria-gate/s20-2026-12-24/android/env.sh; registra 180 s11.log pebble logs --phone $IP`; dopo il riavvio `. ~/galleria-gate/s20-2026-12-24/android/env.sh; grep -E 'init: \|storage: quota\|migrated\|settings: \|photo: slot\|MISMATCH\|pronto' $LOG/s11.log` | `Pong!`; una riga `init: …`; `schema=2` e `valid=N`, con N = foto sull'orologio (compresa quella di S7); `settings: persist …`; `photo: slot … crc ok`; `pronto (telefono): N foto`; nessun `MISMATCH`. `schema=1` o `migrated` si annota: non è un guasto | ☐ |
+| **S12** scatto, facoltativo | Niente: resta vicino al telefono | `. ~/galleria-gate/s20-2026-12-24/android/env.sh; chiudi; pebble screenshot --phone $IP --no-open $LOG/s12.png` | Lo scatto è uguale all'orologio. Se si vede una foto personale, resta fuori dal repo | ☐ |
+
+**Per Claude**: in S11 e S12 valgono le regole dei log del §1. Nei comandi `\|` va scritto `|`; `registra` si lancia in background con lo strumento, mai con `&`.
+
+Se hai acceso il collegamento per S11 e S12, alla fine si spegne come nei passi F3 e F4 del §3.
+
+**Se in S2 c'è «(installata manualmente)».** Il 24/12/2026 sembrava probabile, perché a settembre l'abbiamo installata dal computer (→ 25/12/2026: la versione trovata era quella dello store, e la scritta non è stata riferita). In questo caso lo store **non la aggiorna da
+solo**. Per passare alla versione dello store l'app Pebble chiede **«Sostituisci»**, che **cancella foto e impostazioni** (letto nel sorgente dell'app, mai
+provato). Si decide insieme:
+
+- **resta com'è**: non toccare niente; se compare la domanda «Sostituire Galleria?», tocca «Annulla». Non si perde niente, ma la 1.2.0 dello store su questo telefono non si può provare: da S3 in poi si scrive «non fatto»;
+- **si passa alla versione dello store**: solo con le foto originali già pronte. Con ogni probabilità si parte dalla pagina di Galleria nello store, aperta dall'app Pebble, e la domanda attesa è «Sostituire Galleria?»: il percorso non è **mai stato visto**, quindi lo guardiamo insieme. Fermati a ogni schermata e leggila a Claude prima di toccare. Dopo «Sostituisci» ci si aspetta una Galleria vuota, con le foto di esempio:
+  in S4 non è un difetto, si annota che cosa è rimasto. Poi si rimettono foto, font e disposizione dalla pagina (S6 e S7) e si continua. In questo modo si prova
+  un'installazione nuova, **non** l'aggiornamento: nel riepilogo va scritto.
+
+**Riepilogo degli esiti**
+
+| Passo | Esito (✅ / ❌ / non fatto) | Numeri e note |
+|---|---|---|
+| S1 appunti | | foto: — font: — disposizione: — foto originali pronte: sì / no |
+| S2 da dove viene | | versione: — installata manualmente: sì / no — scelta: resta com'è / «Sostituisci» |
+| S3 aggiornamento | | versione: — arrivato da solo: sì / no — PebbleOS: — app Pebble: |
+| S4 foto e aspetto | | foto: — font uguale: sì / no — disposizione uguale: sì / no |
+| S5 passi | | |
+| S6 pagina | | si apre: sì / no — foto nella pagina: |
+| S7 foto nuova | | arrivata: sì / no |
+| S8 permessi | | voci: — motivo visto: sì / no |
+| S9 negare | | «-» dopo: min |
+| S10 ridare | | tornati dopo: min |
+| S11–S12 log e scatto | | schema= — valid= — errori: |
+
+**Che cosa fare se qualcosa va male**
+
+| Che cosa succede | Che cosa facciamo |
+|---|---|
+| L'aggiornamento non arriva (S3) | Non si installa niente dal computer e non si rimuove l'app. Si annota versione e ora, e lo guardiamo insieme |
+| Foto o impostazioni sparite dopo l'aggiornamento (S4, S6) | **Dillo subito.** Non toccare Salva e non rimettere ancora le foto: prima lo screenshot e, se si può, il log (S11) |
+| La pagina non si apre o non salva (S6, S7) | **Dillo subito**, con il numero di foto nell'album. Per capire se succedeva anche con la 1.1.0 si può fare il confronto con «Galleria Test» (§2, B e C) |
+| I passi sono «-» senza che tu li abbia negati (S5), o non tornano dopo la ✓ (S10) | **Dillo subito.** Screenshot della scheda dei permessi (S8) |
+| Nella scheda c'è un permesso oltre alla salute (S8) | **Dillo subito**: Claude controlla il file pubblicato |
+| Negare non cambia i passi (S9); parole o posizione diverse da quelle scritte qui; righe di log mancanti | Si annota e si va avanti |
+
+**Ritirare la 1.2.0** si può, e **lo decidi tu**: è un'azione pubblica. La procedura è «Ritorno indietro (dalla 1.2.0)» in `apps/galleria/store/PUBLISH.md`:
+«Mark Draft» sulla 1.2.0 dalla dashboard, e lo store torna alla 1.1.0. Non è mai stata provata.
+
+**La sonda dei tempi** (passo D del §2) si può fare a parte, anche un altro giorno: non è Galleria e si può installare dal computer. Servono il §0.2 e i due blocchi
+di preparazione del §1.
+
+**Dopo questa prova** Claude riporta gli esiti in `galleria-s20-base-nuova-120.md`. iPhone resta non provato.
 
 ## 1. I file che installiamo
 
@@ -308,6 +414,9 @@ l'accesso: se i pulsanti hanno nomi diversi, chiedi prima di premere.
 | E3–E6 screenshot del 2 Duo | | |
 | F2 Galleria vera come prima | | |
 
+> → **24/12/2026 notte (S20)**: per la 1.2.0 è andata diversamente. È uscita **senza** questa prova, per decisione dell'utente (D204), con la descrizione senza la
+> frase «Photo upload tested on Android.» (variante B, D197). I criteri qui sotto restano la regola per le release future.
+
 **Blocca la release 1.2.0** (anche uno solo):
 
 - la pagina **non si apre o non salva** con la 1.2.0 di prova (C2 o C5e);
@@ -346,3 +455,7 @@ si anticipa la compressione della pagina (piano, passo 4.6). Se fallisce **solo 
 
 **Dopo la prova**: Claude riporta gli esiti in `galleria-s20-base-nuova-120.md` §5. Un esito buono non pubblica nulla: la 1.2.0
 esce solo quando lo chiedi tu, dopo commit, push e CI verde (D203). Se nel frattempo cambia un sorgente, si rifanno il file e la prova.
+
+> → **24/12/2026 notte (S20)**: la 1.2.0 è già uscita, su richiesta dell'utente e prima della prova (D204). La regola qui sopra resta per le release future.
+> La prova con l'app dello store è stata fatta il 25/12/2026: esiti in `galleria-s20-base-nuova-120.md` §5.9. La descrizione online resta la variante B: rimettere
+> «Photo upload tested on Android.» è una modifica pubblica e si fa solo su richiesta dell'utente.

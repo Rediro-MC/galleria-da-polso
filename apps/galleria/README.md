@@ -5,10 +5,12 @@ che mostra a schermo intero, **a rotazione**, le foto che scegli e ritagli **dal
 grande e nitida — **in alto, in basso** oppure a tutto schermo — e il **colore del testo scelto da
 solo** (bianco o nero, in base alla foto).
 
-> **Versione**: nello store c'è la **1.1.0**, dal **24/12/2026**. È stata
-> provata in emulatore, non ancora su un orologio o un telefono veri. Le novità sono qui sotto; il requisito
-> nuovo è **PebbleOS 4.44.3 o più recente** («Requisiti»). Questo repository è già alla **1.2.0**, **in
-> preparazione e non pubblicata**: stesso programma, con i permessi dichiarati nel modo nuovo («Requisiti»).
+> **Versione**: nello store c'è la **1.2.0**, dal **24/12/2026**: lo stesso programma della **1.1.0**, uscita
+> lo stesso giorno, con i permessi dichiarati nel modo nuovo («Requisiti»). È stata
+> provata in emulatore e, il **25/12/2026**, su un Pebble Time 2 vero con un telefono Android: installazione
+> dallo store, pagina delle impostazioni, una foto, passi. Non sono stati provati l'aggiornamento sopra
+> un'installazione esistente, l'iPhone e il Pebble 2 Duo. Le novità della 1.1.0 sono qui sotto; serve
+> **PebbleOS 4.44.3 o più recente** («Requisiti»).
 
 |  |  |
 |---|---|
@@ -69,17 +71,20 @@ rifacimento (`s10_page_*.png`, `s11_page_es_settings.png`, `s11_page_pt_settings
   versione le release si compilano con l'SDK **4.44** (decisione **D168**). La **1.0.0**, la
   release precedente, gira da PebbleOS **4.32.0** in su: era compilata, come tutte le precedenti, con
   l'SDK 4.33.1 (decisione D5, storia in `../../docs/design/galleria.md` §2).
-- **Se il firmware è più vecchio**, la 1.1.0 si installa ma **non parte**: l'orologio mostra «This app
+- **Se il firmware è più vecchio**, Galleria (dalla 1.1.0 in poi) si installa ma **non parte**: l'orologio mostra «This app
   requires a newer version of the Pebble firmware.» e il riquadro può tornare ogni 30 secondi circa;
   riavviare l'orologio non serve. Se ne esce in due modi: scegliendo un'altra watchface dal menu
   **Watchfaces** prima che il riquadro ritorni (Galleria è l'ultima voce: si sale con **Su**), oppure
   **aggiornando PebbleOS** dall'app Pebble; poi si può tornare a Galleria. Il firmware minimo non si
   può dichiarare in `package.json`, e né lo store né l'app Pebble fermano l'aggiornamento: conviene
   aggiornare prima l'orologio.
-- **Permessi** (dalla **1.2.0**, non ancora pubblicata): Galleria ne chiede **uno solo, «Health»** (la
-  salute), per mostrare i passi di oggi. Se lo neghi, da PebbleOS **4.48.0** al posto dei passi compare «-»,
+- **Permessi** (dalla **1.2.0**, del 24/12/2026): Galleria ne chiede **uno solo, «Health»** (la
+  salute), per mostrare i passi di oggi. Installando Galleria dallo store, nell'app Pebble compare l'autorizzazione a
+  leggere i dati sulla salute (visto su Android il 25/12/2026, con i passi sull'orologio). Se lo
+  neghi, da PebbleOS **4.48.0** al posto dei passi compare «-»,
   e i passi tornano quando lo ridai; con un PebbleOS precedente negarlo non ha effetto (letto nel
-  sorgente). Visto solo in emulatore, con la 4.48.3, non ancora con un telefono vero.
+  sorgente). Il permesso negato e ridato è stato visto solo in emulatore, con la 4.48.3, non ancora con
+  un telefono vero.
 - **Telefono**, solo per caricare le foto: app Pebble per **Android ≥ 1.8.0.7** (04/08/2026), la
   prima che apre il selettore di file nella pagina di configurazione. Per lo sviluppo serve anche
   **≥ 1.10.0**, la prima con il receiver che il trasporto `--adb` del `pebble` CLI usa per aprire
@@ -403,7 +408,7 @@ Documenti: `PIANO.md` (piano a sessioni, memoria in §5, problemi aperti in §7)
 `../../docs/design/galleria-s13-ux-casual.md` (il rifacimento della pagina delle impostazioni, D49–D135),
 `../../docs/design/galleria-s14-feature-v1.md` (le cinque feature del 19/09/2026),
 `../../docs/design/galleria-s18-release-110.md` (la 1.1.0),
-`../../docs/design/galleria-s20-base-nuova-120.md` (la 1.2.0, in preparazione),
+`../../docs/design/galleria-s20-base-nuova-120.md` (la 1.2.0),
 `i18n/README.md`, `CLAUDE.md` (regole di lavoro sull'app).
 
 ### Dettagli tecnici
@@ -521,8 +526,9 @@ Procedura passo passo, con cosa fa l'utente e cosa aspettarsi a ogni passo:
 `../../docs/design/galleria-s8-runbook-android.md`; il giro di prove sul telefono previsto prima di
 pubblicare la 0.4.0 è `../../docs/design/galleria-s13-ux4-gate-telefono.md` (Android e iPhone): la
 0.4.0 (18/09/2026), la 1.0.0 (20/09/2026) e la 1.1.0 (24/12/2026) sono uscite senza quel gate,
-che resta utile a release uscita. La prova della **1.2.0** su Android, da fare prima di pubblicarla, è in
-`../../docs/design/galleria-s20-prova-android.md`.
+che resta utile a release uscita. Anche la **1.2.0** (24/12/2026) è uscita senza la prova su Android con
+«Galleria Test», per decisione dell'utente (**D204**): la prova si è fatta dopo, il **25/12/2026**, con l'app
+installata dallo store; passi ed esiti in `../../docs/design/galleria-s20-prova-android.md`.
 
 Hook di debug (`GALLERIA_DEFINES="..." pebble build`), rigenerazione delle cifre e comandi completi:
 `CLAUDE.md` di questa cartella.
@@ -536,9 +542,9 @@ che invecchiano.
 - **Codice dell'app**: **MIT** — decisione **U1** presa dall'autore il **05/09/2026**. Il testo integrale è in
   **`LICENSE`** nella radice del repository («Copyright (c) 2026 **Rediro**»); il repository
   (`https://github.com/Rediro-MC/galleria-da-polso`) è pubblico (decisione **U4**).
-- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: nel repository la
-  **1.2.0**, in preparazione e non pubblicata (stesso programma, permessi nuovi); nello store la **1.1.0**,
-  pubblicata il **24/12/2026** (novità in «Che cosa cambia nella 1.1.0»); prima di lei la **1.0.0** del
+- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.2.0**, nel
+  repository e nello store, pubblicata il **24/12/2026** (stesso programma della 1.1.0, permessi nuovi); prima di
+  lei la **1.1.0**, dello stesso giorno (novità in «Che cosa cambia nella 1.1.0»), la **1.0.0** del
   **20/09/2026** (le cinque novità di **S14**: vedi «Dettagli tecnici») e la **0.4.0** del
   **18/09/2026** (spagnolo e portoghese più la pagina delle impostazioni rifatta;
   la 0.2.0 è stata il multilingua di S10, la **0.3.0** è stata scritta ma non è mai stata
@@ -569,7 +575,7 @@ localizzato**: nome e descrizione restano in inglese.
 **Aggiornamento 0.4.0 (spagnolo e portoghese, pagina delle impostazioni rifatta)**: stessa variante
 «nuova release» (`--version 0.4.0 --release-notes "$(cat store/release_notes_0.4.0.txt)"`, sei
 righe, una per lingua). La **0.4.0 è stata pubblicata il 18/09/2026** (tag `v0.4.0`); dopo di
-lei sono uscite la **1.0.0** e la **1.1.0**, qui sotto. ⚠️ La **0.3.0 non è mai
+lei sono uscite la **1.0.0**, la **1.1.0** e la **1.2.0**, qui sotto. ⚠️ La **0.3.0 non è mai
 uscita**: le sue novità sono uscite con la 0.4.0 e delle sue note di rilascio resta solo il testo,
 in `store/LISTING.md` §3.1 (il file `store/release_notes_0.3.0.txt` è uscito dal repo il
 **17/09/2026**).
@@ -585,20 +591,32 @@ il 24/12/2026**: compilata con l'SDK 4.44, controllata con `tools/pbw_info.py` (
 e caricata con `pebble publish --pbw`, cioè proprio il `.pbw` controllato; note in
 `store/release_notes_1.1.0.txt` (solo in inglese), record completo e procedura in `store/PUBLISH.md`.
 
+**Aggiornamento 1.2.0 (S20)**: stesso programma della 1.1.0, con il manifest nuovo e **un solo permesso,
+«Health»**; serve sempre PebbleOS 4.44.3 o più recente. La **1.2.0 è stata pubblicata il 24/12/2026 alle
+23:36**, dal commit `7b88741`: `pebble publish --pbw` ha caricato proprio il file già controllato, senza
+ricompilare (decisione **D192**), e il file che lo store serve è identico. Per decisione dell'utente (**D204**) è
+uscita **senza prova su telefoni o orologi veri**; la prova si è fatta subito dopo, il **25/12/2026**, con l'app
+dello store su un Pebble Time 2 (PebbleOS 4.48.3) e un telefono Android: installazione, passi, data in italiano,
+pagina delle impostazioni, una foto e «Ora in basso», nessun difetto trovato. Non provati: l'aggiornamento
+sopra un'installazione esistente, il permesso negato, più di una foto, l'iPhone, il Pebble 2 Duo. Il tag
+`v1.2.0` non è stato messo: va su quel commit, su richiesta dell'utente. Note in
+`store/release_notes_1.2.0.txt` (solo in inglese), record completo in `store/PUBLISH.md`.
+
 Con la 1.0.0 sono cambiati anche **nome e descrizione**, ma non insieme. Il **nome è fatto**: l'app nello store si
 chiama **«Galleria»** (verificato il **19/09/2026**; non più «Galleria for Pebble», decisione
 **D42**), rinominata dall'utente **dalla dashboard**, non con il `PATCH`. La **descrizione online
-è quella della 1.1.0**, mandata con il `PATCH` del **24/12/2026** (prima quella della 1.0.0, dal
+è quella della 1.2.0** (**941 caratteri**), caricata il **24/12/2026** alle 23:40 con `pebble app-update` (prima
+quella della 1.1.0, mandata con il `PATCH` dello stesso giorno, 887 caratteri; quella della 1.0.0, dal
 20/09/2026, 827 caratteri; dal 19/09/2026 sera la riscrittura con «Beta 0.4.0», 794; prima ancora
 quella della 0.2.0, 777): dice «Needs PebbleOS 4.44.3 or newer», «Designed
 for Pebble Time 2 (colour display); also runs on Pebble 2 Duo», «Three layouts: time on top or at
-the bottom», «Settings page in English, Italian, German, French, Spanish and Portuguese» e «Photo
-upload tested on Android and iPhone». Nome e descrizione **non si cambiano con `pebble publish`**
-(il pebble-tool 5.5.1 ha `pebble app-update`, assente nella 5.2.0 e mai eseguito): il `PATCH`
-multipart di `store/PUBLISH.md` §0.1 li manda insieme (`--form-string "title=Galleria"` +
-`store/description.txt`) e si esegue **solo su richiesta dell'utente**; quel file porta già il testo
-della 1.2.0 (973 caratteri), non ancora online: quello online (887) è in `store/LISTING.md` §2.1;
-**ogni** `PATCH` deve riportare `title=Galleria`, altrimenti l'app torna al nome vecchio.
+the bottom», «Galleria asks for one permission, Health, to show your step count» e «Settings page in
+English, Italian, German, French, Spanish and Portuguese»; non dice più che il caricamento delle foto è
+provato su un telefono. Nome e descrizione **non si cambiano con `pebble publish`**, ma con `pebble app-update`
+(c'è nel pebble-tool 5.5.1, mancava nella 5.2.0; usato la prima volta per la 1.2.0): con `--name Galleria` e
+`--description` li manda insieme, da `store/description.txt`, **subito e senza conferma**, quindi si
+esegue **solo su richiesta dell'utente**. Il `PATCH` multipart di `store/PUBLISH.md` §0.1, usato fino alla
+1.1.0, non è servito; **ogni** `PATCH` deve riportare `title=Galleria`, altrimenti l'app torna al nome vecchio.
 
 **Regola dal 18/09/2026**: le release notes dello store si scrivono **solo in inglese** (niente righe
 per lingua); le sei righe della 0.4.0 e quelle della 0.2.0 restano come storia.
@@ -607,7 +625,7 @@ Il testo definitivo del listing non sta più qui: nome, descrizione, release not
 lo store sono in **`store/LISTING.md`** (la descrizione pronta da incollare anche in
 `store/description.txt`, le note di rilascio in `store/release_notes_0.1.0.txt`,
 `store/release_notes_0.2.0.txt`, `store/release_notes_0.4.0.txt`, `store/release_notes_1.0.0.txt`,
-`store/release_notes_1.1.0.txt` e, pronte ma non pubblicate, `store/release_notes_1.2.0.txt`), e la riga
+`store/release_notes_1.1.0.txt`, `store/release_notes_1.2.0.txt`), e la riga
 `pebble publish` con prerequisiti, limiti della CLI e passi Rebble è in **`store/PUBLISH.md`**.
 
 Le decisioni **U1–U9** sono state prese il **05/09/2026**: U1 licenza **MIT** (`LICENSE` in radice),
@@ -619,8 +637,9 @@ U8 **indicatore di sync anche nel layout B** (R10, nella build della 0.1.0), U9 
 **rimandata** (poi aperta il **20/09/2026**: `coredevices/PebbleOS#2106`,
 https://github.com/coredevices/PebbleOS/issues/2106). Al 24/12/2026 resta il **gate sul telefono**
 (runbook `../../docs/design/galleria-s13-ux4-gate-telefono.md`, lo fa l'utente quando vuole: la
-0.4.0, la 1.0.0 e la 1.1.0 sono uscite senza, ma resta utile a release uscita) e, prima di pubblicare la
-**1.2.0**, la prova su Android (`../../docs/design/galleria-s20-prova-android.md`); nello store il nome è
-**«Galleria»**, l'ultima release è la **1.1.0 del 24/12/2026** e online c'è la sua descrizione
-(887 caratteri). Gli altri residui sono in
+0.4.0, la 1.0.0, la 1.1.0 e la 1.2.0 sono uscite senza, ma resta utile a release uscita); la
+prova della **1.2.0** su Android con l'app dello store è fatta (25/12/2026) e restano i punti non provati
+(`../../docs/design/galleria-s20-prova-android.md`); nello store il nome è
+**«Galleria»**, l'ultima release è la **1.2.0 del 24/12/2026** e online c'è la sua descrizione
+(941 caratteri). Gli altri residui sono in
 `../../docs/CONTINUA-QUI.md`.
