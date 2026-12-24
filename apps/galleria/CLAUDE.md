@@ -2,9 +2,9 @@
 
 Watchface per Pebble Time 2 (`emery`) + Pebble 2 Duo (`flint`): foto dal telefono a rotazione come sfondo,
 ora grande e nitida, colore testo automatico. Valgono **tutte** le regole di `../../CLAUDE.md` (root); qui solo
-ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (S18, 24/12/2026: build con l'SDK
-4.44 di sviluppo e release e con il 4.33.1 di riserva, heap in emulatore con fw 4.44.3; la 1.1.0 è nello
-store dal 24/12/2026, mai provata su hardware)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
+ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (S18, 24/12/2026, sulla 1.1.0: build con l'SDK
+4.44, heap in emulatore con fw 4.44.3; la 1.1.0 è nello store dal 24/12/2026, mai provata su hardware; la 1.2.0,
+in preparazione, non cambia il C (D192) e al banco di S20 dà gli stessi numeri)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
 
 ## Da leggere a inizio sessione
 1. `PIANO.md` (piano a sessioni: fare la sessione indicata in §8 "Stato", una per volta) e `../../docs/CONTINUA-QUI.md`.
@@ -20,6 +20,11 @@ store dal 24/12/2026, mai provata su hardware)**: la fonte unica dei numeri, con
    store, lettura pre-gate del 17/09); il gate sul telefono è `../../docs/design/galleria-s13-ux4-gate-telefono.md`.
 6. Per la **1.1.0** (S18: mese in automatico, impostazioni e telefono nuovo, batteria, testi, release con l'SDK 4.44):
    `../../docs/design/galleria-s18-release-110.md` (§3 protocollo, §7 residui e limiti, §8 release, §9 decisioni D168–D180).
+7. Per il **blocco in corso** (S20, 1.2.0: un solo SDK, pebble-tool 5.5.1, permessi nuovi):
+   `../../docs/design/galleria-s20-base-nuova-120.md` (§1 decisioni D185–D203, §2 contratti, §3 gate, §5 risultati: banco verde il 24/12/2026, prova su Android ancora da fare) e il runbook della
+   prova sul telefono, `../../docs/design/galleria-s20-prova-android.md`. Per i **blocchi successivi** (S21–S24, Pebble Round 2):
+   `../../docs/design/galleria-s19-piano-blocchi.md` (§3 regole comuni, §4 blocchi, §5 decisioni dell'utente: le domande 1–7
+   hanno risposta, D185–D191).
 
 ## Comandi
 ```bash
@@ -27,9 +32,8 @@ store dal 24/12/2026, mai provata su hardware)**: la fonte unica dei numeri, con
 cd ~/ProgettiClaude/Pebble/apps/galleria
 pebble build 2>&1 | grep -A4 "MEMORY USAGE"            # annotare in PIANO.md §5; SDK attivo 4.44 = sviluppo E release (parte solo su fw ≥ 4.44.3)
 pebble clean && pebble build                             # S18/D168: build di RELEASE = SDK attivo 4.44, senza GALLERIA_DEFINES: controllo qui sotto, poi store/PUBLISH.md
-python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0 build/galleria.pbw   # D170: uscita 0
-pebble clean && pebble build --sdk 4.33.1                # S18/D169: RISERVA (fw ≥ 4.32), solo controllo di compatibilità; infine pebble clean
-python3 ../../tools/pbw_info.py --expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 --expect-version 1.1.0 build/galleria.pbw   # riserva: uscita 0
+#   (S20/D192: si pubblica il file CONGELATO nato da questa build, con il suo SHA-256, senza ricompilare)
+python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint --max-fw-min 4.44.3 --expect-version 1.2.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 build/galleria.pbw   # D170, D201, attese di S20: uscita 0
 pebble install --emulator emery --logs                   # emulatore fresco: la watchface parte
 pebble screenshot --emulator emery --no-open shot_emery.png
 pebble install --emulator flint && pebble screenshot --emulator flint --no-open shot_flint.png
@@ -45,11 +49,23 @@ make -C test                                             # ~75 s, tutto: test ho
 #   S14/D140: in coda a `pagecheck` una tripwire testuale sull'alone automatico (`grep` di `>= LUMA_HALO_PCT` in ui_time.c e luma.c: ui_time.c non si compila su host)
 #   S18: accanto, la stessa cosa sul cablaggio C di D173 e D175 (7 `grep` su ui_time.c e main.c: prv_auto_month nella data, sonda su dicembre, log `mon=`, hook
 #   AUTO_LANG, le due guardie della batteria): chi tocca quelle righe di proposito aggiorna il Makefile e rifà il collaudo in emulatore
+make -C test csptest                                     # S20/D196: config page con e senza la CSP dell'app Pebble (manifest 2) in Firefox headless, ~15 s, FUORI da `all`;
+#   da rifare a ogni modifica della pagina; la prima volta scarica realm_guard.js (GPL, mai nel repo); se fallisce, make esce sempre con 2: guardare la sua ultima riga, `Error 1` = pagina diversa o rotta, `Error 2` = manca un prerequisito; non è la WebView di Android
+../../tools/gate/gate_core.sh s21a all                    # S20: gate ripetibile in emulatore (~45 min, emulatore in ESCLUSIVA, fa `pebble wipe`; porta 8765 libera; in background).
+#   Etichetta (qui s21a, s21f) sempre nuova; uscite in ~/galleria-gate/gate/; verde = ultima riga `ESITO: 0 problemi`; per fermarlo `kill <PID>` (uscita 130)
+../../tools/gate/gate_flows.sh s21f                       # i 12 flussi del telefono finto (6–10 min); verde = `ESITO: 0 passi falliti` (un `App fault` nel log dà `KO`)
+python3 ../../tools/gate/compare.py ~/galleria-gate/s20-2026-12-24/banco/s20b s21a > ~/galleria-gate/gate/cmp.txt
+#   verde = «Del gate … identici 72 su 72», «con heap diverso: 0», nessun avviso di build nuovo. Riferimenti della 1.2.0, fuori dal repo: s20b (scatti) e, lì
+#   accanto, s20f (flussi: `diff` dei due SUMMARY.txt); comandi interi, variabili e differenze attese in tools/gate/README.md
+../../tools/gate/fw_release.sh start emery ~/galleria-gate/fw-img/v4.48.3 [--ritardo 40]   # S20/D202: un .pbw su un PebbleOS più nuovo di quello dell'SDK (provato: 4.48.3);
+#   stampa i comandi `--qemu` da usare; --ritardo 40 solo per la sync delle foto; si chiude con `fw_release.sh stop tutti`, non con `pebble kill`; immagini e limiti: README lì
 python3 test/gen_sync_fixture.py                         # rigenera test/fixture_photo.js (foto sintetica raw6/raw1 in base64url per i test node; --check la verifica)
 python3 ../../tools/galleria_devserver.py --album a.jpg b.jpg [--scenario seq|dup|crc|interrupt] [--settings '{"font":1}']
 #   S5b: dev server = config page dell'emulatore (porta 8765; tools/README.md §11; --dump-page/--dump-json per i test; fermarlo con il PID,
 #   non con `pkill -f` da una Bash che contiene lo stesso testo: uccide la shell)
 #   pebble wipe && pebble install --emulator emery --logs → il PKJS legge /state.json, scarica le foto a richiesta e le sincronizza (log "[album]"/"[dev]"/"[sync]")
+#   S20: con il manifest 2 il log dell'emulatore ha una volta per avvio `WARN: localhost is on the local network…`: attesa e innocua (src/pkjs/CLAUDE.md)
+#   S20: `ps` e i log di `pebble … -v` contengono il token dell'account: regola in ../../CLAUDE.md
 #   S18: `--settings` con valori uguali ai correnti non manda più SETTINGS; con `--settings`, o dopo un Salva della PAGINA DI PROVA con le impostazioni, il server
 #   ripropone tutti i campi a ogni `ready` (può partire un SETTINGS non chiesto); un Salva della config page vera in relay no: per provare «Salva senza tocchi»
 #   usare la relay SENZA `--settings` (tools/README.md §11)
@@ -57,9 +73,7 @@ BROWSER=true pebble emu-app-config --emulator emery &     # apre (senza browser)
 #   poi curl "localhost:<porta ss -ltnp>/close?<token>" (vedi PIANO §4 S5b)
 rm ~/.local/share/pebble-sdk/4.44/emery/qemu_spi_flash.bin   # orologio azzerato con album del "telefono" intatto (pebble wipe cancella anche il localStorage di pypkjs)
 #   S17: i dati dell'emulatore stanno sotto la versione dell'SDK ATTIVO (4.44: con un SDK nuovo l'album del "telefono" riparte vuoto; wipe
-#   tocca solo quella); un emulatore `--sdk 4.33.1` (fw 4.33.2) vuole `…/4.33.1/emery/qemu_spi_flash.bin` presente e `--sdk 4.33.1` anche negli emu-*
-#   (se manca, il tool ci copia quello del 4.44; si ricrea con `mkdir -p ~/.local/share/pebble-sdk/4.33.1/emery && bunzip2 -c
-#   ~/.local/share/pebble-sdk/SDKs/4.33.1/sdk-core/pebble/emery/qemu/qemu_spi_flash.bin.bz2 > ~/.local/share/pebble-sdk/4.33.1/emery/qemu_spi_flash.bin`)
+#   tocca solo quella)
 GALLERIA_DEFINES="GALLERIA_DEMO_INDEX=1 GALLERIA_DEBUG_OUTLINE=1" pebble build   # define di test (wscript): demo 2 fissa (album vuoto), alone forzato;
 #   anche GALLERIA_DEBUG_TEXT_COLOR=3 (giallo)/4 (Oxford), GALLERIA_DEBUG_BT_OFF, GALLERIA_DEBUG_PERSIST, GALLERIA_DEBUG_OUTBOX=100 (outbox troppo
 #   piccola → WARNING tripwire `dict_write -> 2, msg 2 incompleto`, HELLO senza SLOTS ma con SETTINGS)
@@ -105,9 +119,9 @@ python3 store/make_assets.py [--check]                   # S7: icone 144/80/48 +
 # --- S8: orologio REALE via telefono (runbook docs/design/galleria-s8-runbook-android.md; spec galleria-s8-hardware.md §2.1) ---
 pebble ping --phone <IP> [-vvv 2>&1 | grep -i watchversion]   # app Pebble: Settings→Connectivity→"Use LAN developer connection" ON + scheda orologio
 #   ⋯→"Dev Connection" ON (porta 9000); `--phone` SENZA IP = CloudPebble!
-pebble install build/galleria.pbw --phone <IP> --logs   # S18: la 1.1.0; il file in build/ è proprio il .pbw pubblicato il 24/12/2026 finché non si ricompila
-#   (poi: `pebble clean && pebble build` e `pbw_info.py` con le attese D170); orologio con
-#   PebbleOS 4.44.3 o superiore (il .pbw storico del gate UX-4 è build_s8/galleria_p_0.4.0_ux4.pbw); .pbw PRIMA delle opzioni (con --adb un percorso
+pebble install <galleria_test….pbw> --phone <IP> --logs   # S20/D193: su telefoni e orologi veri SOLO «Galleria Test» (§Vincoli specifici), MAI
+#   build/galleria.pbw, che ha l'UUID vero; file e passi in docs/design/galleria-s20-prova-android.md §1–§2; orologio con
+#   PebbleOS 4.44.3 o superiore (il .pbw storico del gate UX-4 è build_s8/galleria_p_0.4.0_ux4.pbw: ha l'UUID vero, non si installa più); .pbw PRIMA delle opzioni (con --adb un percorso
 #   dopo il flag = seriale); alternative: --adb (wireless debugging: adb pair/connect, app ≥ 1.10.0) o --cloudpebble (pebble login); il printer parte
 #   DOPO l'install: per l'avvio completo `pebble logs` + riavvio (Giù/Su)
 timeout -s INT 600 pebble logs --phone <IP> > run_s8_NN.log 2>&1   # SEMPRE -s INT (con SIGTERM il log shipping resta acceso: lo spegne solo il gestore
@@ -123,31 +137,43 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 ```
 
 ## Vincoli specifici
-- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.1.0** (S18/D171:
-  pubblicata il 24/12/2026; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
+- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.2.0** (S20/D194,
+  **non ancora pubblicata**: online c'è la 1.1.0, del 24/12/2026; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
   qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
   finisce in `companyName` del `.pbw`);
   licenza del codice **MIT** (`LICENSE` in radice, U1; terze parti in `THIRD-PARTY-NOTICES.md`); `watchface: true`;
   `targetPlatforms ["emery","flint"]`; `capabilities ["configurable","health"]`; `sdkVersion "3"` non toccare;
-  **`"manifestVersion": 1`** (S17/D163, tenuto anche per la 1.1.0: scelta dell'orchestratore annunciata all'utente e non
-  contestata; app «legacy» come la 1.0.0, nessun avviso di build con il 4.44; l'opzione B — `2` +
-  `"usesPermissions": ["Health"]` — è rimandata e vuole prima il gate della pagina sul telefono: `store/PUBLISH.md`; mai
-  `pebble convert-manifest`).
-- Due SDK (S18: **D168**, decisione dell'utente, rovescia D162 per le release; **D169**): **4.44** attivo per sviluppo,
-  emulatore, test, CI **e, dalla 1.1.0, release dello store** (timbro 5.110: parte solo su PebbleOS ≥ 4.44.3; su un firmware
-  più vecchio l'app si installa ma non parte); **4.33.1** resta installato e in CI come **build di riserva** (timbro 5.106,
-  fw ≥ 4.32), l'unico ritorno indietro per chi resta su un firmware vecchio → il codice compila con entrambi, **niente API
-  nuove del 4.44**.
+  **`"manifestVersion": 2`** e **`"usesPermissions": [{"name": "Health", "reason": "To show today's steps on the watchface"}]`**
+  (S20: D182, che rovescia D163; motivo deciso dall'utente, D189), senza `required`: `Health` è l'unico permesso, e l'app Pebble
+  legge `usesPermissions` solo con `manifestVersion` ≥ 2; mai `LocalNetwork`, mai `pebble convert-manifest` (aggiungerebbe
+  proprio `LocalNetwork`, e non `Health`). La 1.1.0 online ha ancora manifest 1 e nessun permesso.
+- **Un solo SDK, il 4.44** (S20: **D185**; D168 resta, D169 cade), per sviluppo, emulatore, test, CI **e release dello store**
+  (timbro 5.110: parte solo su PebbleOS ≥ 4.44.3; su un firmware più vecchio l'app si installa ma non parte). Il 4.33.1 non è
+  più la build di riserva, e con la riserva cade la regola «niente API nuove del 4.44». Per chi resta su un firmware vecchio c'è solo il
+  «Ritorno indietro» di `store/PUBLISH.md` (tag `v1.1.0` compilato con il 4.33.1 e un numero mai usato, D194): il 24/12/2026
+  provati l'archivio dell'SDK e quella build; mai provati l'avvio di quel `.pbw` e il publish.
+- **Prove su telefoni e orologi veri: solo «Galleria Test»** (S20/D193; vale per ogni installazione dal computer, `--phone`,
+  `--adb` e `--cloudpebble`, e anche per la build M di S8): nome `Galleria Test`, UUID
+  `78b2285a-2a77-4b5d-aad6-19d6a99e7626`, costruita in una copia fuori dal repo. Un `.pbw` con l'UUID vero caricato a mano stacca
+  l'app dallo store: non si aggiorna più da lì, e per tornarci l'app Pebble chiede «Sostituisci», che cancella foto e
+  impostazioni (letto nel sorgente dell'app, mai provato).
+- **Release = file congelato** (S20/D192, D203): si pubblica con `pebble publish --pbw` proprio il file controllato, con il
+  suo SHA-256, senza ricompilare; prima servono la prova su Android (si salta solo se l'utente lo decide esplicitamente, D197), commit e
+  push su richiesta dell'utente e la CI verde
+  (`store/PUBLISH.md`, «Dal blocco 1 (S20): release 1.2.0»).
 - Budget: statico ≤ 40 KB emery / ≤ 45 KB flint (= «Total footprint in RAM» della build pulita senza define; S18,
-  24/12/2026: **29.952 / 29.840 B con l'SDK 4.44** delle release e **29.844 / 29.732 B con il 4.33.1** di riserva —
-  `arm-none-eabi-size -A` .text+.data+.bss + 248 col 4.44, + 256 col 4.33.1; S18 è costata **+544 B** ovunque: `.text` +504,
+  24/12/2026: **29.952 / 29.840 B**; footprint, risorse e heap rimisurati sulla 1.2.0 in S20: identici —
+  `arm-none-eabi-size -A` .text+.data+.bss + 248; S18 è costata **+544 B** ovunque: `.text` +504,
   soprattutto `prv_auto_month` +124, `gal_lang_from_locale` +78 non più inline, `datefmt_auto_month` +64, e `.bss` +40 =
-  `s_hello_settings` 20, `s_queue` 16, `s_batt_logged` 3 + 1; prima, S17: 29.408 / 29.296 col 4.44 e 29.300 / 29.188 col
-  4.33.1; una build con `GALLERIA_DEBUG_AUTO_LANG` occupa MENO, 29.780 B su emery: mai misurare il budget con quella);
+  `s_hello_settings` 20, `s_queue` 16, `s_batt_logged` 3 + 1; prima, S17: 29.408 / 29.296;
+  una build con `GALLERIA_DEBUG_AUTO_LANG` occupa MENO, 29.780 B su emery: mai misurare il budget con quella);
   risorse invariate (**176.668 / 50.596 B**, tetto 256 KB); una sola foto in RAM (8Bit
-  full-screen = 45.600 B su emery); heap libero a regime ≥ 40 KB emery (S18, build SDK 4.44 senza define, layout A con Anton,
+  full-screen = 45.600 B su emery); heap libero a regime (S18, build SDK 4.44 senza define, layout A con Anton,
   dopo il primo render in emulatore: **41.300 B** su emery, **24.020 B** su flint con fw 4.44.3, erano 41.868 / 24.588 in
-  S17; 41.404 / 24.124 B con la riserva 4.33.1 sul fw 4.33.2; «Ora grande» 37.372 / 23.600 B).
+  S17; «Ora grande» 37.372 / 23.600 B). **Soglie per piattaforma** (S20/D200, stesse condizioni; sostituiscono quella di D28):
+  emery «Ora in alto» e «Ora in basso» **≥ 40.000 B**, «Ora grande» con il font peggiore **≥ 35.000 B** (oggi 35.764 con
+  Francois One); flint **≥ 23.500 B**, «Ora grande» **≥ 22.500 B** (oggi 23.080). Con la Quick View aperta in «Ora grande» su
+  emery il valore è solo stimato (≈ 28 KB): nessuna soglia finché non si misura (blocco 2).
 - `MINUTE_UNIT` sempre; **mai secondi**; nessun timer continuo; rotazione foto legata al contatore dei minuti; animazioni: nessuna.
 - Ridisegno mirato: al tick solo la fascia dinamica (layout A: fascia dell'ora `[0,106)`; **layout 2 «Ora in basso»
   (S14/D136): la stessa fascia, alta uguale, ancorata al fondo dell'area non ostruita — `[122,228)` su emery
@@ -242,9 +268,12 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   - **22/11/2026 (S17)**: l'emulatore dell'SDK **4.44** gira la **4.44.3**, che **ha la correzione**: con 12 foto sintetiche
     la sync finisce ~19 s dopo l'install (avvio compreso), 0,71–1,98 s per foto lato C (12ª 1,05 s), poi
     `init: open=11 … tot=40 ms` e foto letta in 8 ms. Per il caso **senza** correzione serve l'emulatore `--sdk 4.33.1` (fw 4.33.2).
+    → 24/12/2026 (S20): il 4.33.1 non fa più parte dell'ambiente (D185) e non è più installato: va prima rimesso dall'archivio
+    `~/galleria-gate/s20-2026-12-24/sdk-archivio/` (`LEGGIMI.md`; l'installazione lo attiva: poi `pebble sdk activate 4.44`). Archivio
+    provato lo stesso giorno in una home isolata: installazione e build, non l'emulatore.
   - **24/12/2026 (S18)**: la 1.1.0 parte solo su fw ≥ 4.44.3 (D168), quindi l'apertura lenta riguarda ormai la 1.0.0 e la build di
     riserva; l'avviso `#slow` resta nella pagina e l'Aiuto propone prima l'aggiornamento di PebbleOS, poi, «come ultima
-    risorsa», rimuovi e reinstalla (D176).
+    risorsa», rimuovi e reinstalla (D176). → 24/12/2026 (S20): tolta la build di riserva (D185), riguarda solo la 1.0.0.
   - ⚠️ `persist_write_int/data` ritornano i **byte scritti** (4/n) in caso di successo, non `S_SUCCESS`: controllare `< 0`
     (verificato in S4, riconfermato su fw 4.44.3 il 22/11/2026). Il firmware tronca il **corpo** di un `APP_LOG` a
     **87 caratteri** (il prefisso `file:riga> ` si aggiunge dopo) e un testo formattato di **256 caratteri** manda l'app in
@@ -325,6 +354,9 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     `localStorage` di pypkjs fra una build e l'altra (serve un CRC diverso o `pebble wipe`); `settings: persist` non stampa
     `text_color` (per verificarlo serve il CRC); con `GALLERIA_DEBUG_INTERVAL=1` il telefono rifiuta il blob dell'HELLO
     (intervallo fuori lista): lo specchio non si prova con quella build.
+  - **Orologio di `time_ms` in emulatore (S20)**: con il fw 4.44.3 secondi e millisecondi sono sfasati di uno scarto costante per
+    avvio (visto con la sonda `drawprobe`; con la 4.48.3 sono coerenti; su un orologio vero mai misurato). **Dedotto, non provato**: una
+    durata nei log di Galleria, `OPEN_MS` compreso, può uscire 1000 ms più lunga oppure 0, e far comparire `#slow` senza motivo.
   - Config page: pagina `data:` **senza `localStorage`**; in emulatore il dev server `tools/galleria_devserver.py` fa le sue
     veci (`Pebble.platform === 'pypkjs'`; `localStorage` di pypkjs = `dbm.dumb` → `removeItem`+`setItem` dev-only in
     `index.js`: il padding a 64 KiB non reggeva con nomi non ASCII).

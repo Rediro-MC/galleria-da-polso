@@ -14,6 +14,7 @@
 #      make -C apps/galleria/test logstats        S8: autotest di tools/galleria_logstats.py (riepilogo dei log dell'orologio reale) + test_logstats.py
 #      make -C apps/galleria/test cards           S8: test_cards.py (tools/gen_test_cards.py --selftest e --check; salta se manca Pillow)
 #      make -C apps/galleria/test browsertest     S6: autotest del client WebDriver (Firefox headless via geckodriver; fuori da `all`)
+#      make -C apps/galleria/test csptest         S20 (D196): config page con e senza la CSP dell'app Pebble (galleria_csp_check.py; Firefox, la prima volta rete; fuori da `all`)
 #      make -C apps/galleria/test mutants         S12 (D48): mutation testing di preview.js (test/mutants_preview.js: 37 mutanti su copie in build/, ~6 s; fuori da `all`)
 #      make -C apps/galleria/test clean ; EXTRA_CFLAGS="..." per flag in più
 # I test girano con cwd = questa cartella (fixture in fixtures/, generate da photo_prep.py --fixture).
@@ -213,10 +214,17 @@ cards:
 browsertest:
 	@if [ -f $(BROWSER_TOOL) ]; then $(PYTHON) $(BROWSER_TOOL) --selftest; else echo "browsertest: $(BROWSER_TOOL) assente, saltato"; fi
 
+# S20 (D196): la config page vera, dai sorgenti, si comporta allo stesso modo con e senza la CSP che
+# l'app Pebble applica con il manifest 2. Servono Firefox, geckodriver e node; --fetch-guard scarica
+# realm_guard.js (GPL-3.0, mai nel repo) solo se manca. Non fa parte di `all` (come browsertest).
+CSP_TOOL = ../../../tools/galleria_csp_check.py
+csptest:
+	@if [ -f $(CSP_TOOL) ]; then $(PYTHON) $(CSP_TOOL) --fetch-guard; else echo "csptest: $(CSP_TOOL) assente, saltato"; fi
+
 # S12 (D48, revisione rv): mutation testing di src/pkjs/config/preview.js. Ogni mutante di
 # mutants_preview.js viene applicato a una copia in $(OUT) e test_preview.js deve diventare rosso
 # (GAL_PREVIEW=copia); esce 1 se un mutante sopravvive. Non fa parte di `all` (come browsertest).
 mutants:
 	@mkdir -p $(OUT); if command -v $(NODE) >/dev/null 2>&1; then GAL_MUT_OUT=$(OUT) $(NODE) mutants_preview.js; else echo "mutants: $(NODE) non trovato, saltato"; fi
 
-.PHONY: all clean pyselftest jstest devtest dumbtest pagecheck glosscheck logstats cards browsertest mutants FORCE
+.PHONY: all clean pyselftest jstest devtest dumbtest pagecheck glosscheck logstats cards browsertest csptest mutants FORCE

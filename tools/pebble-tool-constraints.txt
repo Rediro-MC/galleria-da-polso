@@ -1,69 +1,69 @@
-# Vincoli delle dipendenze di pebble-tool 5.2.0 (D164; inventario INV29): le versioni ESATTE che il gate del
-# 21/11/2026 ha verificato con l'SDK 4.44 e con il 4.33.1. Il pin del solo tool non basta: `uv tool install
-# pebble-tool==X` risolve da capo le dipendenze, che seguono PyPI il giorno dell'installazione (la CI del 21/11 ha
-# montato pypkjs 3.0.4 e Pillow 13.0.0 sotto il tool 5.0.40, combinazione mai provata in locale).
+# Vincoli delle dipendenze di pebble-tool 5.5.1 (D164, D187): le versioni ESATTE che il gate del 24/12/2026 (S20,
+# etichetta s20t: 72 scatti e 12 flussi telefono-orologio, emery e flint) ha verificato con l'SDK 4.44, l'unico in uso.
+# Il pin del solo tool non basta: `uv tool install pebble-tool==X` risolve da capo le dipendenze, che seguono PyPI il
+# giorno dell'installazione (la CI del 21/11/2026 montò così una combinazione mai provata in locale).
 #
 # Uso (lo fanno tools/setup-env.sh e .github/workflows/build.yml):
-#   uv tool install "pebble-tool==5.2.0" --python 3.13 --constraints tools/pebble-tool-constraints.txt --force
+#   uv tool install "pebble-tool==5.5.1" --python 3.13 --constraints tools/pebble-tool-constraints.txt --force
 # Il tool NON è qui dentro (la riga pebble-tool==… del freeze è tolta): la sua versione la dà PEBBLE_TOOL_VERSION.
 #
-# Generato il 21/11/2026, subito dopo `uv tool install pebble-tool==5.2.0 --python 3.13 --force` (risoluzione da
-# capo, senza vincoli), con:
+# Generato il 24/12/2026 dal tool installato con `uv tool install pebble-tool==5.5.1 --python 3.13 --force`
+# (risoluzione da capo, senza vincoli), con:
 #   uv pip freeze --python ~/.local/share/uv/tools/pebble-tool/bin/python | grep -v '^pebble-tool=='
-# (freeze integrale del gate: ~/galleria-gate/sdk-2026-11-21/new/freeze-pebble-tool-5.2.0.txt, 52 righe).
+# (freeze integrale del gate: ~/galleria-gate/s20-2026-12-24/toolchain/freeze-5.5.1.txt, 52 righe).
 # Vale per Python 3.13 su Linux x86_64: pypkjs, quickjs-ng, gevent e pillow arrivano come wheel manylinux x86_64,
-# cobs 1.2.2 su Linux esce solo come sdist e si compila con gcc (lente tool_cli F16).
+# cobs 1.2.3 si compila dai sorgenti con gcc.
 #
 # Rigenerarlo solo dopo un gate che ha provato versioni nuove: `pebble kill`, reinstallare il tool SENZA
-# --constraints, rifare il gate (build emery+flint con i due SDK, flussi PKJS in emulatore), poi sostituire le righe
-# senza `#` con l'uscita del comando di freeze qui sopra e aggiornare data e versioni in queste righe di commento; se
-# cambia il tool, anche PT_VERSION in tools/setup-env.sh e PEBBLE_TOOL_VERSION in .github/workflows/build.yml.
+# --constraints, rifare il gate (build emery+flint, scatti e flussi PKJS in emulatore: tools/gate/), poi sostituire le
+# righe senza `#` con l'uscita del comando di freeze qui sopra e aggiornare data e versioni in queste righe di commento;
+# se cambia il tool, anche PT_VERSION in tools/setup-env.sh e PEBBLE_TOOL_VERSION in .github/workflows/build.yml.
 certifi==2026.11.20
 cffi==2.1.1
-charset-normalizer==3.5.2
-cobs==1.2.2
+charset-normalizer==3.5.3
+cobs==1.2.3
 colorama==0.4.6
-cryptography==50.0.2
+cryptography==51.0.1
 freetype-py==2.5.1
 gevent==26.9.0
 gevent-websocket==0.10.1
-google-auth==2.63.1
-google-auth-oauthlib==1.5.0
+google-auth==2.63.7
+google-auth-oauthlib==1.6.0
 greenlet==3.5.6
 httplib2==0.32.1
-idna==3.20
-jwcrypto==1.6.1
-libpebble2==0.0.35
+idna==3.22
+jwcrypto==1.6.4
+libpebble2==0.0.38
 netaddr==1.3.0
 numpy==2.5.5
 oauth2client==4.1.3
 oauthlib==4.0.1
-packaging==26.3
-peewee==4.5.3
+packaging==26.4
+peewee==4.5.4
 pillow==13.0.0
 progressbar2==4.7.1
 pyasn1==0.6.5
 pyasn1-modules==0.4.2
 pycparser==3.12
 pygeoip==0.3.2
-pyparsing==3.3.3
-pypkjs==3.0.4
+pyparsing==3.3.4
+pypkjs==3.1.0
 pypng==0.20220715.0
 pyqrcode==1.2.1
 pyserial==3.5
 python-dateutil==4.0.0
-python-utils==4.2.2
+python-utils==5.0.0
 quickjs-ng==0.18.0.2
-redis==8.1.0
+redis==8.2.1
 requests==2.34.2
 requests-oauthlib==2.0.0
 rsa==4.9.1
 sh==2.4.0
 six==1.17.0
-sourcemap==0.2.1
+sourcemap==0.3.0
 typing-extensions==4.16.0
 tzdata==2026.6
-urllib3==2.8.0
+urllib3==2.8.1
 websocket-client==1.9.2
 websockify==0.13.0
 wheel==0.48.0

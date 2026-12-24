@@ -14,7 +14,7 @@ pebble screenshot --emulator emery --no-open shot_emery.png
 
 - `targetPlatforms` in `package.json`: **`["emery", "flint"]`** (in Fase 0 fu provata anche su `gabbro`).
 - Lo usano `tools/setup-env.sh` (è la prova proposta nel messaggio finale del setup) e la CI
-  `.github/workflows/build.yml`, che lo compila insieme a `galleria` e `heapprobe`, con l'SDK 4.44
-  e con il 4.33.1.
+  `.github/workflows/build.yml`, che lo compila insieme a `galleria` e `heapprobe`, con il solo
+  SDK 4.44.
 - Risultati di Fase 0: screenshot in `../../docs/fase0/hello-emery-{emery,flint,gabbro}.png`, sintesi
   in `../../docs/CONTINUA-QUI.md` §«Fase 0, ambiente, verifiche in emulatore».

@@ -86,5 +86,7 @@ cat <<'EOF'
      - adb su un altro PC:      export ADB_SERVER_SOCKET=tcp:<IP host>:5037
        (richiede 'adb -a nodaemon server' su quel PC: server SENZA autenticazione esposto
         in rete -> solo su rete fidata, e chiuderlo a fine sessione)
-   Poi:  adb devices   e   pebble install --adb --logs
+   Poi:  adb devices   e   pebble install <galleria_test....pbw> --adb --logs
+         (il file SEMPRE, e PRIMA di --adb: senza, il tool installa il .pbw del progetto. Per Galleria solo
+          «Galleria Test», mai build/galleria.pbw, che ha l'UUID vero: D193, CLAUDE.md di radice)
 EOF

@@ -1,0 +1,5 @@
+Galleria 1.2.0 - uses the new Pebble app permissions.
+- One permission only: Health, to show today's steps on the watchface.
+- No internet access.
+- The watchface and its features are the same as in 1.1.0.
+- Needs PebbleOS 4.44.3 or newer, as before.

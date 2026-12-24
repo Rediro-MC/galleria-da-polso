@@ -21,12 +21,21 @@
 > 0.0.35). Con il tool nuovo non sono ancora stati provati sull'orologio. Un `.pbw` ricompilato oggi con l'SDK attivo
 > (4.44) parte solo su firmware ≥ 4.44.3 (sotto, l'orologio mostra «This app requires a newer version of the Pebble
 > firmware.»); per un firmware più vecchio serve `pebble build --sdk 4.33.1` (fw ≥ 4.32), come per le release.
+> → 24/12/2026 (S20): il 4.33.1 è stato **tolto dal disco** (D185); resta installato il solo 4.44.
 
 > **Nota (24/12/2026, S18).** Dalla **1.1.0** (pubblicata il 24/12/2026) anche le release si compilano con l'SDK
 > 4.44: il `.pbw` di oggi chiede **PebbleOS 4.44.3 o superiore**, e il 4.33.1 resta solo come build di riserva. Nei log:
 > `batt:` esce **solo all'avvio e quando cambiano** percentuale, carica o spina; `ui_time: lang= sep= mon=` dice da dove
 > viene il mese; l'`HELLO` porta le impostazioni dell'orologio e il telefono può scrivere `[album] impostazioni allineate
 > all'orologio (crc 0x…)`. Le righe del §5 toccate portano la loro nota; il resto è quello di S8.
+
+> **Nota (24/12/2026, S20).** Su telefoni e orologi veri si installa dal computer **solo «Galleria Test»** (D193: nome
+> `Galleria Test`, UUID `78b2285a-2a77-4b5d-aad6-19d6a99e7626`, costruita in una copia fuori dal repo). I comandi `pebble
+> install build_s8/…` dei passi 2, 7, 9 e 11 sono quelli del 30/08/2026 e **non si ripetono**: quei file hanno l'UUID vero,
+> e un `.pbw` con l'UUID vero caricato a mano stacca l'app dallo store (non si aggiorna più e per tornarci l'app chiede
+> «Sostituisci», che cancella foto e impostazioni: letto nel sorgente dell'app, mai provato). Per la prova
+> della **1.2.0** vale `galleria-s20-prova-android.md`. Il tool è ora pebble-tool **5.5.1** (D187) e la build di riserva
+> 4.33.1 non c'è più (D185).
 
 ## 0. Prima di iniziare (una volta)
 
@@ -59,6 +68,7 @@ Poi, **firmware e modello** (serve per D5): `pebble ping T -vvv 2>&1 | grep -i w
 Note valide per tutti i passi:
 - I comandi con log si lanciano come `timeout -s INT 600 pebble … --logs > run_s8_NN.log 2>&1` (o `pebble logs T`): finiscono da soli dopo 10 min oppure con Ctrl‑C; l'exit code 124 è normale.
 - `pebble install --logs` aggancia i log **dopo** l'installazione: le prime righe (`heap main`, `JS_READY`) possono mancare. Rimedio: con `pebble logs T` attaccato, **riavviare la watchface** dall'orologio: **Select** (pulsante centrale a destra: apre l'elenco delle app) → **Watchfaces** → scegliere un'altra watchface → di nuovo **Select → Watchfaces → Galleria** → l'avvio si ripete e le righe compaiono. (Su/Giù da una watchface NON cambiano watchface: aprono la timeline.)
+- → 24/12/2026 (S20): il `.pbw` da installare è solo quello di «Galleria Test» (D193, nota in testa), non `build_s8/…`.
 - Nei comandi `pebble install` il nome del `.pbw` viene **prima** delle opzioni (`pebble install build_s8/… T --logs`): con `--adb` un percorso subito dopo il flag verrebbe letto come seriale del dispositivo.
 - Prima di installare una build diversa dalla P, Claude copia il suo ELF in `build/<piatt>/pebble-app.elf` (serve alla desimbolizzazione automatica dei crash) e ripristina quello della P al ritorno.
 - L'app Pebble **perde** i log JavaScript quando arrivano a raffica (buffer da 2 righe): le righe `[sync] chunk … ack` non sono affidabili; contano quelle dell'orologio (`sync: end`, `sync: gap`).

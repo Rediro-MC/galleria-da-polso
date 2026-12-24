@@ -12,6 +12,9 @@ test li dà `make -C test`; qui solo i due che S18 ha spostato di più (24/12/20
     `pebble build`). S7: `state.v` obbligatorio = 1, miniatura facoltativa, `title` sui nomi, `scrollIntoView` dell'editor,
     regola dei pulsanti disabilitati che deve VINCERE la cascata (`test_page.js` §4e ha un motore minimo di specificità: un
     pulsante nuovo vuole una voce in `FAM_BTN`).
+  - **Dopo ogni modifica alla pagina rilanciare anche `make -C test csptest`** (S20/D196, ~15 s, fuori da `all`): con il manifest 2
+    l'app Pebble apre la pagina sotto una CSP, e `tools/galleria_csp_check.py` pretende stesso ritorno e stessi screenshot con e
+    senza. Gira in Firefox, non nella WebView di Android: decide la prova sul telefono.
   - **Peso** (S18, 24/12/2026): HTML inlinato **84.977 B** (modulo `config_page.js` 87.751 B; erano 85.058 / 87.832 in S14 e
     85.476 / 88.284 fino a UX-4); **tetto 96 KB = 98.304 B** (D43), **avviso soft**
     oltre **84 KB = 86.016 B** → margine 13.327 B sul tetto, **1.039 B** sotto l'avviso. Leva a costo zero: i commenti a fine riga di
@@ -52,8 +55,8 @@ test li dà `make -C test`; qui solo i due che S18 ha spostato di più (24/12/20
     glossario S10 §3 con la tripwire `glosscheck` (D132).
     **Pin dei testi dell'Aiuto** (`test_page.js`, S18): `LANG_PIN` ha quattro colonne nuove (6 promessa di sicurezza vietata, 7
     unità di tempo vietate, 8 «se il telefono le ha ancora» pretesa, 9 «ultima risorsa» pretesa) e `FW_MIN = '4.44.3'` è il
-    PebbleOS minimo che `help_why` deve dire: se cambia il firmware minimo della release (per esempio 4.32.0 con la riserva
-    4.33.1, D169) si cambiano **insieme** la costante e le sei lingue di `help_why`.
+    PebbleOS minimo che `help_why` deve dire: se cambia il firmware minimo della release si cambiano **insieme** la costante e le sei
+    lingue di `help_why`.
   - Aiuti sotto «Stile cifre»: `#s_style_hint` **solo con stile 1 o 2 (a contorno) E font 0–2** (`page.js:221`, D98);
     `#styleFlintHelp` solo con `fmt === 2` e stile trasparente (R13: anello di 1 px; S18/D177: prima `platform === 'flint'`).
 - **Anteprima della watchface** (S12, D43–D48; zero C): `#wfPrev` con il canvas `#wfPreview` (400×456 emery / 288×336 flint a ×2,
@@ -142,10 +145,18 @@ test li dà `make -C test`; qui solo i due che S18 ha spostato di più (24/12/20
     vuota; mai toccata da HELLO e sync; `album.js` non la conosce. Uno storage che lancia costa una riga di log, mai la pagina.
   - Un `webviewclosed` può arrivare prima del `ready`: usare `ensureAlbum()` e l'unico `storage()` del runtime.
   - Log solo ASCII, eccezioni comprese (`errText`): regola F-S8-2 in `apps/galleria/CLAUDE.md`.
-- **Emulatore con pypkjs 3.0.4** (QuickJS al posto di V8; pebble-tool 5.2.0 dal 21/11/2026, S17): nessuna rottura per il
-  PKJS. Le righe arrivano come `pkjs> [sync] …`, **senza** il prefisso `./src/pkjs/index.js:N:0` (resta con pypkjs ≤ 2.0.7 e
+- **Emulatore con pypkjs 3.1.0** (pebble-tool 5.5.1 dal 24/12/2026, S20; QuickJS al posto di V8 già con la 3.0.4 del tool
+  5.2.0, S17): nessuna rottura per il PKJS con il fw 4.44.3.
+  Le righe arrivano come `pkjs> [sync] …`, **senza** il prefisso `./src/pkjs/index.js:N:0` (resta con pypkjs ≤ 2.0.7 e
   sull'app vera: `tools/galleria_logstats.py` legge le due forme); l'AppMessage in ingresso porta **solo le chiavi-nome** (la
   2.0.7 dava anche i numeri): `gv()` di `sync.js` prova il numero e poi il nome, quindi regge; la riga
   `pkjs> WARN: localhost is on the local network…` alla prima XHR verso il dev server compare **solo con un `.pbw` manifest
-  v2**, quindi non con `"manifestVersion": 1` (D163): non la si fa tacere dichiarando `LocalNetwork`, e mai `pebble convert-manifest`
+  v2**, quindi dalla 1.2.0 (D182) **c'è, una volta per avvio, ed è attesa e innocua**: la richiesta parte lo stesso e riguarda il
+  solo emulatore. Non la si fa tacere dichiarando `LocalNetwork`, e mai `pebble convert-manifest`
   (lo aggiungerebbe da solo, per l'URL di `devserver.js`).
+  - **Con PebbleOS 4.48.3 in emulatore la sync delle foto si ferma al primo blocco** (`photosOk 0`, dopo 60 s `watchdog`; 0 giri
+    su 15 il 24/12/2026, S20/D195): è una corsa di pypkjs 3.1.0, che perde la conferma dell'orologio se arriva prima che
+    `pending_acks` sia registrato (`pypkjs/javascript/pebble.py`). Non è un difetto di `sync.js` né del firmware e non dice nulla sul
+    telefono vero: non «correggere» il motore per questo. Trattenendo di 40 ms le trame dell'orologio sulla console: 6 sync su 6.
+    Lo fa `tools/gate/fw_release.sh start <piatt> <immagini> --ritardo 40` (D202); le foto vengono dal dev server
+    (`tools/galleria_devserver.py --album …`), da avviare **prima** dell'installazione. Istruzioni in `tools/gate/README.md`.

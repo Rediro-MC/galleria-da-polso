@@ -23,12 +23,23 @@
 > di §1.1 e la scelta (a)/(b) di §4: se P15 non regge, l'RLE delle maschere va in una release successiva (o il limite
 > «su iPhone fino a N foto» nel listing).
 >
+> → **24/12/2026 (S20)**: su telefoni e orologi veri si installa dal computer **solo «Galleria Test»** (D193: nome
+> `Galleria Test`, UUID `78b2285a-2a77-4b5d-aad6-19d6a99e7626`, costruita in una copia fuori dal repo). **Mai** un `.pbw` con
+> l'UUID vero, quindi né `build/galleria.pbw` né `build_s8/galleria_p_0.4.0_ux4.pbw`: l'app lo segna come installato
+> manualmente, non lo aggiorna più dallo store e per tornarci chiede «Sostituisci», che cancella foto e impostazioni
+> (letto nel sorgente dell'app, mai provato).
+> «Galleria Test» è un'altra app, con un album suo: dove una prova si aspetta foto e impostazioni **conservate** da
+> prima (P02), alla prima installazione l'album è vuoto. La prova che decide la **1.2.0** non è questa ma
+> `galleria-s20-prova-android.md` (solo Android, D188); lì ci sono anche i comandi che controllano l'UUID prima di installare.
+>
 > → **24/12/2026 (S18)**: per un gate sul telefono fatto **oggi** il `.pbw` è la **1.1.0** (pubblicata
 > il 24/12/2026 senza questo gate; build con l'SDK 4.44, record in `apps/galleria/store/PUBLISH.md`) e
 > l'orologio deve avere **PebbleOS 4.44.3 o superiore**: sotto, l'app si installa ma non parte. Nelle prove qui sotto, scritte per la 0.4.0, cambiano:
 > - **file e versione**: nei comandi `pebble install` qui sotto sostituire `build_s8/galleria_p_0.4.0_ux4.pbw` con
->   `build/galleria.pbw` (build pulita con il 4.44: finché non si ricompila è il file pubblicato);
->   la versione attesa è **1.1.0**, non 0.4.0;
+>   ~~`build/galleria.pbw` (build pulita con il 4.44: finché non si ricompila è il file pubblicato)~~ il `.pbw` di
+>   «Galleria Test» (→ S20, D193: nota qui sopra);
+>   la versione attesa è quella del file installato (**1.1.0** per la build di controllo, **1.2.0** per quella nuova:
+>   → S20, `galleria-s20-prova-android.md` §1), non 0.4.0;
 > - **log dell'orologio**: `batt:` esce **solo all'avvio e quando cambiano** percentuale, carica o spina; c'è la riga
 >   `ui_time: lang= sep= mon=` (`mon=f` lingua forzata, `t` nostra tabella, `p` pack); `sync: open(4153/146)`;
 > - **impostazioni**: l'`HELLO` le porta, e un telefono che non ne ha mai salvate di proprie logga `[album]
@@ -146,7 +157,7 @@ Sono i numeri con cui le prove si confrontano: **già misurati il 14/09/2026**, 
 
 | # | Che cos'è | Valore atteso / esito |
 |---|---|---|
-| **B1** | il `.pbw` del gate (già pronto) e la riconferma della build | si installa **`build_s8/galleria_p_0.4.0_ux4.pbw`** (1.088.314 B, 14/09/2026) con gli ELF in `build_s8/p040/{emery,flint}.elf`: `grep versionLabel <(unzip -p build_s8/galleria_p_0.4.0_ux4.pbw appinfo.json)` → **0.4.0**, `companyName` Rediro. Un `pebble clean && pebble build` serve solo a **riconfermare** lo statico (**29.080 B emery / 28.968 B flint**, zero C in UX-4) insieme a B2: **nessun `cp` sopra il `.pbw` del gate**, che non è riproducibile al byte (i `manifest.json` portano il timestamp: la build del 17/09 a sorgenti identici dà 1.088.312 B). Se il `.pbw` mancasse (clone pulito: `build_s8/` non è versionata, `.gitignore:31`), rifare `pebble clean && pebble build`, usare il `.pbw` nuovo e annotarne i byte, sapendo che **non sarà identico** a quello del 14/09. → **22/11/2026 (S17)**: con l'SDK 4.44 attivo sia la riconferma sia il `.pbw` di ripiego vogliono `pebble clean && pebble build --sdk 4.33.1` (con i sorgenti della 1.0.0: 29.300 / 29.188 B; una build 4.44 dà 29.408 / 29.296 B e parte solo su firmware ≥ 4.44.3); timbro da controllare con `python3 ../../tools/pbw_info.py --expect-sdk 5.106 <file>.pbw` |
+| **B1** | il `.pbw` del gate (già pronto) e la riconferma della build | si installa **`build_s8/galleria_p_0.4.0_ux4.pbw`** (1.088.314 B, 14/09/2026) con gli ELF in `build_s8/p040/{emery,flint}.elf`: `grep versionLabel <(unzip -p build_s8/galleria_p_0.4.0_ux4.pbw appinfo.json)` → **0.4.0**, `companyName` Rediro. Un `pebble clean && pebble build` serve solo a **riconfermare** lo statico (**29.080 B emery / 28.968 B flint**, zero C in UX-4) insieme a B2: **nessun `cp` sopra il `.pbw` del gate**, che non è riproducibile al byte (i `manifest.json` portano il timestamp: la build del 17/09 a sorgenti identici dà 1.088.312 B). Se il `.pbw` mancasse (clone pulito: `build_s8/` non è versionata, `.gitignore:31`), rifare `pebble clean && pebble build`, usare il `.pbw` nuovo e annotarne i byte, sapendo che **non sarà identico** a quello del 14/09. → **22/11/2026 (S17)**: con l'SDK 4.44 attivo sia la riconferma sia il `.pbw` di ripiego vogliono `pebble clean && pebble build --sdk 4.33.1` (con i sorgenti della 1.0.0: 29.300 / 29.188 B; una build 4.44 dà 29.408 / 29.296 B e parte solo su firmware ≥ 4.44.3); timbro da controllare con `python3 ../../tools/pbw_info.py --expect-sdk 5.106 <file>.pbw`. → **24/12/2026 (S20)**: né quel file né un `.pbw` ricompilato con l'UUID vero si installano più dal computer; si usa «Galleria Test» (D193, nota in testa) e la build con il 4.33.1 non si fa più (D185) |
 | **B2** | suite e pagina | `make -C test` verde (≈ 60 s), `test_page` **2.687 sorgenti / 2.712 inlinato**; `python3 ../../tools/build_config_page.py --check` → pagina **85.476 B** (modulo `config_page.js` 88.284 B; avviso soft 86.016, tetto 98.304) |
 | **B3** | URL «zero» (album vuoto) | **195.223 caratteri su emery**, **171.556 su flint** = 36 (prefisso) + **113.968** (pagina in base64) + 1 + stato **81.218 / 57.551**. È lo zero di P03: il telefono deve starci a ±100 caratteri (cambiano solo `dev:false`, `openMs` e lo snapshot dell'orologio) |
 | **B4** | URL con 12 foto | **221.703 emery / 198.020 flint** con le miniature vere del gate (1.235–1.887 caratteri l'una); **292.908 / 269.225** con 12 miniature al tetto (6.000 caratteri: caso peggiore). Con 4 foto: **204.033 / 180.361** |
@@ -245,7 +256,7 @@ un'apertura della pagina. I `run_*.log` **non sono versionati** (`.gitignore:5`)
 | | |
 |---|---|
 | L'utente fa | Niente durante l'installazione (alla fine l'orologio passa da solo a Galleria); poi, quando Claude lo dice, **riavvia la watchface** (Select → Watchfaces → un'altra → Select → Watchfaces → Galleria). Nell'app Pebble apre la scheda di Galleria e legge la **versione**: deve dire 0.4.0. |
-| Claude lancia | `timeout -s INT 300 pebble install build_s8/galleria_p_0.4.0_ux4.pbw --phone $IP --logs > run_s13_ux4_<tel>_02.log 2>&1`; poi, **dopo `App install succeeded.`** (Ctrl-C sull'install, oppure aspettandone l'uscita: due client sulla stessa Dev Connection sono un'ipotesi **non verificata**, `apps/galleria/PIANO.md` §7.1, punto (a) di «S8 prep (30/08/2026), ipotesi del runbook NON verificate senza telefono»), `timeout -s INT 600 pebble logs --phone $IP > run_s13_ux4_<tel>_02b.log 2>&1` e il riavvio della watchface. |
+| Claude lancia | (→ 24/12/2026, S20: **non** questo file, ma «Galleria Test», D193: nota in testa) `timeout -s INT 300 pebble install build_s8/galleria_p_0.4.0_ux4.pbw --phone $IP --logs > run_s13_ux4_<tel>_02.log 2>&1`; poi, **dopo `App install succeeded.`** (Ctrl-C sull'install, oppure aspettandone l'uscita: due client sulla stessa Dev Connection sono un'ipotesi **non verificata**, `apps/galleria/PIANO.md` §7.1, punto (a) di «S8 prep (30/08/2026), ipotesi del runbook NON verificate senza telefono»), `timeout -s INT 600 pebble logs --phone $IP > run_s13_ux4_<tel>_02b.log 2>&1` e il riavvio della watchface. |
 | Ci aspettiamo | `Installing app...`, `App install succeeded.`; al riavvio `heap main: used= free=`, `watch: fw 4.36.2 model=11`, `batt: N% chg= plug= up N min`, `storage: quota=1048576 album=1 schema=2 manifest=persist valid=k` (k = le foto già sull'orologio, **conservate** dalla 0.2.0: stesso UUID), `settings: persist layout= font= sty= interval= order= shake= lang=`, `luma(photo): …`, `heap after first render: used= free=`, `[album] pronto (telefono): …`, `[sync] JS_READY`, `[sync] HELLO proto=1 maxChunk=4096 open=NNNms slots=…`, `[album] piano: …`, `[sync] fine: {…}`. **Il `free` si confronta con il riferimento del layout attivo**: in layout A **≥ 40.000** (42.476 misurati sul vetro in S8b con layout A + demo, `run_ios_01.log:15`; con lo statico della 0.4.0 — 29.080 B contro i 28.800 della 0.2.0, cioè 280 B in meno di heap totale — l'atteso è ≈ 42.200), mentre **in layout B il valore è più basso per design** (D28, `docs/design/galleria.md` §2; `docs/design/galleria-s8-risultati.md:192`): sul vetro **36.900** con Francois One (`run_ios_02.log:16`, `settings: persist layout=1 font=4 sty=2`) e **38.580** a regime con Anton, cioè ≈ 36.600–38.300 con la 0.4.0 — **non è un FAIL**. Sull'iPhone, dopo il cambio di telefono di §0: `valid=0`, `[album] piano: 0 foto, 0 eliminazioni, ordine no, impostazioni si'` (`si'` se il CRC delle impostazioni dell'orologio è diverso da quelle salvate sull'iPhone il 06/09: le rimanda, ed è atteso). |
 | Criterio | **PASS** = installazione riuscita, **0.4.0** nella scheda dell'app (se l'app la mostra; altrimenti fa fede il `versionLabel 0.4.0` di B1), avvio con le righe sopra (**heap: confrontare `free` con il riferimento del layout attivo** — A ≈ 42.200, B ≈ 36.600 con Francois One / ≈ 38.300 con Anton —, non con i 40.000 di O1), nessun `ERROR`/`WARNING`/`App fault`, foto e impostazioni di prima conservate (`valid=k` invariato — sull'Android; sull'iPhone k = 0 dopo lo svuotamento di §0, e dopo il primo `HELLO` le impostazioni dell'orologio possono essere quelle dell'iPhone —, `settings: persist` con i valori dell'utente). **FAIL** = `App install failed`, `Incompatible SDK`, `quota=4096` o `album=0`, `crc MISMATCH`, album perso, oppure `free` molto sotto il riferimento del layout attivo insieme a un `ERROR` di allocazione o a un `App fault`. |
 | Se va storto | installazione fallita o oltre i 300 s: schermo del telefono acceso, orologio vicino, ripetere. `App fault`: conservare il log e l'ELF `build_s8/p040/`. Album perso (non atteso, stesso UUID): annotare e **fermarsi**. |
@@ -539,6 +550,10 @@ Nell'ordine:
 > → 24/12/2026 (S18): dalla 1.1.0 la release si compila con l'SDK **4.44** (`pebble clean && pebble build`, D168) e si
 > controlla con `pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0`; il
 > 4.33.1 resta solo come build di riserva. Procedura in `store/PUBLISH.md`.
+>
+> → 24/12/2026 (S20): la build di riserva 4.33.1 non c'è più (D185). Per la **1.2.0** le attese di `pbw_info.py` cambiano
+> (manifest 2, permesso `Health`, piattaforme) e si pubblica un file congelato, senza ricompilare (D192): `store/PUBLISH.md`,
+> sezione «Dal blocco 1 (S20): release 1.2.0».
 
 1. **Risultati**: le righe di §3 in `apps/galleria/PIANO.md` §8 (tabella dei costi misurati) e il riassunto in
    `docs/design/galleria-s13-ux-casual.md` §15; i riepiloghi con `galleria_logstats.py --md run_s13_ux4_*.log`; gli

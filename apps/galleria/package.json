@@ -1,7 +1,7 @@
 {
   "name": "galleria",
   "author": "Rediro",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "keywords": [
     "pebble-app",
     "pebble-watchface"
@@ -12,7 +12,7 @@
     "displayName": "Galleria",
     "uuid": "6f2dd646-a76a-44ff-8719-b012d04c79a4",
     "sdkVersion": "3",
-    "manifestVersion": 1,
+    "manifestVersion": 2,
     "enableMultiJS": true,
     "targetPlatforms": [
       "emery",
@@ -24,6 +24,12 @@
     "capabilities": [
       "configurable",
       "health"
+    ],
+    "usesPermissions": [
+      {
+        "name": "Health",
+        "reason": "To show today's steps on the watchface"
+      }
     ],
     "messageKeys": [
       "MSG",

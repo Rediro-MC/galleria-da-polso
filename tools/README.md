@@ -3,9 +3,9 @@
 Raccolta di risorse per lo sviluppo di watchface/watchapp Pebble su Linux.
 Tutto il contenuto vive esclusivamente in questa cartella; niente è installato a livello di sistema.
 
-Ambiente verificato il 2026-08-24 e riverificato il 2026-11-22 con pebble-tool 5.2.0, SDK 4.44 (attivo) e
-4.33.1: Ubuntu 26.04, Python 3.14.4 di sistema, nessun `sudo`, niente `pip`/`ensurepip` sul Python di
-sistema. Sono disponibili in user space `uv` (`~/.local/bin/uv`), il `pebble` CLI e i due SDK con QEMU
+Ambiente verificato il 2026-08-24 e riverificato il 2026-12-24 con pebble-tool 5.5.1 e SDK 4.44, l'unico
+del progetto (D185): Ubuntu 26.04, Python 3.14.4 di sistema, nessun `sudo`, niente `pip`/`ensurepip` sul
+Python di sistema. Sono disponibili in user space `uv` (`~/.local/bin/uv`), il `pebble` CLI e l'SDK con QEMU
 (installati da `setup-env.sh`, vedi §8).
 ImageMagick **non** è installato.
 
@@ -34,8 +34,10 @@ ImageMagick **non** è installato.
 | `gen_test_cards.py` | **Test card** dai numeri noti per soglie luma e LUT «vetro» di Galleria (Pillow) — §17 |
 | `build_i18n.py` | **Dizionari** della config page: `apps/galleria/i18n/messages.json` → `src/pkjs/i18n.js` + fixture dei test (S10; sei lingue da S11; tripwire di lunghezza da UX-1) — §18 |
 | `galleria_gloss_check.py` | **Tripwire del glossario** di Galleria: la tabella di `docs/design/galleria-s10-i18n.md` §3 contro `apps/galleria/i18n/messages.json` (solo stdlib, UX-4/D132) — §19 |
-| `pbw_info.py` | **Timbro SDK, firmware minimo e manifest** di un `.pbw`, con attese che fanno fallire la CI e la checklist di pubblicazione (solo stdlib, D165) — §20 |
-| `pebble-tool-constraints.txt` | **Vincoli delle dipendenze** di pebble-tool 5.2.0 (le versioni verificate dal gate del 21/11/2026), usati da `setup-env.sh` e dalla CI (D164) — §21 |
+| `pbw_info.py` | **Timbro SDK, firmware minimo, manifest, permessi, piattaforme, versione e UUID** di un `.pbw`, con attese che fanno fallire la CI e la checklist di pubblicazione (solo stdlib, D165) — §20 |
+| `pebble-tool-constraints.txt` | **Vincoli delle dipendenze** di pebble-tool 5.5.1 (le versioni verificate dal gate del 24/12/2026), usati da `setup-env.sh` e dalla CI (D164) — §21 |
+| `gate/` | **Gate ripetibile** di Galleria in emulatore: scatti, log, heap e flussi del «telefono finto» prima e dopo un cambio, più l'avvio di un firmware più nuovo di quello dell'SDK (S20) — §22 |
+| `galleria_csp_check.py` | **Config page sotto la CSP dell'app Pebble** (manifest 2): la pagina vera in Firefox headless con e senza CSP, stesso ritorno e stessi screenshot (solo stdlib + `galleria_browser.py`, S20/D196) — §23 |
 
 ---
 
@@ -345,36 +347,35 @@ di sviluppo). Non fanno parte del materiale di riferimento vero e proprio ma viv
 
 | File | Ruolo |
 |---|---|
-| `setup-env.sh` | Installazione idempotente: `uv`, Python 3.13 gestito da uv (il Python di sistema non ha `ensurepip`), `pebble-tool` 5.2.0 con le dipendenze del file di vincoli (§21), **due SDK con versione esplicita** (mai `latest`) in `~/.local/share/pebble-sdk` — prima il 4.33.1 di **riserva** (fw ≥ 4.32, D169), poi il 4.44 di sviluppo e delle release dello store (fw ≥ 4.44.3, D168), che resta **attivo** —, librerie runtime di QEMU estratte dai `.deb` in `~/.local/lib/pebble-deps`, hook in `~/.bashrc`. Variabili: `PEBBLE_TOOL_VERSION`, `PEBBLE_TOOL_CONSTRAINTS` (vuota = nessun vincolo), `PEBBLE_PYTHON`, `PEBBLE_SDK_VERSION` (4.44), `PEBBLE_SDK_RELEASE` (l'SDK di riserva, 4.33.1; vuota = non installarlo; il nome è rimasto quello di S17, quando era l'SDK delle release) |
+| `setup-env.sh` | Installazione idempotente: `uv`, Python 3.13 gestito da uv (il Python di sistema non ha `ensurepip`), `pebble-tool` 5.5.1 (D187) con le dipendenze del file di vincoli (§21), **un solo SDK con versione esplicita** (mai `latest`) in `~/.local/share/pebble-sdk` — il 4.44, per lo sviluppo e le release dello store (fw ≥ 4.44.3, D168, D185), che alla fine è **attivo** —, librerie runtime di QEMU estratte dai `.deb` in `~/.local/lib/pebble-deps`, hook in `~/.bashrc`. Variabili: `PEBBLE_TOOL_VERSION`, `PEBBLE_TOOL_CONSTRAINTS` (vuota = nessun vincolo), `PEBBLE_PYTHON`, `PEBBLE_SDK_VERSION` (4.44) |
 | `pebble-env.sh` | Caricato da `~/.bashrc`: aggiunge `~/.local/bin` al `PATH` ed esporta `PEBBLE_QEMU_PATH` |
 | `qemu-pebble-wrapper` | Wrapper che imposta `LD_LIBRARY_PATH` sulle librerie estratte (libSDL2, libXss, libsndio) e lancia il `qemu-pebble` dell'SDK attivo |
 
-Stato verificato (22/11/2026): `pebble --version` → `Pebble Tool v5.2.0 (active SDK: v4.44)`, `pebble sdk
-list` → `4.44 (active)` e `4.33.1`, `~/.local/share/pebble-sdk/SDKs/current` → `SDKs/4.44`, e il
-`qemu-pebble` dell'SDK attivo (10.1.5-pebble19) trova tutte le librerie estratte, le stesse del pebble14
-del 4.33.1. `setup-env.sh` è stato provato da capo su una home vuota (`env -i HOME=<cartella nuova>`, stdin
-da `/dev/null`, due home nuove): prima corsa **70–75 s** con tutti i download (uv, Python 3.13.18, tool
-e 52 pacchetti, SDK 4.33.1 da 767 MB e 4.44 da 707 MB su disco), seconda corsa **3,6–3,8 s** senza
-installare nulla; poi
-`pebble build` e `pebble build --sdk 4.33.1` di `hello-emery` verdi (footprint 944 e 833 B).
+Stato verificato (24/12/2026): `pebble --version` → `Pebble Tool v5.5.1 (active SDK: v4.44)`,
+`pebble sdk list` → il solo 4.44, attivo (il 4.33.1 e il 4.17 sono stati tolti dal disco quel giorno, D185),
+`~/.local/share/pebble-sdk/SDKs/current` → `SDKs/4.44`, e il `qemu-pebble` dell'SDK attivo
+(10.1.5-pebble19) trova tutte le librerie estratte. `setup-env.sh` è stato provato da capo su una home
+vuota: prima corsa **45,8 s** con tutti i download (uv, Python 3.13, tool e 51 dipendenze, SDK 4.44; la
+home finisce a 1.046 MB), seconda corsa **3,6 s** senza installare nulla. Con lo stesso tool e lo stesso
+SDK la build di `hello-emery` è verde (footprint 944 B su emery e su flint).
 
 Dettagli di `setup-env.sh`:
 
-- legge la sezione «Installed SDKs:» di `pebble sdk list` e installa solo gli SDK che mancano;
-  `pebble sdk install` **attiva da solo** l'SDK che installa, quindi l'ordine è riserva (4.33.1) → sviluppo e
-  release (4.44), con un `pebble sdk activate` in coda se alla fine l'attivo non è il secondo;
-- prima di installare o attivare un SDK lancia `pebble kill`, perché il tool riusa emulatori e pypkjs
+- legge la sezione «Installed SDKs:» di `pebble sdk list` e installa l'SDK solo se manca;
+  `pebble sdk install` **attiva da solo** l'SDK che installa, quindi il `pebble sdk activate` in coda serve
+  solo se l'SDK è già installato ma non è l'attivo;
+- prima di reinstallare il tool (se il comando `pebble` c'è già) e prima di installare o attivare un SDK
+  lancia `pebble kill`, perché il tool riusa emulatori e pypkjs
   ancora vivi di un altro SDK (lente tool_cli F02); `pebble kill` manda SIGTERM, SIGKILL solo con
   `--force` (lente pypkjs3 R14);
+- se sul disco ci sono altri SDK oltre a quello del progetto lo dice in fondo al passo 4, con il comando per
+  toglierli (`pebble sdk uninstall <versione>`): da solo non rimuove nulla;
 - per la sua durata esporta `TMPDIR=~/.cache/pebble-sdk-tmp`, perché il download dell'SDK (~240 MB per
   il 4.44) finisce in `$TMPDIR` e `/tmp` è un tmpfs piccolo; `pebble kill` però gira con il `TMPDIR` di
   chi ha lanciato lo script, perché il tool cerca gli emulatori vivi in `<tempdir>/pb-emulator.json`;
 - salta l'installazione del tool solo se la versione coincide **e** il venv ha già tutte le versioni del
   file di vincoli (`uv pip freeze`); `pebble sdk install` vuole `npm` ≥ 3 nel `PATH` (dipendenze JS
-  dell'SDK) e lo script si ferma con un messaggio se manca;
-- senza login `pebble sdk install 4.33.1` stampa `eng-dash SDK install failed (eng-dash has no SDK release
-  '4.33.1' available on your channel …); falling back to https://sdk.repebble.com` e lo installa dal
-  server vecchio: è normale.
+  dell'SDK) e lo script si ferma con un messaggio se manca.
 
 ---
 
@@ -1006,7 +1007,7 @@ generato dall'SDK.
 ## 11. `galleria_devserver.py` – dev server di Galleria (S5b + S6)
 
 Sul telefono le foto e le impostazioni arrivano dalla **config page** (`Pebble.openURL` di un URL
-`data:`); in **emulatore** quella strada non serve alle prove — con pypkjs 3 (tool 5.2.0) un
+`data:`); in **emulatore** quella strada non serve alle prove — con pypkjs 3 (dal tool 5.2.0) un
 `openURL('data:…')` lo serve pypkjs stesso su `http://localhost:<porta>/config/<uuid>/`, ma **senza
 l'hash** che porta lo stato della pagina (lente pypkjs3 R09; già con il tool 5.0.40 e pypkjs 2.0.7
 la pagina `data:` si apriva come `file://` senza hash) — quindi il PKJS in modalità dev
@@ -1675,8 +1676,10 @@ telefono deve essere sulla stessa Wi‑Fi dell'host:
 adb pair <IP del telefono>:37115 123456     # 1. una volta sola: porta e codice a 6 cifre da "Accoppia dispositivo"
 adb connect <IP del telefono>:41283         # 2. PORTA DIVERSA: quella mostrata sotto "Debug wireless"
 adb devices                            # 3. deve comparire "<IP del telefono>:41283   device"
-pebble install build_s8/galleria_p.pbw --adb --logs   # 4. (o `pebble ping --adb`; il .pbw PRIMA di --adb: un percorso subito dopo il flag verrebbe letto come seriale)
+pebble install ~/galleria-gate/s20-2026-12-24/release/galleria_test_1.2.0.pbw --adb --logs   # 4. solo «Galleria Test», mai un .pbw con l'UUID vero, D193 (o `pebble ping --adb`; il .pbw PRIMA di --adb: un percorso subito dopo il flag verrebbe letto come seriale)
 ```
+
+Il file del passo 4 sta in una cartella di lavoro locale, fuori dal repo: su un clone non c'è.
 
 Insidie, tutte verificate in S8 §2.1:
 
@@ -1811,8 +1814,8 @@ fra le anomalie della sezione 12. Da lì in poi la riga `storage: quota=… sche
 - La stima `photo − avg×n` esce **`n/d`** quando sarebbe negativa: vuol dire che il campo `photo` di
   quella riga non è attendibile, non che la sync sia andata male.
 - Il prefisso `file:riga` delle righe `pkjs>` c'è solo con pypkjs ≤ 2.0.7 (`./src/pkjs/index.js:97:0`,
-  emulatore fino al tool 5.0.40) e sull'app reale (`Galleria:97` dall'app Android); con pypkjs 3 (tool
-  5.2.0) le righe dell'emulatore arrivano come `pkjs> [sync] …`, senza prefisso (lente pypkjs3 R05). Il
+  emulatore fino al tool 5.0.40) e sull'app reale (`Galleria:97` dall'app Android); con pypkjs 3 (dal
+  tool 5.2.0) le righe dell'emulatore arrivano come `pkjs> [sync] …`, senza prefisso (lente pypkjs3 R05). Il
   tool accetta le tre forme.
 - `[PHONESIM] [WARNING]` (pypkjs, solo in emulatore) è contato a parte e non è mai un'anomalia; le
   righe informative `digits: font=…` e `photo: bitmap …`/`resource … loaded=` nemmeno.
@@ -2177,43 +2180,62 @@ dati in meno, sei celle in meno. `--selftest` resta a **45**.
 
 ---
 
-## 20. `pbw_info.py` – timbro SDK, firmware minimo e manifest di un `.pbw` (D165)
+## 20. `pbw_info.py` – timbro SDK, firmware minimo, manifest, permessi e piattaforme di un `.pbw` (D165)
 
 Il firmware lancia un'app solo se il **timbro SDK** scritto nell'header del binario ha lo stesso major
 del proprio e un minor **minore o uguale**: un `.pbw` compilato con l'SDK 4.44 (timbro `5.0x6e` = 5.110)
-parte solo da PebbleOS **4.44.3**, uno compilato con il 4.33.1 (`5.0x6a` = 5.106) parte da **4.32.0**. Su
+parte solo da PebbleOS **4.44.3**. Su
 un firmware più vecchio l'app si installa lo stesso e al lancio compare «This app requires a newer
 version of the Pebble firmware.»; né l'app del telefono né lo store filtrano per firmware (fatti
 verificati il 21–22/11/2026, lenti `fw_minimo` e `sdk_c_abi`). Il timbro non dipende dalle API usate, lo decide
-solo l'SDK con cui si compila, e `pebble publish` compila con l'SDK **attivo** (lente tool_cli F01):
-questo tool legge il `.pbw` e con le opzioni `--expect-*` fallisce se timbro, manifest o versione
-non sono quelli attesi. Dalla 1.1.0 la **release** di Galleria si compila con il 4.44 (D168, D170); il
-4.33.1 resta la build di **riserva** per i firmware ≥ 4.32 (D169). Lo usano la CI (passo «Timbro» di `.github/workflows/build.yml`, una riga per
-SDK, D166) e, per D165, la checklist di pubblicazione di `apps/galleria/store/PUBLISH.md`. **Solo stdlib**,
-Python ≥ 3.10 (gira con il `python3` di sistema), nessun file scritto; di ogni binario legge solo i
-primi 132 byte.
+solo l'SDK con cui si compila, e `pebble publish` senza `--pbw` compila con l'SDK **attivo** (lente tool_cli F01):
+questo tool legge il `.pbw` e con le opzioni `--expect-*` fallisce se timbro, manifest, permessi, piattaforme, versione
+o UUID non sono quelli attesi. Dalla 1.2.0 la **release** di Galleria ha manifest 2 e il solo permesso `Health`. Storia: fino al
+24/12/2026 c'era anche una build di riserva con l'SDK 4.33.1 (D169, timbro 5.106, firmware ≥ 4.32), tolta con D185.
+`pbw_info.py` lo usano la CI (passo «Timbro» di `.github/workflows/build.yml`) e, per D165, la checklist di pubblicazione di
+`apps/galleria/store/PUBLISH.md`. **Solo stdlib**,
+Python ≥ 3.10 (gira con il `python3` di sistema), nessun file scritto; di ogni binario interpreta solo i
+primi 132 byte, ma prima controlla il CRC di **tutte** le voci dello zip e, dopo, che binari e risorse
+tornino con il `manifest.json` della loro cartella.
 
 ```bash
+# dalla radice del repo
 python3 tools/pbw_info.py apps/galleria/build/galleria.pbw                 # riepilogo
 python3 tools/pbw_info.py --json apps/*/build/*.pbw                         # lista JSON, un oggetto per file
-python3 tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0 build/galleria.pbw   # release (D170)
-python3 tools/pbw_info.py --expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 --expect-version 1.1.0 build/galleria.pbw   # riserva 4.33.1 (D169)
-python3 tools/pbw_info.py --selftest                                        # "pbw_info selftest: 68 ok, 0 falliti"
+# release 1.2.0: sul file congelato (D192), non su quello in build/
+python3 tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint --max-fw-min 4.44.3 --expect-version 1.2.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 ~/galleria-gate/s20-2026-12-24/release/galleria_1.2.0_candidato.pbw
+python3 tools/pbw_info.py --selftest                                        # "pbw_info selftest: 281 ok, 0 falliti"
 ```
 
 | Opzione | Effetto |
 |---|---|
 | `pbw …` | uno o più file; con più file vale il codice d'uscita più alto |
 | `--json` | uscita JSON: lista di oggetti (`appinfo`, `binaries`, `failures`, `ok`; `error` per un file illeggibile) |
-| `--expect-sdk MAJ.MIN` | timbro atteso di **ogni** binario (app e worker), in decimale o esadecimale: `5.106` = `5.0x6a` |
-| `--expect-manifest 1\|2\|legacy` | `manifestVersion` di `appinfo.json`: `legacy` = campo assente **oppure** 1; `1` e `2` vogliono il campo scritto con quel valore intero (`true` non vale 1) |
+| `--expect-sdk MAJ.MIN` | timbro atteso di **ogni** binario (app e worker), in decimale o esadecimale: `5.110` = `5.0x6e` |
+| `--expect-manifest 1\|2\|legacy` | `manifestVersion` di `appinfo.json`: `legacy` = campo assente **oppure** 1; `1` e `2` vogliono il campo scritto con quel valore intero (`true` non vale 1, 3 non vale 2) |
 | `--max-fw-min X.Y.Z` | errore se il firmware minimo calcolato di un binario è più alto di `X.Y.Z`, o ignoto |
-| `--expect-version X.Y.Z` | errore se `versionLabel` di `appinfo.json` non è esattamente `X.Y.Z` o manca; un argomento che non è fatto di tre numeri esce con 2 |
+| `--expect-version X.Y.Z` | errore se `versionLabel` di `appinfo.json` non è esattamente `X.Y.Z` o manca, e se la versione nell'header di un binario (app o worker; l'header ha solo major e minor) non è `X.Y`; un argomento che non è fatto di tre numeri esce con 2 |
+| `--expect-uuid UUID` | l'UUID (forma canonica 8-4-4-4-12 esadecimale, maiuscole o minuscole) deve essere quello di `appinfo.json` **e** quello nell'header di **ogni** binario, app e worker (D201); il messaggio dice dove è diverso. Un argomento in un'altra forma esce con 2 |
+| `--expect-permissions LISTA` | i **nomi** in `usesPermissions` di `appinfo.json` devono essere tutti e soli quelli della lista (separati da virgola, in qualunque ordine), oppure `none` = campo assente o lista vuota (`null` è un errore). Fallisce per un permesso in più (`LocalNetwork` accanto a `Health`), per uno mancante e per una voce malformata o ripetuta |
+| `--expect-platforms LISTA` | le piattaforme (`emery,flint`, in qualunque ordine) devono essere tutte e sole quelle della lista, **sia** in `targetPlatforms` di `appinfo.json` **sia** fra i `pebble-app.bin` presenti nel `.pbw`. Fallisce anche per una voce ripetuta in `targetPlatforms`, per un binario i cui flag dicono un'altra piattaforma (un binario emery dentro `flint/`) e per una cartella in più con le sole risorse o il solo `manifest.json` |
 | `--selftest` | `.pbw` sintetici costruiti in memoria, poi esce |
 
-Uscite: **0** ok; **1** un'attesa non rispettata; **2** file illeggibile (non è uno zip, manca
-`appinfo.json` o un `pebble-app.bin`, header troncato o senza `PBLAPP`) o argomenti sbagliati. Un'attesa con
-l'argomento vuoto (per esempio una variabile di shell non impostata) esce con 2: il controllo non viene saltato.
+Uscite: **0** ok; **1** un'attesa non rispettata; **2** file illeggibile (non è uno zip, una voce
+rovinata — CRC, compressione —, cifrata o doppia, manca `appinfo.json` o un `pebble-app.bin`, JSON rotto, con una chiave
+ripetuta o con oggetti di tipo sbagliato, header troncato o senza `PBLAPP`, binari o risorse che non tornano con `manifest.json`: vedi
+«Coerenza» qui sotto) o argomenti sbagliati; gli altri file della
+riga di comando vengono letti lo stesso. Un'attesa con
+l'argomento vuoto (per esempio una variabile di shell non impostata) esce con 2: il controllo non viene saltato. Esce con 2
+anche un'attesa scritta due volte, pure con lo stesso valore: `argparse` da solo terrebbe l'ultima in silenzio. Escono
+con 2 anche le liste con una voce vuota, un nome ripetuto, spazi dentro un nome, `none` insieme ad altri nomi o scritto
+con le maiuscole, una piattaforma con le maiuscole.
+
+**Che cosa non controlla**: le `capabilities`, il motivo e il `required` dei permessi (si leggono nella stampa) e i CRC
+scritti in `manifest.json`: un binario o delle risorse alterati a parità di lunghezza passano. Non controlla nemmeno che ci
+siano `pebble-js-app.js` (anche se i flag dicono `js`) e le risorse: passa un pacchetto senza `app_resources.pbpack` e
+senza la sua sezione, o con risorse di 0 byte dichiarate tali (la stampa dice «nessuna risorsa» o «risorse 0 B»). L'SDK non
+produce pacchetti così. L'UUID si confronta solo
+con `--expect-uuid`: senza, un `.pbw` di «Galleria Test» (D193) passa tutte le altre attese della release.
 
 Che cosa stampa, per ogni binario (`<piatt>/pebble-app.bin`, `<piatt>/pebble-worker.bin`; un binario in
 radice è il vecchio formato aplite): versione della struct `PebbleProcessInfo`, timbro SDK, **firmware
@@ -2221,16 +2243,34 @@ minimo**, versione dell'app, *load size* (byte nel flash, header compreso, senza
 *virtual size* (RAM statica `.text + .data + .bss`: per Galleria è il «Total footprint in RAM» della
 build; per la 1.0.0, 29.300 B emery con il 4.33.1 e 29.408 B con il 4.44; per hello-emery 4.33.1 è 836 B contro gli
 833 della build) e flag decodificati; poi le dimensioni di binario e risorse dal `manifest.json` della
-piattaforma, con un avviso se il suo `sdk_version` non coincide con l'header. Da `appinfo.json`:
+piattaforma. Una riga porta sempre l'UUID di `appinfo.json` («assente», o «non valido» se non è in forma canonica); sotto un
+binario che nell'header ne ha un altro compare `ATTENZIONE: UUID … nell'header, diverso da appinfo.json`. Da `appinfo.json`:
 `versionLabel`, `manifestVersion`, `usesPermissions`, `capabilities`, `targetPlatforms` e il numero di
-`appKeys`.
+`appKeys`; sotto, una riga per ogni permesso con nome, motivo e `required` («non indicato» se manca) e gli eventuali
+`parameters`. Un nome di permesso che non è fatto di sole lettere e cifre ASCII esce fra virgolette (`"Health "`), così
+uno spazio si vede e un a capo non finge una riga. Con `--json` `usesPermissions` resta com'è nel file, `permissions` è la
+stessa lista già interpretata, `usesPermissionsNull` dice se il campo c'è ma vale `null` e `platform_dirs` elenca le cartelle di piattaforma.
 
 - **Struct**: la `0x10.0x00` (SDK 4.33.1) finisce a `0x82` con `virtual_size`; la `0x10.0x01` (dal timbro
   `0x6b`, «24-bit app load and virtual sizes» nel changelog dell'header; la scrive l'SDK 4.44) aggiunge `load_size_hi` e `virtual_size_hi` ai byte `0x82`–`0x83`, così le due
   dimensioni hanno 24 bit. Nella `0x10.0x00` quei due byte sono riempimento del linker e il tool li ignora.
+- **Coerenza con `manifest.json`** (D201), controllata sempre, senza opzioni; se non torna il file esce con 2 e il messaggio
+  nomina la voce. Una cartella con un binario deve avere il suo `manifest.json` (in radice per il vecchio formato aplite);
+  ogni binario, e `app_resources.pbpack` dove c'è un manifest, deve avere la sua sezione (`application`, `worker`,
+  `resources`); il file nominato da ogni sezione deve esistere ed essere lungo `size` byte; `sdk_version` deve essere quella
+  dell'header (se il campo manca non è un errore, ma la riga `manifest.json` della stampa finisce con «sdk_version assente
+  (non confrontata con l'header)»: i `.pbw` di prova dell'app Pebble, `variant_*.pbw`, non l'hanno). Un
+  pacchetto senza risorse va bene, e un `manifest.json` in una cartella che non è di piattaforma non viene guardato.
+- **UUID dell'header diverso da `appinfo.json`**: senza `--expect-uuid` è un avviso, non un errore. L'SDK li scrive sempre
+  uguali, ma nel pacchetto non manca nulla e i `variant_*.pbw` sono fatti così; per una release l'opzione lo ferma.
+- **Permessi**: una voce è una stringa (`"Health"`) o un oggetto con `name` e, facoltativi, `reason`, `required`,
+  `parameters`, `plugin`, con i tipi che accetta l'app Pebble (`PluginPermission`). Una voce con `plugin` è il permesso
+  di un altro plugin e si confronta come `Health (plugin …)`: non vale come quello di sistema. L'opzione guarda solo i
+  nomi: motivo e `required` si leggono nella stampa. Non guarda nemmeno `manifestVersion`, ma l'app Pebble ignora
+  `usesPermissions` in un'app con manifest 1: va usata insieme a `--expect-manifest 2`.
 - **Firmware minimo**: tabella minor del timbro → prima release che lo accetta, dal minor dei firmware
   (4.32.0–4.38.4 = `0x6a`, 4.39.0–4.42.0 = `0x6b`, 4.43.0–4.44.2 = `0x6d`, 4.44.3–4.44.4 = `0x6e`,
-  4.45.0–4.47.2 = `0x6f`):
+  4.45.0–4.47.2 = `0x6f`, 4.48.0–4.48.3 = `0x74`):
 
   | timbro | firmware minimo |
   |---|---|
@@ -2239,54 +2279,40 @@ piattaforma, con un avviso se il suo `sdk_version` non coincide con l'header. Da
   | `5.0x6d` (5.109) | 4.43.0 |
   | `5.0x6e` (5.110) | 4.44.3 |
   | `5.0x6f` (5.111) | 4.45.0 |
+  | `5.0x74` (5.116) | 4.48.0 |
 
-  Un minor fuori tabella (per esempio `0x6c`, che nessuna release ha come proprio) o un major diverso da 5
+  Un minor fuori tabella (per esempio `0x6c` o `0x70`–`0x73`, che nessuna release ha come proprio) o un major diverso da 5
   dà `ignoto`, e con `--max-fw-min` un firmware ignoto è un'attesa non rispettata. Un SDK nuovo con un
   timbro nuovo vuole una riga nuova nella tabella `FW_MIN_BY_SDK_MINOR`.
 
-Esempio reale (24/12/2026): Galleria 1.1.0 compilata con il 4.44 attivo (`pebble build`), cioè la build
-della release:
+Esempio reale (24/12/2026), sul file congelato della 1.2.0 (qui `~` sta per il percorso intero che il tool stampa):
 
 ```
-$ python3 tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0 build/galleria.pbw
-build/galleria.pbw
-  appinfo.json: versionLabel 1.1.0, manifestVersion 1 (legacy), usesPermissions assente, capabilities [configurable, health], targetPlatforms [emery, flint], appKeys 17
-  emery app: struct 0x10.0x01, SDK 5.0x6e (5.110), firmware minimo 4.44.3, versione 1.1, load 28408 B, virtual 29952 B, flags 0x149 (watchface, js, piattaforma emery)
+$ python3 tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint --max-fw-min 4.44.3 --expect-version 1.2.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 ~/galleria-gate/s20-2026-12-24/release/galleria_1.2.0_candidato.pbw
+~/galleria-gate/s20-2026-12-24/release/galleria_1.2.0_candidato.pbw
+  appinfo.json: versionLabel 1.2.0, manifestVersion 2, usesPermissions [Health], capabilities [health, configurable], targetPlatforms [emery, flint], appKeys 17
+  UUID 6f2dd646-a76a-44ff-8719-b012d04c79a4
+    permesso Health: motivo "To show today's steps on the watchface", required non indicato
+  emery app: struct 0x10.0x01, SDK 5.0x6e (5.110), firmware minimo 4.44.3, versione 1.2, load 28408 B, virtual 29952 B, flags 0x149 (watchface, js, piattaforma emery)
     manifest.json: binario 28484 B, risorse 176668 B
-  flint app: struct 0x10.0x01, SDK 5.0x6e (5.110), firmware minimo 4.44.3, versione 1.1, load 28296 B, virtual 29840 B, flags 0x189 (watchface, js, piattaforma flint)
+  flint app: struct 0x10.0x01, SDK 5.0x6e (5.110), firmware minimo 4.44.3, versione 1.2, load 28296 B, virtual 29840 B, flags 0x189 (watchface, js, piattaforma flint)
     manifest.json: binario 28372 B, risorse 50596 B
   esito: ok
 ```
 
-Con `--expect-version 1.0.0` lo stesso file esce con **1**:
+Con le stesse attese la 1.1.0 pubblicata (manifest 1, nessun permesso dichiarato) esce con **1**:
 
 ```
-  ATTESA NON RISPETTATA: appinfo.json: versionLabel 1.1.0, atteso 1.0.0
-  esito: 1 attese non rispettate
+  ATTESA NON RISPETTATA: appinfo.json: versionLabel 1.1.0, atteso 1.2.0
+  ATTESA NON RISPETTATA: appinfo.json: manifestVersion 1, atteso 2
+  ATTESA NON RISPETTATA: appinfo.json: permessi nessuno, attesi Health (mancanti: Health)
+  ATTESA NON RISPETTATA: emery/app: versione 1.1 nell'header, attesa 1.2 (da 1.2.0)
+  ATTESA NON RISPETTATA: flint/app: versione 1.1 nell'header, attesa 1.2 (da 1.2.0)
+  esito: 5 attese non rispettate
 ```
 
-e con le attese della riserva pure:
-
-```
-  ATTESA NON RISPETTATA: emery/app: SDK 5.110 (5.0x6e), atteso 5.106 (5.0x6a)
-  ATTESA NON RISPETTATA: emery/app: firmware minimo 4.44.3, massimo ammesso 4.32.0
-  ATTESA NON RISPETTATA: flint/app: SDK 5.110 (5.0x6e), atteso 5.106 (5.0x6a)
-  ATTESA NON RISPETTATA: flint/app: firmware minimo 4.44.3, massimo ammesso 4.32.0
-  esito: 4 attese non rispettate
-```
-
-La build di riserva (`pebble build --sdk 4.33.1`), qui con il codice della 1.0.0 (22/11/2026):
-
-```
-$ python3 tools/pbw_info.py --expect-sdk 5.106 --expect-manifest legacy --max-fw-min 4.32.0 build/galleria.pbw
-build/galleria.pbw
-  appinfo.json: versionLabel 1.0.0, manifestVersion 1 (legacy), usesPermissions assente, capabilities [configurable, health], targetPlatforms [emery, flint], appKeys 17
-  emery app: struct 0x10.0x00, SDK 5.0x6a (5.106), firmware minimo 4.32.0, versione 1.0, load 27800 B, virtual 29300 B, flags 0x149 (watchface, js, piattaforma emery)
-    manifest.json: binario 27876 B, risorse 176668 B
-  flint app: struct 0x10.0x00, SDK 5.0x6a (5.106), firmware minimo 4.32.0, versione 1.0, load 27688 B, virtual 29188 B, flags 0x189 (watchface, js, piattaforma flint)
-    manifest.json: binario 27764 B, risorse 50596 B
-  esito: ok
-```
+La 1.1.0 passa invece con `--expect-manifest 1 --expect-permissions none --expect-platforms emery,flint --expect-version 1.1.0` e lo
+stesso UUID.
 
 Sui `.pbw` del gate del 21/11/2026 dà: build 4.33.1 (`old/`) di Galleria, hello-emery e heapprobe
 `5.0x6a`, struct `0x10.0x00`, `manifestVersion` assente; build 4.44 (`new/`, con il `package.json` di
@@ -2298,14 +2324,22 @@ allora senza `manifestVersion`) `5.0x6e`, struct `0x10.0x01`, `manifestVersion` 
 `--selftest` costruisce in memoria `.pbw` sintetici con header delle due struct (`0x10.0x00` con byte
 di riempimento non nulli a `0x82`–`0x83`, `0x10.0x01` con dimensioni a 24 bit `0x012345`/`0x01abcd`),
 un worker, un binario in radice e i casi rotti (non zip, senza `appinfo.json`, JSON rotto, senza binari,
-senza `PBLAPP`, header troncati delle due struct, `manifest.json` assente), poi esercita parsing,
-tabella del firmware, attese (anche quelle della release, un timbro futuro `0x6f` rifiutato e
-`--expect-version`, che con 1.1.0 rifiuta 1.1.0.1, 11.1.0 e 1.1.5) e codici d'uscita passando da `main()`: **68** controlli, stampa
-`pbw_info selftest: 68 ok, 0 falliti` ed esce 0/1. Sta nel bersaglio `pyselftest` di
+senza `PBLAPP`, header troncati delle due struct, `manifest.json` assente, di tipo sbagliato o che non torna con binari, risorse e timbro, CRC errato in
+`appinfo.json` e in un binario, voce cifrata, doppia o con compressione rotta o ignota, chiave ripetuta), poi esercita parsing,
+tabella del firmware (compresi `0x74` e gli ignoti `0x70`–`0x73`), attese (anche quelle della release, un timbro `0x6f`
+rifiutato e `--expect-version`, che con 1.1.0 rifiuta 1.1.0.1, 11.1.0 e 1.1.5; permessi e piattaforme in più, mancanti,
+in altro ordine e malformati; UUID e versione diversi in `appinfo.json`, nell'header di un'app o di un worker, anche per
+la sola ultima cifra; un `.pbw` compresso come quelli veri; un'attesa ripetuta) e codici d'uscita passando da `main()`; i casi 5.106 e «legacy» restano come prove
+storiche: **281** controlli, stampa
+`pbw_info selftest: 281 ok, 0 falliti` ed esce 0/1. Sta nel bersaglio `pyselftest` di
 `make -C apps/galleria/test`. Tredici mutanti del tool (byte alti letti anche nella `0x10.0x00`, byte alti
 mai letti, firmware sbagliato per `0x6e`, `legacy` che rifiuta la 1, `true` preso per 1, file
 illeggibile con codice 1, `--max-fw-min` disattivato; dal 24/12/2026 la versione confrontata per i primi
-3 caratteri, per prefisso, per suffisso o per sottostringa, e `--expect-sdk` o `--max-fw-min` vuoti ignorati) fanno tutti diventare rosso il selftest.
+3 caratteri, per prefisso, per suffisso o per sottostringa, e `--expect-sdk` o `--max-fw-min` vuoti ignorati) facevano tutti diventare rosso il selftest; il 24/12/2026 lo fanno anche
+diciannove mutanti nuovi su permessi, piattaforme e timbro `0x74` e, dopo la revisione dello stesso giorno, altri
+trentaquattro (casi scoperti della revisione e correzioni che ne sono nate) e, con D201, altri trentacinque su UUID, versione
+dell'header, coerenza con `manifest.json` e casi che mancavano; dopo l'ultima revisione, altri ventuno (nove varianti
+che il selftest non vedeva, opzioni ripetute, `sdk_version` assente).
 
 ---
 
@@ -2315,20 +2349,20 @@ illeggibile con codice 1, `--max-fw-min` disattivato; dal 24/12/2026 la versione
 versioni che PyPI offre quel giorno. È successo davvero: la CI del 21/11/2026, con il pin
 `pebble-tool==5.0.40`, ha montato pypkjs 3.0.4, Pillow 13.0.0 e libpebble2 0.0.35, una combinazione mai
 provata in locale, dove la 5.0.40 girava con pypkjs 2.0.7 (inventario INV29). Questo file è un
-**constraints file** di uv/pip: contiene le versioni esatte che il gate del 21/11/2026 ha verificato con
-pebble-tool 5.2.0 e i due SDK, e `uv tool install … --constraints` le impone a ogni pacchetto che la
+**constraints file** di uv/pip: contiene le versioni esatte che il gate del 24/12/2026 ha verificato con
+pebble-tool 5.5.1 e l'SDK 4.44, e `uv tool install … --constraints` le impone a ogni pacchetto che la
 risoluzione tira dentro; non aggiunge pacchetti e non contiene il tool stesso, la cui versione la danno
 `PEBBLE_TOOL_VERSION` (`setup-env.sh`) e `env.PEBBLE_TOOL_VERSION` (CI).
 
 ```bash
-uv tool install "pebble-tool==5.2.0" --python 3.13 --constraints tools/pebble-tool-constraints.txt --force
+uv tool install "pebble-tool==5.5.1" --python 3.13 --constraints tools/pebble-tool-constraints.txt --force
 ```
 
-Contenuto: **51** righe `nome==versione` (le 52 del freeze meno `pebble-tool==5.2.0`), fra cui pypkjs
-3.0.4, quickjs-ng 0.18.0.2, libpebble2 0.0.35, pillow 13.0.0, python-dateutil 4.0.0, oauthlib 4.0.1,
+Contenuto: **51** righe `nome==versione` (le 52 del freeze meno `pebble-tool==5.5.1`), fra cui pypkjs
+3.1.0, quickjs-ng 0.18.0.2, libpebble2 0.0.38, pillow 13.0.0, python-dateutil 4.0.0, oauthlib 4.0.1,
 freetype-py 2.5.1, pypng 0.20220715.0 e sh 2.4.0. Vale per **Python 3.13 su Linux x86_64**: pypkjs,
-quickjs-ng, gevent e pillow arrivano come wheel manylinux x86_64, cobs 1.2.2 su Linux esce solo come
-sdist e si compila con gcc (lente tool_cli F16). Verificato il 22/11/2026: su una home vuota
+quickjs-ng, gevent e pillow arrivano come wheel manylinux x86_64, cobs 1.2.3 si compila dai
+sorgenti con gcc. Verificato il 24/12/2026: su una home vuota
 `setup-env.sh` ha risolto con il file esattamente le stesse 52 versioni del freeze del gate
 (`uv pip freeze` identico riga per riga).
 
@@ -2342,9 +2376,80 @@ Rigenerarlo solo dopo un gate che ha provato versioni nuove:
 pebble kill
 uv tool install "pebble-tool==<versione>" --python 3.13 --force            # SENZA --constraints: risoluzione da capo
 uv pip freeze --python ~/.local/share/uv/tools/pebble-tool/bin/python | grep -v '^pebble-tool=='
-# rifare il gate (build emery+flint con i due SDK, flussi PKJS in emulatore), poi sostituire le righe
+# rifare il gate (build emery+flint, scatti e flussi PKJS in emulatore: tools/gate/), poi sostituire le righe
 # senza `#` del file con l'uscita qui sopra e aggiornare data e versioni nell'intestazione
 ```
 
 Se cambia il tool vanno aggiornati insieme `PT_VERSION` in `setup-env.sh`, `PEBBLE_TOOL_VERSION` nella
 CI e l'intestazione di questo file.
+
+---
+
+## 22. `gate/` – il gate ripetibile di Galleria in emulatore (S20)
+
+Rifà gli stessi passi prima e dopo un cambio (pebble-tool, SDK, firmware, sorgenti) e confronta numeri, log e
+screenshot. Istruzioni complete, variabili, limiti e lettura delle differenze: **`tools/gate/README.md`**.
+
+| File | Ruolo |
+|---|---|
+| `gate_core.sh` | build delle tre app, scatti a ora fissa, heap, varianti di debug |
+| `gate_flows.sh` | flussi del «telefono finto»: sync, guasti, impostazioni, config page in Firefox, `localStorage`; lo aiutano `flows_parse.py` (lettura dei log), `gen_flow_photos.py` (tre foto sintetiche) e `sigdfl.py` (Ctrl-C ai processi in background) |
+| `compare.py` | confronto fra due corse di `gate_core.sh` (Pillow) |
+| `fw_release.sh`, `ritardo.py` | QEMU dell'SDK con il firmware di una release di PebbleOS più nuova |
+
+```bash
+# dalla radice del repo; s21a e s21f = etichette, cioè nomi di corsa mai usati prima
+tools/gate/gate_core.sh s21a all       # ~45 min
+tools/gate/gate_flows.sh s21f          # 6–10 min
+python3 tools/gate/compare.py ~/galleria-gate/s20-2026-12-24/banco/s20b ~/galleria-gate/gate/s21a > ~/galleria-gate/gate/cmp.txt
+```
+
+- **Emulatore in esclusiva** e porta 8765 libera: gli script fanno `pebble kill` e `pebble wipe`. Lavorano su una
+  copia delle app (solo il passo `tests` gira nel repo); le uscite vanno in `~/galleria-gate/gate/` (`GATE_ROOT`).
+- **Verde**: ultima riga `ESITO: 0 …` e uscita 0 per i due script; in `compare.py`, che esce con 0 anche se trova
+  differenze, «Del gate … identici 72 su 72», «con heap diverso: 0» e nessun avviso di build nuovo; per i flussi, il
+  `diff` dei due `SUMMARY.txt` senza le righe `#` e `F8`.
+- **Riferimenti della 1.2.0**, fuori dal repo: `~/galleria-gate/s20-2026-12-24/banco/s20b` (scatti) e `…/s20f` (flussi).
+  Dove non ci sono, prima del cambio si fa una corsa sui sorgenti di partenza.
+- **Per fermarli**: `kill <PID dello script>`. Finiscono il comando in corso, chiudono log ed emulatori ed escono con
+  130 senza la riga `ESITO`: l'etichetta va buttata.
+
+`fw_release.sh` avvia il QEMU dell'SDK con le immagini di una release e stampa i comandi `pebble … --qemu` da usare.
+Provato il 24/12/2026 con PebbleOS 4.48.3: emery e flint con Galleria, gabbro con la sola sonda di disegno.
+
+```bash
+gh release download v4.48.3 -R coredevices/PebbleOS -p 'sdkshell_qemu_emery*' -D ~/galleria-gate/fw-img/v4.48.3
+tools/gate/fw_release.sh start emery ~/galleria-gate/fw-img/v4.48.3 --ritardo 40   # --ritardo serve solo per la sync delle foto (D195)
+tools/gate/fw_release.sh stop tutti                                                # `pebble kill` non conosce questi QEMU
+```
+
+---
+
+## 23. `galleria_csp_check.py` – la config page di Galleria sotto la CSP dell'app Pebble (S20)
+
+Con il manifest 2 l'app Pebble per Android applica alla config page una CSP ricavata dai domini dichiarati (per
+Galleria: nessuno); `realm_guard.js` invece lo esegue già oggi per tutte le app, manifest 1 compreso. Lo strumento
+rigenera la pagina dai sorgenti in una cartella temporanea (il `config_page.js` del repo non si tocca), la apre in
+Firefox headless due volte per piattaforma, nuda e con CSP e `realm_guard.js`, carica e salva la stessa foto sintetica
+e pretende ritorno identico, tre screenshot identici byte per byte, nessun errore e nessuna violazione. Controlla
+anche se stesso: una richiesta di rete deve passare senza CSP ed essere bloccata con la CSP.
+
+```bash
+python3 tools/galleria_csp_check.py --fetch-guard             # ~15 s; scarica realm_guard.js solo se manca (= make -C apps/galleria/test csptest)
+python3 tools/galleria_csp_check.py --platform emery --keep   # una piattaforma, tiene URL, foto e screenshot
+python3 tools/galleria_csp_check.py --without data:           # controprova: DEVE uscire 1 (anche "'unsafe-inline'", ~55 s)
+```
+
+Uscite: **0** coincide tutto; **1** qualcosa è diverso o la pagina non funziona; **2** manca un prerequisito (Firefox,
+geckodriver, node, `realm_guard.js` con lo SHA-256 atteso) o un'opzione è sbagliata; **143** fermato da SIGTERM, dopo
+aver chiuso Firefox e tolto i file (con `timeout` la shell vede 124). `csptest` è fuori da `all`, come `browsertest`;
+senza un prerequisito fallisce, non salta. La riga «nota: … sta dove Firefox snap non legge» è innocua.
+
+`realm_guard.js` è GPL-3.0 e **non entra nel repo**, che è MIT (D196): `--fetch-guard` lo scarica in
+`~/galleria-gate/csp/` e ne controlla lo SHA-256; dopo il primo download non serve la rete. `--realm-guard FILE`
+indica una copia già scaricata.
+
+Limiti: Firefox non è la WebView di Android; `--without blob:` esce con 0 (ripiego non provato); l'album della prova è
+vuoto, quindi niente URL da 12 foto; la chiusura `pebblejs://` è letta, non eseguita; iPhone non coperto. Decide la prova
+sul telefono (`docs/design/galleria-s20-prova-android.md`). CSP e guard sono quelli dell'app **2.2.0.5**: se l'app cambia,
+rileggere i due file nel tag nuovo e riallineare `MOBILEAPP_TAG`, `CSP` e `GUARD_SHA256` in testa allo script.

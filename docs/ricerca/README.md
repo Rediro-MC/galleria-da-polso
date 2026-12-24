@@ -39,6 +39,7 @@
   `apps/galleria/README.md`).
 - **pebble-tool**: i report dicono **5.0.39** (12 righe nel corpo di `toolchain.md`, più il titolo di `gap-3` §3);
   la versione installata e attesa da `CLAUDE.md` è stata **5.0.40** dal 30/08 al 21/11/2026, poi **5.2.0**
-  (con l'SDK 4.44 attivo e il 4.33.1, per le release fino alla Galleria 1.0.0, oggi build di riserva).
+  fino al 24/12/2026 (con l'SDK 4.44 attivo e il 4.33.1, per le release fino alla Galleria 1.0.0, poi build
+  di riserva) e da allora **5.5.1**, con il solo SDK 4.44.
 - **Emulatori**: la FAQ citata come dubbio («aplite, basalt, chalk, diorite, emery») è obsoleta: `flint` e
   `gabbro` funzionano, provati in Fase 0 (`docs/fase0/hello-emery-flint.png`, `hello-emery-gabbro.png`).

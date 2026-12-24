@@ -1,6 +1,7 @@
 /* test/shim/pebble.h — SHIM host di <pebble.h> per i test di storage.c, settings.c e model.c (gcc,
  * nessun ARM/emulatore). Riproduce SOLO la superficie SDK usata da quei moduli, con le firme ESATTE
- * dell'SDK 4.33.1 (~/.local/share/pebble-sdk/SDKs/4.33.1/sdk-core/pebble/emery/include/pebble.h):
+ * dell'SDK 4.33.1 (pebble.h di emery; riconfrontate il 24/12/2026 con quello dell'SDK 4.44: stessi
+ * tipi, salvo dict_calc_buffer_size e heap_bytes_free/used, spiegate più sotto):
  *   persist_exists/get_size/read_data/write_data/read_int/write_int/delete/get_max_size,
  *   status_t + StatusCode, APP_LOG/app_log, AppTimer + register/reschedule/cancel, PBL_API_EXISTS,
  *   clock_is_24h_style (settings.c, S5a); per model.c (revisione 29/08, F1): time/localtime (<time.h>),

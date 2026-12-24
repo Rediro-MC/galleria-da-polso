@@ -1,8 +1,9 @@
-# CI: build di ogni app in apps/ con pebble-tool 5.2.0 (dipendenze fissate da tools/pebble-tool-constraints.txt, D164) e
-# con DUE SDK (D166, ruoli di D168/D169): 4.44 = sviluppo e release dello store (firmware minimo 4.44.3), 4.33.1 = build
-# di riserva (firmware minimo 4.32.0). Dopo ogni build tools/pbw_info.py (D165, D170) controlla il timbro del .pbw: 5.110
-# e firmware minimo ≤ 4.44.3 con il 4.44, 5.106 e firmware minimo ≤ 4.32.0 con il 4.33.1, e per Galleria anche
-# manifestVersion (1 con il 4.44, legacy con il 4.33.1: D163). Artefatti .pbw per app e SDK; test host di Galleria.
+# CI: build di ogni app in apps/ con pebble-tool 5.5.1 (dipendenze fissate da tools/pebble-tool-constraints.txt, D164, D187)
+# e con UN SOLO SDK (D185, dal 24/12/2026): 4.44, sviluppo e release dello store (firmware minimo 4.44.3, D168). Dopo ogni
+# build tools/pbw_info.py (D165, D170) controlla il .pbw: timbro 5.110, firmware minimo ≤ 4.44.3, piattaforme, manifest 2 e
+# permessi (Galleria il solo Health, le altre app nessuno); per Galleria anche l'UUID dello store (D201). Un passo a parte
+# vale per ogni app: chi legge dati di salute con health_service_*, nell'app o nel worker, deve avere manifest 2 e
+# dichiarare Health. Artefatti .pbw per app; test host di Galleria.
 # Prima esecuzione al primo push su GitHub (30/08/2026). Questo file è l'unica fonte della CI: PIANO-SVILUPPO-PEBBLE.md §5.7 ci rimanda e non duplica più lo YAML.
 name: build
 on:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
 
 env:
-  PEBBLE_TOOL_VERSION: "5.2.0"
+  PEBBLE_TOOL_VERSION: "5.5.1"
   PYTHONWARNINGS: ignore
 
 jobs:
@@ -22,8 +23,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [galleria, hello-emery, heapprobe]   # aggiungere ogni nuova app
-        sdk: ["4.44", "4.33.1"]                   # D168/D169: 4.44 sviluppo e release, 4.33.1 riserva; un SDK nuovo vuole le sue attese nel passo «Timbro»
+        app: [galleria, hello-emery, heapprobe]   # aggiungere ogni nuova app, con le sue attese nel passo «Timbro»
+        sdk: ["4.44"]                             # D185: un solo SDK; un SDK nuovo vuole le sue attese nel passo «Timbro»
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,14 +62,38 @@ jobs:
           # Tripwire voluta: con un SDK più nuovo del 4.44 il timbro e il firmware minimo salgono e il passo fallisce.
           # Le attese si alzano solo quando si decide di alzare il firmware minimo delle release (D168).
           case "$SDK" in
-            4.44)   expect=(--expect-sdk 5.110 --max-fw-min 4.44.3) ;;
-            4.33.1) expect=(--expect-sdk 5.106 --max-fw-min 4.32.0) ;;
-            *)      echo "nessuna attesa per l'SDK $SDK in build.yml"; exit 1 ;;
+            4.44) expect=(--expect-sdk 5.110 --max-fw-min 4.44.3) ;;
+            *)    echo "nessuna attesa per l'SDK $SDK in build.yml"; exit 1 ;;
           esac
-          if [ "$APP" = galleria ]; then
-            case "$SDK" in 4.44) expect+=(--expect-manifest 1) ;; *) expect+=(--expect-manifest legacy) ;; esac
-          fi
+          case "$APP" in
+            galleria)              expect+=(--expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint
+                                            --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4) ;;   # UUID immutabile (D201)
+            hello-emery|heapprobe) expect+=(--expect-manifest 2 --expect-permissions none --expect-platforms emery,flint) ;;
+            *)                     echo "nessuna attesa per l'app $APP in build.yml"; exit 1 ;;
+          esac
           python3 tools/pbw_info.py "${expect[@]}" "apps/$APP/build/"*.pbw | tee "apps/$APP/pbw_info.txt"
+      - name: Permesso Health se l'app o il worker usano health_service_*
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          # Senza manifest 2 l'app è «legacy» per tutti i permessi. Con il timbro 5.110 resta «legacy» per la salute anche se
+          # dichiara Health: con le impostazioni di serie l'app Pebble lo concede senza chiedere. La dichiarazione serve lo stesso:
+          # dice il motivo a chi installa, e con un SDK dal timbro 5.113 in su la build senza Health dovrebbe fallire (S20).
+          # Un'app che un giorno vuole altri permessi oltre a Health aggiorna qui la lista attesa: --expect-permissions
+          # confronta tutti e soli i nomi.
+          nm="$HOME/.local/share/pebble-sdk/SDKs/current/toolchain/arm-none-eabi/bin/arm-none-eabi-nm"
+          health=""
+          for elf in "apps/$APP/build/"*/pebble-app.elf "apps/$APP/build/"*/pebble-worker.elf; do
+            case "$elf" in *"/*/pebble-worker.elf") continue ;; esac   # nessun worker: il glob non si è espanso
+            symbols="$("$nm" "$elf")"   # fuori da una pipe: se nm o il file mancano il passo si ferma qui
+            # Il nome escluso dà solo l'unità di misura preferita, non dati di salute.
+            found="$(awk '$NF ~ /^health_service_/ && $NF != "health_service_get_measurement_system_for_display" { print $NF }' <<<"$symbols")"
+            echo "$elf:" ${found:-nessun simbolo health_service_ che legge dati di salute}
+            [ -z "$found" ] || health=1
+          done
+          if [ -n "$health" ]; then
+            python3 tools/pbw_info.py --expect-manifest 2 --expect-permissions Health "apps/$APP/build/"*.pbw
+          fi
       - name: Screenshot emery (headless, best effort)
         working-directory: apps/${{ matrix.app }}
         continue-on-error: true

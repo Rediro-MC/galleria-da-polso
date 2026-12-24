@@ -43,8 +43,9 @@ Note di lettura:
   * `[PHONESIM] [WARNING]` (pypkjs in emulatore) è rumore: contato a parte, mai anomalia;
   * il prefisso file:riga delle righe PKJS c'è solo con pypkjs <= 2.0.7 in emulatore
     (`./src/pkjs/index.js:97:0 `) e sull'app reale del telefono (`Galleria:193:28) `); con
-    pypkjs 3 (QuickJS: emulatore di pebble-tool 5.2.0, pypkjs 3.0.4) la riga è
-    `pkjs> [tag] …` senza prefisso. Quando c'è, viene tolto prima di leggere il tag;
+    pypkjs 3 (QuickJS: emulatore di pebble-tool 5.2.0, pypkjs 3.0.4; uguale con il 5.5.1 e
+    pypkjs 3.1.0, 24/12/2026) la riga è `pkjs> [tag] …` senza prefisso.
+    Quando c'è, viene tolto prima di leggere il tag;
   * campi arrivati dopo (facoltativi, così i log vecchi restano leggibili): `sty=` in
     `settings:`/`ui_time:` (S8-stile) e ` open=…ms`/` open=-` in `[sync] HELLO` (v1.9);
   * S18 (1.1.0): `batt:` esce solo quando percentuale, carica o spina cambiano (più una riga a

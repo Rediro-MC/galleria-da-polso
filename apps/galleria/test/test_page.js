@@ -3855,7 +3855,7 @@ var LANG_PIN = [
    /se o telefone ainda as tiver/i, /\u00faltimo recurso/i]
 ];
 /* D176/D168: il PebbleOS minimo che help_why deve dire, uguale in tutte le lingue. Cambia con l'SDK
- * della release (build di riserva 4.33.1 di D169: fw 4.32.0): qui E nelle sei colonne insieme. */
+ * della release: qui E nelle sei colonne insieme. */
 var FW_MIN = '4.44.3';
 function fwNamed(txt) {                        /* tutte le versioni nominate, nell'ordine */
   return (String(txt).match(/\d+(?:\.\d+)+/g) || []).join(' ');

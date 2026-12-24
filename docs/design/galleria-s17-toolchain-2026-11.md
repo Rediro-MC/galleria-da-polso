@@ -14,6 +14,10 @@
 > 24/12/2026** con `27fbced`, insieme a S18, e la **CI a due SDK** ha girato per la prima volta: **verde**. La
 > **1.1.0** è stata pubblicata il 24/12/2026 con l'SDK 4.44 e `pebble publish --pbw` (record in
 > `apps/galleria/store/PUBLISH.md`).
+>
+> → **24/12/2026 (S20)**: il tool è ora il **5.5.1** (D187) e l'unico SDK è il **4.44**: il 4.33.1 e il 4.17 sono stati tolti
+> dal disco (D185; è anche la proposta (d) del §9), quindi la build di riserva di D169 non c'è più. La CI ha il solo 4.44 e con
+> questa matrice non è ancora girata su GitHub. Vedi `galleria-s20-base-nuova-120.md` §1 e §5.
 
 ## 0. Metodo
 
@@ -148,6 +152,10 @@
   `pebble convert-manifest`), ma con la v2 la pagina `data:` riceve CSP / content blocker sul telefono e non è mai stata
   provata così: opzione B, rimandata alla prossima release con il gate della pagina sul telefono (Android e iPhone, app
   ≥ 2.0.0). Un futuro SDK (revisione 114, già sul ramo main di PebbleOS) rifiuterà la build di Galleria in v1.
+  → 24/12/2026 (S20): la soglia letta poi nel sorgente dell'app Pebble (`PermissionRegistry.kt`) è il timbro **5.113**
+  (non 114). Che da lì fallisca la build di un'app che usa la salute senza dichiarare `Health` è solo riferito (piano S19
+  §2.1, dal sorgente di PebbleOS): in S20 non è stato ricontrollato. La 1.2.0, in preparazione, passa
+  al manifest 2 con `Health` (D182, D189).
 
 ## 5. pebble-tool 5.2.0 e pypkjs 3.0.4, in breve
 

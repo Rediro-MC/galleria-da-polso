@@ -1,11 +1,54 @@
 # CONTINUA QUI — stato lavori progetto Pebble
 
-> **Aggiornato: 24/12/2026 (S18 del 22/11 e 24/12/2026: Galleria **1.1.0 PUBBLICATA nello store il 24/12 alle 14:17** su richiesta dell'utente, senza prova su hardware; codice in `27fbced`, CI a due SDK verde al primo giro; dalla 1.1.0 le release si compilano con l'SDK 4.44 e partono solo su PebbleOS ≥ 4.44.3, D168; il 24/12, su richiesta dell'utente, record della release committato e pushato e tag `v1.1.0` messo su `1885716`. Prima: 21–22/11 S17, toolchain migrata a pebble-tool 5.2.0 + SDK 4.44, decisioni D162–D167, committata nello stesso `27fbced`; 21/11 S16-analisi, la fix della issue #2106 verificata su codice, emulatore e PT2 reale con PebbleOS 4.47.2, changelog 4.42 → 4.47.2 letti per Galleria, proposte D155–D161; 18/10 S15-analisi, firmware 4.37 → 4.41.2, fix #2106 in 4.40.0+, proposte D142–D154; 20/09 tre screenshot flint dello store rifatti con foto CC0/PD scelte dall'utente, da caricare dalla dashboard; 1.0.0 pubblicata; F28 = issue #2106).** Questo file dice **dove siamo** e **qual è il passo successivo**, e si legge in un
+> **Aggiornato: 24/12/2026, notte (S20, blocco 1: fatto al banco, in emulatore. La Galleria **1.2.0** esiste come file congelato fuori dal repo; **blocco 1 e piano S19 committati e pushati su `main` la notte del 24/12, su richiesta dell'utente; non pubblicata**: online c'è sempre la 1.1.0. CI partita con quel push, esito da leggere con `gh run list --branch main`. **Prossima cosa: la prova su Android con l'utente**, sotto in «Prossimo passo». Prima, la sera dello stesso giorno: S19-piano, piano dei prossimi cinque blocchi, nessun codice; S18 del 22/11 e 24/12/2026: Galleria **1.1.0 PUBBLICATA nello store il 24/12 alle 14:17** su richiesta dell'utente, senza prova su hardware; codice in `27fbced`, CI a due SDK verde al primo giro; dalla 1.1.0 le release si compilano con l'SDK 4.44 e partono solo su PebbleOS ≥ 4.44.3, D168; il 24/12, su richiesta dell'utente, record della release committato e pushato e tag `v1.1.0` messo su `1885716`. Prima: 21–22/11 S17, toolchain migrata a pebble-tool 5.2.0 + SDK 4.44, decisioni D162–D167, committata nello stesso `27fbced`; 21/11 S16-analisi, la fix della issue #2106 verificata su codice, emulatore e PT2 reale con PebbleOS 4.47.2, changelog 4.42 → 4.47.2 letti per Galleria, proposte D155–D161; 18/10 S15-analisi, firmware 4.37 → 4.41.2, fix #2106 in 4.40.0+, proposte D142–D154; 20/09 tre screenshot flint dello store rifatti con foto CC0/PD scelte dall'utente, da caricare dalla dashboard; 1.0.0 pubblicata; F28 = issue #2106).** Questo file dice **dove siamo** e **qual è il passo successivo**, e si legge in un
 > minuto. Il dettaglio di ogni sessione (compiti per importanza, numeri, decisioni) sta in
 > `apps/galleria/PIANO.md` §8 (stato ed esiti) e §4 (sessione per sessione): qui resta una riga per sessione.
 
 ## Stato corrente
 
+- **24/12/2026 notte — S20, blocco 1: base nuova, fatto al banco, committato e pushato; non pubblicato**. Commit unico su `main`, con il
+  piano S19, la notte stessa e su richiesta dell'utente: «Galleria 1.2.0 (S20, blocco 1) pronta al banco, non pubblicata…». La CI con la
+  matrice nuova è partita con quel push: l'esito si legge con `gh run list --branch main`. Risposte dell'utente alle
+  domande 1–7 («Procediamo con blocco 1»): via la riserva 4.33.1 e gli SDK vecchi (**D185**), due release (**D186**), pebble-tool
+  5.5.1 (**D187**), prova solo su Android (**D188**), motivo del permesso (**D189**), batteria da documentare e riguardare (**D190**),
+  conferma in blocco di D164, D167, D170, D173–D180 e soglie di heap per piattaforma (**D191**). Fatto:
+  - **ambiente**: pebble-tool 5.5.1 e il solo SDK 4.44; il 4.33.1 e il 4.17 sono stati tolti dal disco;
+  - **app**: `package.json` alla 1.2.0, manifest 2 e permesso `Health`; C, pagina e PKJS uguali alla 1.1.0;
+  - **strumenti e testi**: `pbw_info.py` controlla anche UUID e permessi; nuovi `tools/gate/` e `tools/galleria_csp_check.py`; CI
+    riscritta; runbook della prova su Android, testi dello store, regole e documenti.
+
+  **Numeri, uguali alla 1.1.0**: statico 29.952 / 29.840 B, risorse 176.668 / 50.596 B, heap 41.300 / 24.020 B. Banco verde: 72
+  scatti su 72, 12 flussi su 12, `make -C test`; il file congelato parte anche su PebbleOS 4.48.3. **Giallo**: lì la sync delle foto
+  si completa solo con `tools/gate/ritardo.py`, per una corsa in pypkjs (D195).
+  **Scelte dell'orchestratore**: file congelato e condizioni del publish (D192, D203), solo «Galleria Test» sugli orologi veri
+  (D193), numero 1.2.0 (D194), tool 5.5.1 confermato (D195), `realm_guard.js` fuori dal repo (D196), testo dello store e criteri
+  della prova (D197, D198), strumenti (D199, D201, D202), soglie di heap, che l'utente può cambiare (D200).
+  **Incidenti**: un `ps` ha stampato parte del token dell'account, che era anche in 8 log fuori dal repo (lì mascherato); un token di
+  sessione era nei file `.lock-waf*` (mascherato in 239 file). **Non fatti**: prova su telefono e orologio, prova di **aggiornamento** di
+  `tools/setup-env.sh` dal tool 5.2.0 (comando rifiutato alla richiesta di permesso: esito rosso, non eseguita). Sonda dei tempi del
+  Round 2 riverificata in emulatore con esito giallo: se manca un timer mentre disegna, l'errore si legge solo nel log;
+  e la scritta «fine» non dice se i controlli hanno trovato pixel sbagliati. Il giro si giudica dal log.
+  Fuori dal repo, in `~/galleria-gate/s20-2026-12-24/`: `release/` (file congelato e le due «Galleria Test»), `banco/`, `sonda/`,
+  `sdk-archivio/`, `SCHEDA-FATTI.md`. Specifica: `docs/design/galleria-s20-base-nuova-120.md`.
+- **24/12/2026 sera — S19-piano: i prossimi cinque blocchi, nessun codice**: dopo la 1.1.0 l'utente ha chiesto un «piano in
+  2-5 blocchi», senza modifiche adesso. **Decisioni sue**: solo firmware nuovo (**D181**), permessi nuovi (**D182**), «impatto
+  sulla batteria» nello store (**D183**: obiettivo, non promettibile), Pebble Round 2 senza prove dal vivo (**D184**); D172
+  confermata. Il resto sono **proposte dell'orchestratore**, con 16 domande. Cinque blocchi, due release:
+  - **1 (S20)** base nuova: un solo SDK, pebble-tool 5.5.1, permessi v2, scheda dello store → **1.2.0**, zero C e zero pagina;
+  - **2 (S21)** Round 2, la foto rotonda dal telefono all'orologio (ramo `round2`);
+  - **3 (S22)** Round 2, l'ora nel cerchio e il collaudo dell'orologio, prima build per i tester;
+  - **4 (S23)** Round 2, la pagina sul telefono;
+  - **5 (S24)** collaudo a tre piattaforme, tester, store → **release Round 2** (prevista 1.3.0).
+
+  Da sapere già oggi: la 1.1.0 **parte su PebbleOS 4.48.3** (emulatore, emery e flint); l'impatto sulla batteria lo misura lo
+  store, da 15 Pebble Time 2 che mostrano la watchface 6 o più ore al giorno (per Galleria è `null`); un `.pbw` installato dal
+  computer con l'UUID vero non si aggiorna più dallo store, e «Replace» cancella foto e impostazioni (letto nel sorgente
+  dell'app, non provato) → prove solo con «Galleria Test», UUID e nome diversi; su iPhone la pagina ha un URL di circa 194.000
+  caratteri già ad album vuoto, mai aperto nulla oltre 138.249. **Non fatti**: prove su orologi o telefoni veri, pebble-tool
+  5.5.1 mai eseguito, dashboard con accesso mai aperta, nessun commit. **Incidente**: un `pebble clean` in una copia dell'app ha
+  svuotato `apps/galleria/build/`; rimesso il `.pbw` pubblicato (stesso SHA-256), il resto lo ricrea la prima `pebble build`.
+  Dettagli in `docs/design/galleria-s19-piano-blocchi.md`. → 24/12/2026 (S20): le domande 1–7 hanno risposta e il blocco 1 è fatto
+  al banco (voce sopra); restano le domande 8–16. Notte: piano e blocco 1 committati e pushati. In `build/` non c'è più il `.pbw` pubblicato della 1.1.0.
 - **24/12/2026, 14:17 — 1.1.0 PUBBLICATA** su richiesta dell'utente («carica su pebble store», dopo commit, push e CI verde),
   che conosceva le riserve e ha scelto di non aspettare la prova sull'orologio reale: `pebble publish --pbw` (prima volta) con
   le note `store/release_notes_1.1.0.txt` (657 caratteri, solo inglese), poi descrizione da 887 caratteri con il `PATCH` di
@@ -16,7 +59,8 @@
   messa in pausa dall'utente la sera stessa, ripresa e completata il 24/12; commit e push lo stesso giorno, su richiesta
   dell'utente, con la **CI a due SDK verde** al primo giro (voce «CI» più sotto). Che cosa porta:
   - **release con l'SDK 4.44** (D168, scelta dell'utente): la 1.1.0 parte **solo su PebbleOS ≥ 4.44.3**; il 4.33.1 resta
-    installato e in CI come build di riserva (fw ≥ 4.32, D169), quindi ancora niente API nuove del 4.44;
+    installato e in CI come build di riserva (fw ≥ 4.32, D169), quindi ancora niente API nuove del 4.44; → 24/12/2026 (S20):
+    riserva tolta (D185) e con lei il divieto sulle API nuove;
   - **mese della data** in lingua automatica (it, de, fr, es, pt) tradotto anche se il pack non traduce i mesi (D173);
   - **telefono nuovo**: la pagina mostra le impostazioni dell'orologio e il primo «Salva» non le riporta più ai valori di
     fabbrica (D174, D178–D180); le foto aggiunte prima di aver visto l'orologio vanno negli ultimi slot liberi;
@@ -44,6 +88,8 @@
   passo», prima voce). → 24/12/2026 (S18): proposta (a) presa dall'utente (D168); D165 aggiornata da D170 e D166 da D169;
   D163, D164 e D167 annunciate e non contestate; (b) e (c) fuori dalla 1.1.0, (d) aperta. S17 committata e pushata con
   `27fbced` insieme a S18; CI a due SDK verde al primo giro.
+  → 24/12/2026 (S20): pebble-tool 5.5.1 (D187), 4.33.1 e 4.17 tolti (D185, chiude la (d)); proposta (b), manifest 2, fatta nel repo
+  (D182, D189); D164 e D167 confermate dall'utente (D191). Resta la (c).
 - **20–21/11/2026 — S16-analisi (firmware 4.42 → 4.47.2)**: due domande dell'utente, la fix di #2106 e i changelog usciti
   dopo S15 (32 agenti Opus 5.5 per istruzione dell'utente, orchestratore Fable). **Q1, la fix c'è**: `477499b3` in tutte le
   release 4.40.0 → 4.47.2 (codice riletto, harness host eseguito); A/B in emulatore con 12 foto, mediane misurate: apertura
@@ -197,6 +243,9 @@
   ancora pubblicata (→ pubblicata lo stesso giorno alle 14:17), poi il commit docs `1885716`; il record della release è
   successivo e non è in quei commit: è stato committato e pushato a parte il **24/12/2026**, su richiesta dell'utente, insieme
   al tag `v1.1.0`, messo su `1885716` (il commit dal cui albero pulito è uscito il `.pbw` pubblicato). **Commit e push restano solo su richiesta esplicita.**
+  → 24/12/2026 (S20): il piano S19 e tutto il blocco 1 sono solo nell'albero di lavoro, non committati (HEAD `8f33cd9`).
+  → 24/12/2026 notte: committati e pushati su `main` in un solo commit, su richiesta dell'utente («Galleria 1.2.0 (S20, blocco 1) pronta al
+  banco, non pubblicata…»; l'hash si legge con `git log`). Nessun tag: `v1.2.0` si mette dopo il publish.
 - **CI**: 10 esecuzioni verdi fra il 30/08 e il 05/09/2026; il push del 18/09 era il primo passaggio in CI del
   lavoro da S11 in poi — **verde** (verificato il 19/09/2026: 3 run `success`, due su `6e79f6f` e uno su `79abb57`).
   → 22/11/2026 (S17): `.github/workflows/build.yml` riscritto (tool 5.2.0 + vincoli, matrice SDK 4.44 × 4.33.1 × 3 app,
@@ -205,21 +254,82 @@
   `27fbced`: **primo giro verde**, dalle 13:01:48 alle 13:03:39 UTC, 7 job su 7 (Galleria, `hello-emery` e `heapprobe` con i due
   SDK, più i test host). Galleria con il 4.44: 29.952 / 29.840 B, timbro 5.110, fw minimo 4.44.3; con il 4.33.1:
   29.844 / 29.732 B, timbro 5.106, fw minimo 4.32.0; `pbw_info.py` ok su entrambe.
+  → 24/12/2026 (S20): tool 5.5.1 e solo SDK 4.44, 4 job (tre app più i test host); il passo «Timbro» controlla anche permessi,
+  piattaforme e, per Galleria, l'UUID; passo nuovo sul permesso `Health`. Provata in locale con build vere (16 casi su 16 come
+  attesi); **su GitHub mai girata con questa matrice**: parte al primo push.
+  → 24/12/2026 notte: committata e pushata; CI partita con quel push, esito da leggere con `gh run list --branch main`.
 
-## Prossimo passo — la 1.1.0 è pubblicata: tenerla d'occhio
+## Prossimo passo — la prova su Android con l'utente, poi la release 1.2.0
+
+**24/12/2026 notte (S20).** Il blocco 1 è fatto al banco. Dei cinque passi per far uscire la 1.2.0 (D203) il 2, commit e
+push, è già fatto. Restano, in quest'ordine, 1, 3, 4 e 5:
+
+1. **Prova su Android con l'utente**, circa 50 minuti più la preparazione (le parti D, sonda, ed E, store, sono a parte: 5 e 8
+   minuti): runbook `docs/design/galleria-s20-prova-android.md`. Prima il Pebble Time 2
+   va a PebbleOS **4.48.3**; poi si installa **solo «Galleria Test»**, mai il file congelato, che ha l'UUID vero. Nel passo D,
+   facoltativo, la sonda `drawprobe` dà i tempi di disegno sull'orologio vero. I criteri che fermano la release sono nel §4 del
+   runbook.
+2. **Commit e push: fatti la notte del 24/12/2026, su richiesta dell'utente**, in un solo commit su `main` con tutto il blocco 1 e il
+   piano S19, file nuovi compresi. Se dopo la prova cambia un sorgente serve un commit nuovo, sempre su richiesta dell'utente.
+   Build, `.pbw`, log e `.lock-waf*` li esclude `.gitignore`: mai `git add -f`.
+3. **CI verde su GitHub** per il commit che sarà `HEAD` al momento del publish. È partita con il push del passo 2: l'esito si legge con
+   `gh run list --branch main`, e il blocco del publish lo ricontrolla da solo. Attese in `.github/workflows/build.yml`.
+4. **`pebble publish` del file congelato, solo su richiesta dell'utente**: blocco pronto in `apps/galleria/store/PUBLISH.md`,
+   «Dal blocco 1 (S20): release 1.2.0». Non si ricompila; se cambia un sorgente si rifanno file congelato e prova.
+5. **Dopo il publish**: verifiche e record in `store/PUBLISH.md`, tag `v1.2.0`, frasi «in preparazione» nei documenti, batteria da
+   riguardare due settimane dopo (D190; `apps/galleria/store/LISTING.md` §8).
+
+La prova blocca la release, **non** i blocchi 2 e 3 del piano. Il ramo `round2` parte dal **commit di chiusura del
+blocco 1** (piano §3, regola 4), che ora c'è. Prima del blocco 2 servono ancora le risposte dell'utente alle domande 8–11
+(`docs/design/galleria-s19-piano-blocchi.md` §5). Per cominciarlo c'è già una **bozza della specifica S21**, fuori dal repo e senza valore
+di decisione: `~/galleria-gate/s20-2026-12-24/round2/BOZZA-SPECIFICA-S21.md`.
+
+**Dal piano S19 (24/12/2026 sera), superato dove lo dicono le note.** Piano:
+`docs/design/galleria-s19-piano-blocchi.md`. Per cominciare servono sette risposte
+(testo completo in §5; fra parentesi l'opzione consigliata dall'orchestratore):
+
+1. **riserva 4.33.1**: via anche dal disco o solo da setup, CI e documenti? (via anche dal disco, con il 4.17, a gate verde,
+   tenendo una copia dell'archivio);
+2. **quante release**? (due: la 1.2.0 con i permessi, poi il Round 2 con il numero successivo);
+3. **pebble-tool 5.5.1**? (sì);
+4. **prova sul telefono** a fine blocco 1? (sì, Android e iPhone, con il Pebble Time 2 aggiornato prima a PebbleOS 4.48.3);
+5. **motivo accanto al permesso**? («To show today's steps on the watchface»);
+6. **impatto sulla batteria**? (documentare, guardare la dashboard, ricontrollare due settimane dopo ogni release);
+7. **conferma in blocco** di D164, D167, D170, D173–D180 e delle soglie di heap per piattaforma? (sì, accettando il valore di
+   oggi di «Ora grande»).
+
+→ 24/12/2026 (S20): **tutte e sette hanno risposta** (D185–D191). È passata l'opzione consigliata, tranne alla 4: prova **solo su
+Android** (D188), l'iPhone resta non provato.
+
+**Il blocco 1** passa al pebble-tool 5.5.1 e a un solo SDK, il 4.44 (via il 4.33.1 da setup e CI); mette in `package.json` il
+manifest 2 con il permesso `Health`; aggiorna controlli, regole e testi dello store e congela il `.pbw` della **1.2.0**, senza
+toccare né il C né la pagina. La **prova sul telefono del passo 1.6** (45–60 minuti dell'utente) blocca la release 1.2.0, **non**
+i blocchi 2 e 3. Le domande 8–11 vanno chiuse prima del blocco 2, le 12–16 a fine blocco 3. → 24/12/2026 (S20): fatto al banco,
+manca la prova.
+
+**Dalla 1.1.0, ancora valido** (le note datate dicono che cosa assorbe il piano):
 
 La procedura di `apps/galleria/store/PUBLISH.md` è completa: il 24/12/2026, su richiesta dell'utente, anche il record della
 release è stato committato e pushato e il tag `v1.1.0` messo su `1885716`.
 
 1. **Tenere d'occhio la release**, uscita senza prove su orologi e telefoni veri:
    - **provarla sul PT2 reale appena possibile** (l'orologio aveva PebbleOS 4.47.2 il 20/11/2026: la build 4.44 parte):
-     dallo store, oppure con il `.pbw` pubblicato (copia in
+     dallo store. ⚠️ **Il resto di questa voce è storia: NON installare dal computer un `.pbw` con l'UUID vero (D193, note qui sotto).** Allora si
+     pensava anche al `.pbw` pubblicato (copia in
      `~/galleria-gate/s18-2026-11-22/release/galleria_1.1.0.pbw`) e `pebble install <file> --phone <IP> --logs`; non con il
      `.pbw` 0.4.0 di `build_s8/`. Altri comandi in `apps/galleria/CLAUDE.md` §Comandi S8;
+     → 24/12/2026 (S19-piano): diventa il **passo 1.6** del blocco 1, con «Galleria Test»: un `.pbw` installato dal computer
+     con l'UUID vero stacca l'app dallo store. Intanto, in emulatore, la 1.1.0 parte su PebbleOS 4.48.3 (emery e flint);
+     → 24/12/2026 (S20): il comando qui sopra con `galleria_1.1.0.pbw` **non si usa più** (D193); la prova è quella del runbook
+     `docs/design/galleria-s20-prova-android.md`, che parte da una «Galleria Test» 1.1.0;
    - **ascoltare le segnalazioni di chi resta su un firmware vecchio**: chi ha la 1.0.0 su PebbleOS ≤ 4.44.2 riceve
      l'aggiornamento da solo e la watchface non parte più; l'avviso ritorna finché non sceglie un'altra watchface o non
      aggiorna il firmware (S17 §3). L'unico ritorno indietro credibile è una release successiva (1.2.0) dalla build di
      riserva 4.33.1, mai provato come release (`store/PUBLISH.md`, «Ritorno indietro»).
+     → 24/12/2026 (S19-piano): nel piano il numero 1.2.0 va al blocco 1 e la riserva cade (D181); la via resterebbe il tag
+     `v1.1.0` compilato con l'SDK 4.33.1 e un numero mai usato (piano §6).
+     → 24/12/2026 (S20): procedura in `store/PUBLISH.md`, «Ritorno indietro (dalla 1.2.0)»; provati l'archivio dell'SDK 4.33.1 e la
+     build del tag, mai l'avvio di quel `.pbw` né il publish;
 
    Che cosa guardare nella prova:
    - **il mese della data** con il pack italiano e «Lingua» in automatico: «Dic», non «Dec»; nel log
@@ -234,13 +344,22 @@ release è stato committato e pushato e il tag `v1.1.0` messo su `1885716`.
    - **20 foto** (S15 §6): D142, D143, D145–D148, D150–D152; l'orchestratore le ha proposte per una 1.2.0 (il numero 1.1.0
      di D144 è andato a questa versione; se la 1.2.0 servisse per il ritorno indietro, passerebbero al numero dopo). Misure Z1–Z5 con 12 foto sull'orologio mai fatte (Z0 sì: PebbleOS 4.47.2);
      D154, la prova della 1.0.0 su un firmware recente, non è mai stata chiusa formalmente;
+     → 24/12/2026 (S19-piano): le 20 foto sono **fuori** dai cinque blocchi, D143 è superata (il firmware minimo è già
+     4.44.3), D154 è assorbita dal passo 1.6;
    - **D161**, commento con le nostre misure sulla issue #2106 (azione pubblica); **D158**, che cosa cancella davvero
      «rimuovi e reinstalla» con l'app 2.0.0 (i testi non lo promettono più, la verifica manca);
+     → 24/12/2026 (S19-piano): D161 fuori dai blocchi, D158 si osserva nel passo 1.6;
    - proposte di S17 (§9): **(b)** manifest v2, dopo il gate della pagina sul telefono, e **(c)** `MINUTE_UNIT |
      HOUR_UNIT`, entrambe lasciate fuori dalla 1.1.0 dall'orchestratore; **(d)** togliere l'SDK 4.17;
+     → 24/12/2026 (S19-piano): (b) e (d) assorbite dal blocco 1 (D182, D181), (c) è la domanda 11, nel blocco 3;
+     → 24/12/2026 (S20): (b) fatta nel repo, (d) fatta; resta (c);
    - **heap di «Ora grande»** su emery: 37.372 B liberi con Anton e **35.764 con Francois One** (il minimo misurato), sotto
      i 38 KB a cui D28 chiede di ridiscuterne (`PIANO.md` §7.1); la 1.1.0 è uscita così;
+     → 24/12/2026 (S19-piano): domanda 7; → 24/12/2026 (S20): **chiusa**, l'utente accetta il valore di oggi (D191); soglie per
+     piattaforma in D200: emery ≥ 40.000 B, «Ora grande» ≥ 35.000; flint ≥ 23.500 B, «Ora grande» ≥ 22.500;
    - **annunciate e non contestate**, mai confermate a parole: D163, D164, D167 (S17) e D169, D170, D173–D180 (S18).
+     → 24/12/2026 (S19-piano): D163 rovesciata da D182 e D169 fatta cadere da D181 (in vigore finché il blocco 1 non è fatto);
+     le altre nella domanda 7. → 24/12/2026 (S20): **chiusa**: D163 e D169 non valgono più, le altre sono confermate (D191).
 
    **Chiuse da S18**: D149 → D172 (modelli); D153 e in parte D158 → D176; D155 → D173; D156 → D174 e D178–D180;
    D157 → D175; D159 e D162 → D168; D165 → D170; D166 → D169; D160 (seconda scossa ignorata): l'utente ha scelto di lasciare
@@ -248,6 +367,11 @@ release è stato committato e pushato e il tag `v1.1.0` messo su `1885716`.
 3. **Restano da prima, quando l'utente vuole**: caricare dalla dashboard i tre `flint_screenshot_*` rifatti il 20/09
    (`apps/galleria/store/README.md`); **O5/O6 (F11)**, 2–3 h con il PT2 alla luce del giorno, conferma o correzione di
    D138/D140; la pagina su **iPhone** (tendina del font con il picker a ruota, URL con 5+ foto); il gate P01–P20 qui sotto.
+   → 24/12/2026 (S19-piano): screenshot flint → passo 1.6 (e), dalla dashboard; O5/O6 fuori dai blocchi; pagina su iPhone →
+   passo 1.6 (b), vuota e con 5 o più foto (rimedio, se non si apre: la compressione del passo 4.6); gate P01–P20 sostituito in
+   parte dal passo 1.6, quello completo resta facoltativo.
+   → 24/12/2026 (S20): il passo 1.6 si fa solo con Android (D188), quindi la pagina su **iPhone** resta non provata; gli screenshot
+   flint sono nella parte E del runbook.
 
 ### Il gate sul telefono (runbook)
 
@@ -256,10 +380,14 @@ release è stato committato e pushato e il tag `v1.1.0` messo su `1885716`.
 e versioni, album di partenza, foto del gate, tedesco temporaneo, persona non tecnica, tempo), poi le **20 prove
 P01–P20** su Android e iPhone, con Claude al banco per install, log e screenshot via `--phone <IP>`. Un orologio e
 due telefoni: fra Android e iPhone l'album va svuotato (**D134**, §0 del runbook).
+→ 24/12/2026 (S20): anche qui dal computer si installa **solo «Galleria Test»** (D193), mai il `.pbw` della 1.1.0 o un altro con
+l'UUID vero (nota S20 in testa a quel runbook). La prova che decide la 1.2.0 è un'altra, `docs/design/galleria-s20-prova-android.md`.
 
 **P15 è la prova decisiva**: l'URL `data:` con 12 foto e miniature vere misura **221.703 caratteri su emery** e
 198.020 su flint, contro i **138.249** aperti finora dall'iPhone. Se non regge, serve una sessione a parte per
 l'**RLE delle maschere** (−28 k), in una release successiva (la 1.0.0 è già uscita).
+→ 24/12/2026 (S19-piano): coperta in parte dal passo 1.6 (b); il rimedio previsto è il passo 4.6. → 24/12/2026 (S20): su iPhone non
+si prova (D188); su Android il runbook arriva a 6 foto, non a 12.
 
 La **0.4.0** (18/09) **e la 1.0.0** (20/09/2026) **sono già pubblicate**, su richiesta dell'utente e senza il gate completo,
 e **il giro di release della 1.0.0 è completo**: titolo «Galleria», descrizione da 827 caratteri, 8 screenshot (record in
@@ -274,7 +402,8 @@ vanno in `apps/galleria/PIANO.md` §8 e in `docs/design/galleria-s13-ux-casual.m
    dettaglio, §5 la tabella memoria, §6 le decisioni, §7 i problemi aperti.
 3. `docs/design/galleria.md` (design; D1–D48, con D14–D19 e D29 in `apps/galleria/PIANO.md` §6) e
    `docs/design/galleria-s13-ux-casual.md` (D49–D135); per la 1.1.0 `docs/design/galleria-s18-release-110.md`
-   (D168–D180); indice di tutte le specifiche in `docs/design/README.md`.
+   (D168–D180); per il lavoro in corso `docs/design/galleria-s20-base-nuova-120.md` (D185–D203) e il piano
+   `docs/design/galleria-s19-piano-blocchi.md` (D181–D184); indice di tutte le specifiche in `docs/design/README.md`.
    Richiesta iniziale: `docs/design/galleria-richiesta-iniziale.txt`.
 4. `PIANO-SVILUPPO-PEBBLE.md` (§1 decisioni, §3 numeri, §7–§10 regole, §15 rischi aperti, §17 istruzioni) e
    `README.md` (§«Ripartire su un computer nuovo», §«Struttura»).
@@ -339,6 +468,8 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
 - **24/12/2026 14:17 — release 1.1.0** nello store con `pebble publish --pbw` e la descrizione da 887 caratteri (record in
   `apps/galleria/store/PUBLISH.md`, in testa); tag e commit del record solo su richiesta dell'utente → 24/12/2026: fatti, tag `v1.1.0`
   su `1885716`.
+- **24/12/2026 sera — S19-piano**: piano in cinque blocchi (S20–S24) e due release, 1.2.0 e release Round 2; D181–D184 dell'utente, 16 domande aperte, nessun codice; ricerca, verifica e rilettura con 19 agenti Opus, orchestratore Fable (`docs/design/galleria-s19-piano-blocchi.md`).
+- **24/12/2026 notte — S20, blocco 1, base nuova**: solo SDK 4.44, pebble-tool 5.5.1, manifest 2 con `Health`, gate e controlli nel repo, runbook Android; 1.2.0 come file congelato, numeri uguali alla 1.1.0, banco verde (72 scatti, 12 flussi); D185–D191 dell'utente, D192–D203 dell'orchestratore; committata e pushata la notte stessa su richiesta dell'utente, insieme al piano S19 (CI partita, esito da leggere); non pubblicata, manca la prova su Android (`docs/design/galleria-s20-base-nuova-120.md`). (§8)
 
 ## Fase 0, ambiente, verifiche in emulatore
 
@@ -349,6 +480,8 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
   SDK 4.44 attivo e 4.33.1 per le release; `tools/setup-env.sh` provato da zero su home finte (70–75 s, uscita 0;
   seconda corsa 3,6–3,8 s); dettaglio in `docs/design/galleria-s17-toolchain-2026-11.md` §1 e §8.
   → 24/12/2026 (S18): stesse versioni; il 4.33.1 non è più l'SDK delle release ma la build di riserva (D168, D169).
+  → 24/12/2026 (S20): versioni di oggi **pebble-tool 5.5.1** (stesso file di vincoli, rifatto) e **solo SDK 4.44**; `setup-env.sh`
+  provato da zero su una home finta (45,8 s, seconda corsa 3,6 s), mai come aggiornamento da un tool più vecchio.
 - **Smoke test (24/08/2026, `apps/hello-emery`)**: `pebble build` (statico 833 B), install e screenshot su emery
   200×228, flint 144×168 e gabbro 260×260 (`docs/fase0/hello-emery-*.png`): tutti e 7 gli emulatori dell'SDK
   4.33.1 ci sono e `flint`/`gabbro` funzionano (la FAQ ufficiale ne elenca 5).
@@ -365,6 +498,20 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
 
 ## Cose NON fatte / da fare a mano
 
+- **Dal blocco 1 (S20, 24/12/2026)**:
+  - **prova della 1.2.0 su Android** e sonda `drawprobe` sul Pebble Time 2 vero: «Prossimo passo», punto 1;
+  - **iPhone non provato** (D188): la pagina con molte foto resta un'incognita, e la descrizione dello store non lo nomina;
+  - **CI con la matrice nuova**: partita su GitHub con il push della notte del 24/12, esito da leggere (`gh run list --branch main`);
+  - **aggiornamento con `tools/setup-env.sh`** su una macchina che ha già il tool 5.2.0: prova non eseguita, serve il consenso
+    dell'utente all'installazione in una home isolata;
+  - **corsa di pypkjs 3.1.0** con PebbleOS 4.48 (D195): mai segnalata a monte; serve la conferma dell'utente, e il testo deve
+    dichiarare che l'ha scritto Claude;
+  - **durate con `time_ms`** (`OPEN_MS` compreso): su un firmware con secondi e millisecondi sfasati possono uscire 1000 ms più
+    lunghe, oppure 0 (dedotto, non provato). Nessun codice cambiato: voce per il blocco che tocca il C;
+  - mai eseguiti: `pebble app-update`, «Mark Draft», il «Ritorno indietro» per intero, la sync di 12 foto sulla 4.48.3, il passo
+    `variants` del gate con gli script corretti;
+  - **nessun set di scatti di S20** in `docs/design/galleria/` (piano §3, regola 1): sono identici al pixel a quelli della 1.1.0 e
+    restano in `~/galleria-gate/s20-2026-12-24/banco/s20b`.
 - **Gate sul telefono di UX-4** (P01–P20, serve l'utente): vedi «Prossimo passo» qui sopra.
 - **1.1.0 su orologio e telefono veri** (24/12/2026, pubblicata senza questa prova): niente è stato provato fuori dall'emulatore e dai test host; gli slot
   alti (D179) e il PKJS riavviato a pagina aperta (D180) solo nei test host. Elenco in `galleria-s18-release-110.md` §10.
@@ -386,16 +533,20 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
   PebbleOS 4.36.2) e S8b iPhone (06/09); config page aperta su telefono vero: Android dal 30/08 (98.555 car.),
   poi il 05/09 (117.206) e il 06/09 (198–201 k, gate S12); iPhone il 06/09 (128–138 k); CI eseguita e verde dal
   30/08/2026 (la CI a due SDK di S17 ha girato per la prima volta il 24/12/2026 su `27fbced`: verde).
-- **SDK** (dal 21/11/2026, S17; ruoli rivisti il 24/12/2026, S18): **4.44 attivo** per sviluppo, emulatore (fw 4.44.3),
-  test, CI **e release dello store dalla 1.1.0** (D168: fw ≥ 4.44.3; timbro controllato con `tools/pbw_info.py --expect-sdk
-  5.110 --expect-manifest 1 --max-fw-min 4.44.3 --expect-version 1.1.0`, D170); **4.33.1 installato come build di riserva**
-  (D169: `pebble build --sdk 4.33.1`, fw ≥ 4.32, attese `--expect-sdk 5.106 --expect-manifest legacy --max-fw-min
-  4.32.0 --expect-version 1.1.0`): il codice deve compilare con entrambi, niente API nuove del 4.44; **4.17 installato accanto** (D5
-  chiusa; toglierlo è la proposta (d) di S17). Dopo ogni cambio di SDK `pebble kill` (il tool riusa un emulatore vivo
-  di un'altra versione); `pebble sdk install <ver>` attiva da solo l'SDK che installa: sempre versione esplicita (mai
-  `latest`) e `TMPDIR` sotto la home, poi riattivare 4.44. Ogni SDK ha la sua cartella dati
-  (`~/.local/share/pebble-sdk/<ver>/<piatt>/`: flash e `localStorage` ripartono vuoti) e `pebble wipe` tocca solo quella
-  dell'SDK attivo.
+- **SDK** (dal 24/12/2026, S20, D185): **un solo SDK, il 4.44**, per sviluppo, emulatore (fw 4.44.3), test, CI e release dello
+  store (D168: fw ≥ 4.44.3). Le attese di `tools/pbw_info.py` per la 1.2.0 sono in `apps/galleria/store/PUBLISH.md`. Le API nuove
+  del 4.44 si possono usare.
+  Il 4.33.1 (riserva di D169) e il 4.17 sono stati **tolti dal disco il 24/12/2026 alle 20:38**, a banco verde, con i dati dei loro
+  emulatori. L'archivio del 4.33.1 è in `~/galleria-gate/s20-2026-12-24/sdk-archivio/` (`LEGGIMI.md`), **provato** in una home
+  isolata: installazione in 21 s e tag `v1.1.0` compilato (29.844 / 29.732 B). Il backup
+  `~/pebble-toolchain-backup-2026-11-21/` è intatto: non toccarlo.
+  Se si cambia SDK: prima `pebble kill` (il tool riusa un emulatore vivo di un'altra versione); `pebble sdk install <ver>` attiva
+  da solo l'SDK che installa: sempre versione esplicita (mai `latest`) e `TMPDIR` sotto la home, poi riattivare il 4.44. Ogni SDK ha
+  la sua cartella dati (`~/.local/share/pebble-sdk/<ver>/<piatt>/`: flash e `localStorage` ripartono vuoti) e `pebble wipe` tocca
+  solo quella dell'SDK attivo.
+- **Dati dell'emulatore 4.44 azzerati** (24/12/2026, S19-piano): le prove hanno svuotato emery, flint e gabbro (orologio e album
+  del «telefono»); copia di com'erano, solo per emery e gabbro (flint non c'è), in
+  `~/galleria-gate/s19-2026-12-24/verifica/permessi/backup-emu-4.44/`.
 - **Git/GitHub**: repo **pubblico** `https://github.com/Rediro-MC/galleria-da-polso` (MIT, branch `main`, remote
   `origin`); identità git «Rediro» impostata **solo in questo repo** (su un altro computer va rifatta). Non
   versionati: `tools/sdk-docs/` e `tools/pebble-watchface-agent-skill/` (riclonarli con `tools/README.md` §1–2),
@@ -409,8 +560,8 @@ stava qui era fermo a S8 e in più punti sbagliato: è stato tolto invece di ess
 ## Scoperte sull'emulatore non scritte altrove
 
 Il resto delle scoperte operative (comandi, insidie, `pebble kill && pebble wipe`, `dbm.dumb`, `emu-bt-connection`
-che non consegna l'evento…) sta in `CLAUDE.md` di radice e in `apps/galleria/CLAUDE.md`. Qui restano le due che
-non compaiono altrove:
+che non consegna l'evento…) sta in `CLAUDE.md` di radice e in `apps/galleria/CLAUDE.md`. Qui restano quelle che
+non compaiono altrove, o che conviene avere sotto mano:
 
 - **pypkjs** (29/08/2026, S5b): `XMLHttpRequest` verso `localhost` funziona, `block_private_addresses` non è
   attivo; `pebble emu-app-config` apre l'URL di `Pebble.openURL` con `?return_to=http://localhost:<porta>/close?`
@@ -420,3 +571,21 @@ non compaiono altrove:
 - **`pebble emu-set-content-size`** (26/08/2026, S1) ha effetto **al riavvio dell'app** (`preferred_content_size()`
   1/2/3 loggato). → Confermato il 22/11/2026 su fw 4.44.3: il comando chiude l'app e porta al launcher; al riavvio
   `cs=3 band=110`.
+- **Immagini QEMU delle release dalla 4.48.0** (24/12/2026, S19-piano): il pebble-tool 5.2.0 non ci parla («Connected, but the
+  watch didn't answer.»: sembra un rifiuto dell'app e non lo è), perché il protocollo Pebble passa solo dalla console; la
+  procedura con `--qemu localhost:<porta>` vale fino alla 4.47.x. Per passi e Quick View servono le immagini
+  `sdkshell_qemu_*`: sulle `qemu_*` i comandi rispondono 0 senza effetto. Ponte usato per provare la 1.1.0 sulla 4.48.3:
+  `~/galleria-gate/s19-2026-12-24/verifica/fw-4483/ponte.py`.
+  → 24/12/2026 (S20): con il **tool 5.5.1** si usa **`tools/gate/fw_release.sh`** (`start <piatt> <cartella immagini>
+  [--ritardo 40]`, `stato`, `stop <istanza>|tutti`): avvia il QEMU con le immagini `sdkshell_qemu_*` di una release e stampa i comandi
+  `pebble … --qemu` pronti. Provato con la 4.48.3: emery e flint con Galleria, gabbro solo con la sonda. `--ritardo 40` serve alla sync delle foto (D195), e il
+  dev server va avviato prima dell'installazione. `pebble kill` non conosce questi QEMU: si chiudono con `stop`. Istruzioni in
+  `tools/gate/README.md`, «Firmware più nuovo di quello dell'SDK». `ponte.py` non serve più.
+- **Avviso su `localhost` con il manifest 2** (24/12/2026, S20): pypkjs 3.1.0 scrive a ogni avvio del PKJS `WARN: localhost is on
+  the local network…`, ma la richiesta parte lo stesso. È atteso e riguarda solo il dev server: **mai** aggiungere `LocalNetwork`.
+- **`time_ms` sfasato** (24/12/2026, S20): con il fw 4.44.3 in QEMU secondi e millisecondi non scattano insieme (scarto costante
+  per avvio, visti 361, 521 e 742–747 ms); con PebbleOS 4.48.3 in QEMU sì. Su un orologio vero non è mai stato misurato.
+- **`page_px` di F6** (`tools/gate/gate_flows.sh`) cambia anche con la versione di Firefox: da solo non è una regressione.
+- **File `.lock-waf*`** (24/12/2026, S20): waf ci scrive tutto l'ambiente della shell, token compresi, a ogni build, anche nelle
+  copie di lavoro del gate. Mai copiarli, allegarli o pubblicarli.
+- **Manifest 1 con `usesPermissions` non compila** con l'SDK 4.44: per tornare al manifest 1 va tolto anche `usesPermissions`.

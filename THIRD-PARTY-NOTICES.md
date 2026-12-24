@@ -50,6 +50,10 @@ template di `pebble-tool` 5.0.40, identici nella 5.2.0 installata dal 21/11/2026
 «The MIT License (MIT) — Copyright (c) 2015 Pebble Technology»); i template si trovano in
 `pebble_tool/sdk/templates/app/` dentro il pacchetto installato.
 
+→ 24/12/2026 (S20): il progetto è passato a `pebble-tool` 5.5.1, ancora MIT. Il confronto qui sopra e la
+tabella «Identici al template» valgono per la 5.0.40 e la 5.2.0: nella 5.5.1 `wscript` e `package.json`
+del template sono uguali, `main.c` e `README.md` sono cambiati.
+
 **Nessuno di questi file porta un'intestazione di copyright** (verificato leggendo le prime 10
 righe di ciascuno): l'attribuzione è dovuta lo stesso ed è questa sezione.
 
@@ -282,15 +286,19 @@ approvazione da parte di Canonical, e il logo non è usato come marchio di quest
 ## 6. SDK Pebble, PebbleOS, pebble-tool
 
 **Nel repository non c'è nessun file dell'SDK Pebble** (né header, né librerie, né toolchain):
-gli SDK 4.44 e 4.33.1 vengono installati a parte da `tools/setup-env.sh` e restano fuori
+l'SDK 4.44 viene installato a parte da `tools/setup-env.sh` e resta fuori
 dall'albero dei sorgenti. Anche il clone di riferimento `tools/sdk-docs/` è escluso da
 `.gitignore`. L'unico file che *nomina* l'SDK è `apps/galleria/test/shim/pebble.h`, uno **shim
 scritto a mano** che riproduce le firme necessarie ai test su host, non una copia dell'header
 dell'SDK.
 
+Non è nel repository neppure **`realm_guard.js`** dell'app Pebble per telefono
+(<https://github.com/coredevices/mobileapp>, GPL-3.0 o licenza commerciale): lo scarica
+`tools/galleria_csp_check.py`, che ne controlla lo SHA-256.
+
 Citati solo come dipendenze di build:
 
 - **PebbleOS** — firmware, **Apache-2.0**, <https://github.com/coredevices/PebbleOS>
-- **pebble-tool** 5.2.0 (5.0.40 fino al 21/11/2026) — **MIT**, «Copyright (c) 2015 Pebble Technology»
+- **pebble-tool** 5.5.1 (5.0.40 fino al 21/11/2026, 5.2.0 fino al 24/12/2026) — **MIT**, «Copyright (c) 2015 Pebble Technology»
   (vedi §1.2 per i file generati dai suoi template)
-- **SDK Pebble 4.44 e 4.33.1** — distribuiti con una EULA proprietaria; non ridistribuiti qui
+- **SDK Pebble 4.44** — distribuito con una EULA proprietaria; non ridistribuito qui
