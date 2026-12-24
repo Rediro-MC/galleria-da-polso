@@ -265,7 +265,7 @@ verificate (`apps/galleria/test/Makefile`, bersaglio `pagecheck`).
 → 22/11/2026 (S17): la matrice con i due SDK non è ancora girata (si vedrà al primo push). La corsa
 del 21/11/2026, ancora con il pin `pebble-tool==5.0.40`, aveva già montato pypkjs 3.0.4 e Pillow 13:
 il pin del solo tool non fissa le dipendenze, da qui il file di vincoli (D164).
-→ 24/12/2026 (S18): ancora non girata, perché S17 e S18 non sono committate.
+→ 24/12/2026 (S18): girata e verde al primo push (`27fbced`, S17 e S18 insieme), 7 job su 7.
 
 ---
 

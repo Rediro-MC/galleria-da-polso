@@ -1,8 +1,9 @@
 # S18 — Galleria 1.1.0: release con l'SDK 4.44, mese tradotto, telefono nuovo che non azzera le impostazioni
 
 > **Stato: 1.1.0 pronta al banco, NON pubblicata (24/12/2026).** Codice, test host, build e collaudi in emulatore sono
-> completi; **nulla è committato** e lo store è ancora alla **1.0.0**. Commit, push, tag, `pebble publish` e `PATCH` della
-> descrizione solo su richiesta esplicita dell'utente. **Nessuna prova sull'orologio reale né su telefoni veri** (§10).
+> completi; commit e push fatti il 24/12/2026 su richiesta dell'utente (`27fbced`, S17 e S18 insieme), **CI a due SDK verde** al
+> primo giro. Lo store è ancora alla **1.0.0**: tag, `pebble publish` e `PATCH` della descrizione solo su richiesta esplicita
+> dell'utente. **Nessuna prova sull'orologio reale né su telefoni veri** (§10).
 > Decisioni **D168–D180** in §9: D168, D171 (la versione) e D172 sono dell'utente, le altre dell'orchestratore, che le ha
 > annunciate: l'utente può rovesciarle. I dati di partenza sono quelli di S17 (`galleria-s17-toolchain-2026-11.md`).
 
@@ -32,7 +33,7 @@ OPUS per tutto il resto. Niente commit, push o pubblicazione senza il mio via.»
 
 ## 2. Che cosa cambia
 
-Parte S18 del diff, ancora non committato, rispetto a `d92b88d` (nello stesso albero c'è anche tutta S17): C dell'orologio
+Parte S18 del diff rispetto a `d92b88d` (committata il 24/12/2026 con `27fbced`, che contiene anche tutta S17): C dell'orologio
 10 file, +137 −42 righe; PKJS `album.js` 39.825 → 50.245 B, `index.js` 29.719 → 34.511 B, `sync.js` 32.713 → 33.550 B; pagina
 (`page.js`, `page.css`, `pipeline.js`); 30 celle del dizionario; 15 file di test (+2.024 −152 righe, escluso il generato
 `test/fixture_i18n.js`; uno, `test_dumb_durability.py`, è di S17: soli commenti) più la fixture
@@ -480,15 +481,23 @@ foto negli ultimi slot liberi sono provate solo su host; la descrizione dice «p
 - **Nessuna prova sull'orologio reale né su telefoni veri per la 1.1.0**: il mese con un language pack italiano vero, l'evento
   della batteria sul PT2 con 4.47.2, lo specchio con l'app Pebble (Android e iPhone), l'HELLO da 146 B attraverso l'app vera.
 - Il gate P01–P20 sul telefono (mai fatto), O5/O6 (F11), P15 su iPhone: come prima.
-- **La CI a due SDK non è mai girata**: `build.yml` ha i ruoli di D168/D169 ma nulla è committato; si vedrà al primo push.
 - La build di riserva 4.33.1 non è stata provata su un'immagine 4.44.2, solo sul 4.33.2 dell'emulatore.
 - `pebble publish --pbw` e «Mark Draft» non sono mai stati eseguiti da noi.
-- Nessun commit, push, tag, `PATCH` della descrizione o `pebble publish`.
+- Nessun tag, `PATCH` della descrizione o `pebble publish`.
+
+**Fatto dopo la prima stesura (24/12/2026)**, su richiesta esplicita dell'utente: commit `27fbced` su `main` (S17 e S18 insieme,
+90 file: 69 modificati e 21 nuovi) e push su `origin/main`. **Primo giro della CI a due SDK: verde**, dalle 13:01:48 alle 13:03:39
+UTC, 7 job su 7: Galleria, `hello-emery` e `heapprobe` con il 4.44 e con il 4.33.1, più `make -C test`.
+
+| Galleria in CI | Statico emery / flint | Timbro | Firmware minimo | `pbw_info.py` |
+|---|---|---|---|---|
+| SDK 4.44 (release) | 29.952 / 29.840 B | 5.110 | 4.44.3 | ok (`versionLabel` 1.1.0, `manifestVersion` 1) |
+| SDK 4.33.1 (riserva) | 29.844 / 29.732 B | 5.106 | 4.32.0 | ok |
 
 **Prossimi passi, tutti dell'utente o su sua richiesta**: (1) installare il candidato sul PT2 dal telefono e guardare le quattro
 cose qui sopra; (2) dire se le riserve sui testi dello store (§8) vanno bene e se si accetta
-l'heap di «Ora grande» sotto la soglia di D28 (§6); (3) chiedere commit e push, e guardare la CI;
-(4) chiedere la pubblicazione, con la procedura di `store/PUBLISH.md`, poi `PATCH`, record e tag.
+l'heap di «Ora grande» sotto la soglia di D28 (§6); (3) chiedere la pubblicazione, con la
+procedura di `store/PUBLISH.md`, poi `PATCH`, record e tag.
 
 ## 11. Come è stata condotta la sessione
 
@@ -496,7 +505,8 @@ l'heap di «Ora grande» sotto la soglia di D28 (§6); (3) chiedere commit e pus
 codice C scritto dall'orchestratore, lente «correttezza» sul C, testi tradotti e rivisti. Tre scrittori (PKJS, pagina, test del
 C) erano al lavoro quando l'utente ha messo tutto **in pausa alle 19:47**, con i file a metà; stato e diff sono stati
 fotografati. Il **24/12/2026**: albero identico al byte alla fotografia, quindi ripresa. Chi riprendeva un file doveva
-**verificarlo riga per riga contro la specifica**, non fidarsi: così sono usciti i due difetti del PKJS di §4.
+**verificarlo riga per riga contro la specifica**, non fidarsi: così sono usciti i due difetti del PKJS di §4. A lavoro finito
+l'utente ha chiesto commit e push: `27fbced`, CI verde (§10).
 
 **Regola dei modelli (D172).** *Alta* → **Fable**: specifica e contratti, codice C dell'orologio, D178–D180, triage dei rilievi,
 controllo degli screenshot. *Tutto il resto* → **Opus**: completamento di PKJS, pagina e test del C, revisori e mutanti, lenti sul

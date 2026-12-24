@@ -10,7 +10,8 @@
 >
 > → **24/12/2026 (S18)**: **D162 è rovesciata per le release da D168** (scelta dell'utente: dalla 1.1.0 si compila con
 > l'SDK **4.44**, solo PebbleOS 4.44.3 o superiore); il 4.33.1 è la **build di riserva** (D169, aggiorna D166) e D165 è
-> aggiornata da D170. Vedi `galleria-s18-release-110.md` §8–§9.
+> aggiornata da D170. Vedi `galleria-s18-release-110.md` §8–§9. Le modifiche di S17 sono state **committate e pushate il
+> 24/12/2026** con `27fbced`, insieme a S18, e la **CI a due SDK** ha girato per la prima volta: **verde**.
 
 ## 0. Metodo
 

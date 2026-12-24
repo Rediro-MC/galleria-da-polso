@@ -4,7 +4,8 @@
 > di **827 caratteri**. `package.json` dice `1.1.0`, i test host e le due build (4.44 di release, 4.33.1 di riserva) sono
 > verdi e i collaudi in emulatore passati; **nessuna prova sull'orologio reale né su telefoni veri**. I testi sono pronti:
 > `store/description.txt` (**887 caratteri**, 888 B con il newline finale) e `store/release_notes_1.1.0.txt` (**657
-> caratteri**, 658 B), solo inglese. `pebble publish`, `PATCH` della descrizione, commit, push e tag si fanno **SOLO su
+> caratteri**, 658 B), solo inglese. Codice e documenti sono su GitHub dal 24/12/2026
+> (`27fbced`, CI a due SDK verde). `pebble publish`, `PATCH` della descrizione e tag si fanno **SOLO su
 > richiesta esplicita dell'utente**, con la procedura della sezione «Dal 24/12/2026 (S18)» qui sotto. Dalla 1.1.0 il
 > firmware minimo è **PebbleOS 4.44.3** (D168, scelta dell'utente): leggere lì il **rischio** prima di premere invio.
 > Contesto: `docs/design/galleria-s18-release-110.md` §8.
@@ -86,8 +87,9 @@ la descrizione lo dicono, ma chi si aggiorna da solo può non leggerle. L'orches
 Ogni passo da «publish» in giù è un'**azione pubblica**, e lo sono anche commit e push del passo 0: solo su richiesta
 esplicita dell'utente.
 
-0. **Prima di tutto**, se l'utente li ha chiesti: commit (S17 + S18) e push, poi aspettare che la **CI a due SDK** sia verde.
-   Non è mai girata (nulla è ancora committato): questo è il suo primo giro. Solo dopo, i comandi qui sotto.
+0. **Prima di tutto**, se l'utente li ha chiesti: tutto committato e pushato, poi aspettare che la **CI a due SDK** sia verde.
+   Solo dopo, i comandi qui sotto. **Fatto il 24/12/2026** per S17 + S18: `27fbced`, primo giro della CI verde (7 job su 7).
+   Se prima del publish cambia altro, il passo si ripete.
 
 ```bash
 . ~/ProgettiClaude/Pebble/tools/pebble-env.sh && cd ~/ProgettiClaude/Pebble/apps/galleria
