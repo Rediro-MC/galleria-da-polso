@@ -33,6 +33,8 @@
  *  11  parseSlots / parseHello (settingsCrc assente o presente), PROTO diverso
  *  11b parseHello: OPEN_MS (v1.9) = 0, valore, oltre 16 bit, assente (orologio vecchio)
  *  11d parseHello: tupla SETTINGS dell'HELLO (S18/D174) = 20 B 0..255 (anche da int8), assente, 19/21 B -> null
+ *  11e aspetto per foto (AF/D208): HELLO.LOOKS, MSG 13 per primo, tupla LOOKS nel PHOTO_BEGIN, riepilogo con
+ *      `looks` in coda solo se parte, orologio 1.2.0, esiti falliti; 11e7 fakewatch contro sync_proto.c
  *  11c chiavi-NOME dell'app Core Devices (bug di campo F-S8-1, 30/08/2026): sync completa (SETTINGS,
  *      ALBUM_ORDER, ALBUM_DELETE, 2 foto con chunk rinegoziato) con i payload IN INGRESSO consegnati
  *      per NOME ('MSG', 'PROTO', ...) e i byte array in int8 con segno -> parseHello (OPEN_MS, CRC,
@@ -1722,6 +1724,282 @@ testcase('11c chiavi-NOME (app Core Devices): sync completa (SETTINGS/ORDER/DELE
     next();
   });
 });
+
+/* ---- 11e. aspetto per foto (AF/D208): LOOKS nell'HELLO, MSG 13, tupla nel PHOTO_BEGIN -------- */
+
+function looks24(o) { var b = [], k; for (k = 0; k < 12; k++) { b.push((o[k] || 0) & 255, (o[k] || 0) >> 8); } return b; }
+function lastFine(en) { var i = lastLogIndex(en, /^\[sync\] fine:/); return i < 0 ? '' : en.logs[i]; }
+function noData(list) { return list.filter(function (m) { return m !== MSG.PHOTO_DATA; }).join(','); }
+
+testcase('11e HELLO.LOOKS -> 12 parole (anche da int8); MSG 13 per primo, BEGIN con la parola, riepilogo', function (next) {
+  /* sempre nella forma dell'app Core Devices (nomi + int8): 0x8E arriva come -114 e senza `& 0xFF` la parola si rovina */
+  var en = env({ nameKeys: true }), p0 = mkPhoto(0, 0x1E1, { seed: 61 }), p1 = mkPhoto(1, 0x1E2, { seed: 62 }), T = looks24({ 5: 0x8E, 6: 0x59B }), d, pr;
+  p0.look = 0x8E; p1.look = 0;
+  en.watch._commit(5, 1, 34200, 0x55, 5, 0);
+  en.watch._commit(6, 1, 34200, 0x66, 6, 0x8E);
+  en.watch._commit(3, 1, 34200, 0x33, 3, 0x123);
+  pr = mkProvider({ looks: T, settings: SETTINGS20, order: order12([0, 1, 5, 6]), deletes: [3], photos: [p0, p1] });
+  startSync(en, pr);
+  waitIdle(function (err) {
+    var b = outbox(en, MSG.PHOTO_BEGIN);
+    check(!err, 'sync terminata');
+    eq(show(pr.hellos[0] && pr.hellos[0].looks), show([0, 0, 0, 0x123, 0, 0, 0x8E, 0, 0, 0, 0, 0]), 'hello.looks (0x8E: byte alto del segno)');
+    eq(noData(en.watch.received), '1,13,10,11,12,3,5,7,5,7,9', 'ordine dei messaggi');
+    d = outbox(en, MSG.ALBUM_LOOKS)[0] || {};
+    eq(show(d[keys.LOOKS]), show(T), 'MSG 13: 24 byte');
+    eq(Object.keys(d).length, 2, 'MSG 13: solo MSG e LOOKS');
+    eq(show(b[0] && b[0][keys.LOOKS]), '[142,0]', 'BEGIN: parola 0x008E little endian');
+    check(b[1] && b[1][keys.LOOKS] === undefined, 'BEGIN con parola 0: tupla omessa');
+    eq(en.watch.slots.map(function (s) { return s.look; }).join(','), [0x8E, 0, 0, 0, 0, 0x8E, 0x59B, 0, 0, 0, 0, 0].join(','), 'parole sull\'orologio');
+    eq(lastFine(en), '[sync] fine: {"photosOk":2,"photosFailed":0,"settings":"OK","order":"OK","deletes":["3:OK"],"photoCodes":[],"looks":"OK"}', 'riepilogo: looks ultima chiave');
+    eq(en.logs.filter(function (l) { return /ALBUM_LOOKS/.test(l); }).join('|'), '[sync] ALBUM_LOOKS -> OK', 'una sola riga di log');
+    checkInFlight(en, 1);
+    checkNoTimers();
+    next();
+  });
+});
+
+testcase('11e2 senza tabella: nessun MSG 13, riepilogo identico a prima; orologio 1.2.0 e tupla troncata: ne\' MSG 13 ne\' tupla', function (next) {
+  var FINE0 = '[sync] fine: {"photosOk":1,"photosFailed":0,"settings":null,"order":null,"deletes":[],"photoCodes":[]}';
+  function round(what, setup, plan, hl, cb) {
+    var en = env({}), p = mkPhoto(0, 0x1E3, { seed: 63 }), pr;
+    p.look = 0x8E; plan.photos = [p];
+    setup(en.watch);
+    pr = mkProvider(plan);
+    startSync(en, pr);
+    waitIdle(function (err) {
+      check(!err, what + ': sync terminata');
+      eq(show(pr.hellos[0] && pr.hellos[0].looks), show(hl), what + ': hello.looks');
+      eq(count(en.watch.received, MSG.ALBUM_LOOKS), 0, what + ': nessun MSG 13');
+      eq(lastFine(en), FINE0, what + ': riepilogo senza la chiave looks');
+      eq(show(outbox(en, MSG.PHOTO_BEGIN)[0][keys.LOOKS]), hl ? '[142,0]' : 'undefined', what + ': tupla nel BEGIN');
+      checkNoTimers();
+      cb();
+    });
+  }
+  round('senza tabella', function () {}, { looks: null }, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], function () {
+    round('orologio 1.2.0', function (w) { w.noLooks = true; }, { looks: looks24({ 0: 1 }) }, null, function () {
+      round('tupla di 23 B', function (w) { w.helloLooksLen = 23; }, { looks: looks24({ 0: 1 }) }, null, next);
+    });
+  });
+});
+
+testcase('11e2b AF-rev: nello stesso runtime un orologio nuovo e poi uno 1.2.0 (o una tupla di 25 B): il segnale vale HELLO per HELLO', function (next) {
+  var en = env({}), n = 0, n0, b0, pr = mkProvider(function () {
+    var p = mkPhoto(n, 0x1F0 + n, { seed: 70 + n });
+    n++; p.look = 0x8E;
+    return { looks: looks24({}), photos: [p] };
+  });
+  function second(what, cb) {
+    n0 = en.watch.received.length; b0 = outbox(en, MSG.PHOTO_BEGIN).length;
+    sync.resync();
+    waitIdle(function () {
+      var b = outbox(en, MSG.PHOTO_BEGIN).slice(b0);
+      eq(show(pr.hellos[pr.hellos.length - 1].looks), 'null', what + ': hello.looks');
+      eq(noData(en.watch.received.slice(n0)), '1,3,5,7,9', what + ': nessun MSG 13');
+      eq(b.length + ',' + show(b[0] && b[0][keys.LOOKS]), '1,undefined', what + ': nessuna tupla nel BEGIN');
+      check(!('looks' in summary(pr, pr.summaries.length - 1)), what + ': riepilogo senza looks');
+      cb();
+    });
+  }
+  startSync(en, pr);
+  waitIdle(function () {
+    eq(count(en.watch.received, MSG.ALBUM_LOOKS), 1, 'orologio nuovo: MSG 13');
+    var orig = en.watch._hello;
+    en.watch._hello = function () { var d = orig.call(this); if (d[keys.LOOKS]) { d[keys.LOOKS] = looks24({}).concat(0); } return d; };
+    second('tupla di 25 B', function () {
+      en.watch.noLooks = true;
+      second('orologio 1.2.0', function () { checkNoTimers(); next(); });
+    });
+  });
+});
+
+testcase('11e3 MSG 13: esito diverso da OK -> la sync prosegue; STATUS perso -> rinvio', function (next) {
+  var en = env({}), pr = mkProvider({ looks: looks24({ 0: 0x800 }), order: order12([0]), photos: [mkPhoto(0, 0x1E4, { seed: 64 })] });
+  startSync(en, pr);
+  waitIdle(function (err) {
+    var en2, pr2;
+    check(!err, 'sync terminata');
+    eq(noData(en.watch.received), '1,13,11,3,5,7,9', 'parola non valida: il resto parte lo stesso');
+    eq(summary(pr).looks, 'BAD_FORMAT', 'summary.looks'); eq(summary(pr).photosOk, 1, 'foto OK'); eq(summary(pr).error, undefined, 'nessun error');
+    check(hasLog(en, /^\[sync\] ALBUM_LOOKS -> BAD_FORMAT$/), 'log dell\'esito');
+    en2 = env({}); pr2 = mkProvider({ looks: looks24({ 0: 0x76 }) });
+    en2.watch._commit(0, 1, 34200, 1, 1, 0);
+    dropReplyTo(en2, MSG.ALBUM_LOOKS, 1);
+    startSync(en2, pr2);
+    waitIdle(function () {
+      eq(count(en2.watch.received, MSG.ALBUM_LOOKS), 2, 'STATUS perso: un rinvio');
+      eq(summary(pr2).looks, 'OK', 'e poi OK'); eq(en2.watch.slots[0].look, 0x76, 'parola scritta');
+      checkNoTimers();
+      next();
+    });
+  });
+});
+
+testcase('11e4 MSG 13 mai consegnato -> sync chiusa come per ALBUM_ORDER, looks in coda dopo error; la sync dopo riparte pulita', function (next) {
+  var en = env({}), n = 0, pr = mkProvider(function () {
+    return ++n === 1 ? { looks: looks24({ 0: 1 }), photos: [mkPhoto(0, 0x1E5, { seed: 65 })] } : {};
+  });
+  var orig = en.watch._hello;
+  en.watch._hello = function () { if (!n) { en.pebble.nackNext = 4; } return orig.call(this); };
+  startSync(en, pr);
+  waitIdle(function (err) {
+    check(!err, 'sync terminata');
+    eq(lastFine(en), '[sync] fine: {"photosOk":0,"photosFailed":1,"settings":null,"order":null,"deletes":[],"photoCodes":[],"error":"send failed","looks":"send failed"}', 'riepilogo');
+    eq(count(en.watch.received, MSG.SYNC_REQUEST), 0, 'nessun altro messaggio verso l\'orologio lontano');
+    checkNoTimers();
+    sync.resync();
+    waitIdle(function () {
+      eq(pr.summaries.length, 2, 'seconda sync'); check(!('looks' in summary(pr, 1)), 'il riepilogo dopo non eredita looks');
+      next();
+    });
+  });
+});
+
+testcase('11e5 orologio muto dopo MSG 13 -> watchdog: looks con il codice della chiusura (mai null), attesa chiusa', function (next) {
+  var en = env({ statusTimeoutMs: 5000, watchdogMs: 200 }), pr = mkProvider({ looks: looks24({ 0: 1 }) });
+  dropReplyTo(en, MSG.ALBUM_LOOKS, 9);
+  startSync(en, pr);
+  waitIdle(function () {
+    eq(lastFine(en), '[sync] fine: {"photosOk":0,"photosFailed":0,"settings":null,"order":null,"deletes":[],"photoCodes":[],"error":"watchdog","looks":"watchdog"}', 'riepilogo');
+    checkNoTimers();
+    next();
+  });
+});
+
+testcase('11e5b AF-rev: senza REPLY_TO uno STATUS con SLOT 0 mentre si attende la risposta a MSG 13 non e\' la sua', function (next) {
+  /* la risposta vera si perde e al suo posto arriva quella tardiva a un altro messaggio (una foto dello slot 0) */
+  var en = env({ statusTimeoutMs: 150 }), pr = mkProvider({ looks: looks24({ 0: 0x76 }) });
+  en.watch.noReplyTo = true;
+  en.watch._commit(0, 1, 34200, 1, 1, 0);
+  dropReplyTo(en, MSG.ALBUM_LOOKS, 1);
+  injectAfter(en, MSG.ALBUM_LOOKS, 1, function () { return statusDict(CODE.BAD_FORMAT, 0, 0); });
+  startSync(en, pr);
+  waitIdle(function (err) {
+    check(!err, 'sync terminata');
+    check(hasLog(en, /STATUS BAD_FORMAT slot=0 offset=0$/), 'lo STATUS estraneo e\' arrivato, senza REPLY_TO');
+    check(hasLog(en, /STATUS non pertinente: continuo ad aspettare/), 'non consumato');
+    eq(count(en.watch.received, MSG.ALBUM_LOOKS), 2, 'attesa intatta: MSG 13 rinviato');
+    eq(summary(pr).looks, 'OK', 'vale l\'esito vero');
+    checkNoTimers();
+    next();
+  });
+});
+
+testcase('11e6 la parola torna in ogni BEGIN della foto (ripresa, CRC_ERR); con il BEGIN accettato e la foto fallita la parola vecchia non resta', function (next) {
+  var en = env({}), p = mkPhoto(0, 0x1E6, { seed: 66 }), pr;
+  p.look = 0x59B;
+  en.watch._commit(0, 1, 34200, 0x77, 7, 0x123);
+  pr = mkProvider({ photos: [p] });
+  startSync(en, pr, { beforeData: function (ph, off) { if (off === 4096 && !p._hit) { p._hit = true; return 'skip'; } return undefined; } });
+  waitIdle(function () {
+    var b = outbox(en, MSG.PHOTO_BEGIN), en2, pr2;
+    eq(b.length, 2, 'due BEGIN (ripresa dopo SEQ_ERR)');
+    check(b.every(function (d) { return show(d[keys.LOOKS]) === '[155,5]'; }), 'parola in tutti e due');
+    eq(en.watch.slots[0].look, 0x59B, 'parola al commit');
+    en2 = env({}); en2.watch._commit(0, 1, 34200, 0x77, 7, 0x123);
+    pr2 = mkProvider({ photos: [mkPhoto(0, 0x1E7, { seed: 67, crc: 1 })] });
+    startSync(en2, pr2);
+    waitIdle(function () {
+      eq(summary(pr2).photoCodes.join(), '0:CRC_ERR', 'foto fallita');
+      eq(en2.watch.slots[0].state + ',' + en2.watch.slots[0].look, '0,0', 'slot svuotato, parola a 0');
+      next();
+    });
+  });
+});
+
+testcase('11e7 fakewatch come sync_proto.c: validazioni di MSG 13 e della tupla nel BEGIN', function (next) {
+  var w = new FakeWatch({ nameKeys: false });
+  function st(d) { var r = w.handle(d)[0]; return r ? r[keys.CODE] : -1; }
+  function m13(b) { var d = {}; d[keys.MSG] = 13; if (b) { d[keys.LOOKS] = b; } return st(d); }
+  function begin(b) {
+    var d = {}; d[keys.MSG] = 5; d[keys.SLOT] = 0; d[keys.PHOTO_ID] = 9; d[keys.FORMAT] = 1; d[keys.LENGTH] = 34200; d[keys.CRC] = 1; d[keys.OFFSET] = 0;
+    if (b) { d[keys.LOOKS] = b; }
+    return st(d);
+  }
+  w._commit(0, 1, 34200, 1, 1, 0x76); w._commit(2, 1, 34200, 2, 2);
+  eq(w.slots[2].look, 0, '_commit senza parola = 0');
+  eq(m13(), 3, 'senza LOOKS'); eq(m13(looks24({}).slice(1)), 3, '23 B'); eq(m13(looks24({}).concat(0)), 3, '25 B');
+  [0x800, 0x8000, 7 << 2, 5 << 5, 6 << 8].forEach(function (x) { eq(m13(looks24({ 7: x })), 3, 'parola 0x' + x.toString(16) + ', anche in uno slot vuoto'); });
+  eq(w.slots[0].look, 0x76, 'rifiutata: niente applicato a meta\'');
+  eq(m13(looks24({ 0: 0x59B, 1: 0x76 })), 0, 'valida'); eq(w.slots[0].look + ',' + w.slots[1].look, 0x59B + ',0', 'slot non valido = 0');
+  w.albumEnabled = false; eq(m13(looks24({})), 6, 'album disabilitato'); w.albumEnabled = true;
+  var rq = {}; rq[keys.MSG] = 3; rq[keys.COUNT] = 1; w.handle(rq);
+  eq(begin([1]), 3, 'BEGIN: 1 B'); eq(begin([1, 0, 0]), 3, 'BEGIN: 3 B'); eq(begin([0, 8]), 3, 'BEGIN: bit riservato');
+  eq(w.slots[0].state + ',' + w.slots[0].look, '1,' + 0x59B, 'BEGIN rifiutato: foto e parola di prima intatte');
+  eq(begin([0x8E, 0]), 0, 'BEGIN valido'); eq(w.slots[0].state + ',' + w.slots[0].look, '0,0', 'BEGIN accettato: slot svuotato, parola 0');
+  eq(w.pending.look, 0x8E, 'parola nel pending'); eq(begin(), 0, 'ripetuto senza tupla'); eq(w.pending.look, 0, 'vale l\'ultimo BEGIN');
+  var del = {}; del[keys.MSG] = 12; del[keys.SLOT] = 2; w.slots[2].look = 5; w.handle(del); eq(w.slots[2].look, 0, 'ALBUM_DELETE azzera');
+  w.slots[4].look = 5; w.wipe(); eq(w.slots[4].look, 0, 'wipe azzera');
+  w.noLooks = true; eq(m13(looks24({})), 6, 'orologio 1.2.0: NOT_SUPPORTED');
+  w.handle(rq); eq(begin([1]), 0, 'orologio 1.2.0: tupla ignorata'); eq(w.pending.look, 0, 'e nessuna parola');
+  next();
+});
+
+testcase('11e8 fakewatch come sync_proto.c: LOOKS numerica nel BEGIN, slot negli STATUS d\'errore, BEGIN senza OFFSET', function (next) {
+  var w = new FakeWatch({ nameKeys: false });
+  /* messaggio dai nomi dei campi; ritorna "CODE,SLOT,OFFSET" dello STATUS */
+  function st(o) {
+    var d = {}, k, r;
+    for (k in o) { d[keys[k]] = o[k]; }
+    r = w.handle(d)[0];
+    return r ? [r[keys.CODE], r[keys.SLOT], r[keys.OFFSET]].join() : 'nulla';
+  }
+  function begin(o) {
+    var d = { MSG: 5, SLOT: 3, PHOTO_ID: 9, FORMAT: 1, LENGTH: 34200, CRC: 1, OFFSET: 0 }, k;
+    for (k in o) { if (o[k] === undefined) { delete d[k]; } else { d[k] = o[k]; } }
+    return st(d);
+  }
+  /* IDLE: BUSY con lo slot ricevuto, 255 solo senza la tupla SLOT */
+  eq(begin(), '4,3,0', 'BEGIN in IDLE'); eq(begin({ SLOT: undefined }), '4,255,0', 'BEGIN in IDLE senza SLOT');
+  eq(st({ MSG: 6, SLOT: 3, OFFSET: 0, DATA: [1] }), '4,3,0', 'DATA in IDLE'); eq(st({ MSG: 6 }), '4,255,0', 'DATA in IDLE senza SLOT');
+  eq(st({ MSG: 7, SLOT: 3, PHOTO_ID: 9 }), '4,3,0', 'END in IDLE'); eq(st({ MSG: 7 }), '4,255,0', 'END in IDLE senza SLOT');
+  eq(st({ MSG: 12, SLOT: 12 }), '3,12,0', 'DELETE dello slot 12'); eq(st({ MSG: 12 }), '3,255,0', 'DELETE senza SLOT');
+  w.handle((function () { var d = {}; d[keys.MSG] = 3; d[keys.COUNT] = 1; return d; })());
+  /* SYNCING senza foto in corso: SEQ_ERR da 0 con lo slot ricevuto */
+  eq(st({ MSG: 6, SLOT: 3, OFFSET: 256, DATA: [1] }), '5,3,0', 'DATA senza foto'); eq(st({ MSG: 6 }), '5,255,0', 'DATA senza foto e senza SLOT');
+  eq(st({ MSG: 7, SLOT: 3, PHOTO_ID: 9 }), '5,3,0', 'END senza foto'); eq(st({ MSG: 7 }), '5,255,0', 'END senza foto e senza SLOT');
+  ['PHOTO_ID', 'FORMAT', 'LENGTH', 'CRC'].forEach(function (n) { var o = {}; o[n] = undefined; eq(begin(o), '3,3,0', 'BEGIN senza ' + n); });
+  eq(begin({ SLOT: undefined }), '3,255,0', 'BEGIN senza SLOT'); eq(begin({ SLOT: 12 }), '3,12,0', 'BEGIN nello slot 12');
+  /* D219: LOOKS che non e' un array di byte = assente, foto accettata senza aspetto; nel MSG 13 resta un rifiuto */
+  eq(begin({ LOOKS: [0x8E, 0] }), '0,3,0', 'BEGIN con la parola'); eq(w.pending && w.pending.look, 0x8E, 'parola nel pending');
+  eq(begin({ LOOKS: 0x8E }), '0,3,0', 'BEGIN con LOOKS numerica: accettato'); eq(w.pending && w.pending.look, 0, 'aspetto 0');
+  eq(st({ MSG: 13, LOOKS: 0x8E }), '3,255,0', 'MSG 13 con LOOKS numerica: BAD_FORMAT');
+  /* OFFSET assente = 0: apre la foto e riparte da 0 anche con una foto in corso */
+  w.pending = null;
+  eq(begin({ OFFSET: undefined }), '0,3,0', 'BEGIN senza OFFSET: accettato'); eq(w.pending && w.pending.next, 0, 'da 0');
+  eq(st({ MSG: 6, SLOT: 3, OFFSET: 0, DATA: photo256() }), 'nulla', 'primo chunk'); eq(w.pending.next, 256, 'next 256');
+  eq(begin({ OFFSET: 256 }), '0,3,256', 'con OFFSET 256: ripresa'); eq(begin({ OFFSET: undefined }), '0,3,0', 'senza OFFSET: ripartenza da 0');
+  eq(w.pending.next, 0, 'next di nuovo 0');
+  next();
+});
+testcase('11e9 fakewatch come sync_proto.c: DELETE con l\'album disabilitato, DATA numerica, messaggio senza MSG', function (next) {
+  var w = new FakeWatch({ nameKeys: false });
+  function st(o) {
+    var d = {}, k, r;
+    for (k in o) { d[keys[k]] = o[k]; }
+    r = w.handle(d)[0];
+    return r ? [r[keys.CODE], r[keys.SLOT], r[keys.OFFSET]].join() : 'nulla';
+  }
+  /* album disabilitato: DELETE valido = NOT_SUPPORTED con lo slot ricevuto e foto intatta; slot sbagliato resta BAD_FORMAT */
+  w._commit(3, 1, 34200, 77, 9, 0);
+  w.albumEnabled = false;
+  eq(st({ MSG: 12, SLOT: 3 }), '6,3,0', 'DELETE, album disabilitato'); eq(w.slots[3].state, 1, 'slot non toccato');
+  eq(st({ MSG: 12, SLOT: 12 }), '3,12,0', 'DELETE dello slot 12, album disabilitato');
+  w.albumEnabled = true;
+  eq(st({ MSG: 12, SLOT: 3 }), '0,3,0', 'DELETE, album abilitato'); eq(w.slots[3].state, 0, 'slot svuotato');
+  /* DATA che non e' un array di byte = tupla assente: SEQ_ERR da next, anche con un OFFSET gia' ricevuto */
+  st({ MSG: 3, COUNT: 1 });
+  eq(st({ MSG: 5, SLOT: 3, PHOTO_ID: 9, FORMAT: 1, LENGTH: 34200, CRC: 1 }), '0,3,0', 'BEGIN');
+  eq(st({ MSG: 6, SLOT: 3, OFFSET: 0, DATA: photo256() }), 'nulla', 'primo chunk');
+  eq(st({ MSG: 6, SLOT: 3, OFFSET: 0, DATA: photo256() }), 'nulla', 'duplicato vero: ignorato');
+  eq(st({ MSG: 6, SLOT: 3, OFFSET: 0, DATA: 5 }), '5,3,256', 'DATA numerica, OFFSET gia\' ricevuto');
+  eq(st({ MSG: 6, SLOT: 3, OFFSET: 256, DATA: 5 }), '5,3,256', 'DATA numerica, OFFSET atteso');
+  /* senza MSG nessuna risposta; un MSG sconosciuto resta NOT_SUPPORTED */
+  eq(st({ SLOT: 3 }), 'nulla', 'senza MSG'); eq(st({ MSG: 14 }), '6,255,0', 'MSG 14');
+  next();
+});
+function photo256() { var b = [], i; for (i = 0; i < 256; i++) { b.push(i); } return b; }
 
 /* ---- 12. STATUS non pertinenti ------------------------------------------------------------- */
 

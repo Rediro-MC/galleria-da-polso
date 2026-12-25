@@ -340,6 +340,27 @@ steps.push(function (next) {
   }, 400);
 });
 
+steps.push(function (next) {
+  /* 12. AF: aspetto dell'ora di UNA foto, dalla pagina all'orologio senza rimandare la foto; poi un wipe: torna con lei */
+  var n12 = watch.received.length;
+  pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, looks: [{ slot: 3, photo_id: 0x2222, look: [1, 2, 3, -1] }] }) });
+  waitIdle(function (err) {
+    var got = watch.received.slice(n12);
+    check(!err, 'step12 idle');
+    check(got.join(',') === '1,13', 'step12: solo JS_READY e ALBUM_LOOKS (got ' + got.join(',') + ')');
+    check(watch.slots[3].look === 0x8E, 'step12: parola 0x008E sull\'orologio (got ' + watch.slots[3].look + ')');
+    check(hasLog('[sync] ALBUM_LOOKS -> OK'), 'step12: log dell\'esito');
+    watch.wipe();
+    n12 = watch.received.length;
+    sync.resync();
+    waitIdle(function () {
+      check(watch.received.slice(n12).indexOf(13) < 0, 'step12: dopo il wipe nessun ALBUM_LOOKS');
+      check(watch.slots[3].state === 1 && watch.slots[3].look === 0x8E, 'step12: foto e aspetto tornano insieme');
+      next();
+    });
+  });
+});
+
 (function run() {
   var f = steps.shift();
   if (!f) {

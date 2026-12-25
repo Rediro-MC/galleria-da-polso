@@ -1,0 +1,24 @@
+[09:00:00] main.c:16> heap main: used=24 free=99600
+[09:00:00] main.c:91> watch: fw 4.48.3 model=12
+[09:00:00] storage.c:350> storage: quota=1048576 album=1 schema=2 manifest=persist valid=3
+[09:00:00] settings.c:104> settings: persist layout=0 font=0 sty=0 interval=30 order=0 shake=1 lang=0
+[09:00:00] ui_time.c:1048> ui_time: cs=2 bt=1 loc=it_IT 200x228 unob=228 lay=0 font=0 sty=0 mode=1 band=106
+[09:00:00] sync.c:504> sync: open(4153/177) -> 0 chunk=4096 heap 59851/39770 (cost 4431)
+[09:00:01] pkjs> Galleria:193:28) [sync] JS_READY
+[09:00:01] sync.c:396> sync: msg=1 f=0 -> act=1 out=2 code=0 off=0 st=0 heap 39850
+[09:00:01] pkjs> Galleria:193:28) [sync] HELLO proto=1 maxChunk=4096 open=12ms slots=7629d17e,71d01113,a8d246d5,-,-,-,-,-,-,-,-,-
+[09:00:01] sync.c:396> sync: msg=13 f=400 -> act=1 out=8 code=0 off=0 st=0 heap 39850
+[09:00:01] pkjs> Galleria:193:28) [sync] ALBUM_LOOKS -> OK
+[09:00:01] ui_time.c:203> look: slot=2 raw=0016 lay=1 font=4 sty=0 col=0
+[09:00:01] ui_time.c:990> luma(look): m=2 b=118+110 h=228 ph=1 w=0 bad=6(84/6) mean=133 fg=c0 halo=0
+[09:00:02] pkjs> Galleria:193:28) [sync] fine: {"photosOk":0,"photosFailed":0,"settings":null,"order":null,"deletes":[],"photoCodes":[],"looks":"OK"}
+[09:30:00] ui_photo.c:178> photo: slot 0 persist crc ok 134 ch 13 ms heap 65400/34221
+[09:30:00] ui_time.c:203> look: slot=0 raw=0000 lay=0 font=0 sty=0 col=0
+[09:30:00] ui_time.c:990> luma(photo): m=1 b=0+106 h=106 ph=1 w=1 bad=0(0/96) mean=15 fg=ff halo=0
+[09:30:00] model.c:129> rot(tick): t=29969070 int=30 ord=0 shk=0 slot=0 demo=255 valid=3 bad=0
+[09:40:00] main.c:16> heap deinit: used=6476 free=93148
+[09:40:05] main.c:16> heap main: used=24 free=99600
+[09:40:05] storage.c:342> storage: record schema 3 (looks)
+[09:40:05] storage.c:350> storage: quota=1048576 album=1 schema=2 manifest=persist valid=3
+[09:40:10] sync.c:396> sync: msg=13 f=400 -> act=1 out=8 code=6 off=0 st=0 heap 39850
+[09:40:10] pkjs> Galleria:193:28) [sync] ALBUM_LOOKS -> NOT_SUPPORTED

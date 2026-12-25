@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""gen_flow_photos.py OUTDIR — tre foto sintetiche DETERMINISTICHE (1200x900 PNG) per gate_flows.sh.
+"""gen_flow_photos.py OUTDIR — quattro foto sintetiche DETERMINISTICHE (1200x900 PNG) per gate_flows.sh.
 
 Seme fisso, solo Pillow (python3 di sistema), nessuna rete. Le foto vengono scritte UNA volta:
 se un file esiste gia' non viene toccato (cosi' due corse usano gli stessi byte).
   flow_0_notte.png  : scura (gradiente blu notte + cerchi chiari)  -> testo bianco atteso
   flow_1_sabbia.png : chiara (gradiente sabbia/cielo + rettangoli) -> testo nero atteso
   flow_2_strisce.png: media e colorata (diagonale + strisce + triangoli)
+  flow_3_fasce.png  : fasce orizzontali e cerchi; solo per F10, dove prende il posto della terza
 """
 import os
 import random
@@ -74,11 +75,22 @@ def photo2(rng):
     return img
 
 
+def photo3(rng):
+    img = vgrad((30, 90, 60), (170, 200, 90))
+    d = ImageDraw.Draw(img)
+    for i in range(0, H, 150):
+        d.rectangle([0, i, W, i + 40], fill=(rng.randrange(256), rng.randrange(256), rng.randrange(256)))
+    for _ in range(12):
+        x, y, r = rng.randrange(W), rng.randrange(H), rng.randrange(40, 130)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(rng.randrange(256), rng.randrange(256), rng.randrange(256)))
+    return img
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else '.'
     os.makedirs(out, exist_ok=True)
     gens = [('flow_0_notte.png', photo0, 1001), ('flow_1_sabbia.png', photo1, 1002),
-            ('flow_2_strisce.png', photo2, 1003)]
+            ('flow_2_strisce.png', photo2, 1003), ('flow_3_fasce.png', photo3, 1004)]
     for name, fn, seed in gens:
         path = os.path.join(out, name)
         if os.path.exists(path):

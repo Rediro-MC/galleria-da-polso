@@ -13,7 +13,8 @@
  * (sequenza, duplicati, pezzi validi/invalidi, scrittura byte-esatta dei chunk, CRC progressivo,
  * E_OUT_OF_STORAGE / errore generico), PHOTO_END (SEQ_ERR, CRC_ERR, commit, commit fallito),
  * SYNC_DONE, timeout, SETTINGS, ALBUM_ORDER, ALBUM_DELETE, MSG ignoti, due foto + riavvio,
- * sostituzione interrotta.
+ * sostituzione interrotta. AF (D206-D208): ALBUM_LOOKS (MSG 13), LOOKS facoltativa nel PHOTO_BEGIN, HELLO.LOOKS (12
+ * parole LE, NULL in ogni altro messaggio), nessuna eredita' dell'aspetto nella sostituzione dello stesso slot.
  *
  * Ogni scenario riparte da zero (shim_persist_reset + storage_init + settings_init +
  * sync_proto_init): nessun test dipende dall'ordine di esecuzione. */
@@ -23,6 +24,7 @@
 #include <pebble.h>          /* shim host: test/shim/pebble.h (-Ishim davanti a -I../src/c) */
 #include "sync_proto.h"
 #include "storage.h"
+#include "look.h"            /* AF: GAL_LOOK_NONE, gal_look_pack */
 #include "settings.h"
 #include "photo_codec.h"
 #include "crc.h"
@@ -122,6 +124,17 @@ static int check_hello_settings(const SyncOut *o) {
   return g_fail - f0;
 }
 
+/* AF (D208): out.looks di un HELLO = 12 parole LE dal manifest, 0 per gli slot non VALID. Ritorna i fallimenti. */
+static int check_hello_looks(const SyncOut *o) {
+  const int f0 = g_fail;
+  CHECK(o->looks != NULL);
+  for (uint8_t k = 0; o->looks && k < GAL_MAX_SLOTS; k++) {
+    const GalSlotMeta *m = &storage_manifest()->slots[k];
+    CHECK_EQ(o->looks[2u * k] | (o->looks[2u * k + 1u] << 8), m->state == GAL_SLOT_VALID ? m->look : 0);
+  }
+  return g_fail - f0;
+}
+
 static SyncAction handle(const SyncIn *in) {
   SyncAction act = sync_proto_handle(in, &g_out);
   if (g_out.msg == SYNC_MSG_STATUS) {
@@ -131,7 +144,9 @@ static SyncAction handle(const SyncIn *in) {
   }
   if (g_out.msg == SYNC_MSG_HELLO) {         /* S18 (D174): i VALORI delle impostazioni viaggiano solo nell'HELLO */
     CHECK_EQ(check_hello_settings(&g_out), 0);
+    CHECK_EQ(check_hello_looks(&g_out), 0);
   } else {
+    CHECK(g_out.looks == NULL);              /* AF: LOOKS in uscita solo nell'HELLO */
     CHECK(g_out.settings == NULL);           /* STATUS, SYNC_READY e «nessuna risposta» */
   }
   return act;
@@ -434,12 +449,12 @@ static void test_hello(void) {
   CHECK_EQ(g_out.slots_len, SYNC_SLOTS_BYTES);
   CHECK_EQ(SYNC_SLOTS_BYTES, 60);
   /* F4: l'outbox di sync.c e' dimensionata sul HELLO (il messaggio piu' grande) con
-   * dict_calc_buffer_size(8, 1, 1, 1, 2, 2, 2, SYNC_SLOTS_BYTES, sizeof(GalSettings)) = 1 + 8 tuple x 7 B di
-   * intestazione + 89 B di valori = 146 B (S18/D174; 69 e 119 nella v1.9; emery e flint: log "sync: open(4153/146)" /
-   * "open(3129/146)"). Questo pin fissa solo il valore atteso: l'outbox vera di sync_init e le tuple scritte le
+   * dict_calc_buffer_size(9, 1, 1, 1, 2, 2, 2, SYNC_SLOTS_BYTES, sizeof(GalSettings), GAL_LOOKS_BYTES) = 1 + 9 tuple
+   * x 7 B di intestazione + 113 B di valori = 177 B (AF/D208; 89 e 146 dal S18, 69 e 119 nella v1.9; emery e flint:
+   * log "sync: open(4153/177)" / "open(3129/177)"). Questo pin fissa solo il valore atteso: l'outbox vera di sync_init e le tuple scritte le
    * misura test_sync.c, che dal S7 compila sync.c su host. */
-  CHECK_EQ(SYNC_HELLO_VALUE_BYTES, 89);                 /* v1.9: + OPEN_MS u16; S18: + SETTINGS 20 B */
-  CHECK_EQ(1 + 8 * 7 + SYNC_HELLO_VALUE_BYTES, 146);
+  CHECK_EQ(SYNC_HELLO_VALUE_BYTES, 113);                /* v1.9: + OPEN_MS u16; S18: + SETTINGS 20 B; AF: + LOOKS 24 B */
+  CHECK_EQ(1 + 9 * 7 + SYNC_HELLO_VALUE_BYTES, 177);
   CHECK_EQ(sizeof(GalSettings), 20);
   CHECK(g_out.slots != NULL);
   CHECK_EQ(g_out.slot, GAL_SLOT_NONE);       /* SLOT non pertinente in HELLO */
@@ -900,7 +915,7 @@ static void test_begin_quota(void) {
   CHECK_EQ(storage_quota(), GAL_MIN_QUOTA);
   CHECK_EQ(sync_request(1), SYNC_ACT_SEND);
   for (uint8_t k = 0; k < GAL_MAX_SLOTS - 1; k++) {
-    CHECK_EQ(storage_commit_slot(k, FMT_RAW6, PHOTO_LEN, 0x1000u + k, 100u + k), STORAGE_OK);
+    CHECK_EQ(storage_commit_slot(k, FMT_RAW6, PHOTO_LEN, 0x1000u + k, 100u + k, GAL_LOOK_NONE), STORAGE_OK);
   }
   CHECK_EQ(storage_valid_slots(), GAL_MAX_SLOTS - 1);
   SyncIn b = begin_in(GAL_MAX_SLOTS - 1, 0x77u, FMT_RAW6, PHOTO_LEN, g_crc_a);
@@ -908,7 +923,7 @@ static void test_begin_quota(void) {
   CHECK_EQ(g_out.code, SYNC_CODE_OK);        /* 12 x 36.344 = 436.128 <= 786.375 */
 
   /* Slot gia' VALID sostituito: slots_after non cresce (12 slot pieni). */
-  CHECK_EQ(storage_commit_slot(GAL_MAX_SLOTS - 1, FMT_RAW6, PHOTO_LEN, 0x1111u, 111u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(GAL_MAX_SLOTS - 1, FMT_RAW6, PHOTO_LEN, 0x1111u, 111u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(storage_valid_slots(), GAL_MAX_SLOTS);
   SyncIn b2 = begin_in(0, 0x78u, FMT_RAW6, PHOTO_LEN, g_crc_a);
   CHECK_EQ(handle(&b2), SYNC_ACT_SEND);
@@ -1905,7 +1920,8 @@ static void test_album_delete(void) {
 /* MSG ignoti e messaggi che l'orologio non deve mai ricevere. */
 static void test_unknown_msg(void) {
   fresh(QUOTA_OK, MAX_CHUNK);
-  static const uint8_t unknown[] = { 13, 14, 100, 200, 255,
+  /* AF: il 13 e' ALBUM_LOOKS (test_album_looks) -> i primi ignoti sono 14 e 15 */
+  static const uint8_t unknown[] = { 14, 15, 100, 200, 255,
                                      SYNC_MSG_HELLO, SYNC_MSG_SYNC_READY, SYNC_MSG_STATUS };
   for (unsigned i = 0; i < sizeof(unknown) / sizeof(unknown[0]); i++) {
     SyncIn in = mk(unknown[i]);
@@ -2134,6 +2150,438 @@ static void test_interrupted_replace(void) {
   check_chunks(2, g_photo2, PHOTO_LEN, "foto B dopo il ripristino");
 }
 
+/* ---- AF (D206-D208): aspetto dell'ora foto per foto ---- */
+
+static uint8_t g_looks[GAL_LOOKS_BYTES + 8];
+
+static void put_look(uint8_t *t, uint8_t slot, uint16_t w) {
+  t[2u * slot] = (uint8_t)(w & 0xFFu);
+  t[2u * slot + 1u] = (uint8_t)(w >> 8);
+}
+
+static SyncAction send_looks(const uint8_t *p, uint16_t len) {
+  SyncIn in = mk(SYNC_MSG_ALBUM_LOOKS);
+  in.fields = SYNC_F_LOOKS;
+  in.looks = p;
+  in.looks_len = len;
+  return handle(&in);
+}
+
+/* PHOTO_BEGIN con la tupla LOOKS di 2 B (il buffer e' riusato: come sull'orologio vale solo durante la chiamata). */
+static uint8_t g_word[2];
+static SyncIn begin_look(uint8_t slot, uint32_t photo_id, uint32_t crc, uint16_t w) {
+  SyncIn in = begin_in(slot, photo_id, FMT_RAW6, PHOTO_LEN, crc);
+  put_look(g_word, 0, w);
+  in.fields |= SYNC_F_LOOKS;
+  in.looks = g_word;
+  in.looks_len = 2;
+  return in;
+}
+
+static uint8_t rec_schema(void) {
+  const uint8_t *b = shim_key_bytes(GAL_KEY_MANIFEST);
+  return b ? b[4] : 0;
+}
+
+/* STATUS atteso senza alcun effetto: ne' scritture, ne' manifest in RAM, ne' notifiche. */
+static void expect_looks_rejected(const SyncIn *in, uint8_t code, uint8_t slot, const char *what) {
+  GalManifest before;
+  memcpy(&before, storage_manifest(), sizeof(before));
+  const int w = shim_write_count(), ac = g_album_changed, pc = g_progress_calls, f0 = g_fail;
+  CHECK_EQ(handle(in), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.msg, SYNC_MSG_STATUS);
+  CHECK_EQ(g_out.code, code);
+  CHECK_EQ(g_out.slot, slot);
+  CHECK_EQ(g_out.offset, 0);
+  CHECK_EQ(shim_write_count(), w);
+  CHECK_EQ(g_album_changed, ac);
+  CHECK_EQ(g_progress_calls, pc);
+  CHECK(memcmp(&before, storage_manifest(), sizeof(before)) == 0);
+  if (g_fail != f0) {
+    printf("  (caso %s)\n", what);
+  }
+}
+
+/* ALBUM_LOOKS (MSG 13). */
+static void test_album_looks(void) {
+  static const uint16_t BAD[] = { 0x0800, 0x1000, 0x2000, 0x4000, 0x8000, 0x001C, 0x00A0, 0x00E0, 0x0600, 0x0700, 0xFFFF };
+  CHECK_EQ(SYNC_MSG_ALBUM_LOOKS, 13);
+  CHECK_EQ(SYNC_F_LOOKS, 1 << 10);
+  CHECK_EQ(GAL_LOOKS_BYTES, 24);
+  fresh(QUOTA_OK, MAX_CHUNK);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, PHOTO_LEN, 0x11u, 101u, 0x0013u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(11, FMT_RAW6, PHOTO_LEN, 0x22u, 111u, GAL_LOOK_NONE), STORAGE_OK);
+  memset(g_looks, 0, sizeof(g_looks));
+
+  /* tupla assente, puntatore nullo, lunghezze diverse da 24 (anche quella del PHOTO_BEGIN) */
+  SyncIn in = mk(SYNC_MSG_ALBUM_LOOKS);
+  expect_looks_rejected(&in, SYNC_CODE_BAD_FORMAT, GAL_SLOT_NONE, "LOOKS assente");
+  in.looks = g_looks;                        /* puntatore buono ma campo non dichiarato presente */
+  in.looks_len = GAL_LOOKS_BYTES;
+  expect_looks_rejected(&in, SYNC_CODE_BAD_FORMAT, GAL_SLOT_NONE, "campo LOOKS non presente");
+  in.fields = SYNC_F_LOOKS;
+  in.looks = NULL;
+  expect_looks_rejected(&in, SYNC_CODE_BAD_FORMAT, GAL_SLOT_NONE, "LOOKS NULL");
+  static const uint16_t LENS[] = { 0, 1, 2, 12, 23, 25, 32 };
+  in.looks = g_looks;
+  for (unsigned i = 0; i < sizeof(LENS) / sizeof(LENS[0]); i++) {
+    in.looks_len = LENS[i];
+    expect_looks_rejected(&in, SYNC_CODE_BAD_FORMAT, GAL_SLOT_NONE, "lunghezza");
+  }
+  /* una parola non valida, in uno slot con foto o VUOTO (primo, ultimo): rifiutato TUTTO, mai a meta' */
+  in.looks_len = GAL_LOOKS_BYTES;
+  static const uint8_t WHERE[] = { 0, 1, 6, 11 };
+  for (unsigned i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++) {
+    for (unsigned j = 0; j < sizeof(WHERE); j++) {
+      memset(g_looks, 0, sizeof(g_looks));
+      put_look(g_looks, 1, 0x0076);
+      put_look(g_looks, 11, 0x0400);
+      put_look(g_looks, WHERE[j], BAD[i]);
+      expect_looks_rejected(&in, SYNC_CODE_BAD_FORMAT, GAL_SLOT_NONE, "parola non valida");
+    }
+  }
+
+  /* identica: OK senza scrivere e senza avvisare il modello (anche con parole valide per slot vuoti) */
+  memset(g_looks, 0, sizeof(g_looks));
+  put_look(g_looks, 1, 0x0013);
+  put_look(g_looks, 5, 0x059B);
+  int w = shim_write_count();
+  CHECK_EQ(send_looks(g_looks, GAL_LOOKS_BYTES), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(g_out.slot, GAL_SLOT_NONE);
+  CHECK_EQ(g_out.offset, 0);
+  CHECK_EQ(g_out.reply_to, 13);
+  CHECK_EQ(shim_write_count(), w);
+  CHECK_EQ(g_album_changed, 0);
+  CHECK_EQ(storage_manifest()->slots[5].look, 0);
+
+  /* cambiata, a riposo: una scrittura, UN avviso, stato ancora IDLE */
+  put_look(g_looks, 1, 0x008E);
+  put_look(g_looks, 11, 0x0400);
+  CHECK_EQ(send_looks(g_looks, GAL_LOOKS_BYTES), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(g_out.slot, GAL_SLOT_NONE);
+  CHECK_EQ(shim_write_count(), w + 1);
+  CHECK_EQ(g_album_changed, 1);
+  CHECK_EQ(g_progress_calls, 0);
+  CHECK_EQ(sync_proto_state(), SYNC_ST_IDLE);
+  CHECK_EQ(storage_manifest()->slots[1].look, 0x008E);
+  CHECK_EQ(storage_manifest()->slots[11].look, 0x0400);
+  CHECK_EQ(storage_manifest()->slots[1].generation, 1);   /* non e' una foto nuova */
+  CHECK_EQ(rec_schema(), GAL_SCHEMA_LOOKS);
+  /* ritrasmessa: identica, nessun effetto */
+  CHECK_EQ(send_looks(g_looks, GAL_LOOKS_BYTES), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(shim_write_count(), w + 1);
+  CHECK_EQ(g_album_changed, 1);
+
+  /* scrittura fallita: codice dello storage, tabella vecchia, nessun avviso */
+  memset(g_looks, 0, sizeof(g_looks));
+  in = mk(SYNC_MSG_ALBUM_LOOKS);
+  in.fields = SYNC_F_LOOKS;
+  in.looks = g_looks;
+  in.looks_len = GAL_LOOKS_BYTES;
+  shim_fail_writes_after(0);
+  expect_looks_rejected(&in, SYNC_CODE_NO_SPACE, GAL_SLOT_NONE, "E_OUT_OF_STORAGE");
+  shim_fail_writes_code(E_ERROR);
+  expect_looks_rejected(&in, SYNC_CODE_STORAGE_ERR, GAL_SLOT_NONE, "E_ERROR");
+  shim_fail_writes_after(-1);
+  shim_fail_writes_code(E_OUT_OF_STORAGE);
+  CHECK_EQ(storage_manifest()->slots[1].look, 0x008E);
+  CHECK_EQ(send_looks(g_looks, GAL_LOOKS_BYTES), SYNC_ACT_SEND);   /* rimandata: passa */
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(rec_schema(), GAL_SCHEMA);
+
+  /* in SYNCING a meta' di una foto: accettata, il trasferimento prosegue e la foto in arrivo tiene la SUA parola
+   * (quella della tabella per il suo slot, ancora vuoto, e' ignorata) */
+  g_album_changed = 0;
+  CHECK_EQ(sync_request(1), SYNC_ACT_SEND);
+  SyncIn b = begin_look(4, 0xF00Du, g_crc_a, 0x0076);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(send_data_range(4, g_photo, 0, 2u * MAX_CHUNK, MAX_CHUNK), 0);
+  put_look(g_looks, 4, 0x0004);
+  put_look(g_looks, 11, 0x0020);
+  CHECK_EQ(send_looks(g_looks, GAL_LOOKS_BYTES), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(g_album_changed, 1);
+  CHECK_EQ(sync_proto_state(), SYNC_ST_SYNCING);
+  {
+    uint8_t slot = 0;
+    uint32_t next = 0;
+    CHECK(sync_proto_pending(&slot, &next));
+    CHECK_EQ(slot, 4);
+    CHECK_EQ(next, 2u * MAX_CHUNK);
+  }
+  CHECK_EQ(storage_manifest()->slots[4].look, 0);
+  CHECK_EQ(storage_manifest()->slots[11].look, 0x0020);
+  CHECK_EQ(send_data_range(4, g_photo, 2u * MAX_CHUNK, PHOTO_LEN, MAX_CHUNK), 0);
+  SyncIn e = end_in(4);
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(storage_manifest()->slots[4].look, 0x0076);
+  CHECK_EQ(storage_manifest()->slots[11].look, 0x0020);
+
+  /* album disabilitato: NOT_SUPPORTED se la tabella e' buona, BAD_FORMAT se non lo e' (la forma si guarda prima) */
+  fresh(QUOTA_BAD, MAX_CHUNK);
+  memset(g_looks, 0, sizeof(g_looks));
+  expect_looks_rejected(&in, SYNC_CODE_NOT_SUPPORTED, GAL_SLOT_NONE, "album disabilitato");
+  put_look(g_looks, 0, 0x8000);
+  expect_looks_rejected(&in, SYNC_CODE_BAD_FORMAT, GAL_SLOT_NONE, "album disabilitato, parola non valida");
+}
+
+/* PHOTO_BEGIN con la tupla LOOKS facoltativa: la parola viaggia con la foto e si scrive al commit. */
+static void test_begin_looks(void) {
+  static const uint16_t BAD[] = { 0x0800, 0x8000, 0x001C, 0x00A0, 0x0600, 0xFFFF };
+  fresh(QUOTA_OK, MAX_CHUNK);
+  CHECK_EQ(sync_request(4), SYNC_ACT_SEND);
+
+  /* lunghezza ≠ 2, puntatore nullo, parola non valida -> BAD_FORMAT con lo slot, nessun pending aperto */
+  SyncIn b = begin_look(2, 0x1001u, g_crc_a, 0x0013);
+  static const uint16_t LENS[] = { 0, 1, 3, 4, 24 };
+  memset(g_looks, 0, sizeof(g_looks));       /* parola buona: a farla rifiutare e' solo la lunghezza */
+  for (unsigned i = 0; i < sizeof(LENS) / sizeof(LENS[0]); i++) {
+    b.looks = g_looks;
+    b.looks_len = LENS[i];
+    expect_looks_rejected(&b, SYNC_CODE_BAD_FORMAT, 2, "BEGIN: lunghezza");
+  }
+  b = begin_look(2, 0x1001u, g_crc_a, 0x0013);
+  b.looks = NULL;
+  expect_looks_rejected(&b, SYNC_CODE_BAD_FORMAT, 2, "BEGIN: NULL");
+  for (unsigned i = 0; i < sizeof(BAD) / sizeof(BAD[0]); i++) {
+    b = begin_look(2, 0x1001u, g_crc_a, BAD[i]);
+    expect_looks_rejected(&b, SYNC_CODE_BAD_FORMAT, 2, "BEGIN: parola non valida");
+  }
+  CHECK(!sync_proto_pending(NULL, NULL));
+
+  /* con la parola: niente nel manifest fino al commit; al commit UNA scrittura con foto + aspetto, schema 3 */
+  b = begin_look(2, 0x1001u, g_crc_a, 0x008E);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  put_look(g_word, 0, 0xFFFF);               /* il buffer dell'inbox viene riusato: la parola e' stata copiata */
+  CHECK_EQ(send_all_data(2, g_photo, PHOTO_LEN, MAX_CHUNK), 0);
+  CHECK_EQ(storage_manifest()->slots[2].look, 0);
+  SyncIn e = end_in(2);
+  e.fields |= SYNC_F_PHOTO_ID;
+  e.photo_id = 0x1001u;
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(shim_last_write_key(), GAL_KEY_MANIFEST);
+  CHECK_EQ(storage_manifest()->slots[2].look, 0x008E);
+  CHECK_EQ(rec_schema(), GAL_SCHEMA_LOOKS);
+
+  /* PHOTO_END ritrasmesso dopo il commit: OK senza scrivere e senza toccare l'aspetto, nemmeno se nel frattempo
+   * ALBUM_LOOKS lo ha cambiato */
+  memset(g_looks, 0, sizeof(g_looks));
+  put_look(g_looks, 2, 0x0100);
+  CHECK_EQ(send_looks(g_looks, GAL_LOOKS_BYTES), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  int w = shim_write_count();
+  const int ac = g_album_changed;
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(g_out.offset, PHOTO_LEN);
+  CHECK_EQ(shim_write_count(), w);
+  CHECK_EQ(g_album_changed, ac);
+  CHECK_EQ(storage_manifest()->slots[2].look, 0x0100);
+  CHECK_EQ(storage_manifest()->slots[2].generation, 1);
+
+  /* la foto dopo, SENZA tupla: 0, non la parola del BEGIN precedente */
+  send_photo(3, 0x1002u, g_photo2, g_crc_b, MAX_CHUNK);
+  CHECK_EQ(storage_manifest()->slots[3].look, 0);
+  /* parola 0 esplicita: uguale ad assente */
+  b = begin_look(3, 0x1003u, g_crc_a, 0);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+
+  /* D219 (A-R3): campo LOOKS non dichiarato presente (in sync.c: tupla che non e' un array di byte) = assente, anche
+   * se puntatore e lunghezza sono pieni, con parola buona o non valida: BEGIN accettato, commit con parola 0 */
+  static const uint16_t IGNORED[] = { 0x0013, 0x8000 };
+  for (unsigned i = 0; i < sizeof(IGNORED) / sizeof(IGNORED[0]); i++) {
+    b = begin_look(3, 0x1004u + i, g_crc_a, IGNORED[i]);
+    b.fields = (uint16_t)(b.fields & ~SYNC_F_LOOKS);
+    CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+    CHECK_EQ(g_out.code, SYNC_CODE_OK);
+    CHECK_EQ(send_all_data(3, g_photo, PHOTO_LEN, MAX_CHUNK), 0);
+    e = end_in(3);
+    CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+    CHECK_EQ(g_out.code, SYNC_CODE_OK);
+    CHECK_EQ(storage_manifest()->slots[3].photo_id, 0x1004u + i);
+    CHECK_EQ(storage_manifest()->slots[3].look, 0);
+  }
+
+  /* un BEGIN rifiutato (parola non valida) a trasferimento in corso non tocca il pending ne' la sua parola */
+  fresh(QUOTA_OK, MAX_CHUNK);
+  CHECK_EQ(sync_request(1), SYNC_ACT_SEND);
+  b = begin_look(6, 0x2001u, g_crc_a, 0x0013);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(send_data_range(6, g_photo, 0, MAX_CHUNK, MAX_CHUNK), 0);
+  b = begin_look(6, 0x2001u, g_crc_a, 0x8000);
+  b.fields |= SYNC_F_OFFSET;
+  b.offset = MAX_CHUNK;
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_BAD_FORMAT);
+  uint32_t next = 0;
+  CHECK(sync_proto_pending(NULL, &next));
+  CHECK_EQ(next, MAX_CHUNK);
+  CHECK_EQ(send_data_range(6, g_photo, MAX_CHUNK, PHOTO_LEN, MAX_CHUNK), 0);
+  e = end_in(6);
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(storage_manifest()->slots[6].look, 0x0013);
+
+  /* ripresa: vale l'ULTIMO BEGIN accettato (parola cambiata, poi tupla assente = 0) */
+  for (int with = 1; with >= 0; with--) {
+    fresh(QUOTA_OK, MAX_CHUNK);
+    CHECK_EQ(sync_request(1), SYNC_ACT_SEND);
+    b = begin_look(6, 0x2001u, g_crc_a, 0x0013);
+    CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+    CHECK_EQ(send_data_range(6, g_photo, 0, 3u * MAX_CHUNK, MAX_CHUNK), 0);
+    b = with ? begin_look(6, 0x2001u, g_crc_a, 0x007B) : begin_in(6, 0x2001u, FMT_RAW6, PHOTO_LEN, g_crc_a);
+    b.fields |= SYNC_F_OFFSET;
+    b.offset = 3u * MAX_CHUNK;
+    CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+    CHECK_EQ(g_out.code, SYNC_CODE_OK);
+    CHECK_EQ(g_out.offset, 3u * MAX_CHUNK);  /* e' una ripresa: non riparte da 0 */
+    CHECK_EQ(send_data_range(6, g_photo, 3u * MAX_CHUNK, PHOTO_LEN, MAX_CHUNK), 0);
+    e = end_in(6);
+    CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+    CHECK_EQ(g_out.code, SYNC_CODE_OK);
+    CHECK_EQ(storage_manifest()->slots[6].look, with ? 0x007B : 0);
+  }
+}
+
+/* Sostituzione nello STESSO slot: la foto nuova non eredita mai l'aspetto di quella vecchia. */
+static void test_replace_no_inherit(void) {
+  SyncIn js = mk(SYNC_MSG_JS_READY);
+  fresh(QUOTA_OK, MAX_CHUNK);
+  CHECK_EQ(sync_request(3), SYNC_ACT_SEND);
+  SyncIn b = begin_look(4, 0xAAAAu, g_crc_a, 0x059B);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(send_all_data(4, g_photo, PHOTO_LEN, MAX_CHUNK), 0);
+  SyncIn e = end_in(4);
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(storage_manifest()->slots[4].look, 0x059B);
+
+  /* BEGIN della foto B senza LOOKS: lo slot si svuota e perde SUBITO l'aspetto (record di nuovo schema 2) */
+  b = begin_in(4, 0xBBBBu, FMT_RAW6, PHOTO_LEN, g_crc_b);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(storage_manifest()->slots[4].state, GAL_SLOT_EMPTY);
+  CHECK_EQ(storage_manifest()->slots[4].look, 0);
+  CHECK_EQ(rec_schema(), GAL_SCHEMA);
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);      /* HELLO a meta': slot vuoto = parola 0 (controllata in handle) */
+  CHECK_EQ(g_out.looks[8], 0);
+  CHECK_EQ(g_out.looks[9], 0);
+  CHECK_EQ(send_all_data(4, g_photo2, PHOTO_LEN, MAX_CHUNK), 0);
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(storage_manifest()->slots[4].photo_id, 0xBBBBu);
+  CHECK_EQ(storage_manifest()->slots[4].look, 0);
+  CHECK_EQ(rec_schema(), GAL_SCHEMA);
+
+  /* CRC sbagliato e poi foto buona con un'altra parola: conta solo il BEGIN del commit riuscito */
+  b = begin_look(4, 0xCCCCu, g_crc_a ^ 1u, 0x0013);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(send_all_data(4, g_photo, PHOTO_LEN, MAX_CHUNK), 0);
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_CRC_ERR);
+  CHECK_EQ(storage_manifest()->slots[4].look, 0);
+  b = begin_look(4, 0xCCCCu, g_crc_a, 0x0004);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(send_all_data(4, g_photo, PHOTO_LEN, MAX_CHUNK), 0);
+  /* commit fallito sul manifest: ne' foto ne' aspetto */
+  shim_fail_writes_after(0);
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_NO_SPACE);
+  shim_fail_writes_after(-1);
+  CHECK_EQ(storage_manifest()->slots[4].state, GAL_SLOT_EMPTY);
+  CHECK_EQ(storage_manifest()->slots[4].look, 0);
+
+  /* ALBUM_DELETE: l'aspetto se ne va con la foto e una foto nuova nello stesso slot riparte da 0 */
+  CHECK_EQ(storage_commit_slot(9, FMT_RAW6, PHOTO_LEN, 0x99u, 99u, 0x0076u), STORAGE_OK);
+  SyncIn del = mk(SYNC_MSG_ALBUM_DELETE);
+  del.fields = SYNC_F_SLOT;
+  del.slot = 9;
+  CHECK_EQ(handle(&del), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(storage_manifest()->slots[9].look, 0);
+  CHECK_EQ(rec_schema(), GAL_SCHEMA);
+  send_photo(9, 0xDDDDu, g_photo2, g_crc_b, MAX_CHUNK);
+  CHECK_EQ(storage_manifest()->slots[9].look, 0);
+}
+
+/* HELLO.LOOKS: 12 parole LE, slot per slot, dopo ogni cambio; anche con l'album disabilitato (tutto 0). */
+static void test_hello_looks(void) {
+  SyncIn js = mk(SYNC_MSG_JS_READY);
+  fresh(QUOTA_OK, MAX_CHUNK);
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  for (int i = 0; i < GAL_LOOKS_BYTES; i++) {
+    CHECK_EQ(g_out.looks[i], 0);
+  }
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 1u, 1u, 0x008Eu), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(11, FMT_RAW6, PHOTO_LEN, 2u, 2u, 0x059Bu), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(6, FMT_RAW6, PHOTO_LEN, 3u, 3u, GAL_LOOK_NONE), STORAGE_OK);
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.looks[0], 0x8E);
+  CHECK_EQ(g_out.looks[1], 0x00);
+  CHECK_EQ(g_out.looks[12], 0);
+  CHECK_EQ(g_out.looks[22], 0x9B);
+  CHECK_EQ(g_out.looks[23], 0x05);
+  /* la tabella dell'HELLO rimandata tale e quale non cambia niente */
+  uint8_t echo[GAL_LOOKS_BYTES];
+  memcpy(echo, g_out.looks, sizeof(echo));
+  const int w = shim_write_count();
+  CHECK_EQ(send_looks(echo, sizeof(echo)), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(shim_write_count(), w);
+  CHECK_EQ(g_album_changed, 0);
+  /* dopo un riavvio: gli stessi byte */
+  CHECK(storage_init());
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  CHECK(memcmp(g_out.looks, echo, sizeof(echo)) == 0);
+  /* file rovinato: slot VUOTO con una parola valida rimasta attaccata (noi non lo scriviamo mai) -> sul filo 0 */
+  {
+    GalManifest m;
+    memcpy(&m, storage_manifest(), sizeof(m));
+    m.slots[11].state = GAL_SLOT_EMPTY;
+    m.crc16 = crc16_ccitt((const uint8_t *)&m, (uint32_t)sizeof(m) - 2u);
+    CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, &m, sizeof(m)), (int)sizeof(m));
+    CHECK(storage_init());
+    CHECK_EQ(storage_valid_slots(), 2);
+    CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+    CHECK_EQ(g_out.looks[0], 0x8E);
+    CHECK_EQ(g_out.looks[22], 0);
+    CHECK_EQ(g_out.looks[23], 0);
+    /* D219 (A-R4): e se quella e' l'UNICA parola del file: HELLO tutto a zero, parola 0 gia' nel manifest in RAM, e la
+     * tabella di zeri rimandata e' identica (nessuna scrittura) */
+    m.schema = GAL_SCHEMA_LOOKS;
+    m.slots[0].look = 0;
+    CHECK_EQ(m.slots[11].look, 0x059B);
+    m.crc16 = crc16_ccitt((const uint8_t *)&m, (uint32_t)sizeof(m) - 2u);
+    CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, &m, sizeof(m)), (int)sizeof(m));
+    CHECK(storage_init());
+    CHECK_EQ(storage_valid_slots(), 2);
+    CHECK_EQ(storage_manifest()->slots[11].look, 0);
+    CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+    for (int i = 0; i < GAL_LOOKS_BYTES; i++) {
+      CHECK_EQ(g_out.looks[i], 0);
+    }
+    memset(echo, 0, sizeof(echo));
+    const int w0 = shim_write_count();
+    CHECK_EQ(send_looks(echo, sizeof(echo)), SYNC_ACT_SEND);
+    CHECK_EQ(g_out.code, SYNC_CODE_OK);
+    CHECK_EQ(shim_write_count(), w0);
+  }
+  shim_set_quota(QUOTA_BAD);
+  CHECK(!storage_init());
+  CHECK_EQ(handle(&js), SYNC_ACT_SEND);
+  CHECK(g_out.looks != NULL);                /* la tupla c'e' sempre: dice «capisco gli aspetti» */
+  for (int i = 0; i < GAL_LOOKS_BYTES; i++) {
+    CHECK_EQ(g_out.looks[i], 0);
+  }
+}
+
 /* ================================ main ================================ */
 
 static void run(const char *name, void (*fn)(void)) {
@@ -2167,6 +2615,10 @@ int main(void) {
   run("max_chunk_midsync",   test_max_chunk_midsync);
   run("two_photos_restart",  test_two_photos_restart);
   run("interrupted_replace", test_interrupted_replace);
+  run("album_looks",         test_album_looks);
+  run("begin_looks",         test_begin_looks);
+  run("replace_no_inherit",  test_replace_no_inherit);
+  run("hello_looks",         test_hello_looks);
   printf("sync_proto: %d ok, %d falliti\n", g_ok, g_fail);
   return g_fail ? 1 : 0;
 }

@@ -108,13 +108,17 @@ OPTIONS = {
     'opt_prev_sun': OPTION_LIMIT,
     'opt_prev_nominal': OPTION_LIMIT,
     'dither_none': OPTION_LIMIT,               # option di #dither, con i nomi propri
+    # AF (D210): «Vale per» e la prima voce delle quattro tendine con una foto scelta
+    'opt_for_all': OPTION_LIMIT,
+    'opt_for_this': OPTION_LIMIT,
+    'opt_like_others': OPTION_LIMIT,
 }
 
 # lbl_font da UX-2 sta su una riga sua (#fontRow .rlab flex-basis 100%): il limite resta per prudenza.
 LABELS = dict.fromkeys((
     'lbl_zoom', 'lbl_gamma', 'lbl_lift', 'lbl_dither', 'lbl_preview', 'lbl_lang',
     'lbl_layout', 'lbl_font', 'lbl_digit_style', 'lbl_clock_mode', 'lbl_leading_zero',
-    'lbl_interval', 'lbl_order', 'lbl_text_color', 'lbl_outline', 'lbl_info_row',
+    'lbl_interval', 'lbl_order', 'lbl_text_color', 'lbl_outline', 'lbl_info_row', 'lbl_for',
 ), LABEL_LIMIT)
 
 # Come si rende un segnaposto prima di misurarlo: il valore piu' lungo che page.js ci mette.
@@ -548,13 +552,13 @@ def selftest():
     # --- tripwire di lunghezza (D70) ---
     # I casi qui sotto provano il COMPORTAMENTO della tripwire con liste di prova: senza questo
     # controllo si potrebbe alzare un limite o togliere una chiave dalle liste vere e il selftest
-    # resterebbe verde. I numeri sono quelli del contratto D70 (28 / 36 / 22, 16 lbl) con le
+    # resterebbe verde. I numeri sono quelli del contratto D70 (28 / 36 / 22, 17 lbl con `lbl_for`) con le
     # liste di UX-2 piu' S14: 30 option = 26 di UX-1 - `opt_auto` + le quattro «automatico» di
-    # U-11 + `opt_layout_a_bottom` (D136).
+    # U-11 + `opt_layout_a_bottom` (D136); AF: 33 con le tre di «Vale per».
     # Cambiarli e' una decisione, non una svista, e va fatta anche qui e in tools/README.md Sec.18.
     check('limiti e liste della tripwire D70',
           OPTION_LIMIT == 28 and OPTION_LIMIT_WIDE == 36 and LABEL_LIMIT == 22
-          and len(OPTIONS) == 30 and len(LABELS) == 16
+          and len(OPTIONS) == 33 and len(LABELS) == 17
           and sorted(k for k, v in OPTIONS.items() if v == OPTION_LIMIT_WIDE)
           == ['opt_font_leco', 'opt_lang_auto', 'opt_style_no_flint'],
           '%d option (%d a %d), %d etichette, limiti %d/%d/%d'

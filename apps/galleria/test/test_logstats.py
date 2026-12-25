@@ -25,8 +25,10 @@ Le fixture reali hanno un solo `heap main` per file, quindi il caso "riavvio in 
 (heap, batteria, sync e stato BT su tutti e due gli avvii) si prova su un log sintetico scritto
 in una cartella temporanea da `prova_riavvio_in_mezzo`: pendenze e durate non devono mai
 attraversare un riavvio."""
+import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -53,6 +55,9 @@ S8_DEINIT = 'run_s8_emu_m_deinit_restart.log'   # `deinit:` di un avvio e `init:
 S8_TELEFONO = 'run_s8_phone_fresh.log'
 # SINTETICA (S18, 24/12/2026): righe nuove della 1.1.0 nel formato di S8_TELEFONO, non una cattura.
 S18 = 'run_s18_sintetico.log'
+
+# SINTETICA (AF, 25/12/2026): righe degli aspetti per foto, formati di src/c/; non una cattura.
+AF = 'run_af_sintetico.log'
 
 # Fixture PRECEDENTI alle righe `init:`/`deinit:` (build di produzione o build M piu' vecchia):
 # la sezione 13 deve restare vuota e tutti gli altri numeri devono essere quelli di prima.
@@ -518,6 +523,103 @@ def prova_s18(p):
            'nessuna riga S18 nella resa delle registrazioni vecchie')
 
 
+def prova_af(p):
+    """Aspetto dell'ora per foto: look:, luma(look), record schema 3, MSG 13, outbox 177."""
+    j = dati([AF])
+    p.uguale(j['righe'], {'totali': 24, 'orologio': 19, 'pkjs': 5, 'phonesim': 0, 'fault': 0,
+                          'ignorate': 0, 'fuori_filtro': 0}, 'AF: tutte le righe riconosciute')
+    a = j['aspetti']
+    p.uguale([(l['ora'], l['slot'], l['raw'], l['scelte'], l['lay'], l['font'], l['sty'], l['col'])
+              for l in a['look']],
+             [('09:00:01', 2, '0016', '1/4/-/-', 1, 4, 0, 0), ('09:30:00', 0, '0000', '-/-/-/-', 0, 0, 0, 0)],
+             'AF: righe look:')
+    p.uguale([r['ora'] for r in a['record']], ['09:40:05'], 'AF: record schema 3 solo al secondo avvio')
+    p.uguale([s['schema'] for s in j['init']['storage']], [2, 2], 'AF: la chiave 0 resta 2')
+    p.uguale(a['telefono'], [{'ora': '09:00:01', 'esito': 'OK'},
+                             {'ora': '09:40:10', 'esito': 'NOT_SUPPORTED'}], 'AF: esiti dal telefono')
+    p.uguale((j['sync']['msg']['13']['n'], j['sync']['msg']['13']['code_non_zero']), (2, 1), 'AF: MSG 13')
+    p.uguale([(s['inbox'], s['outbox'], s['costo']) for s in j['init']['sync_open']], [(4153, 177, 4431)],
+             'AF: outbox 177')
+    p.uguale([l['motivo'] for l in j['colore']['righe']], ['look', 'photo'], 'AF: luma(look) e luma(photo)')
+    p.uguale([(x['dove'], x['classe'], x['n'], x['prima_ora']) for x in j['anomalie']],
+             [('pkjs', '[sync]', 1, '09:40:10')], 'AF: sola anomalia la tabella rifiutata')
+    codice, testo, _ = esegui(log(AF))
+    p.uguale(codice, 0, 'AF: uscita del riepilogo')
+    p.vero('!! msg=13 (ALBUM_LOOKS) alle 09:40:10 -> code=6 NOT_SUPPORTED' in testo, 'AF: MSG 13 per nome')
+    p.vero('ALBUM_LOOKS dal telefono: 09:00:01 OK, 09:40:10 NOT_SUPPORTED' in testo, 'AF: riga nella sezione 9')
+    # le registrazioni vecchie, S18 compresa, non guadagnano niente
+    v = dati(PRIMA_DI_S18 + [S18])
+    p.uguale(v['aspetti'], {'look': [], 'record': [], 'debug': [], 'telefono': []},
+             'nessun aspetto per foto nelle registrazioni vecchie')
+    codice, testo, _ = esegui(log(*(PRIMA_DI_S18 + [S18])))
+    p.vero(codice == 0 and 'come le altre' not in testo and 'ALBUM_LOOKS' not in testo,
+           'nessuna riga AF nella resa delle registrazioni vecchie')
+
+
+def prova_af_rev(p):
+    """AF-rev (revisione della catena D, 25/12/2026): i criteri del gate in `tools/gate` (compare.py, looks_parse.py)
+    vedono ogni ERROR/WARNING che il C dell'orologio puo' scrivere, distinguono i messaggi rifiutati e contano ogni
+    decisione di colore. Import diretto: sono moduli, e il gate non ha un file di test suo. Serve Pillow."""
+    gate = os.path.normpath(os.path.join(QUI, '..', '..', '..', 'tools', 'gate'))
+    if importlib.util.find_spec('PIL') is None:
+        sys.stdout.write('test_logstats: Pillow assente, prova_af_rev saltata\n')
+        return
+    prima, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    sys.path.insert(0, gate)
+    try:
+        import compare
+        import looks_parse
+    finally:
+        sys.path.remove(gate)
+        sys.dont_write_bytecode = prima
+    # AF-rev 1: ogni formato ERROR/WARNING di src/c e' riconosciuto (spec AF §5.2: elencati «senza tagli»)
+    src = os.path.normpath(os.path.join(QUI, '..', 'src', 'c'))
+    visti = 0
+    for nome in sorted(n for n in os.listdir(src) if n.endswith('.c')):
+        with open(os.path.join(src, nome), encoding='utf-8') as f:
+            testo = f.read()
+        for m in re.finditer(r'APP_LOG\(\s*APP_LOG_LEVEL_(?:ERROR|WARNING),\s*((?:"(?:[^"\\]|\\.)*"\s*)+)', testo):
+            fmt = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)))
+            riga = re.sub(r'%0?\d*[a-z]', '4', fmt)
+            visti += 1
+            p.vero(compare.BAD.search(riga), 'AF-rev: compare.BAD non vede «%s» (%s)' % (fmt, nome))
+    p.vero(visti >= 30, 'AF-rev: trovati i formati ERROR/WARNING di src/c (%d)' % visti)
+    # lo stesso per le righe del telefono che dicono che qualcosa e' andato perso
+    for riga in ('[sync] nessun evento per 60000 ms: sync abbandonata', '[sync] nessuno STATUS dopo 2 rinvii: abbandono',
+                 '[sync] protocollo 2 non supportato (atteso 1)', '[album] salvataggio dell\'album fallito: x',
+                 '[config] modifiche annullate: nessuna sync', '[sync] provider.plan ha lanciato: x - nessuna sync'):
+        p.vero(compare.BAD.search(riga), 'compare.BAD non vede «%s»' % riga)
+    # e le righe normali di una sync riuscita non sono errori
+    for riga in ('[sync] ALBUM_LOOKS -> OK', '[sync] foto slot 0 OK: 34200 B in 9 messaggi, 676 ms',
+                 'sync: msg=13 f=400 -> act=1 out=8 code=0 off=0 st=0 heap 42880', 'storage: record schema 3 (looks)',
+                 'look: slot=1 raw=0076 lay=1 font=4 sty=2 col=0', 'looks: debug -> 0 changed=1 slot0=0013 slot1=0076'):
+        p.vero(not compare.BAD.search(riga), 'compare.BAD scambia per errore «%s»' % riga)
+    # AF-rev 2: un ALBUM_LOOKS rifiutato non si nasconde dietro un altro messaggio rifiutato gia' nel riferimento
+    riga = '[08:00:09] sync.c:396> sync: msg=%d f=%s -> act=1 out=8 code=%d off=0 st=0 heap 42880\n'
+    with tempfile.TemporaryDirectory() as d:
+        a, b = os.path.join(d, 'a.log'), os.path.join(d, 'b.log')
+        with open(a, 'w', encoding='utf-8') as f:
+            f.write(riga % (10, '10', 4))
+        with open(b, 'w', encoding='utf-8') as f:
+            f.write(riga % (10, '10', 4) + riga % (13, '400', 3))
+        nuove = set(compare.badlines(b)) - set(compare.badlines(a))
+        scr = 'storage.c:%d> storage: write key %d (256 B) -> %d\n'
+        with open(a, 'w', encoding='utf-8') as f:
+            f.write(scr % (59, 1001, -7) + scr % (61, 1257, -7) + scr % (61, 1257, -4))
+        p.uguale(len(compare.badlines(a)), 2, 'badlines: chiave e riga del sorgente coperte, valore di ritorno no')
+    p.uguale(len(nuove), 1, 'AF-rev: msg=13 code=3 e\' un errore nuovo anche se il riferimento ha msg=10 code=4')
+    # AF-rev 3: nelle scosse una seconda decisione di colore (luma(band)/luma(style)) per lo stesso cambio e' un difetto
+    # (D211: un solo ridisegno), e ogni cambio deve avere la sua riga look:
+    buono = looks_parse._log([1, 0] * 4, head=False)
+    p.uguale(looks_parse.scosse(buono, 8).ko, 0, 'AF-rev: il log di scosse di partenza e\' buono')
+    doppio = re.sub(r'(?m)^(.*)luma\(photo\)(.*)$', r'\g<0>\n\1luma(band)\2', buono)
+    p.vero(looks_parse.scosse(doppio, 8).ko > 0, 'AF-rev: scosse con luma(photo) + luma(band) a ogni cambio')
+    senza = '\n'.join(l for l in buono.splitlines() if '> look: ' not in l)
+    p.vero(looks_parse.scosse(senza, 8).ko > 0, 'AF-rev: scosse senza nessuna riga look:')
+    r = subprocess.run([sys.executable, os.path.join(gate, 'looks_parse.py'), '--selftest'], stdout=subprocess.PIPE)
+    p.uguale(r.returncode, 0, 'looks_parse.py --selftest')
+
+
 # Log sintetico con DUE avvii (il secondo dopo un `App fault!`, senza `heap deinit`): righe
 # `batt:`, `heap tick`, `bt:` e una sync per avvio, con il `sync: open` dell'init in mezzo.
 # Scarica reale: -2 %/h in tutti e due gli avvii; heap piatto in tutti e due; sync di 2 s.
@@ -727,7 +829,7 @@ def main():
     p = Prova()
     for prova in (prova_uscite, prova_sync, prova_riavvio_e_bt_off, prova_scossa_e_qv,
                   prova_timing, prova_s8_righe_nuove, prova_avvio_uscita,
-                  prova_pkjs_orologio_reale, prova_formati_v19, prova_s18,
+                  prova_pkjs_orologio_reale, prova_formati_v19, prova_s18, prova_af, prova_af_rev,
                   prova_riavvio_in_mezzo,
                   prova_init_senza_heap_main, prova_argomenti_orari,
                   prova_filtri_e_rese, prova_tutte_le_fixture):

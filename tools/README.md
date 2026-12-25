@@ -36,7 +36,7 @@ ImageMagick **non** è installato.
 | `galleria_gloss_check.py` | **Tripwire del glossario** di Galleria: la tabella di `docs/design/galleria-s10-i18n.md` §3 contro `apps/galleria/i18n/messages.json` (solo stdlib, UX-4/D132) — §19 |
 | `pbw_info.py` | **Timbro SDK, firmware minimo, manifest, permessi, piattaforme, versione e UUID** di un `.pbw`, con attese che fanno fallire la CI e la checklist di pubblicazione (solo stdlib, D165) — §20 |
 | `pebble-tool-constraints.txt` | **Vincoli delle dipendenze** di pebble-tool 5.5.1 (le versioni verificate dal gate del 24/12/2026), usati da `setup-env.sh` e dalla CI (D164) — §21 |
-| `gate/` | **Gate ripetibile** di Galleria in emulatore: scatti, log, heap e flussi del «telefono finto» prima e dopo un cambio, più l'avvio di un firmware più nuovo di quello dell'SDK (S20) — §22 |
+| `gate/` | **Gate ripetibile** di Galleria in emulatore: scatti, log, heap, aspetti foto per foto (`looks_parse.py`, AF) e flussi del «telefono finto» prima e dopo un cambio, più l'avvio di un firmware più nuovo di quello dell'SDK (S20) — §22 |
 | `galleria_csp_check.py` | **Config page sotto la CSP dell'app Pebble** (manifest 2): la pagina vera in Firefox headless con e senza CSP, stesso ritorno e stessi screenshot (solo stdlib + `galleria_browser.py`, S20/D196) — §23 |
 
 ---
@@ -1043,6 +1043,10 @@ python3 tools/galleria_devserver.py --album a.jpg b.jpg c.jpg \
 # quantizzazione nello spazio del vetro (l'"=" è obbligatorio, vedi tabella)
 python3 tools/galleria_devserver.py --album a.jpg --photo-prep-args="--sunlight"
 
+# AF: aspetto proprio della foto nello slot 1 («Ora grande», Francois One; stile e colore come le altre), poi tolto
+python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [1, 4, -1, -1]}'
+python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [-1, -1, -1, -1]}'
+
 # autotest di tutti gli endpoint (immagini sintetiche, nessuna rete esterna, < 5 s)
 python3 tools/galleria_devserver.py --selftest
 
@@ -1065,6 +1069,7 @@ pebble emu-app-config --emulator emery      # apre http://localhost:8765/config.
 | `--slots k,k,…` | slot delle foto di `--album` (default `0,1,2,…`); valori 0..11, unici, tanti quante le foto |
 | `--order k,k,…` | ordine di rotazione (default: gli slot nell'ordine dato); slot senza foto o ripetuti = errore |
 | `--settings JSON` | impostazioni iniziali, anche **parziali**, sopra i default di `settings_set_defaults()` |
+| `--looks JSON` | **AF** (aspetto dell'ora foto per foto): `'{"<slot>": [layout, font, digit_style, text_color], …}'`, quattro interi, `−1` = «come le altre», altrimenti un valore di `--settings` (`layout` 0..2, `font` 0..5, `digit_style` 0..3, `text_color` 0..4). In `/state.json` diventa `looks: [{slot, photo_id, look}]`, slot crescenti; senza l'opzione, o con `{}`, la chiave non c'è. Vale come le altre opzioni del pool: torna autorità a ogni `ready`. ⚠️ **Riavviare il server senza `--looks` non toglie l'aspetto** (stesse foto = nessuna modifica): si toglie con `[-1, -1, -1, -1]`. Errore di riga di comando (uscita 2) senza `--album`, per uno slot senza foto o ripetuto e per un valore fuori intervallo. L'aspetto è della **foto**: se la pagina di prova ne mette un'altra in quello slot, la voce non esce più |
 | `--scenario …` | `photo` (default, nessun guasto) \| `seq` \| `dup` \| `crc` \| `interrupt` \| `none`: finisce in `hooks.scenario` e il PKJS lo usa per iniettare i guasti di S5a. Sono gli stessi del design §5.1; gli scenari `settings`/`order`/`delete` della fixture di S5a qui non servono come hook, si provano **davvero** cambiando impostazioni, ordine e foto dalla pagina (`POST /save`) |
 | `--open-ms N` | **v1.9**: mette `open_ms: N` (intero **0..65535**, come `HELLO.OPEN_MS` u16) in `hooks` di `/state.json`; `apps/galleria/src/pkjs/index.js` in modalità dev forza `hello.openMs = N` **prima del piano**, così la config page mostra l'avviso «Galleria si avvia lentamente» (riquadro `#slow`) anche in emulatore, dove l'apertura del file persist è istantanea. Senza l'opzione `hooks` non cambia (nessuna chiave `open_ms`). La soglia della pagina cresce con le **foto valide sull'orologio** (400 + 100 × n ms, n dallo snapshot dell'HELLO): con l'orologio vuoto basta `N > 400`, con 4 foto sincronizzate serve `N > 800` |
 | `--work DIR` | cartella dei `.raw6`/`.raw1`/anteprime (default: temporanea, **rimossa** all'uscita — sia con Ctrl-C sia con SIGTERM, cioè `kill`/`timeout`/`pkill`); una cartella non scrivibile è un errore che nomina `--work`, non la porta |
@@ -1075,7 +1080,7 @@ pebble emu-app-config --emulator emery      # apre http://localhost:8765/config.
 | `--photo-prep-args "…"` | opzioni extra per `photo_prep.py`. **Serve la forma con l'uguale** (`--photo-prep-args="--sunlight"`): senza `=`, argparse scambierebbe `--sunlight` per una propria opzione |
 | `--selftest` | autotest di tutti gli endpoint, poi esce (0/1) |
 | `--dump-page` | stampa su stdout la pagina di `/config.html` (quella incorporata, o il file di `--page`) ed esce **senza avviare il server**: è quello che usa `apps/galleria/test/test_devpage.js` per eseguire lo script della pagina sotto node |
-| `--dump-json pool\|state` | stampa su stdout `/pool.json` o `/state.json` costruiti dalle opzioni date (`--album`, `--slots`, `--order`, `--settings`, `--scenario`, `--open-ms`) ed esce senza avviare il server; con `--album` converte le foto (in una temporanea, rimossa subito) e su stdout esce **solo il JSON** (niente righe `pool[..]`); Ctrl-C o SIGTERM a metà conversione: uscita **1** con «interrotto: nessun JSON prodotto.» (nessun traceback), temporanea rimossa e `photo_prep` figlio ucciso — con `--work DIR` i raw restano invece nella cartella scelta, come per il server |
+| `--dump-json pool\|state` | stampa su stdout `/pool.json` o `/state.json` costruiti dalle opzioni date (`--album`, `--slots`, `--order`, `--settings`, `--looks`, `--scenario`, `--open-ms`) ed esce senza avviare il server; con `--album` converte le foto (in una temporanea, rimossa subito) e su stdout esce **solo il JSON** (niente righe `pool[..]`); Ctrl-C o SIGTERM a metà conversione: uscita **1** con «interrotto: nessun JSON prodotto.» (nessun traceback), temporanea rimossa e `photo_prep` figlio ucciso — con `--work DIR` i raw restano invece nella cartella scelta, come per il server |
 
 Campi di `--settings` (stessi intervalli di `settings_validate()` in `apps/galleria/src/c/settings.c`;
 un valore fuori intervallo è un **errore**, non viene sostituito in silenzio dal default):
@@ -1127,7 +1132,7 @@ stdout: `14:31:14.118  GET     /photo/0.raw6 -> 200  34200 B  0.2 ms`; anche que
 |---|---|
 | `GET /` | 302 → `/config.html` |
 | `GET /config.html` | pagina di prova (o il file di `--page`), `text/html; charset=utf-8` |
-| `GET /state.json` | **pool** (`--album`, o server nudo): payload **completo** `{v:1, full:true, seq, settings?, order, deleted:[], photos:[…], hooks:{scenario, open_ms?}}` — `settings` compare solo dopo `--settings` o un Save: senza, il PKJS (`album.settingsSet`) non sovrascrive le impostazioni dell'orologio, e da S18 prende le sue (vedi «Impostazioni: lo specchio e la fusione»). **Relay** (`--relay`, o `--page-dir` senza `--album`): `{v:1, seq, settings?, hooks:{scenario, open_ms?}}`, **senza `full`** e senza `photos`/`order`/`deleted`, così il PKJS lo applica come delta vuoto e non elimina nessuno slot |
+| `GET /state.json` | **pool** (`--album`, o server nudo): payload **completo** `{v:1, full:true, seq, settings?, order, deleted:[], photos:[…], hooks:{scenario, open_ms?}, looks?}` — `looks` solo con `--looks`; `settings` compare solo dopo `--settings` o un Save: senza, il PKJS (`album.settingsSet`) non sovrascrive le impostazioni dell'orologio, e da S18 prende le sue (vedi «Impostazioni: lo specchio e la fusione»). **Relay** (`--relay`, o `--page-dir` senza `--album`): `{v:1, seq, settings?, hooks:{scenario, open_ms?}}`, **senza `full`** e senza `photos`/`order`/`deleted`, così il PKJS lo applica come delta vuoto e non elimina nessuno slot |
 | `GET /save.json` | quello che il PKJS legge dopo un Save. Prima di ogni Save — e in modalità pool — è l'**alias** di `/state.json`, come in S5b; dopo un Save della **config page vera** è il payload che la pagina ha mandato, con `seq` e `hooks` aggiunti e **senza `full`** (il PKJS lo applica come delta). Un Save della pagina di prova azzera il payload tenuto da parte e riporta `/save.json` allo stato del server |
 | `GET /pool.json` | `{pool:[{i, name, photo_id, crc6, crc1, preview, preview_flint}…], slots_max:12, settings_defaults:{layout:0, …, interval_min:30, shake_next:1, info_row:15}}` — `settings_defaults` sono i **12** default di `settings_set_defaults()` (`digit_style` e `lang` compresi; unica fonte: `SETTINGS_SPEC`): la pagina li usa quando `state.json` non porta `settings` |
 | `GET /photo/<k>.raw6` \| `.raw1` | byte dello slot `k` (`application/octet-stream`); con `?b64=1` → **base64url senza padding** come testo. 404 se lo slot è vuoto |
@@ -1166,7 +1171,7 @@ sparirebbe in silenzio.
 La validazione è severa quanto quella della pagina di prova, e per lo stesso motivo: quel che passa
 di lì il PKJS lo applica come **delta** all'album, e un refuso della pagina non deve diventare mezza
 sincronizzazione. Il corpo deve portare `v`, `settings`, `order` e `deleted` — la pagina li manda
-sempre —; `photos` è l'unico facoltativo e non è ammesso nient'altro.
+sempre —; `photos` e, da AF, `looks` sono facoltativi e non è ammesso nient'altro.
 
 | campo | regola |
 |---|---|
@@ -1181,7 +1186,8 @@ sempre —; `photos` è l'unico facoltativo e non è ammesso nient'altro.
 | `photos.crc` | 0..2³²−1 e **uguale** allo `zlib.crc32` dei byte decodificati |
 | `photos.name` | stringa di **≤ 64** caratteri |
 | `photos.thumb` | facoltativa: stringa di **≤ 6.000** caratteri che inizia con `data:image/` |
-| campo sconosciuto | 400, sia in cima sia dentro una voce di `photos` |
+| `looks` | AF, facoltativo: aspetti di singole foto toccati nella pagina. Voci con **esattamente** `slot` (0..11, unico), `photo_id` (1..2³¹−1) e `look` (quattro interi `[layout, font, digit_style, text_color]`, −1 = come le altre). Sono 400 anche la lista **vuota** (senza modifiche la chiave non si manda), un `photo_id` diverso da quello della foto nuova dello stesso slot e uno slot che sta solo in `deleted` |
+| campo sconosciuto | 400, sia in cima sia dentro una voce di `photos` o di `looks` |
 
 Esito: il corpo viene tenuto da parte per `/save.json`, `seq + 1`, risposta `{"ok":true,"seq":N}`.
 Un payload pieno (12 foto raw6) arriva a ~600 KB e viene validato in ~10 ms; il tetto del corpo
@@ -1278,15 +1284,15 @@ validazione: struttura di `state.json`, `pool.json` e `save.json` nelle due moda
 foto grezze e `?b64=1`, anteprime PNG, 404/411/408/501 con la **keep-alive** che non si sporca
 (il corpo non letto non deve diventare la richiesta successiva), `POST` della pagina di prova e della
 config page vera con **una regola violata per volta** (CRC, `len`, `data`, `thumb`, `name`, slot
-ripetuto, `deleted`, `v`, campo sconosciuto in cima o dentro una voce) e `/save.json` invariato, gli
-errori di riga di comando (`--page`, `--slots`, `--order`, `--port`, `--work`, `--dump-json`,
+ripetuto, `deleted`, `v`, `looks`, campo sconosciuto in cima o dentro una voce) e `/save.json` invariato, gli
+errori di riga di comando (`--page`, `--slots`, `--order`, `--looks`, `--port`, `--work`, `--dump-json`,
 `--relay` con `--album`, `--page-dir` inesistente), `--dump-page`/`--dump-json` in un sottoprocesso,
 la rilettura di `--page` e `--page-dir` a ogni richiesta (con il **500** in chiaro quando una
 sorgente sparisce) e la rimozione della temporanea su **SIGTERM**. Se `node` è nel `PATH` esegue
 anche la pagina incorporata sotto `vm` con un DOM finto, in tre varianti di `state.json`; senza
 `node` salta 27 casi, dicendolo (la stessa verifica, più estesa, sta in
-`apps/galleria/test/test_devpage.js`). Stampa `devserver selftest: N ok, M falliti` — oggi **266**
-con `node`, in circa 2,6 s — ed esce 0/1. Lo esegue anche `make -C apps/galleria/test` (target
+`apps/galleria/test/test_devpage.js`). Stampa `devserver selftest: N ok, M falliti` — oggi **306**
+con `node`, in pochi secondi — ed esce 0/1. Lo esegue anche `make -C apps/galleria/test` (target
 `devtest`), come `pyselftest` per `photo_prep.py` (§9).
 
 ---
@@ -1546,9 +1552,11 @@ Lo **strip è obbligatorio**: misurato sulle sorgenti del 30/08/2026 (fine S6) d
 e modulo `config_page.js` 60.515 B, contro **65.385 / 67.349 B** con `--no-strip` — quasi 7 KB di
 differenza, che già allora facevano la differenza fra stare e non stare nel tetto.
 
-**Misura corrente** (`python3 tools/build_config_page.py --check`, 24/12/2026, fine S18): **HTML
-inlinato 84.977 B**, **modulo `config_page.js` 87.751 B**, cioè **1.039 B** sotto l'avviso soft
-(86.016 B = 84 KB) e **13.327 B** sotto il tetto duro (98.304 B = 96 KB). **Il numero vero si legge sempre da
+**Misura corrente** (`python3 tools/build_config_page.py --check`, 25/12/2026, AF = 1.3.0): **HTML
+inlinato 90.798 B**, **modulo `config_page.js` 93.767 B**, cioè **4.782 B sopra** l'avviso soft
+(86.016 B = 84 KB) e **7.506 B** sotto il tetto duro (98.304 B = 96 KB). L'avviso oggi esce quindi a ogni
+generazione e a ogni `--check`, con uscita 0: accettato per l'aspetto foto per foto (**D212**; la soglia
+non è cambiata). Con la 1.2.0, come a fine S18: 84.977 e 87.751 B, 1.039 B sotto l'avviso. **Il numero vero si legge sempre da
 `--check`**: è quello — non una stima — da riportare qui e nei documenti dopo ogni modifica alla
 pagina.
 
@@ -1566,8 +1574,9 @@ La **storia delle misure** — 63.424 B (05/09, S8-stile), 64.222 (S9-prep), 64.
 (S11), 81.028 (S12, `+16.283 B` per l'anteprima), 83.865 (UX-2), 85.446 (UX-3), 85.476 (UX-4),
 85.058 (S14, `−418 B`: via le frecce del font, D137, contro «Ora in basso» e i due intervalli
 nuovi, D136/D139), 84.977 (S18, `−81 B`: messaggi di `pipeline.js` in inglese e regole del Duo su
-`fmt === 2`, D177) — sta in `docs/design/galleria-s6-config-page.md` (riga «Budget» di §1 e i
-blocchi «Revisione S12 / UX-2 / UX-3 / UX-4»), con il motivo di ogni salto.
+`fmt === 2`, D177), 90.798 (AF, `+5.821 B`: riga «Vale per» e aspetto foto per foto, D210) — sta, fino a
+S18, in `docs/design/galleria-s6-config-page.md` (riga «Budget» di §1 e i
+blocchi «Revisione S12 / UX-2 / UX-3 / UX-4 / S14 / S18»), con il motivo di ogni salto.
 
 ### Il modulo generato, e la riproducibilità
 
@@ -1749,7 +1758,9 @@ vuoto («nessun evento riconosciuto»); **2** per argomenti errati o file inesis
 7. **Rendering (build M)** — `draw:` raggruppato per (`mode`, `full`) con min/media/max/p95, il campo
    `info`, quanti superano `--threshold-ms`, e `tick:`.
 8. **Rotazione** — righe `rot(…)` per motivo (init/tick/shake/focus/sync), con ultimo slot e `bad`.
-9. **Colore** — tabella `luma(…)` (mean, bad w/b, `fg`, alone) e conteggio delle decisioni per `fg`.
+9. **Colore** — tabella `luma(…)` (mean, bad w/b, `fg`, alone) e conteggio delle decisioni per `fg`. Con
+   l'aspetto foto per foto (AF) anche le righe `look:`, con la colonna `scelte` (`-` = come le altre), e
+   gli esiti di `ALBUM_LOOKS` dal telefono.
 10. **BT e batteria** — transizioni `bt: connected=` e righe `batt:` con la pendenza in %/h (è il
     numero di O7). Dalla 1.1.0 (D175) `batt:` esce solo all'avvio e quando percentuale, carica o spina
     cambiano: righe rade non sono un buco nel log, la pendenza usa solo gli orari delle righe presenti e il
@@ -1846,18 +1857,19 @@ Galleria — riepilogo dei log
 ### Test
 
 `make -C apps/galleria/test logstats` (dentro `make all`) esegue `galleria_logstats.py --selftest`
-— **132** controlli sui campioni incorporati (orologio, pypkjs ≤ 2.0.7 con prefisso
+— **143** controlli sui campioni incorporati (orologio, pypkjs ≤ 2.0.7 con prefisso
 `./src/pkjs/index.js:97:0`, app Android con prefisso `Galleria:97`, PKJS senza prefisso, righe
 estranee, ANSI, un riavvio spontaneo, un `App fault!`, le righe `init:`/`deinit:` e la migrazione
-del manifest, le righe nuove della 1.1.0) — e poi `apps/galleria/test/test_logstats.py`, **313** controlli che lanciano il tool
-sulle **15** fixture di `apps/galleria/test/fixtures/logs/` e confrontano i numeri con quelli contati
+del manifest, le righe nuove della 1.1.0 e quelle dell'aspetto per foto) — e poi `apps/galleria/test/test_logstats.py`, **380** controlli che lanciano il tool
+sulle **16** fixture di `apps/galleria/test/fixtures/logs/` e confrontano i numeri con quelli contati
 a mano. Le due fixture della build M del 04/09/2026 sono `run_s8_emu_m_init_emery.log` (riga `init:`
 e migrazione dello schema 1 → 2) e `run_s8_emu_m_deinit_restart.log` (il `deinit:` di un avvio e
 l'`init:` di quello dopo); sulle altre la sezione 13 deve restare vuota e tutti gli altri numeri
 identici a prima (le 11 elencate in `SENZA_BUILD_M`, fra cui **`run_tool540_emery.log`** — avvio in
 emulatore con l'album già in persist e il dev server spento, cioè il PKJS che riparte dall'album
 locale — più `run_s8_phone_fresh.log`, l'estratto dall'orologio reale). La quindicesima, `run_s18_sintetico.log`, **non è una cattura**: sono 25
-righe sintetiche con i formati della 1.1.0; le altre 14 non devono guadagnarne eventi né anomalie.
+righe sintetiche con i formati della 1.1.0; le 14 di prima non devono guadagnarne eventi né anomalie.
+Nemmeno la sedicesima, `run_af_sintetico.log` (AF, 25/12/2026), è una cattura: 24 righe sintetiche con i formati dell'aspetto per foto.
 
 ---
 
@@ -1980,12 +1992,12 @@ module.exports = { keys: [...], en: [...], it: [...], de: [...], fr: [...], es: 
 ES5 e **ASCII** (accenti come `\uXXXX`), array **nell'ordine del file**: l'indice di una chiave è la
 sua posizione.
 
-**Misura corrente** (24/12/2026, fine S18): **134 chiavi × 6 lingue**, `i18n/messages.json`
-**39.495 B**, `src/pkjs/i18n.js` e `test/fixture_i18n.js` **36.197 B**, **27.438 B** di JSON UTF-8
-per i soli sei array (senza `keys`: è quello che manda `index.js`) = **36.584 caratteri** di
+**Misura corrente** (25/12/2026, AF = 1.3.0): **149 chiavi × 6 lingue**, `i18n/messages.json`
+**45.455 B**, `src/pkjs/i18n.js` e `test/fixture_i18n.js` **41.853 B**, **32.017 B** di JSON UTF-8
+per i soli sei array (senza `keys`: è quello che manda `index.js`) = **42.690 caratteri** di
 base64url dentro l'hash dell'URL. ⚠️ **I byte veri si leggono dalla riga che il tool stampa alla
-rigenerazione** — `build_i18n: 134 chiavi × 6 lingue (36197 B) -> src/pkjs/i18n.js,
-test/fixture_i18n.js`, e con `--check` `build_i18n --check: 134 chiavi × 6 lingue aggiornate (…)` —:
+rigenerazione** — `build_i18n: 149 chiavi × 6 lingue (41853 B) -> src/pkjs/i18n.js,
+test/fixture_i18n.js`, e con `--check` `build_i18n --check: 149 chiavi × 6 lingue aggiornate (…)` —:
 è quel numero, non una simulazione del patch, che va riportato qui e in
 `apps/galleria/i18n/README.md` dopo ogni fusione del dizionario.
 
@@ -1996,18 +2008,21 @@ francese, D133, +14 B), e **134 con S14**, che toglie `font_prev`/`font_next` in
 del font (D137), aggiunge `opt_layout_a_bottom` per la terza disposizione (D136) e riscrive
 `lbl_info_row`, `preview_note_info` e `opt_font_leco` (D141), le stesse 134 con S18, che riscrive nelle sei
 lingue cinque testi dell'Aiuto e dell'avviso di avvio lento (`help_sync`, `help_why`, `fix_lead`, `fix_tail`,
-`slow_lead`: 30 celle, D176) — sta nella tabella di
-`apps/galleria/i18n/README.md` (sessione → chiavi → byte di `messages.json`; S10 e S11 nella riga in testa, le altre sei nella tabella); le chiavi
+`slow_lead`: 30 celle, D176), e **149 con AF** (25/12/2026), che ne aggiunge quindici in coda per l'aspetto
+foto per foto (D210) e riscrive `preview_note_leco` solo in italiano — sta nella tabella di
+`apps/galleria/i18n/README.md` (sessione → chiavi → byte di `messages.json`; S10 e S11 nella riga in testa, le altre nella tabella); le chiavi
 entrate e uscite passaggio per passaggio e le riallineature delle traduzioni stanno in
 `docs/design/galleria-s10-i18n.md` §3 «Storia del dizionario», che però non ha una riga per S10 né
-per S12 e non porta i byte di S11 e UX-1. Il JSON UTF-8 dei soli sei array — quello che `index.js`
+per S12 e non porta i byte di S11 e UX-1; le quindici chiavi di AF sono elencate, con i byte, nella
+tabella di `apps/galleria/i18n/README.md`. Il JSON UTF-8 dei soli sei array — quello che `index.js`
 mette nell'hash — era **25.263 B** a fine UX-1, **27.686 B** a fine UX-3, **27.700 B** a fine UX-4 e
-**27.719 B** a fine S14, contro i **27.438 B** di oggi. Il tool era rimasto fermo da UX-3 (D123: nessuna
+**27.719 B** a fine S14 e **27.438 B** a fine S18, contro i **32.017 B** di oggi. Il tool era rimasto fermo da UX-3 (D123: nessuna
 chiave nuova era una `<option>` o una `.rlab`); **S14 lo tocca in due punti** — `opt_layout_a_bottom` in `OPTIONS`
 (D136: la terza voce di «Disposizione» è una `<option>` come le altre) e `RENDER_ARGS['opt_hours']`
 da «3» a «12» (D139: la tendina arriva a «ogni 12 h», che è il valore più lungo che `page.js` ci
 mette) —, mentre `--selftest` resta a **32**; S18 ne tocca
-solo un commento.
+solo un commento; **AF** aggiunge `opt_for_all`, `opt_for_this` e `opt_like_others` a `OPTIONS` e `lbl_for` a
+`LABELS`, sempre con 32 controlli.
 
 ⚠️ **Aggiungere una chiave in mezzo cambia gli indici**: si rigenera sempre tutto insieme, e
 `make -C apps/galleria/test pagecheck` esegue questo `--check` **prima** di quello della pagina.
@@ -2027,9 +2042,9 @@ stanno in un `<label>` a tutta larghezza e **non** sono in lista):
 
 | Lista | Chiavi | Limite |
 |---|---|---|
-| `OPTIONS` | 27 delle 30 chiavi che finiscono in una `<option>` (`opt_*` + `dither_none`; da S14 anche `opt_layout_a_bottom`, D136) | **28** caratteri |
+| `OPTIONS` | 30 delle 33 chiavi che finiscono in una `<option>` (`opt_*` + `dither_none`; da S14 anche `opt_layout_a_bottom`, D136; da AF anche le tre di «Vale per», D210) | **28** caratteri |
 | `OPTIONS` (tre eccezioni) | `opt_font_leco`, `opt_lang_auto`, `opt_style_no_flint` | **36** caratteri |
-| `LABELS` | le 16 `lbl_*` della colonna da 9,5 em | **22** caratteri |
+| `LABELS` | le 17 `lbl_*` della colonna da 9,5 em (da AF anche `lbl_for`) | **22** caratteri |
 
 ⚠️ **S14/D141**: `lbl_font` è tornata sulla riga della sua tendina (la regola
 `#fontRow .rlab { flex-basis: 100% }`, nata in UX-2 per le frecce, se n'è andata con loro, D137),
@@ -2056,8 +2071,8 @@ tripwire (D70) una fixture con i testi **esattamente ai limiti** (28/36/22 rende
 più option oltre il limite, etichetta oltre il limite, chiave in lista assente dal dizionario, segnaposto
 senza regola di rendering, la scelta della `opt_style_*` più lunga nella stessa lingua, uno sforamento in **una sola lingua** (il messaggio nomina «/ de:», così una misura fatta sulla sola colonna italiana resterebbe verde) e un testo accentato entro il limite in **code point** ma oltre in byte UTF-8, che deve passare. Un controllo
 in più guarda **le liste vere**, non la fixture: `OPTION_LIMIT`/`OPTION_LIMIT_WIDE`/`LABEL_LIMIT` a
-28/36/22, **30** chiavi in `OPTIONS` (da S14: 27 + le tre a 36, esattamente `opt_font_leco`, `opt_lang_auto`,
-`opt_style_no_flint`) e 16 in `LABELS` — così alzare un limite o togliere una chiave dalla lista non
+28/36/22, **33** chiavi in `OPTIONS` (da AF: 30 + le tre a 36, esattamente `opt_font_leco`, `opt_lang_auto`,
+`opt_style_no_flint`) e 17 in `LABELS` — così alzare un limite o togliere una chiave dalla lista non
 spegne la tripwire in silenzio (D70: «non ci sono eccezioni»), ma diventa una modifica da fare anche
 qui e nel selftest. Da **UX-2** due pin in più: le quattro «automatico» di U-11
 (`opt_clock_auto`, `opt_leading_zero_auto`, `opt_color_auto`, `opt_outline_auto`) sono in `OPTIONS`
@@ -2070,7 +2085,7 @@ stili e i due colori, D86). Stampa `build_i18n --selftest: N ok` — oggi **32**
 
 Il glossario di `docs/design/galleria-s10-i18n.md` §3 è una **tabella scritta a mano**: le sei colonne
 di lingua di ogni riga ripetono testi che vivono davvero in `apps/galleria/i18n/messages.json`
-(134 chiavi × 6 lingue, §18). Finché la copia si controllava a occhio, la tabella poteva restare
+(149 chiavi × 6 lingue, §18). Finché la copia si controllava a occhio, la tabella poteva restare
 indietro senza che nessuno se ne accorgesse — e restare **parziale** senza dirlo: a inizio UX-4
 copriva 100 chiavi su 135, e una traduzione francese corretta nel dizionario (`preview_stale`, D133)
 era rimasta nella versione vecchia nel glossario. Questo tool confronta i due file e **fallisce quando
@@ -2177,6 +2192,10 @@ dati in meno, sei celle in meno. `--selftest` resta a **45**.
 
 **Misure del 24/12/2026** (S18, dopo i cinque testi di D176): stessi conteggi — 134 chiavi, 810 celle —,
 `ESITO: ALLINEATO`.
+
+**Misure del 25/12/2026** (AF, aspetto foto per foto): 149 chiavi nel JSON, **149 nella tabella** (**74 righe
+di dati**, 150 occorrenze), **900 celle confrontate, 900 identiche**, 12 celle riallineate (le stesse due
+righe di prima, `watch_flint` e `preview_auto` + 3 chiavi) → `ESITO: ALLINEATO`. `--selftest` resta a **45**.
 
 ---
 
@@ -2393,22 +2412,24 @@ screenshot. Istruzioni complete, variabili, limiti e lettura delle differenze: *
 | File | Ruolo |
 |---|---|
 | `gate_core.sh` | build delle tre app, scatti a ora fissa, heap, varianti di debug |
-| `gate_flows.sh` | flussi del «telefono finto»: sync, guasti, impostazioni, config page in Firefox, `localStorage`; lo aiutano `flows_parse.py` (lettura dei log), `gen_flow_photos.py` (tre foto sintetiche) e `sigdfl.py` (Ctrl-C ai processi in background) |
+| `gate_flows.sh` | flussi del «telefono finto»: sync, guasti, impostazioni, config page in Firefox, `localStorage`; lo aiutano `flows_parse.py` (lettura dei log), `gen_flow_photos.py` (quattro foto sintetiche) e `sigdfl.py` (Ctrl-C ai processi in background) |
+| `looks_parse.py` | criteri sui log del passo `looks` (AF: aspetto dell'ora foto per foto). Lo chiama `gate_core.sh`; a mano servono `heap CORSA PIATTAFORMA…` (memoria libera per disposizione) e `soglie CORSA PIATTAFORMA…` (soglie di D220); una riga `ok`/`KO` per criterio, uscita 0/1/2. `--selftest`: **55** prove, anche in `make -C apps/galleria/test pyselftest` |
 | `compare.py` | confronto fra due corse di `gate_core.sh` (Pillow) |
 | `fw_release.sh`, `ritardo.py` | QEMU dell'SDK con il firmware di una release di PebbleOS più nuova |
 
 ```bash
 # dalla radice del repo; s21a e s21f = etichette, cioè nomi di corsa mai usati prima
-tools/gate/gate_core.sh s21a all       # ~45 min
-tools/gate/gate_flows.sh s21f          # 6–10 min
+tools/gate/gate_core.sh s21a all       # ~1 ora: 3.586 s (af2a, 25/12/2026), di cui 957 s il passo `looks`
+tools/gate/gate_flows.sh s21f          # ~15 min: 863 s (af2f, 25/12/2026), F9–F11 compresi
 python3 tools/gate/compare.py ~/galleria-gate/s20-2026-12-24/banco/s20b ~/galleria-gate/gate/s21a > ~/galleria-gate/gate/cmp.txt
 ```
 
 - **Emulatore in esclusiva** e porta 8765 libera: gli script fanno `pebble kill` e `pebble wipe`. Lavorano su una
   copia delle app (solo il passo `tests` gira nel repo); le uscite vanno in `~/galleria-gate/gate/` (`GATE_ROOT`).
 - **Verde**: ultima riga `ESITO: 0 …` e uscita 0 per i due script; in `compare.py`, che esce con 0 anche se trova
-  differenze, «Del gate … identici 72 su 72», «con heap diverso: 0» e nessun avviso di build nuovo; per i flussi, il
-  `diff` dei due `SUMMARY.txt` senza le righe `#` e `F8`.
+  differenze, «Del gate … identici 72 su 72», «righe d'errore solo in …: 0», nessun avviso di build nuovo e, per l'heap, «con heap
+  diverso: 0» a sorgenti C uguali oppure la stessa differenza per ogni disposizione se il C è cambiato; per i flussi, il
+  `diff` dei due `SUMMARY.txt` senza le righe `#`, `F8` e, contro un riferimento che non li ha, `F9`–`F11` e `AF0`.
 - **Riferimenti della 1.2.0**, fuori dal repo: `~/galleria-gate/s20-2026-12-24/banco/s20b` (scatti) e `…/s20f` (flussi).
   Dove non ci sono, prima del cambio si fa una corsa sui sorgenti di partenza.
 - **Per fermarli**: `kill <PID dello script>`. Finiscono il comando in corso, chiudono log ed emulatori ed escono con

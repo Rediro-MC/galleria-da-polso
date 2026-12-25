@@ -3,7 +3,7 @@ apps/*/build/
 apps/*/node_modules/
 apps/*/.lock-waf*
 apps/*/*.log
-apps/*/test/build/
+apps/*/test/build*/
 apps/*/compile_commands.json
 
 # Screenshot e artefatti di lavoro (quelli da conservare vanno in docs/design/galleria/)

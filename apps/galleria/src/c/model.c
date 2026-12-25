@@ -4,6 +4,7 @@
 #include "model.h"
 #include "storage.h"
 #include "settings.h"
+#include "look.h"
 #include "rotation.h"
 #include "ui_photo.h"
 #include "ui_time.h"
@@ -19,6 +20,7 @@ static const uint32_t DEMO_RES[DEMO_COUNT] = {
 
 static uint8_t   s_slot = GAL_SLOT_NONE;   /* slot persist mostrato (GAL_SLOT_NONE = demo) */
 static uint16_t  s_generation;             /* generation del manifest per s_slot (ricarica dopo una sync) */
+static uint16_t  s_look;                   /* AF (D211): parola look della foto mostrata, copiata quando la si carica */
 static uint8_t   s_demo = 0xFF;            /* demo mostrata quando s_slot == GAL_SLOT_NONE */
 static uint16_t  s_bad_mask;               /* slot con lettura/CRC falliti in questa esecuzione */
 static uint16_t  s_shake;                  /* contatore shake in RAM (mod ROT_SHAKE_MOD); persist con debounce (storage) */
@@ -46,6 +48,7 @@ static void prv_time_now(void) {
 static void prv_invalidate_shown(void) {
   s_slot = GAL_SLOT_NONE;
   s_generation = 0;
+  s_look = GAL_LOOK_NONE;
   s_demo = 0xFF;
 }
 
@@ -72,6 +75,7 @@ static bool prv_update(void) {
     if (ui_photo_load_persist(slot, &m->slots[slot])) {
       s_slot = slot;
       s_generation = m->slots[slot].generation;
+      s_look = m->slots[slot].look;        /* AF (D211): l'aspetto viaggia con la foto caricata */
       s_demo = 0xFF;
       return true;
     }
@@ -99,8 +103,25 @@ static bool prv_update(void) {
   }
   s_slot = GAL_SLOT_NONE;
   s_generation = 0;
+  s_look = GAL_LOOK_NONE;                /* AF: le demo usano le impostazioni generali */
   s_demo = ok ? d : 0xFF;                /* fallita: si ritenta al prossimo aggiornamento */
   return true;                           /* il bitmap è cambiato (foto o nero): la UI ricalcola e ridisegna */
+}
+
+/* AF (D211): la foto a video è rimasta la stessa (prv_update ha ritornato false) ma il telefono può averle cambiato
+ * l'aspetto (ALBUM_LOOKS): true se la parola nel manifest è diversa dalla copia, che viene aggiornata. Con una demo
+ * o senza foto non c'è niente da confrontare. La generation uguale garantisce che lo slot contiene ancora QUESTA
+ * foto (una sostituzione la incrementa: quella passa da prv_update). */
+static bool prv_look_refresh(void) {
+  if (s_slot >= GAL_MAX_SLOTS) {
+    return false;
+  }
+  const GalSlotMeta *sm = &storage_manifest()->slots[s_slot];
+  if (sm->state != GAL_SLOT_VALID || sm->generation != s_generation || sm->look == s_look) {
+    return false;
+  }
+  s_look = sm->look;
+  return true;
 }
 
 static void prv_log_state(const char *why) {
@@ -121,6 +142,8 @@ static void prv_apply(const char *why) {
   if (prv_update()) {
     ui_time_photo_changed();
     prv_log_state(why);
+  } else if (prv_look_refresh()) {
+    ui_time_look_changed();              /* AF: stessa foto, aspetto cambiato dal telefono */
   }
 }
 
@@ -184,7 +207,7 @@ static void prv_seed_demo(void) {
       i++;
     }
     if (r == STORAGE_OK) {
-      r = storage_commit_slot(d, fmt, len, crc, 0xDE300001u + d);
+      r = storage_commit_slot(d, fmt, len, crc, 0xDE300001u + d, GAL_LOOK_NONE);
     }
     time_t s1 = 0;
     uint16_t ms1 = 0;
@@ -193,6 +216,45 @@ static void prv_seed_demo(void) {
             (unsigned)d, (unsigned)d, (int)r, (unsigned)i, (unsigned)crc,
             (int)((int32_t)(s1 - s0) * 1000 + ((int32_t)ms1 - (int32_t)ms0)));
   }
+}
+#endif
+
+#if defined(GALLERIA_DEBUG_LOOK0) || defined(GALLERIA_DEBUG_LOOK1)
+/* Build di test (AF, D214): GALLERIA_DEFINES="GALLERIA_DEBUG_SEED=1 GALLERIA_DEBUG_LOOK0=0x.. GALLERIA_DEBUG_LOOK1=0x.."
+ * dà un aspetto proprio alle foto degli slot 0 e 1 (parole di look.h) con il percorso di scrittura vero
+ * (storage_set_looks: stessa strada di ALBUM_LOOKS). A OGNI avvio, dopo il seed e prima della prima foto; gli altri
+ * slot restano come sono; una parola non valida è scartata e uno slot senza foto non prende niente (WARNING). */
+static uint8_t s_dbg_looks[GAL_LOOKS_BYTES];
+
+static void prv_dbg_look(uint8_t slot, uint32_t w) {
+  if (w > 0xFFFFu || !gal_look_valid((uint16_t)w)) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "looks: debug slot %u word %x not valid, skipped", (unsigned)slot, (unsigned)w);
+    return;
+  }
+  if (storage_manifest()->slots[slot].state != GAL_SLOT_VALID) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "looks: debug slot %u has no photo, skipped", (unsigned)slot);
+    return;
+  }
+  s_dbg_looks[2 * slot] = (uint8_t)(w & 0xFF);
+  s_dbg_looks[2 * slot + 1] = (uint8_t)(w >> 8);
+}
+
+static void prv_seed_looks(void) {
+  const GalManifest *m = storage_manifest();
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    s_dbg_looks[2 * k] = (uint8_t)(m->slots[k].look & 0xFF);
+    s_dbg_looks[2 * k + 1] = (uint8_t)(m->slots[k].look >> 8);
+  }
+#ifdef GALLERIA_DEBUG_LOOK0
+  prv_dbg_look(0, GALLERIA_DEBUG_LOOK0);
+#endif
+#ifdef GALLERIA_DEBUG_LOOK1
+  prv_dbg_look(1, GALLERIA_DEBUG_LOOK1);
+#endif
+  bool changed = false;
+  const StorageResult r = storage_set_looks(s_dbg_looks, &changed);
+  APP_LOG(APP_LOG_LEVEL_INFO, "looks: debug -> %d changed=%d slot0=%04x slot1=%04x", (int)r, (int)changed,
+          (unsigned)m->slots[0].look, (unsigned)m->slots[1].look);
 }
 #endif
 
@@ -205,6 +267,9 @@ void model_init(void) {
   s_shake = 0;
 #ifdef GALLERIA_DEBUG_SEED
   prv_seed_demo();
+#endif
+#if defined(GALLERIA_DEBUG_LOOK0) || defined(GALLERIA_DEBUG_LOOK1)
+  prv_seed_looks();
 #endif
   prv_time_now();
   prv_update();                          /* silenzioso: ui_time_init farà colore e redraw */
@@ -278,4 +343,8 @@ void model_sync_hold(bool on) {
 
 uint8_t model_current_slot(void) {
   return s_slot;
+}
+
+uint16_t model_current_look(void) {
+  return s_look;
 }

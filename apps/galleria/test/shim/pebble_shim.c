@@ -784,6 +784,12 @@ static void prv_record_sent(void) {
           memcpy(m->settings, t->value->data, (t->length < SHIM_AM_SETTINGS_CAP) ? t->length : SHIM_AM_SETTINGS_CAP);
           m->fields |= SHIM_S_SETTINGS;
           break;
+        case MESSAGE_KEY_LOOKS:              /* AF (D208): in uscita solo l'HELLO */
+          m->looks_len = t->length;
+          m->looks_type = (uint8_t)t->type;
+          memcpy(m->looks, t->value->data, (t->length < SHIM_AM_LOOKS_CAP) ? t->length : SHIM_AM_LOOKS_CAP);
+          m->fields |= SHIM_S_LOOKS;
+          break;
         default: break;
       }
     }

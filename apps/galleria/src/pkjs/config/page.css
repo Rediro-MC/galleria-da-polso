@@ -49,6 +49,13 @@ select { padding: 4px 8px; background: #fff; border: 1px solid #bbc; border-radi
  * allarga fino al bordo. Tolta invece #fontRow .rlab { flex-basis: 100% } (UX-2/D87: nata per
  * mandare a capo insieme frecce e tendina). Solo flex: fuori dalla cascata dei pulsanti (#41). */
 select#s_font { flex: 1 1 140px; min-width: 0; }
+/* AF (D210): «Vale per» [tendina] [miniatura della foto scelta], su una riga anche a 360 px.
+ * L'etichetta e' corta in tutte e sei le lingue e, come quella dello Zoom (G20), non si prende i
+ * 9,5em di «.row > .rlab»: a 360 px la tendina restava di 128 px. Cosi' ne ha 185-221 secondo la
+ * lingua, e ci sta «Photo 12 · …» con la coda di 8 caratteri del nome (fillFor in page.js). */
+#forRow .rlab { min-width: 0; }
+select#s_for { flex: 1 1 110px; min-width: 0; }
+#forThumb { width: 50px; height: 57px; border-radius: 3px; }
 input[type=range] { flex: 1 1 120px; min-width: 100px; }
 input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; margin: 0 4px 0 0; }
 input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }

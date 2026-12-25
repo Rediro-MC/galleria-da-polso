@@ -35,6 +35,16 @@ void ui_time_request_full_redraw(void);
 void ui_time_photo_changed(void);
 void ui_time_band_changed(void);
 void ui_time_style_changed(void);
+/* AF (D211): aspetto dell'ora foto per foto. Disposizione, font, stile cifre e colore dell'ora che ui_time usa sono
+ * quelli EFFETTIVI della foto a video: impostazioni generali con sopra le voci che la foto ha scelto
+ * (gal_look_resolve(settings_get(), model_current_look()), look.h). Li riallineano ui_time_init,
+ * ui_time_photo_changed (se cambiano disposizione o font: strip, modalità, fascia e posizioni PRIMA della luma a
+ * freddo), ui_time_layout_changed e ui_time_style_changed.
+ * ui_time_look_changed(): la foto è la stessa ma il suo aspetto può essere cambiato (ALBUM_LOOKS dal telefono):
+ * disposizione o font → strip, fascia e posizioni nuove, poi colore A FREDDO come per una foto nuova (log
+ * `luma(look)`); solo stile o colore → come ui_time_style_changed; niente di cambiato → nessun ridisegno. Senza
+ * layer non fa nulla. */
+void ui_time_look_changed(void);
 
 /* S3: l'area non ostruita è cambiata (unobstructed did_change): nel layout B passa alla riga
  * singola con la strip A e viceversa (fascia e colore ricalcolati); nel layout A in alto solo redraw;

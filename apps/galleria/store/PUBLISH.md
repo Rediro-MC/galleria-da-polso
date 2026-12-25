@@ -4,6 +4,13 @@
 sezione «Dal blocco 1 (S20): release 1.2.0», subito dopo i record. Prova con l'app installata dallo store: fatta su
 Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò che è stato visto (nel record).
 
+**Nei sorgenti: la 1.3.0** (aspetto dell'ora foto per foto; numero deciso dall'utente, D222), su GitHub dal 26/12/2026 e **non
+pubblicata**. La procedura di «Dal blocco 1 (S20): release 1.2.0» resta il modello, ma va prima riscritta con i valori della 1.3.0:
+file congelato e riga `SHA=` nuovi, `--expect-version` e `--version`, note `store/release_notes_1.3.0.txt` (da scrivere, solo in
+inglese), numero e testo di `store/description.txt`; i confronti con il tag `v1.1.0` lì attesi vuoti non valgono più, perché cambiano
+C, pagina e PKJS. Prima serve la prova con «Galleria Test» (D193, D197). Che cosa succede a chi torna indietro: «Nota per la 1.3.0»,
+in fondo a «Ritorno indietro (dalla 1.2.0)».
+
 > **RELEASE 1.2.0 PUBBLICATA il 24/12/2026 alle 23:36 locali** (API `published_date` 2026-12-24T22:36:37 UTC), su richiesta
 > dell'utente («publish direttamente su pebble store, facciamo la prova direttamente con app installata da store»): ha scelto di
 > uscire **senza** la prova su Android con «Galleria Test» e di fare la prova dopo, con l'app dello store (**D204**, la deroga prevista da
@@ -361,8 +368,8 @@ dell'SDK e la build (24/12/2026, sotto «L'SDK 4.33.1»).
    comando non partirebbe, senza dirlo. **Non aiuta** chi è fermo su PebbleOS 4.44.2 o precedenti: anche la 1.1.0
    vuole la 4.44.3.
 2. **Molti utenti fermi su PebbleOS 4.44.2 o precedenti → release nuova dal tag `v1.1.0` compilata con l'SDK 4.33.1** (firmware ≥
-   4.32). Il numero deve essere **mai usato**, nella forma `major.minor.0`: **non** 1.2.0, che è di questa release (D194); quello del
-   Pebble Round 2 slitterebbe di uno. Passi:
+   4.32). Il numero deve essere **mai usato**, nella forma `major.minor.0`: **non** 1.2.0, che è di questa release (D194), e dal
+   26/12/2026 nemmeno 1.3.0 (aspetto per foto, D222); quello del Pebble Round 2 slitterebbe di uno. Passi:
    1. estrarre **tutto** il tag in una copia fuori dal repo, senza toccare l'albero di lavoro: `C=~/galleria-gate/ritorno; mkdir -p "$C" &&
       git -C ~/ProgettiClaude/Pebble archive v1.1.0 | tar x -C "$C"` (da `apps/galleria`, senza `-C`, mancherebbero `tools/` e `docs/`);
    2. reinstallare l'SDK 4.33.1, tolto dal disco il 24/12/2026 (comandi qui sotto);
@@ -409,6 +416,21 @@ dell'SDK e la build (24/12/2026, sotto «L'SDK 4.33.1»).
    store dovrebbe tornare a servire la 1.0.0 (firmware ≥ 4.32). Riporta indietro **tutti**, anche chi ha il firmware aggiornato, senza le
    correzioni della 1.1.0. Prima va provata in emulatore la 1.0.0 sul firmware stabile del momento (la 4.48.3 non è verificata con le
    build 4.33.1); subito dopo va rimessa la descrizione della 1.0.0 (`git show v1.0.0:apps/galleria/store/description.txt`).
+
+**Nota per la 1.3.0, che porta l'aspetto foto per foto** (non ancora pubblicata; numero deciso il 26/12/2026, D222) — scritta il 25/12/2026 (D207,
+`../../../docs/design/galleria-af-aspetto-per-foto.md`), non riguarda la 1.2.0 online. Chi da quella release torna alla 1.2.0:
+
+- **se nessuna foto ha un aspetto proprio, non cambia nulla**: il file sull'orologio è identico a quello della 1.2.0;
+- **se almeno una foto ha un aspetto proprio, trova l'album vuoto** (si vedono le foto di esempio) e le impostazioni di serie: la
+  1.2.0 non riconosce quel record e lo ignora, senza cancellarlo. Quando il telefono si collega rimanda le **sue** foto e, se ne ha di
+  proprie, le impostazioni. **Si perdono** tutti gli aspetti, anche nell'album del telefono, le foto messe da un altro telefono e le
+  impostazioni di un telefono che non ne ha mai salvate di sue;
+- se si torna alla versione nuova **prima** di una sincronizzazione, tutto è come prima.
+
+Visto in emulatore il 25/12/2026, due volte (flussi F11.4 e F11.5 del gate; emery: album vuoto, tre foto rimandate, aspetti persi); l'ultimo punto è provato solo sul PC. Mai
+provato su un orologio vero né con un telefono che non ha impostazioni sue. La stessa cosa vale per la 1.1.0, e quindi per la release
+del punto 2, perché ha lo stesso C della 1.2.0, e per la 1.0.0 della misura di emergenza, che legge il file allo stesso modo
+(dedotto, non provato). Chi decide il «Mark Draft» di quella release deve saperlo.
 
 ---
 

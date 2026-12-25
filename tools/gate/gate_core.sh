@@ -10,13 +10,20 @@
 #   default   Galleria senza define: log di 75 s + screenshot
 #   variants  18 varianti con GALLERIA_DEFINES: log di avvio + screenshot a ora fissa; stati dinamici su 3 varianti
 #   seed      persist (DEBUG_SEED) + scossa (emu-tap) + build M (TIMING/HEAP) che rilegge il persist
-#   btoff     emu-bt-connection, solo emery (ULTIMO: puo' lasciare l'emulatore irraggiungibile), poi pebble kill
+#   btoff     emu-bt-connection, solo emery (puo' lasciare l'emulatore irraggiungibile: dopo, solo passi che cominciano
+#             con kill + wipe), poi pebble kill
+#   looks     aspetto dell'ora foto per foto (AF): kill + wipe, build SEED + LOOK0/LOOK1, scatti lk_* identici AL PIXEL a
+#             quelli delle varianti con le stesse impostazioni generali (GATE_REF), 24 scosse, Quick View, riavvio con la
+#             build pulita; criteri sui log in looks_parse.py; alla fine pebble kill
+#   Alla fine dei passi builds, variants e looks: soglie di D220 (footprint statico, heap libero), una riga ciascuna
 #   redo      rifa' solo le coppie variante:piattaforma di GATE_REDO="d1:emery l2_anton:flint ..." (kill + wipe prima)
 # Scatti con emery e flint: default + variants = 72, tutti a ora fissa (sono i «72 su 72»); seed ne aggiunge 6, di cui
 # i 4 seed_*_tap*.png presi all'ora del PC (possono cambiare da una corsa all'altra). Il riferimento s18c ne ha 78.
+# I 34 scatti lk_* di looks non entrano nei 72: il loro oracolo e' gia' verificato dal passo.
 # Variabili: GATE_ROOT (cartella delle uscite, di serie ~/galleria-gate/gate), GATE_PLATS (di serie "emery flint";
 #   le parti legate a una piattaforma si saltano se manca dall'elenco), GATE_EPOCH, GATE_EPOCH_PM, GATE_LOGSECS,
-#   GATE_SETTLE, GATE_REDO. Uscite in $GATE_ROOT/<etichetta>/ ; con btoff a fine corsa crea <etichetta>/CORE_DONE.
+#   GATE_SETTLE, GATE_REDO, GATE_REF (riferimento di looks, di serie ~/galleria-gate/s20-2026-12-24/banco/s20b; se un file
+#   li' manca si usa quello di default/variants di QUESTA etichetta). Uscite in $GATE_ROOT/<etichetta>/ ; con btoff a fine corsa crea <etichetta>/CORE_DONE.
 # Esito: ultima riga «ESITO: N problemi»; uscita 0 solo con N = 0 (1 = problemi, 2 = argomenti o GATE_PLATS
 #   sbagliati, 130 = interrotta: in quel caso la riga ESITO non c'e').
 # Emulatore ESCLUSIVO: nessun altro deve usare pebble/emulatore mentre gira.
@@ -62,6 +69,7 @@ EPOCH_PM="${GATE_EPOCH_PM:-1795295280}"  # 21/11/2026 22:08:00 locale, per il fo
 STEPS=6532
 LOGSECS="${GATE_LOGSECS:-20}"
 SETTLE="${GATE_SETTLE:-3}"
+REF="${GATE_REF:-$HOME/galleria-gate/s20-2026-12-24/banco/s20b}"
 mkdir -p "$OUT/build" "$OUT/shots" "$OUT/logs" "$G/work"
 
 say() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$OUT/gate.log"; }
@@ -450,9 +458,171 @@ step_btoff() {
   pebble kill >/dev/null 2>&1; say "btoff: pebble kill"
 }
 
+# ---------------------------------------------------------------- looks: aspetto dell'ora foto per foto (AF)
+# coppia|LOOK0|LOOK1|piattaforme|variante dello slot 0|variante dello slot 1|prove in piu' (qv; qv5; scosse:<piattaforma>)
+# Il seed mette la demo 0 nello slot 0 e la demo 1 nello slot 1: ogni variante scelta qui disegna QUELLA demo con le
+# impostazioni generali uguali all'aspetto della foto. Con due foto, intervallo e ordine di serie, alle 10:08 e a
+# tutte le sonde di shot_at si vede lo slot 0; ogni scossa passa all'altro (vale fino al riavvio: sta solo in RAM).
+# p1 e' l'ultima perche' i suoi aspetti restano nel file per la prova di riavvio con la build pulita.
+LOOKS=(
+  "p2|0x007B|0x008E|emery|l2_staat_s2|b_barlow_s3|scosse:emery"
+  "p3|0x0000|0x0006|tutte|d0|b_anton|qv scosse:flint"
+  "p4|0x0000|0x0400|emery|d0|a_yellow|"
+  "p1|0x0013|0x0076|tutte|l2_leco|b_francois_s2|qv5"
+)
+LKPID=""; REFLOC=0
+
+# lk_ref <shots|logs> <file>: percorso del riferimento (GATE_REF, altrimenti questa corsa)
+lk_ref() {
+  local d
+  for d in "$REF" "$OUT"; do [ -f "$d/$1/$2" ] && { echo "$d/$1/$2"; return 0; }; done
+  echo "$REF/$1/$2"; return 1
+}
+# lk_avviso <percorso>...: un riferimento che non viene da GATE_REF e' del C in prova, non un oracolo esterno
+lk_avviso() {
+  local r
+  for r in "$@"; do [ "${r#"$REF"/}" != "$r" ] || { REFLOC=$((REFLOC + 1)); say "    ATTENZIONE riferimento di questa corsa, non di GATE_REF: $r"; }; done
+}
+lk_close() { [ -n "$LKPID" ] || return 0; kill -TERM "$LKPID" 2>/dev/null; wait "$LKPID" 2>/dev/null; LKPID=""; }
+# lk_open <plat> <log>: installa la build corrente con i log accesi per tutta la prova e aspetta il primo disegno
+lk_open() {
+  local plat=$1 log=$2 try i cold=0
+  emu_alive "$plat" || cold=1
+  for try in 1 2; do
+    # PYTHONUNBUFFERED: lk_tap legge il log mentre cresce; exec: come in dyn()
+    ( cd "$W/apps/galleria" && exec env PYTHONUNBUFFERED=1 timeout 900 pebble install --emulator "$plat" --logs > "$log" 2>&1 ) &
+    LKPID=$!
+    for i in $(seq 1 180); do
+      if grep -q 'heap after first render' "$log" 2>/dev/null; then
+        [ "$cold" = 1 ] && warm "$plat"
+        pebble emu-time-format --format 24h --emulator "$plat" >/dev/null 2>&1    # insidia 4
+        sleep 1
+        return 0
+      fi
+      kill -0 "$LKPID" 2>/dev/null || break
+      sleep 0.5
+    done
+    lk_close
+    [ "$try" = 1 ] && { say "    avvio non visto nel log ($plat): riprovo"; cp "$log" "$log.first"; }
+  done
+  bad "    INSTALL NON CONFERMATO ($plat, $log)"
+  return 1
+}
+# lk_tap <plat> <log>: una scossa; vale solo se nel log compare un rot(shake) in piu' (altrimenti lo slot e' un altro)
+lk_tap() {
+  local plat=$1 log=$2 n i
+  n=$(grep -c 'rot(shake)' "$log")
+  pebble emu-tap --direction x+ --emulator "$plat" >/dev/null 2>&1
+  for i in $(seq 1 20); do
+    [ "$(grep -c 'rot(shake)' "$log")" -gt "$n" ] && { sleep 3; return 0; }
+    sleep 0.5
+  done
+  bad "    SCOSSA SENZA EFFETTO ($plat, dopo $n)"
+  return 1
+}
+# lk_shot <plat> <nome> <scatto di riferimento>: scatto a ora fissa e confronto al pixel
+lk_shot() {
+  local plat=$1 name=$2 want=$3 ref n
+  shot "$plat" "$name" || return 1
+  ref=$(lk_ref shots "$want") || { bad "    RIFERIMENTO MANCANTE $ref"; return 1; }
+  n=$(python3 -c "
+import sys
+from PIL import Image, ImageChops
+a, b = (Image.open(p).convert('RGB') for p in sys.argv[1:3])
+print('dimensioni' if a.size != b.size else sum(1 for p in zip(*[iter(ImageChops.difference(a, b).tobytes())] * 3) if any(p)))" \
+    "$OUT/shots/$name" "$ref" 2>/dev/null)
+  lk_avviso "$ref"
+  if [ "$n" = 0 ]; then say "    $name = $want: 0 pixel diversi ($ref)"; else bad "    SCATTO DIVERSO $name contro $want: ${n:-?} pixel ($ref)"; fi
+}
+# lk_check <argomenti di looks_parse.py>: criteri sul log, uno per riga in gate.log
+lk_check() {
+  local rc
+  python3 "$HERE/looks_parse.py" "$@" | sed 's/^/    /' | tee -a "$OUT/gate.log"; rc=${PIPESTATUS[0]}
+  [ "$rc" = 0 ] || bad "    CRITERI NON RISPETTATI: looks_parse.py $1 $(basename "$2")"
+}
+# lk_qvscosse <plat> <coppia> <log> <variante dello slot 1> <n>: si parte dallo slot 0; n scosse con la Quick View aperta
+# (due strip insieme), chiusura, scatto lk_<coppia>_<plat>_qv<n>, una scossa per tornare allo slot 0. n e' DISPARI: la
+# chiusura avviene sullo slot 1, «Ora grande», l'unico caso in cui la strip in piu' va liberata li' (looks_parse.py quickview)
+lk_qvscosse() {
+  local plat=$1 tag=$2 log=$3 v1=$4 n=$5 da i
+  pebble emu-set-timeline-quick-view on --emulator "$plat" >/dev/null 2>&1; sleep 4
+  da=$(( $(wc -l < "$log") + 1 ))
+  for i in $(seq 1 "$n"); do lk_tap "$plat" "$log" || break; done
+  lk_check scosse "$log" "$n" --da "$da"
+  pebble emu-set-timeline-quick-view off --emulator "$plat" >/dev/null 2>&1; sleep 4
+  lk_shot "$plat" "lk_${tag}_${plat}_qv$n.png" "v_${v1}_$plat.png"
+  lk_tap "$plat" "$log"
+}
+# lk_scosse <plat> <coppia> <log> <variante dello slot 0> <variante dello slot 1>: 24 scosse, poi 9 con la Quick View aperta
+lk_scosse() {
+  local plat=$1 tag=$2 log=$3 v0=$4 v1=$5 da i
+  pebble emu-set-time "$EPOCH" --emulator "$plat" >/dev/null 2>&1; sleep "$SETTLE"    # lontani dalla mezz'ora: niente cambi dal tick
+  da=$(( $(wc -l < "$log") + 1 ))
+  for i in $(seq 1 24); do lk_tap "$plat" "$log" || break; done
+  lk_check scosse "$log" 24 --da "$da"
+  lk_shot "$plat" "lk_${tag}_${plat}_24.png" "v_${v0}_$plat.png"
+  lk_qvscosse "$plat" "$tag" "$log" "$v1" 9
+  lk_shot "$plat" "lk_${tag}_${plat}_qv8.png" "v_${v0}_$plat.png"     # nome di quando le scosse erano 8: stesso contenuto
+}
+# lk_run <coppia> <look0> <look1> <plat> <variante 0> <variante 1> <prove in piu'> [--pulita]
+lk_run() {
+  local tag=$1 l0=$2 l1=$3 plat=$4 v0=$5 v1=$6 extra=$7 pul=${8:-} log r0 r1 cicli=0
+  log="$OUT/logs/lk_${tag}_$plat.log"
+  lk_open "$plat" "$log" || return 1
+  lk_shot "$plat" "lk_${tag}_${plat}_s0.png" "v_${v0}_$plat.png"
+  lk_tap "$plat" "$log"
+  lk_shot "$plat" "lk_${tag}_${plat}_s1.png" "v_${v1}_$plat.png"
+  case " $extra " in *" qv "*)
+    pebble emu-set-timeline-quick-view on --emulator "$plat" >/dev/null 2>&1; sleep 4
+    lk_shot "$plat" "lk_${tag}_${plat}_qv.png" "${v1}_${plat}_qv.png"
+    pebble emu-set-timeline-quick-view off --emulator "$plat" >/dev/null 2>&1; sleep 4
+    lk_shot "$plat" "lk_${tag}_${plat}_qvoff.png" "${v1}_${plat}_qvoff.png" ;;
+  esac
+  if [ -z "$pul" ]; then
+    lk_tap "$plat" "$log"
+    lk_shot "$plat" "lk_${tag}_${plat}_s0b.png" "v_${v0}_$plat.png"
+  fi
+  sleep 1
+  # il log di QUESTO momento: le 24 scosse e la Quick View hanno i loro criteri
+  cp "$log" "$log.part"
+  r0=$(lk_ref logs "v_${v0}_$plat.log"); r1=$(lk_ref logs "v_${v1}_$plat.log")
+  lk_avviso "$r0" "$r1"
+  # shellcheck disable=SC2086
+  lk_check coppia "$log.part" "$l0" "$l1" "$r0" "$r1" $pul
+  rm -f "$log.part"
+  case " $extra " in *" qv "*) cicli=1 ;; esac
+  case " $extra " in *" scosse:$plat "*) lk_scosse "$plat" "$tag" "$log" "$v0" "$v1"; cicli=$((cicli + 1)) ;; esac
+  case " $extra " in *" qv5 "*) lk_qvscosse "$plat" "$tag" "$log" "$v1" 5; cicli=$((cicli + 1)) ;; esac
+  [ "$cicli" = 0 ] || lk_check quickview "$log" "$cicli"
+  lk_close
+}
+step_looks() {
+  copy_apps
+  [ -d "$REF/shots" ] && say "looks: riferimento $REF" || say "looks: GATE_REF non c'e' ($REF): uso default/variants di $L"
+  python3 "$HERE/looks_parse.py" --selftest >/dev/null || { bad "looks_parse.py --selftest FALLITO"; return 1; }
+  pebble kill >/dev/null 2>&1; sleep 1; pebble wipe >/dev/null 2>&1; say "looks: kill + wipe"
+  local c tag l0 l1 plats v0 v1 extra plat
+  for c in "${LOOKS[@]}"; do
+    IFS='|' read -r tag l0 l1 plats v0 v1 extra <<< "$c"
+    plats=$(plats_of "$plats")
+    [ -n "$plats" ] || { say "coppia $tag: nessuna sua piattaforma in GATE_PLATS, salto"; continue; }
+    build_app galleria "lk_$tag" "GALLERIA_DEBUG_SEED=1 GALLERIA_DEBUG_HEAP=1 GALLERIA_DEBUG_LOOK0=$l0 GALLERIA_DEBUG_LOOK1=$l1" || continue
+    describe_build galleria "lk_$tag"
+    for plat in $plats; do lk_run "$tag" "$l0" "$l1" "$plat" "$v0" "$v1" "$extra"; done
+  done
+  # riavvio con la build SENZA hook: gli aspetti di p1 devono venire dal file persist
+  if build_app galleria lk_pulita ""; then
+    describe_build galleria lk_pulita       # statico pulito: per correggere gli heap misurati con le build con gli hook
+    for plat in "${PLATS[@]}"; do lk_run pulita "$l0" "$l1" "$plat" "$v0" "$v1" "" --pulita; done
+    lk_check heap "$OUT" "${PLATS[@]}"      # numeri gia' corretti, in righe `heap <piatt> lk_pN: …`; le soglie in fondo alla corsa
+  fi
+  [ "$REFLOC" = 0 ] || say "looks: ATTENZIONE, $REFLOC riferimenti presi da questa corsa e non da GATE_REF ($REF): li' l'oracolo non e' esterno"
+  pebble kill >/dev/null 2>&1; say "looks: pebble kill"
+}
+
 # ---------------------------------------------------------------- main
 [ $# -eq 0 ] && { echo "uso: gate_core.sh <etichetta> <passo>... | all"; exit 2; }
-[ "$1" = all ] && set -- env tests builds small default variants seed btoff
+[ "$1" = all ] && set -- env tests builds small default variants seed btoff looks
 T0=$SECONDS
 say "=== gate_core label=$L passi: $* (EPOCH=$EPOCH, tool $TOOLVER, piattaforme ${PLATS[*]})"
 OLDSHOTS=$(find "$OUT/shots" -name '*.png' | wc -l)
@@ -465,11 +635,17 @@ for s in "$@"; do
   say "--- passo $s"
   case "$s" in
     env) step_env ;; tests) step_tests ;; builds) step_builds ;; small) step_small ;;
-    default) step_default ;; variants) step_variants ;; seed) step_seed ;; btoff) step_btoff ;; redo) step_redo ;;
+    default) step_default ;; variants) step_variants ;; seed) step_seed ;; btoff) step_btoff ;; looks) step_looks ;; redo) step_redo ;;
     *) bad "ERRORE: passo sconosciuto: $s" ;;
   esac
   say "--- fine $s ($((SECONDS - t)) s)"
 done
+# soglie di D220: si pretendono le misure dei passi eseguiti; quelle degli altri, se mancano, sono righe `--`
+VUOLE=""
+case " $* " in *" builds "*|*" looks "*) VUOLE=statico ;; esac
+case " $* " in *" variants "*) VUOLE="$VUOLE,primo" ;; esac
+case " $* " in *" looks "*) VUOLE="$VUOLE,misti" ;; esac
+[ -z "$VUOLE" ] || { say "soglie di D220 (${VUOLE#,})"; lk_check soglie "$OUT" --vuole "${VUOLE#,}" "${PLATS[@]}"; }
 # un crash dell'app non cambia ne' l'esito dell'install ne', se riparte, gli scatti: lo si cerca nei log
 while IFS= read -r f; do bad "APP FAULT in ${f#"$OUT"/}"; done < <(find "$OUT/logs" -name '*.log*' -newer "$STARTED" -exec grep -l 'App fault' {} +)
 say "=== fine gate_core label=$L in $((SECONDS - T0)) s"

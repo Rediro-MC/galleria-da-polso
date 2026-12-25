@@ -31,6 +31,11 @@
 > → **25/12/2026 (S20)**: **blocco 1 pubblicato e provato dal vivo** con l'app dello store, su Android e Pebble Time 2 con PebbleOS
 > 4.48.3: nessun difetto trovato. Non visti: l'aggiornamento sopra un'installazione esistente, il permesso negato, l'album con più
 > foto, Quick View, «Ora grande», iPhone, Pebble 2 Duo, la sonda dei tempi. Esiti in `galleria-s20-base-nuova-120.md` §5.9.
+>
+> → **26/12/2026 (AF)**: la **1.3.0** è dell'aspetto dell'ora foto per foto (sessione AF, fuori da questo piano; numero deciso
+> dall'utente, **D222**), su GitHub e non ancora nello store. La release del Round 2, qui «prevista 1.3.0», prende il numero dopo (§3,
+> regola 6). AF cambia persist, protocollo, C e pagina: per il ramo `round2` conviene partire dal commit che porta la 1.3.0, non più da
+> `7b88741` (proposta). Specifica: `galleria-af-aspetto-per-foto.md`.
 
 ## 0. In breve
 

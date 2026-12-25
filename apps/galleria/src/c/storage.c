@@ -15,6 +15,7 @@
  * conserva slot e ordine del file (s_backup), anche se in RAM sono azzerati. */
 #include <pebble.h>
 #include "storage.h"
+#include "look.h"
 #include "crc.h"
 #include "gal_log.h"
 
@@ -84,11 +85,24 @@ static void prv_manifest_defaults(GalManifest *m) {
   settings_set_defaults(&m->settings);
 }
 
+/* AF (D207): gli schemi 2 e 3 hanno lo stesso record (234 B, stessi campi): il 3 dice solo che almeno una parola
+ * look è ≠ 0. Si leggono allo stesso modo; la 1.2.0, che non conosce il 3, ignora quel record senza cancellarlo. */
 static bool prv_manifest_valid(const GalManifest *m) {
-  if (m->magic != GAL_MAGIC || m->schema != GAL_SCHEMA || m->slot_count != GAL_MAX_SLOTS) {
+  if (m->magic != GAL_MAGIC || (m->schema != GAL_SCHEMA && m->schema != GAL_SCHEMA_LOOKS)
+      || m->slot_count != GAL_MAX_SLOTS) {
     return false;
   }
   return crc16_ccitt((const uint8_t *)m, sizeof(*m) - 2) == m->crc16;
+}
+
+/* Il manifest in RAM ha almeno una foto con un aspetto suo? */
+static bool prv_any_look(void) {
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    if (s_manifest.slots[k].look != GAL_LOOK_NONE) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /* Scrive il manifest corrente (senza controllare l'album: le impostazioni e lo shake si salvano
@@ -112,6 +126,10 @@ static StorageResult prv_write_manifest_any(void) {
     memcpy(s_manifest.slots, s_backup.slots, sizeof(s_manifest.slots));
     memcpy(s_manifest.order, s_backup.order, sizeof(s_manifest.order));
   }
+  /* AF (D207): lo schema del record si ricalcola dal contenuto a OGNI scrittura (qui, dopo la copia da s_backup
+   * del ramo sopra): 3 se almeno una foto ha un aspetto suo, altrimenti 2. Chi non usa la funzione, o toglie
+   * l'ultimo aspetto, ha un file identico a quello della 1.2.0. La chiave 0 resta 2. */
+  s_manifest.schema = prv_any_look() ? GAL_SCHEMA_LOOKS : GAL_SCHEMA;
   s_manifest.settings.schema = GAL_SETTINGS_SCHEMA;
   s_manifest.settings.crc16 = crc16_ccitt((const uint8_t *)&s_manifest.settings, sizeof(GalSettings) - 2);
   s_manifest.crc16 = crc16_ccitt((const uint8_t *)&s_manifest, sizeof(s_manifest) - 2);
@@ -263,8 +281,8 @@ bool storage_init(void) {
   int32_t schema = 0;
   if (persist_exists(GAL_KEY_SCHEMA)) {
     schema = persist_read_int(GAL_KEY_SCHEMA);
-    if (schema > GAL_SCHEMA || schema < 0) {
-      APP_LOG(APP_LOG_LEVEL_WARNING, "storage: schema %d fuori intervallo (max %d): reset", (int)schema, GAL_SCHEMA);
+    if (schema > GAL_SCHEMA_LOOKS || schema < 0) {   /* AF: la chiave 0 la scriviamo sempre 2; un 3 si legge lo stesso */
+      APP_LOG(APP_LOG_LEVEL_WARNING, "storage: schema %d fuori intervallo (max %d): reset", (int)schema, GAL_SCHEMA_LOOKS);
       prv_reset_meta();
       schema = 0;
     } else if (schema == GAL_SCHEMA) {
@@ -312,6 +330,18 @@ bool storage_init(void) {
 #endif
   if (!settings_validate(&s_manifest.settings)) {
     settings_set_defaults(&s_manifest.settings);   /* record letto ma impostazioni fuori intervallo */
+  }
+  /* AF (D207): una parola look fuori formato (bit riservati, campo fuori intervallo) vale «come le altre», come
+   * le impostazioni sopra; e uno slot senza foto non ha un aspetto (nessuna versione lo scrive: solo un file
+   * rovinato, che altrimenti terrebbe il record allo schema 3). Una riga in più nel log solo per i file con
+   * aspetti per foto (record schema 3). */
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    if (s_manifest.slots[k].state != GAL_SLOT_VALID || !gal_look_valid(s_manifest.slots[k].look)) {
+      s_manifest.slots[k].look = GAL_LOOK_NONE;
+    }
+  }
+  if (s_manifest.schema == GAL_SCHEMA_LOOKS) {
+    APP_LOG(APP_LOG_LEVEL_INFO, "storage: record schema %d (looks)", GAL_SCHEMA_LOOKS);
   }
   s_backup = s_manifest;                   /* immagine di slot/ordine (letta, migrata o default) */
   if (!s_album_enabled) {
@@ -441,11 +471,12 @@ StorageResult storage_write_chunk(uint8_t slot, uint16_t i, const uint8_t *data,
   return prv_write_blob(GAL_KEY_CHUNK(slot, i), data, n);
 }
 
-StorageResult storage_commit_slot(uint8_t slot, uint8_t format, uint32_t length, uint32_t crc32, uint32_t photo_id) {
+StorageResult storage_commit_slot(uint8_t slot, uint8_t format, uint32_t length, uint32_t crc32, uint32_t photo_id,
+                                  uint16_t look) {
   if (!s_album_enabled) {
     return STORAGE_DISABLED;
   }
-  if (slot >= GAL_MAX_SLOTS || length == 0 || length > (uint32_t)GAL_KEYS_PER_SLOT * GAL_CHUNK_BYTES) {
+  if (slot >= GAL_MAX_SLOTS || length == 0 || length > 0xFFFFu) {   /* AF: length è un uint16 nel record (D207) */
     return STORAGE_ERR;
   }
   s_backup = s_manifest;                    /* ripristino se la scrittura fallisce (mai 234 B sullo stack) */
@@ -453,7 +484,9 @@ StorageResult storage_commit_slot(uint8_t slot, uint8_t format, uint32_t length,
   m->state = GAL_SLOT_VALID;
   m->format = format;
   m->generation = (uint16_t)(m->generation + 1u);
-  m->length = length;
+  m->length = (uint16_t)length;
+  m->look = look;                           /* AF (D208): l'aspetto arriva con la foto (PHOTO_BEGIN) e si scrive nello
+                                               stesso record; mai quello della foto che stava prima in questo slot */
   m->crc32 = crc32;
   m->photo_id = photo_id;
   bool in_order = false;
@@ -512,9 +545,45 @@ StorageResult storage_clear_slot(uint8_t slot) {
   }
   s_backup = s_manifest;
   s_manifest.slots[slot].state = GAL_SLOT_EMPTY;
+  s_manifest.slots[slot].look = GAL_LOOK_NONE;   /* AF (D208): uno slot vuoto non ha un aspetto (HELLO.LOOKS: 0) */
   const StorageResult r = prv_write_manifest();
   if (r != STORAGE_OK) {
     s_manifest = s_backup;
+  }
+  return r;
+}
+
+StorageResult storage_set_looks(const uint8_t *looks_le, bool *changed) {
+  if (changed) {
+    *changed = false;
+  }
+  if (!s_album_enabled) {
+    return STORAGE_DISABLED;
+  }
+  if (!looks_le) {
+    return STORAGE_ERR;
+  }
+  bool diff = false;
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    GalSlotMeta *m = &s_manifest.slots[k];
+    const uint16_t w = (m->state == GAL_SLOT_VALID)
+        ? (uint16_t)(looks_le[2 * k] | ((uint16_t)looks_le[2 * k + 1] << 8)) : GAL_LOOK_NONE;
+    if (m->look != w) {
+      if (!diff) {
+        s_backup = s_manifest;               /* alla prima differenza: ripristino se la scrittura fallisce */
+        diff = true;
+      }
+      m->look = w;
+    }
+  }
+  if (!diff) {
+    return STORAGE_OK;                       /* tabella già in vigore: nessuna scrittura (come set_order) */
+  }
+  const StorageResult r = prv_write_manifest();
+  if (r != STORAGE_OK) {
+    s_manifest = s_backup;
+  } else if (changed) {
+    *changed = true;
   }
   return r;
 }

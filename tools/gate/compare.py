@@ -7,8 +7,13 @@ Scrive in CARTELLA_USCITA (di serie $GATE_ROOT/cmp_<A>_<B>) REPORT.md e, per ogn
 (A | B | differenze in rosso). Esce con 0 anche se ci sono differenze: leggere il rapporto; 2 = argomenti sbagliati.
   - build: .text/.data/.bss, statico (+256: costante del 4.33.1, tenuta per i riferimenti), bin, pbpack (sha), pbw, manifest/appinfo, byte dell'header che cambiano
   - screenshot: pixel diversi, riquadro delle differenze, delta massimo per canale
-  - heap libero dopo il primo render, log per log
-  - log: righe chiave (luma, ui_time, heap, photo, init, sync, ERROR/WARN) normalizzate, diff unificato
+  - heap libero dopo il primo render, log per log, e differenza minima e massima per piattaforma e disposizione
+  - avvisi del compilatore; il conto di quelli mai visti nel riferimento comprende tutte le build, anche le lk_*
+  - errori, avvisi e App fault presenti SOLO nella corsa nuova, tutti, senza tagli
+  - aspetti per foto (AF): righe `look:` e `record schema 3` fuori dai log lk_* (devono essere 0)
+  - log: righe chiave (luma, ui_time, look, storage, heap, photo, init, sync, ERROR/WARN) normalizzate, diff unificato
+Nei confronti dei log non contano: orari, numero di riga dei sorgenti (`ui_time.c:1012>`), ms, heap, il minuto
+di `rot(… t=…)` (ora del PC) e l'outbox di `sync: open(inbox/outbox)`, che e' riportata a parte.
 Solo lettura sulle due cartelle. Dipendenze: Pillow.
 """
 import difflib
@@ -117,7 +122,7 @@ def json_diff(pa, pb, skip=()):
     return lines
 
 
-KEY = re.compile(r'luma\(|ui_time:|heap|photo:|init:|deinit:|settings|ERROR|WARN|rot\(|batt:|sync:|digits|draw:|tick:|PROBE|malloc|GBitmap|blocks alive|App fault')
+KEY = re.compile(r'luma\(|ui_time:|\blooks?:|storage:|heap|photo:|init:|deinit:|settings|ERROR|WARN|rot\(|batt:|sync:|digits|draw:|tick:|PROBE|malloc|GBitmap|blocks alive|App fault')
 
 
 def keylines(path, loose=False):
@@ -129,12 +134,63 @@ def keylines(path, loose=False):
         if '[PHONESIM]' in line or not KEY.search(line):    # PHONESIM: rumore di pypkjs a ogni screenshot
             continue
         line = re.sub(r'^\[[0-9:]+\] ', '', line)
-        if loose:   # togli i numeri che cambiano per natura (ms, heap)
+        if loose:   # togli i numeri che cambiano per natura (riga del sorgente, ms, heap, minuto, outbox)
+            line = re.sub(r'^([\w.]+\.c):\d+> ', r'\1> ', line)
+            line = re.sub(r'open\((\d+)/\d+\)', r'open(\1/N)', line)
+            line = re.sub(r'\(cost \d+\)', '(cost N)', line)
+            line = re.sub(r'\bt=\d+\b', 't=N', line)
             line = re.sub(r'\b\d+ ms\b', 'N ms', line)
             line = re.sub(r'(used|free|heap|u/f)=?\s?\d+(/\d+)?', r'\1=N', line)
             line = re.sub(r'=\d+ms', '=Nms', line)
         out.append(line[:200])
     return out
+
+
+# Le righe dei log NON portano il livello (ERROR/WARNING di APP_LOG): si riconoscono dalle parole. Le righe
+# `digits:` sono tutte errori o avvisi tranne quella informativa di GALLERIA_LOG_VERBOSE (`digits: strip=…`).
+# test_logstats.py (prova_af_rev) controlla che ogni formato ERROR/WARNING di src/c sia riconosciuto.
+BAD = re.compile(r'App fault|\bERROR|\bWARN|ERRORE|FALLIT|fallit[oa]|rifiutat|non valid|failed|dropped|MISMATCH|incompleto|'
+                 r'unusable|unreadable|unexpected|not loaded|out of range|fuori intervallo|invalid|not valid|has no photo|'
+                 r'ignored|disabled|senza colore|idle -> IDLE|digits: (?!strip=)|storage: write|Traceback|_ERR\b|BAD_FORMAT|'
+                 r'NO_SPACE|NOT_SUPPORTED|code=[1-9]|bad=(?!0\b)[0-9a-f]+$|'
+                 r'rejected|!= \d|chunk \d+ read|'
+                 # telefono: sync interrotte, album o payload persi, eccezioni prese
+                 r'abbandon|nessuno STATUS|nessun HELLO|nessun evento per|non supporta|rinuncio|errore permanente|esiti falliti|'
+                 r'non salvat|non scritta|non letta|non tolta|non serializzabile|non disponibile|corrotto|malformato|mancante|'
+                 r'illeggibile|annullat|insufficienti|ha lanciato|onDone: |inatteso|messaggio ignoto')
+# Numeri che dicono QUALE errore e': restano nella chiave di badlines (tutti gli altri diventano N)
+KEEP = re.compile(r'((?:\b(?:msg|MSG|code|size|schema|re)=|\b(?:msg|MSG|schema|strip) |-> )-?\d+)')
+
+
+def badlines(path):
+    """{forma normalizzata: (n, esempio)} delle righe d'errore di un log. Slot, offset, heap, ms e CRC diventano N;
+    messaggio, codice, strip e valore di ritorno restano: `msg=13 code=3` non e' `msg=10 code=4`"""
+    out = {}
+    for line in (rd(path) or '').splitlines():
+        if '[PHONESIM]' in line or not BAD.search(line):
+            continue
+        line = re.sub(r'^\[[0-9:]+\] ', '', line)
+        key = re.sub(r'0x[0-9a-fA-F]+', '0xN', re.sub(r'^([\w.]+\.c):\d+> ', r'\1> ', line))
+        key = ''.join(p if i % 2 else re.sub(r'\d+', 'N', p) for i, p in enumerate(KEEP.split(key)))
+        n, ex = out.get(key, (0, line))
+        out[key] = (n + 1, ex)
+    return out
+
+
+def sync_open(path):
+    """(inbox, outbox) delle righe `sync: open(…/…)`"""
+    return set((int(a), int(b)) for a, b in re.findall(r'sync: open\((\d+)/(\d+)\)', rd(path) or ''))
+
+
+def layout_of(path):
+    """disposizione e font EFFETTIVI all'avvio (riga `ui_time: cs=…`), o '?'"""
+    m = re.search(r'ui_time: cs=.* lay=(\d+) font=(\d+)', rd(path) or '')
+    return 'lay=%s font=%s' % m.groups() if m else '?'
+
+
+def plat_of(name):
+    m = re.search(r'_(emery|flint|gabbro|basalt|chalk|diorite|aplite)\.log$', name)
+    return m.group(1) if m else '?'
 
 
 def mem_usage(path):
@@ -153,6 +209,24 @@ def build_warnings(txt):
     txt = re.sub(r"[^\s'\"`]*/work/[^/\s]+/apps/", '', txt)
     return sorted(set(l.strip()[:400] for l in txt.splitlines() if re.search(r'warning|error|deprecat', l, re.I)
                       and 'new SDK' not in l and 'pebble-tool is available' not in l))
+
+
+def new_warnings(da, db):
+    """[(log, c'e' anche in A, avvisi, avvisi mai visti in NESSUNA build di A)] per i log di build di B che hanno avvisi.
+    Il nome dell'app nel percorso non conta: l'avviso del linker e' lo stesso per le tre app"""
+    def logs(d):
+        return sorted(n for n in os.listdir(os.path.join(d, 'build')) if n.endswith('.log'))
+
+    def forma(w):
+        return re.sub(r'\b(galleria|heapprobe|hello-emery)/build/', 'APP/build/', w)
+    la = logs(da)
+    known = set(forma(w) for n in la for w in build_warnings(rd(os.path.join(da, 'build', n)) or ''))
+    out = []
+    for n in logs(db):
+        w = build_warnings(rd(os.path.join(db, 'build', n)) or '')
+        if w:
+            out.append((n, n in la, w, [x for x in w if forma(x) not in known]))
+    return out
 
 
 def first_heap(path):
@@ -274,7 +348,16 @@ def main():
             R.append('- %s: non confrontabile, in %s la build non ha ricompilato (avvisi in %s: %s; in %s: %s)' % (n, B if recompiled(ta) else A, A, wa[:6], B, wb[:6]))
         elif wa != wb:
             R.append('- **%s**: solo %s: %s | solo %s: %s' % (n, A, [w for w in wa if w not in wb][:6], B, [w for w in wb if w not in wa][:6]))
-    R.append('')
+    # tutte le build di B, anche quelle che A non ha (lk_*), contro gli avvisi di TUTTE le build di A
+    nw = 0
+    for n, comune, w, new in new_warnings(da, db):
+        nw += len(new)
+        voci = ''.join('\n  - `%s`' % x.replace('`', "'") for x in new)
+        if not comune:
+            R.append('- %s: solo in %s, %d avvisi, di cui mai visti in %s: %d%s' % (n, B, len(w), A, len(new), voci))
+        elif new:
+            R.append('- **%s**: avvisi mai visti in nessuna build di %s: %d%s' % (n, A, len(new), voci))
+    R += ['- righe d\'avviso mai viste in %s, in tutte le build di %s: **%d**' % (A, B, nw), '']
 
     # ---------------- screenshot
     R += ['## Screenshot', '', '| file | esito | pixel diversi | % | riquadro (x0,y0,x1,y1) | righe | delta max |', '|---|---|---:|---:|---|---|---:|']
@@ -297,11 +380,15 @@ def main():
     miss, extra = len(set(sa) - sb), len(sb - set(sa))
     R += ['', 'Identici: **%d**, diversi: **%d**, mancanti: **%d**, su %d; in piu\' in %s: %d.' % (same, diff, miss, len(sa), B, extra)]
     fixed = [n for n in sa if GATE_SHOT.match(n)]
+    album = [n for n in sa if re.match(r'^m_\w+\.png$', n)]
+    if album:
+        R.append('Foto lette dall\'album (`m_<piattaforma>.png`): identici **%d su %d**.' % (len(equal & set(album)), len(album)))
     R += ['Del gate (`default` + `variants`, a ora fissa): identici **%d su %d**.' % (len(equal & set(fixed)), len(fixed)), '']
 
     # ---------------- heap (nei diff dei log, qui sotto, i suoi numeri sono coperti da N)
     R += ['## Heap libero dopo il primo render', '']
     nh = nd = 0
+    delta = {}
     for n in sorted(os.listdir(os.path.join(da, 'logs'))):
         ha, hb = first_heap(os.path.join(da, 'logs', n)), first_heap(os.path.join(db, 'logs', n))
         if ha is None:
@@ -309,9 +396,53 @@ def main():
         if hb is None:
             R.append('- `%s`: riga assente in %s' % (n, B)); continue
         nh += 1
+        lay = layout_of(os.path.join(da, 'logs', n))
+        delta.setdefault(plat_of(n), {}).setdefault(lay, []).append(hb - ha)
         if ha != hb:
             nd += 1; R.append('- `%s`: %d -> %d B (%+d)' % (n, ha, hb, hb - ha))
     R += ['- log confrontati: %d, con heap diverso: **%d**' % (nh, nd), '']
+    # con un cambio del C il verde non e' «0 diversi» ma «stessa differenza per ogni disposizione»
+    R += ['| piatt. | disposizione | log | differenza minima | massima | escursione |', '|---|---|---:|---:|---:|---:|']
+    for p in sorted(delta):
+        for lay in sorted(delta[p]):
+            v = delta[p][lay]
+            R.append('| %s | %s | %d | %+d | %+d | %d |' % (p, lay, len(v), min(v), max(v), max(v) - min(v)))
+        v = [x for l in delta[p].values() for x in l]
+        R.append('| %s | **tutte** | %d | **%+d** | **%+d** | %d |' % (p, len(v), min(v), max(v), max(v) - min(v)))
+    R.append('')
+    R += ['### `sync: open(inbox/outbox)`', '']
+    for lab, d in ((A, da), (B, db)):
+        per = {}
+        for n in sorted(os.listdir(os.path.join(d, 'logs'))):
+            if n.endswith('.log'):
+                per.setdefault(plat_of(n), set()).update(sync_open(os.path.join(d, 'logs', n)))
+        R.append('- %s: %s' % (lab, '; '.join('%s %s' % (p, ', '.join('%d/%d' % x for x in sorted(per[p]))) for p in sorted(per) if per[p]) or '-'))
+    R.append('')
+
+    # ---------------- errori solo nella corsa nuova: MAI tagliati
+    R += ['## Errori, avvisi e App fault solo in %s' % B, '']
+    la, lb = (sorted(n for n in os.listdir(os.path.join(d, 'logs')) if n.endswith('.log') and not n.startswith(('make_test', 'btoff_cmd')))
+              for d in (da, db))
+    ba = dict((n, badlines(os.path.join(da, 'logs', n))) for n in la)
+    known = set(k for v in ba.values() for k in v)
+    nbad = 0
+    for n in lb:
+        new = badlines(os.path.join(db, 'logs', n))
+        # un log che in A non c'e' (i lk_*) si confronta con tutte le righe d'errore di A
+        for k in sorted(set(new) - (set(ba[n]) if n in ba else known)):
+            nbad += 1
+            R.append('- `%s` (%d): `%s`' % (n, new[k][0], new[k][1].replace('`', "'")))
+    R += ['- righe d\'errore solo in %s: **%d**' % (B, nbad), '']
+
+    # ---------------- aspetti per foto (AF, D216)
+    nl = 0
+    R += ['## Aspetti per foto (AF)', '']
+    for n in lb:
+        c = len(re.findall(r'> looks?: |storage: record schema 3', rd(os.path.join(db, 'logs', n)) or ''))
+        if c and not n.startswith('lk_'):
+            nl += c
+            R.append('- `%s`: %d righe' % (n, c))
+    R += ['- righe `look:`, `looks:` e `record schema 3` in %s fuori dai log `lk_*`: **%d** (D216: 0)' % (B, nl), '']
 
     # ---------------- log
     R += ['## Log (righe chiave)', '']

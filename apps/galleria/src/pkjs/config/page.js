@@ -29,6 +29,10 @@
   var setEditAdvOpen = null;
   /* S10: lingua in uso, dizionario di quella lingua, settings.lang, voci delle select */
   var lang = 'en', dict = null, langVal = 0, OPTS = {};
+  /* AF (D210): forT = di chi sono i valori nelle quattro tendine dell'aspetto: null = tutte le
+   * foto, una tessera, oppure draft, l'aspetto provvisorio della foto aperta nell'editor.
+   * gen0 = le impostazioni generali, messe da parte finche' le tendine mostrano una foto. */
+  var forT = null, draft = null, gen0 = null;
   root.GalPage = G;
 
   /* -- lingua (S10 D35) --
@@ -149,11 +153,15 @@
              ['none', T('dither_none')]]);
     if (v) { e.value = v; }
   }
+  /* AF: le voci MOSTRATE da una select. OPTS resta senza «come le altre» (applyUnavailable lo usa
+   * con il valore come indice); la voce in piu' si aggiunge qui e solo qui, per chi riempie e per
+   * chi ritraduce: con due elenchi diversi al cambio di lingua slitterebbero tutti i testi. */
+  function optList(n) { return (forT && C.LOOK.indexOf(n) >= 0) ? [[-1, T('opt_like_others')]].concat(OPTS[n]) : OPTS[n]; }
   /* solo il TESTO delle <option> gia' presenti: id, valori e posizione non si toccano (D36) */
   function optTexts() {
     var i, j, o, list;
     for (i = 0; i < SELECTS.length; i++) {
-      list = OPTS[SELECTS[i]]; o = el('s_' + SELECTS[i]).children;
+      list = optList(SELECTS[i]); o = el('s_' + SELECTS[i]).children;
       for (j = 0; j < list.length && j < o.length; j++) { o[j].textContent = list[j][1]; }
     }
   }
@@ -204,25 +212,123 @@
       if (sel.value === String(list[i][0])) { sel.value = list[i][1]; }
     }
   }
-  /* LECO solo in layout A; stile cifre (D21, D26); voci assenti sul Duo (D86) */
+  /* il valore che il Duo mostra al posto di v (stessa tabella di applyUnavailable) */
+  function duo(n, v) {
+    var l = UNAVAIL[n] || [], i;
+    for (i = 0; fmt === 2 && i < l.length; i++) { if (l[i][0] === v) { return +l[i][1]; } }
+    return v;
+  }
+  /* -- AF: «Vale per» (D205/D210) --
+   * L'aspetto di una foto sta sulla sua TESSERA: look = scelte di adesso, look0 = com'erano
+   * all'apertura o alla nascita. Muore con lei: uno slot riusato non eredita niente. */
+  function custom(t) { return !!t.look && t.look.join() !== '-1,-1,-1,-1'; }
+  /* aspetto EFFETTIVO di cio' che le tendine stanno cambiando: generali + voci della foto, poi le
+   * regole di sempre. E' quello che l'orologio disegnera': serve ad applyRules e all'anteprima. */
+  function eff() {
+    var s = readSettings();
+    if (forT) { s = C.lookOver(s, forT.look); }
+    s.digit_style = duo('digit_style', s.digit_style); s.text_color = duo('text_color', s.text_color);
+    return s;
+  }
+  function setFor(t) {
+    var i, n;
+    /* le generali si prendono quando si LASCIA «tutte le foto», cioe' gia' passate dalle regole */
+    if (!forT) { gen0 = readSettings(); }
+    forT = t;
+    for (i = 0; i < 4; i++) {
+      n = C.LOOK[i];
+      fill(el('s_' + n), optList(n)); el('s_' + n).value = String(t ? t.look[i] : gen0[n]);
+    }
+    applyRules(); renderTiles();
+  }
+  /* La riga: con l'editor aperto «tutte le foto» / «solo questa foto», altrimenti una voce per
+   * ogni foto propria che questo orologio puo' mostrare. Il numero e' la posizione visibile e del
+   * nome, senza l'estensione, si tiene la CODA: i nomi dati dai telefoni si distinguono dalla
+   * fine. Con l'estensione se ne vanno i suffissi dei Pixel («….PORTRAIT.jpg», «….MP.jpg»,
+   * «….PORTRAIT-01.COVER.jpg»), che in coda sarebbero uguali per tutte le foto.
+   * Al massimo 9 caratteri (interi, oppure i puntini e gli ultimi 8): a 360 px, con la miniatura
+   * accanto, la tendina chiusa non ne mostra di piu'. La chiama renderTiles, quindi segue
+   * aggiunte, tolte, riordini e lingua. */
+  function fillFor() {
+    var o = [['all', T('opt_for_all')]], i, t, n, own = !!forT && custom(forT), th = forT && forT.thumb;
+    var b = el('forReset'), arm = G.armDel === 'all';
+    if (G.editorOpen) { o.push(['new', T('opt_for_this')]); }
+    for (i = 0; i < G.tiles.length; i++) {
+      t = G.tiles[i]; n = (t.name || '').replace(/(.)(?:\.(?:MP|PORTRAIT|NIGHT|COVER|ORIGINAL)(?:-\d+)?)*\.(?:jpe?g|png|webp|gif|hei[cf]|avif|bmp)$/i, '$1');
+      if (!forT && custom(t)) { own = true; }
+      if (G.editorOpen || t.kind === 'foreign' || !t.hasFmt) { continue; }
+      if (n.length > 9) { n = '\u2026' + n.slice(-8).replace(/^[\uDC00-\uDFFF]/, ''); }
+      o.push([t.slot, T('tile_slot', i + 1) + (n ? ' \u00b7 ' + n : '')]);
+    }
+    fill(el('s_for'), o);
+    el('s_for').value = !forT ? 'all' : forT === draft ? 'new' : String(forT.slot);
+    own = own && o.length > 1;
+    show(el('forRow'), o.length > 1);
+    if (th) { el('forThumb').src = th; }
+    show(el('forThumb'), !!th);
+    /* con «tutte le foto» la riga avvisa che le scelte fatte per una sola foto non cambiano;
+     * con una foto scelta «Altre impostazioni» dice che le sue voci restano di tutte (D205) */
+    show(el('forNote'), !forT && own); show(el('advForNote'), !!forT);
+    setTxt('forReset', forT ? T('btn_like_others') : T('btn_all_alike'));
+    /* D219: con l'editor aperto si ripristina solo «questa foto». Armato come la ✕ (D110): rosso
+     * e nome accessibile che dice che cosa fa il tocco dopo; l'etichetta resta la sua. */
+    show(el('forResetRow'), own && (!!forT || !G.editorOpen));
+    b.className = 'btn small' + (arm ? ' danger' : '');
+    b.setAttribute('aria-label', arm ? T('msg_alike_arm') : b.textContent);
+  }
+  function forChanged() {
+    var v = el('s_for').value, i = idx(+v);
+    setFor(v === 'new' ? draft : i >= 0 ? G.tiles[i] : null); updateKb();
+  }
+  /* Una voce alla volta: si scrive SOLO quella toccata. Se torna a mostrare cio' che mostrava
+   * all'inizio si rimette il grezzo di look0: sul Duo «pieno con ombra» si vede «pieno», e
+   * andare e tornare non deve far perdere l'ombra al Time 2. */
+  function lookChanged(i) {
+    var n = C.LOOK[i], v = +el('s_' + n).value;
+    if (forT) { forT.look[i] = (v === duo(n, forT.look0[i])) ? forT.look0[i] : v; }
+    settingsChanged();
+    if (forT) { renderTiles(); }
+  }
+  /* chi scrive un messaggio suo senza passare da updateKb toglie prima l'arma: un pulsante rosso
+   * sotto un testo che parla d'altro eseguirebbe al primo tocco */
+  function disarm() { if (G.armDel !== null) { G.armDel = null; renderTiles(); } }
+  /* La foto scelta torna «come le altre» subito; con «tutte le foto» lo fanno tutte insieme, e
+   * servono DUE tocchi (D219). L'arma e' la stessa della ✕, G.armDel, qui con il valore 'all':
+   * cosi' ce n'e' una sola per volta, e a toglierla (con il suo messaggio) pensa updateKb. */
+  function forReset() {
+    var l = forT ? [forT] : G.tiles, i;
+    if (!forT && G.armDel !== 'all') {
+      G.armDel = 'all'; renderTiles();
+      /* una sola arma in tutta la pagina: qui cade quella dell'uscita (cancel fa l'inverso) */
+      cancelArmed = false; footerButtons();
+      setMsg(T('msg_alike_arm'), 'warn'); msgIsArm = true;
+      return;
+    }
+    for (i = 0; i < l.length; i++) { if (l[i].look) { l[i].look = C.normLook(); } }
+    setFor(forT); updateKb();
+  }
+  /* LECO solo in layout A; stile cifre (D21, D26); voci assenti sul Duo (D86).
+   * AF: con una foto scelta le regole guardano i valori risolti (eff) e possono solo SPEGNERE voci:
+   * una LECO della foto sotto «Ora grande» resta selezionata ma spenta (l'orologio usa Anton). */
   function applyRules() {
-    var layout = +el('s_layout').value, font = el('s_font'), leco = el('s_font_leco'), style = el('s_digit_style'), sv;
-    if (leco) { leco.disabled = (layout === 1); }
-    if (layout === 1 && font.value === '3') { font.value = '0'; }
+    var st = eff(), font = el('s_font'), leco = el('s_font_leco'), style = el('s_digit_style'), sv = st.digit_style;
+    if (leco) { leco.disabled = (st.layout === 1); }
     /* LECO non ha sprite: lo stile non si applica e vale 0 (come normalizeSettings) */
-    style.disabled = (font.value === '3');
-    if (style.disabled) { style.value = '0'; }
+    style.disabled = (st.font === 3);
+    if (!forT) {
+      if (st.layout === 1 && font.value === '3') { font.value = '0'; }
+      if (style.disabled) { style.value = '0'; }
+    }
     applyUnavailable('digit_style', style);
     applyUnavailable('text_color', el('s_text_color'));
-    sv = +style.value;
     /* D62/D98: «Bordo di contrasto» non si disabilita MAI. Anche nel layout B l'alone governa
      * ancora «PM» in 12 h e l'icona di sync col contatore, e la pagina non sa che formato ora
      * usera' davvero l'orologio: spegnere il controllo direbbe una cosa falsa. */
     /* D98: il consiglio sui font vale per i due stili a contorno (1 e 2) e solo per i tre font
      * stretti (Anton, Bebas, Barlow): con «pieno con ombra» (3) non serve, e Francois One e
-     * Staatliches sono gia' quelli consigliati. sv e' gia' normalizzato da applyUnavailable,
+     * Staatliches sono gia' quelli consigliati. sv e' gia' normalizzato da eff(),
      * quindi su flint lo stile 2 e' sceso a 1 e il 3 a 0. */
-    show(el('s_style_hint'), (sv === 1 || sv === 2) && +font.value <= 2);
+    show(el('s_style_hint'), (sv === 1 || sv === 2) && st.font <= 2);
     /* S9 R13: su flint l'anello e' 1 px (D26) e sul dithering si legge male: avviso in piu',
      * solo con lo stile trasparente (sv 1: su flint il 2 e' gia' sceso a 1). S18: fmt 2, come
      * applyUnavailable. */
@@ -230,8 +336,11 @@
     /* D89 (S14/D136): «Insieme all'ora» esiste con «Ora in alto» e «Ora in basso», i due layout A
      * (in basso la riga sta SOPRA le cifre, ma sono le stesse quattro caselle); nel layout B la
      * riga sparisce ma i bit restano quelli che sono (il payload li conserva: si ritrovano
-     * tornando a un layout A). */
-    show(el('infoRow'), layout !== 1);
+     * tornando a un layout A). AF: basta che UNA disposizione in uso, generale o di una foto, sia
+     * una delle due; una foto senza il formato di questo orologio non va mai a video, e non conta. */
+    show(el('infoRow'), readSettings().layout !== 1 || G.tiles.concat(forT || []).some(function (t) {
+      return (t.hasFmt || t === forT) && !!t.look && (t.look[0] === 0 || t.look[0] === 2);
+    }));
     /* S12 D46: font, stile, layout, colore e contorno si vedono subito */
     renderPreview();
   }
@@ -250,9 +359,11 @@
     el('s_info_row').value = String(s.info_row);
     applyRules();
   }
+  /* SEMPRE le impostazioni generali (AF): con una foto scelta le quattro tendine dell'aspetto
+   * mostrano le SUE voci, e leggerle qui le scriverebbe su tutte le foto al Salva. */
   function readSettings() {
-    var s = {}, i, bits = 0;
-    for (i = 0; i < SELECTS.length; i++) { s[SELECTS[i]] = +el('s_' + SELECTS[i]).value; }
+    var s = {}, i, n, bits = 0;
+    for (i = 0; i < SELECTS.length; i++) { n = SELECTS[i]; s[n] = (forT && C.LOOK.indexOf(n) >= 0) ? gen0[n] : +el('s_' + n).value; }
     s.shake_next = el('s_shake_next').checked ? 1 : 0;
     for (i = 0; i < 4; i++) { if (el('s_info_row_b' + i).checked) { bits |= 1 << i; } }
     s.info_row = bits; el('s_info_row').value = String(bits);
@@ -269,7 +380,8 @@
   function nNew() { var n = 0, i; for (i = 0; i < G.tiles.length; i++) { if (G.tiles[i].kind === 'new') { n++; } } return n; }
   function insertTile(t) { G.tiles.splice(nMovable(), 0, t); }
   function tileNode(t, i, nm, nn) {
-    var d = mk('div', 'tile' + (t.kind === 'new' ? ' new' : '') + (t.slot === G.pvSlot && nn >= 2 ? ' pv' : ''));
+    /* AF: la cornice blu segue l'anteprima, quindi anche la foto scelta in «Vale per» */
+    var pv = t === pvTile(), d = mk('div', 'tile' + (t.kind === 'new' ? ' new' : '') + (pv && (forT || nn >= 2) ? ' pv' : ''));
     var img, nd, eye, x, meta = mk('div', 'meta'), btns = mk('div', 'tbtns');
     /* U-01: POSIZIONE visibile, non lo slot */
     var fo = t.kind === 'foreign', who = t.name || T('tile_slot', i + 1);
@@ -297,6 +409,7 @@
     meta.appendChild(nd);
     if (t.kind === 'new') { badge(T('badge_new'), 'newb'); }
     if (fo) { badge(T('badge_foreign')); }
+    if (custom(t)) { badge(T('badge_own_look')); }
     if (t.pending) { badge(T('badge_pending')); }
     if (!t.hasFmt) { badge(T('badge_no_fmt'), 'warnb'); }
     d.appendChild(meta);
@@ -319,7 +432,7 @@
       eye.id = 'eye_' + t.slot; eye.type = 'button';
       eye.setAttribute('aria-label', T('preview_eye', who));
       /* ru: e' un interruttore */
-      eye.setAttribute('aria-pressed', t.slot === G.pvSlot ? 'true' : 'false');
+      eye.setAttribute('aria-pressed', pv ? 'true' : 'false');
       on(eye, 'click', function () { pickPreview(t.slot); });
       d.appendChild(eye);
     }
@@ -332,6 +445,8 @@
     if (G.tiles[i].kind === 'foreign' || G.tiles[j].kind === 'foreign') { return; }
     t = G.tiles[i]; G.tiles[i] = G.tiles[j]; G.tiles[j] = t;
     renderTiles(); updateKb();
+    /* AF: la didascalia di una foto senza nome dice «Foto N», e N e' appena cambiato */
+    if (forT) { renderPreview(); }
   }
   function deleteTile(slot) {
     var i = idx(slot), t, k;
@@ -341,6 +456,7 @@
      * Un tocco sulla ✕ di un'altra tessera sposta l'arma; ogni altra azione la disarma (updateKb). */
     if (G.armDel !== slot) {
       G.armDel = slot; renderTiles();
+      cancelArmed = false; footerButtons();
       setMsg(T('msg_del_arm', G.tiles[i].name || T('tile_slot', i + 1)), 'warn'); msgIsArm = true;
       /* UX-3 rev (G07, addendum a D110): renderTiles ricostruisce le tessere, quindi la ✕ appena
        * premuta viene distrutta e il fuoco cade sul <body>: da tastiera o con un lettore di
@@ -359,7 +475,10 @@
     /* S12: i pixel se ne vanno con la tessera */
     delete G.pixels[slot];
     if (G.pvSlot === slot) { G.pvSlot = pvPick(); }
-    renderTiles(); updateKb(); renderPreview();
+    /* AF: con la foto scelta se ne va anche la scelta; applyRules (che ridisegna l'anteprima)
+     * perche' poteva essere l'ultima con «Insieme all'ora» */
+    if (forT === t) { setFor(null); }
+    renderTiles(); updateKb(); applyRules();
     /* #10 */
     if (!G.overCap) { setMsg(t.kind === 'new' ? T('msg_new_dropped') : T('msg_removed')); }
   }
@@ -369,6 +488,7 @@
     for (i = 0; i < n; i++) { box.appendChild(tileNode(G.tiles[i], i, nm, nn)); }
     updatePhotosCap();
     renderAdd();
+    fillFor();
   }
   /* UX-3 (D109/D117, U-04 + U-14): «Aggiungi foto» e' il gesto principale della pagina ed e'
    * anche l'unico posto in cui si puo' dire perche' a volte non si tocca. Quattro stati, in
@@ -413,11 +533,14 @@
    * la sua didascalia non nomina la foto (ce l'ha davanti). Il nome passa da truncateName come
    * nella tessera e nel payload (#26): la didascalia e' un <p class="help"> e un nome
    * lunghissimo andrebbe a capo piu' volte. */
-  function pvName() {
-    var i = (G.pvSlot === null) ? -1 : idx(G.pvSlot);
-    return (i >= 0) ? C.truncateName(G.tiles[i].full || G.tiles[i].name) : '';
+  function pvName(t) { return C.truncateName(t.full || t.name) || T('tile_slot', G.tiles.indexOf(t) + 1); }
+  /* AF, invariante di D210: l'anteprima mostra sempre cio' che le tendine stanno cambiando. Vince
+   * la foto scelta in «Vale per»; con «tutte le foto» quella dell'occhio, ma solo se non ha voci
+   * sue (con le generali mentirebbe su di lei, con le sue le tendine non muoverebbero niente). */
+  function pvTile() {
+    var t = (G.pvSlot === null) ? null : G.tiles[idx(G.pvSlot)];
+    return forT || (t && !custom(t) ? t : null);
   }
-  function pvRaw() { return (G.pvSlot !== null && G.pixels[G.pvSlot]) || null; }
   /* ultima foto aggiunta ancora in elenco */
   function pvPick() {
     var i;
@@ -431,7 +554,14 @@
    * la vista scorre sull'anteprima. Il disarmo passa da updateKb, che con la ✕ armata rifa' le
    * tessere: il renderTiles qui sotto e' allora il secondo: costo accettato, l'alternativa era
    * duplicare il disarmo. */
-  function pickPreview(slot) { G.pvSlot = slot; updateKb(); renderTiles(); renderPreview(); scrollInto(el('wfPrev')); }
+  /* AF: con una foto scelta, o se quella toccata ha voci sue, anche «Vale per» passa a lei. Con
+   * l'editor aperto no: li' la riga parla della foto che si sta aggiungendo. */
+  function pickPreview(slot) {
+    var t = G.tiles[idx(slot)];
+    G.pvSlot = slot;
+    if (!G.editorOpen && (forT || custom(t))) { setFor(t); }
+    updateKb(); renderTiles(); renderPreview(); scrollInto(el('wfPrev'));
+  }
   /* seconda riga: che cosa ha deciso il calcolo automatico (SOLO i pezzi che sono davvero
    * automatici: un contorno «sempre»/«mai» scelto a mano non va presentato come esito del luma —
    * ru), le avvertenze del motore e, alla fine, la riga «Insieme all'ora» quando c'e' (D90).
@@ -488,12 +618,12 @@
    * Un guasto dell'anteprima non deve portarsi via la pagina (le foto e le impostazioni contano
    * di piu'): motore assente, maschere strane o canvas negato degradano a una didascalia. */
   function renderPreview() {
-    var edit = G.editorOpen, cv, st, raw, r, t0;
+    var edit = G.editorOpen, cv, st, raw, r, t0, t, i, note;
     if (edit && !(ed.last && ed.last.raw)) { return; }
     cv = el(edit ? 'preview' : 'wfPreview');
     try {
       if (!root.GalPreview || typeof root.GalPreview.render !== 'function') { throw new Error('GalPreview'); }
-      st = readSettings(); raw = edit ? ed.last.raw : pvRaw(); t0 = now();
+      st = eff(); t = pvTile(); raw = edit ? ed.last.raw : (t && G.pixels[t.slot]) || null; t0 = now();
       r = root.GalPreview.render({ fmt: fmt, w: ed.w, h: ed.h, raw: raw, settings: st, masks: G.state.masks,
                                    time: pvTime(), sunlight: edit ? el('previewMode').value !== 'nominal' : true, scale: 2 });
       G.timing.renderMs = Math.round(now() - t0);
@@ -509,8 +639,24 @@
       /* D90: tre stati, tutti positivi — la foto che si vede, «aggiungine una» quando l'elenco
        * e' vuoto e, quando qualche foto c'e' ma non l'abbiamo in pixel (arriva dallo stato del
        * telefono), la stessa frase che spiega perche' quelle non si vedono qui. */
-      setTxt('wfPrevCap', raw ? T('preview_cap_photo', pvName(), pvTime())
-                              : (G.tiles.length ? T('preview_cap_none_album') : T('preview_cap_none')));
+      /* AF: foto scelta di cui la pagina non ha i pixel (D213) = solo le cifre sul fondo neutro, e
+       * la didascalia lo dice; se il colore e' automatico dice anche che lo decide l'orologio sulla
+       * foto. Con il font di sistema non ci sono nemmeno le cifre: resta la sola nota. Senza
+       * maschere non ci sarebbe proprio niente da vedere: «non disponibile». Lo stesso vale con
+       * «tutte le foto» e l'occhio su una foto con un aspetto suo (i >= 0 senza pixel). */
+      note = r.notes || [];
+      i = (G.pvSlot === null) ? -1 : idx(G.pvSlot);
+      if (!raw && (forT || i >= 0) && note.indexOf('no_masks') >= 0) { throw new Error('no masks'); }
+      /* Con «tutte le foto» si vede UNA foto ma si cambiano tutte, e dopo l'occhio la riga «Vale
+       * per» e' fuori vista: con almeno due foto in elenco la didascalia lo dice. */
+      setTxt('wfPrevCap', raw ? T('preview_cap_photo', pvName(t), pvTime()) +
+               (!forT && G.tiles.length > 1 ? ' \u00b7 ' + T('preview_cap_all', T('lbl_for')) : '')
+             : (forT || i >= 0) && note.indexOf('leco') >= 0 ? ''
+             : forT ? (st.text_color === 0 ? T('preview_cap_digits_auto', pvName(t)) : T('preview_cap_digits', pvName(t)))
+             /* l'occhio e' su una foto con un aspetto suo: qui si vede quello scelto per tutte (la
+              * frase non parla di «altre foto»: potrebbe non essercene nessuna) */
+             : i >= 0 ? (st.text_color === 0 ? T('preview_cap_own_auto', pvName(G.tiles[i])) : T('preview_cap_own', pvName(G.tiles[i])))
+             : (G.tiles.length ? T('preview_cap_none_album') : T('preview_cap_none')));
       setTxt('wfPrevNote', pvNote(r, st));
     } catch (e) {
       G.pvError = errText(e);
@@ -552,7 +698,8 @@
     cn.className = cancelArmed ? 'btn danger' : 'btn'; cn.disabled = false;
   }
   function footerButtons() { footerLabels(); }
-  function snapshot() { return JSON.stringify([readSettings(), G.tiles.map(function (t) { return t.slot; }), G.deleted, G.added.length]); }
+  /* AF: anche gli aspetti toccati, altrimenti «Chiudi» li perderebbe in silenzio */
+  function snapshot() { return JSON.stringify([readSettings(), G.tiles.map(function (t) { return t.slot; }), G.deleted, G.added.length, C.looksOf(G.tiles)]); }
   function dirty() { return snapshot() !== base; }
   function updateKb() {
     var kb = C.payloadKb(G.buildPayload()), cap = G.state.cap_kb, m = C.capMessage(kb, cap, G.added.length, T);
@@ -808,7 +955,8 @@
   function openEditor(file) {
     /* #12: vale solo l'ultimo file scelto */
     var name = (file && file.name) ? String(file.name) : T('photo_name_default'), g = ++gen;
-    if (G.editorOpen) { closeEditor(); }
+    /* scegliere un file e' «un'altra azione»: tutti e due i rami passano da updateKb, che disarma */
+    if (G.editorOpen) { closeEditor(); } else { updateKb(); }
     if (C.freeSlot(G.tiles, allDeleted()) < 0) { setMsg(T('album_full', C.MAX_SLOTS), 'err'); return; }
     ed.name = name;
     /* D109 (U-04): decodificare una foto da 12 Mpx sul telefono prende qualche secondo e finora
@@ -823,7 +971,9 @@
         /* G.loading lo governa il caricamento nuovo, che l'ha gia' rialzato */
         return;
       }
-      G.loading = false; renderAdd();
+      /* updateKb (che passa da renderAdd): un'arma accesa DURANTE il caricamento non deve restare
+       * sotto l'esito */
+      G.loading = false; updateKb();
       if (err) {
         /* UX-3 rev (G25): l'input tiene ancora il file appena fallito e i WebView Chromium non
          * emettono «change» a parita' di selezione: senza azzerarlo, riscegliere LA STESSA foto
@@ -853,7 +1003,11 @@
      * l'editor cambia tre cose insieme — i due pulsanti diventano «Usa questa foto»/«Non
      * aggiungere», la riga #hint deve tacere (Salva non e' piu' Salva) e scegliere una foto e'
      * «un'altra azione», quindi disarma la ✕ rimasta rossa sotto l'editor. */
-    show(el('editor'), true); G.editorOpen = true; updateKb();
+    show(el('editor'), true); G.editorOpen = true;
+    /* AF: si riparte da «tutte le foto», con un aspetto provvisorio vuoto per questa foto */
+    draft = { look: C.normLook(), look0: C.normLook() };
+    if (forT) { setFor(null); } else { fillFor(); }
+    updateKb();
     wrap = el('cropWrap');
     /* D113 (U-06): la cornice lascia una corsia di 28 px per lato (il padding di #cropWrap, che
      * clientWidth COMPRENDE) cosi' il pollice puo' scorrere la pagina senza trascinare la foto,
@@ -886,7 +1040,7 @@
     scrollToEditor();
   }
   function closeEditor() {
-    var i;
+    var i, own = !!draft && forT === draft;
     if (ed.timer) { root.clearTimeout(ed.timer); ed.timer = null; }
     if (ed.bmp) { try { ed.bmp.close(); } catch (e) { /* niente */ } }
     /* #35: memoria dei dimezzamenti */
@@ -897,13 +1051,17 @@
     try { el('file').value = ''; } catch (e) { /* niente */ }
     /* D105: l'anteprima grande torna al suo posto */
     show(el('wfPrev'), true);
+    /* AF: l'aspetto provvisorio finisce qui in ogni caso (annulla, secondo file, errore); se la
+     * foto e' stata aggiunta addOk ha gia' passato la scelta alla tessera */
+    draft = null;
+    if (own) { setFor(null); } else { fillFor(); }
     /* ru: da qui passa anche il footer, che torna «Salva / Chiudi» dopo un errore dell'editor */
     updateKb();
     /* S12: si torna alla foto scelta con l'occhio */
     renderPreview();
   }
   function addOk() {
-    var slot, r, entry, th, msg;
+    var slot, r, entry, th, msg, t, own;
     try {
       if (!ed.src) { return; }
       G.flush();
@@ -920,7 +1078,14 @@
       if (th) { entry.thumb = th; }
       G.added.push(entry);
       /* #6: prima delle estranee; #26: nome intero */
-      insertTile({ slot: slot, kind: 'new', name: entry.name, thumb: th, hasFmt: true, pending: false, full: ed.name });
+      /* AF (D219): l'aspetto provvisorio vale solo se in QUESTO momento «Vale per» dice «solo questa
+       * foto»: con «tutte le foto» l'editor ha appena mostrato la foto con le generali, e cosi'
+       * nasce, anche se prima si era scelto qualcosa per lei. E' voluto: non «recuperarlo» qui. */
+      own = !!draft && forT === draft;
+      t = { slot: slot, kind: 'new', id: r.photo_id, look: own ? draft.look : C.normLook(), look0: C.normLook(),
+            name: entry.name, thumb: th, hasFmt: true, pending: false, full: ed.name };
+      insertTile(t);
+      if (own) { forT = t; }
       /* S12 D47: l'ultima aggiunta e' quella in anteprima */
       G.pixels[slot] = r.raw; G.pvSlot = slot;
       /* ru: l'anteprima la rifa' closeEditor */
@@ -994,8 +1159,9 @@
       payload = G.buildPayload(); kb = C.payloadKb(payload); m = mode();
       if (kb > G.state.cap_kb) { setMsg(C.capMessage(kb, G.state.cap_kb, G.added.length, T), 'err'); return; }
       G.lastPayload = payload;
-      /* D107: un Salva disarma l'uscita */
-      cancelArmed = false; footerButtons();
+      /* D107: un Salva disarma l'uscita, e anche la ✕ e «Stesso aspetto per tutte»: se l'evento
+       * si perde (D108) la pagina resta aperta sotto il messaggio di Salva */
+      disarm(); cancelArmed = false; footerButtons();
       if (m === 'dev') { postSave(payload, kb); }
       else if (m === 'phone') {
         /* D108: la WebView la chiude l'app Pebble quando riceve il payload, ma se l'evento si
@@ -1021,6 +1187,9 @@
       if (G.editorOpen) { cancelCrop(); return; }
       /* #20/D66: nessuna finestra di conferma e nessun timer: avverte il pulsante stesso */
       if (dirty() && !cancelArmed) {
+        /* una sola arma: il messaggio parla dell'uscita, la ✕ o «Stesso aspetto per tutte» non
+         * devono restare rosse sotto di lui ed eseguire al tocco dopo */
+        disarm();
         cancelArmed = true; footerButtons(); setMsg(T('msg_unsaved'), 'warn'); msgIsUnsaved = true; return;
       }
       /* C-A5/F3: se la pagina NON si chiude (modalita' prova, WebView che ignora la
@@ -1122,14 +1291,20 @@
      * basso), dove si vedono — o se lo stato non e' arrivato (l'unico caso in cui conviene
      * mostrare tutto). Si calcola UNA volta, all'avvio: da li' in poi comanda il pulsante, la
      * pagina non ha memoria. */
+    /* AF: «Insieme all'ora» puo' essere in vista anche per una sola foto */
     advOpen = s.settings.clock_mode !== 0 || s.settings.leading_zero !== 0 || s.settings.outline !== 0 ||
-              (s.settings.layout !== 1 && s.settings.info_row !== 15) || !s.ok;
+              (el('infoRow').style.display !== 'none' && s.settings.info_row !== 15) || !s.ok;
     setAdvOpen(advOpen);
     show(el('sunlightRow'), fmt === 1); show(el('previewModeRow'), fmt === 1);
     /* D114: i tempi del ritaglio solo sul dev server */
     show(el('etime'), !!s.dev);
     renderTiles();
-    for (i = 0; i < SELECTS.length; i++) { on(el('s_' + SELECTS[i]), 'change', settingsChanged); }
+    function onSel(n) {
+      var k = C.LOOK.indexOf(n);
+      on(el('s_' + n), 'change', k < 0 ? settingsChanged : function () { lookChanged(k); });
+    }
+    for (i = 0; i < SELECTS.length; i++) { onSel(SELECTS[i]); }
+    on(el('s_for'), 'change', forChanged); on(el('forReset'), 'click', forReset);
     for (i = 0; i < 5; i++) { on(el(i < 4 ? 's_info_row_b' + i : 's_shake_next'), 'change', settingsChanged); }
     on(el('file'), 'change', function () { var f = this.files && this.files[0]; if (f) { openEditor(f); } });
     on(el('save'), 'click', save); on(el('cancel'), 'click', cancel);

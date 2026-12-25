@@ -52,8 +52,11 @@
  *   y1-y8  S18 (D180): PKJS ricreato a pagina aperta, chiave galleria.v1.cfg — impostazioni (y1), slot
  *      alti (y2), vita della chiave (y3), chiave rovinata (y4), storage che lancia o assente (y5),
  *      webviewclosed prima del 'ready' (y6), nessun accesso in HELLO e sync (y7), ramo dev (y8)
+ *   z1-z6  AF (D205-D209): aspetto dell'ora per foto — solo l'aspetto cambiato (z1), foto nuova o sostituita e
+ *      pagina riaperta senza un nuovo HELLO (z2), esiti falliti di MSG 13 (z3), orologio 1.2.0 (z4), foto
+ *      estranea e slot alti (z5), stato del dev server (z6)
  *
- * I casi j-l, x e y8 girano con platform 'pypkjs' e devserver.js stubbato via require.cache (nessun server:
+ * I casi j-l, x, y8 e z6 girano con platform 'pypkjs' e devserver.js stubbato via require.cache (nessun server:
  * lo stato dev arriva da devStub.state / devStub.saveState), come in test_devstorage.js.
  *
  * Esecuzione: cd test && NODE_PATH=shim node test_index_retry.js (oppure make -C test jstest). */
@@ -475,7 +478,7 @@ cases.push(['g MAX_CHUNK 0: error NOT_SUPPORTED → permanente', function (next)
   waitFor(function () { return hasLog(en, /errore permanente/); }, function (err) {
     check(!err, 'g: log di errore permanente');
     check(hasLog(en, '[sync] errore permanente (NOT_SUPPORTED): nessun nuovo tentativo automatico'), 'g: log esatto (summary.error)');
-    check(hasLog(en, '[sync] fine: {"photosOk":0,"photosFailed":1,"settings":null,"order":"OK","deletes":[],"photoCodes":["0:NOT_SUPPORTED"],"error":"NOT_SUPPORTED"}'), 'g: summary');
+    check(hasLog(en, '[sync] fine: {"photosOk":0,"photosFailed":1,"settings":null,"order":"NOT_SUPPORTED","deletes":[],"photoCodes":["0:NOT_SUPPORTED"],"error":"NOT_SUPPORTED"}'), 'g: summary');
     check(count(en, 3) === 0, 'g: nessuna SYNC_REQUEST');
     check(!hasLog(en, RETRY) && longSince(en) === '', 'g: nessun retry');
     next();
@@ -1507,6 +1510,177 @@ cases.push(['y8 D180: ramo dev con il PKJS ricreato -> fusione e slot alti dalla
       eq(en.watch.slots[0].crc + ',' + en.watch.slots[11].crc, 0x1234 + ',' + crcA, 'y8: foto 0 intatta, nuova nello slot 11');
       eq(global.localStorage.getItem(CFG), null, 'y8: chiave tolta');
       next();
+    });
+  });
+}]);
+
+/* ---- AF (D205-D209): aspetto dell'ora per foto, dalla pagina all'orologio ---- */
+var MSG_LOOKS = 13, FINE_LOOKS = '[sync] fine: {"photosOk":0,"photosFailed":0,"settings":null,"order":null,"deletes":[],"photoCodes":[],"looks":"OK"}';
+function msgs(out, m) { return out.filter(function (d) { return (d[keys.MSG] | 0) === m; }); }
+/* foto dello slot 0 gia' sull'orologio (crcA, id 0x1111 come seededStorage) con la parola `word` */
+function lookEnv(word, opts) {
+  opts = opts || {};
+  return env({ platform: opts.platform, devState: opts.devState, setup: function (en) {
+    en.watch._commit(0, 1, 34200, crcA, 0x1111, word);
+    if (opts.setup) { opts.setup(en); }
+  } });
+}
+function lookPayload(looks, over) {
+  var p = { v: 1, order: [0], deleted: [], photos: [] }, k;
+  if (looks) { p.looks = looks; }
+  for (k in (over || {})) { p[k] = over[k]; }
+  return p;
+}
+function mine(look) { return [{ slot: 0, photo_id: 0x1111, look: look }]; }
+
+cases.push(['z1 AF: aspetto cambiato dalla pagina -> un solo MSG 13, poi silenzio; tolto; specchio mai reso esplicito', function (next) {
+  var en = lookEnv(0x76);
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) {
+    var st = pageState(en) || {};
+    check(!err, 'z1: prima sync conclusa');
+    eq(count(en, MSG_LOOKS), 0, 'z1: telefono che non ha deciso: nessun MSG 13');
+    eq(JSON.stringify(st.photos && st.photos[0].look), '[1,4,2,-1]', 'z1: la pagina vede l\'aspetto dell\'orologio');
+    check(!!st.watch && !('looks' in st.watch) && !!st.watch.slots, 'z1: lo snapshot per la pagina non porta looks');
+    check(!('look' in savedAlbum().photos[0]), 'z1: aprire la pagina non rende esplicito lo specchio');
+    pageSave(en, lookPayload(null, { settings: copy(st.settings) }), function (out) {
+      eq(msgs(out, MSG_LOOKS).length, 0, 'z1: Salva senza toccare gli aspetti: nessun MSG 13');
+      check(!('look' in savedAlbum().photos[0]), 'z1: e ancora nessuna decisione');
+      pageSave(en, lookPayload(mine([1, 4, 2, 3])), function (out2, l) {
+        eq(out2.map(function (d) { return d[keys.MSG]; }).join(), '1,13', 'z1: solo JS_READY e MSG 13');
+        check(hasLog(en, FINE_LOOKS, l), 'z1: riepilogo'); check(hasLog(en, '[sync] ALBUM_LOOKS -> OK', l), 'z1: riga dell\'esito');
+        eq(en.watch.slots[0].look, 0x476, 'z1: parola sull\'orologio');
+        eq(JSON.stringify(pageState(en).photos[0].look), '[1,4,2,3]', 'z1: pagina riaperta senza un nuovo HELLO');
+        en.pebble.fire('webviewclosed', { response: '' });
+        pageSave(en, lookPayload(mine([-1, -1, -1, -1])), function (out3) {
+          eq(msgs(out3, MSG_LOOKS).length + ',' + en.watch.slots[0].look, '1,0', 'z1: tolto');
+          pageSave(en, lookPayload(null), function (out4) {
+            eq(out4.length, 1, 'z1: poi solo il JS_READY');
+            check(logs.slice(en.logStart).every(function (x) { return /^[\x20-\x7E]*$/.test(x); }), 'z1: log solo ASCII');
+            next();
+          });
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['z2 AF: foto sostituita -> parola nel BEGIN, nessun MSG 13; pagina riaperta senza un nuovo HELLO', function (next) {
+  /* T1: A (0x76) tolta e sostituita da B nello stesso slot: nella pagina B non deve prendere l'aspetto di A */
+  var raw = raw6.slice(), crcB, B;
+  raw[9] ^= 1; crcB = crc.crc32(raw);
+  B = { slot: 0, photo_id: 0x2222, fmt: 1, len: 34200, crc: crcB, data: b64.encode(raw), name: 'b' };
+  var en = lookEnv(0x76);
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function () {
+    pageSave(en, lookPayload(null, { deleted: [0], photos: [B] }), function (out) {
+      var b = msgs(out, 5)[0] || {};
+      eq(msgs(out, MSG_LOOKS).length, 0, 'z2: nessun MSG 13'); eq(b[keys.LOOKS], undefined, 'z2: senza aspetto la tupla si omette');
+      eq(en.watch.slots[0].crc + ',' + en.watch.slots[0].look, crcB + ',0', 'z2: la foto nuova non eredita');
+      eq(JSON.stringify(pageState(en).photos[0].look), '[-1,-1,-1,-1]', 'z2: nella pagina B e\' "come le altre"');
+      en.pebble.fire('webviewclosed', { response: '' });
+      var C = newPhoto(1, 0x3333);
+      pageSave(en, lookPayload([{ slot: 1, photo_id: 0x3333, look: [1, 2, 3, -1] }], { order: [0, 1], photos: [C] }), function (out2) {
+        b = msgs(out2, 5)[0] || {};
+        eq(JSON.stringify(b[keys.LOOKS]), '[142,0]', 'z2: foto nuova con aspetto: 0x008E nel BEGIN');
+        eq(msgs(out2, MSG_LOOKS).length, 0, 'z2: il resto e\' uguale: nessun MSG 13');
+        eq(en.watch.slots[1].look, 0x8E, 'z2: parola scritta con la foto');
+        eq(JSON.stringify(pageState(en).photos[1].look), '[1,2,3,-1]', 'z2: pagina riaperta');
+        en.pebble.fire('webviewclosed', { response: '' });
+        /* orologio azzerato: foto e aspetti tornano insieme, senza MSG 13 */
+        en.watch.wipe();
+        var n0 = en.pebble.outbox.length, l = logs.length;
+        en.pebble.fire('ready');
+        waitFor(function () { return findLog(en, FINE, l) >= 0; }, function () {
+          eq(en.watch.slots[0].look + ',' + en.watch.slots[1].look, '0,' + 0x8E, 'z2: dopo il wipe gli aspetti tornano con le foto');
+          eq(msgs(en.pebble.outbox.slice(n0), MSG_LOOKS).length, 0, 'z2: dopo il wipe nessun MSG 13');
+          next();
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['z3 AF: MSG 13 fallito -> STORAGE_ERR ritentato (tetto 3), NOT_SUPPORTED e BAD_FORMAT mai', function (next) {
+  function failing(code, name, retries, cb) {
+    var en = lookEnv(0);
+    waitFor(function () { return countLog(en, FINE) >= 1; }, function () {
+      en.fault = function (msg) { if (msg !== MSG_LOOKS) { return undefined; } en.watch.slots[0].look = 0; return [en.watch._status(code)]; };
+      var l = logs.length, end = retries ? /rinuncio fino al prossimo HELLO/ : /errore permanente/;
+      en.pebble.fire('webviewclosed', { response: JSON.stringify(lookPayload(mine([1, -1, -1, -1]))) });
+      waitFor(function () { return hasLog(en, end, l); }, function (err) {
+        check(!err, 'z3 ' + name + ': esito finale');
+        eq(countLog(en, RETRY, l), retries, 'z3 ' + name + ': retry');
+        eq(count(en, MSG_LOOKS), retries + 1, 'z3 ' + name + ': MSG 13 spediti');
+        check(hasLog(en, '[sync] fine: {"photosOk":0,"photosFailed":0,"settings":null,"order":null,"deletes":[],"photoCodes":[],"looks":"' + name + '"}', l), 'z3 ' + name + ': riepilogo');
+        check(hasLog(en, new RegExp('looks:' + name), l), 'z3 ' + name + ': etichetta nel log');
+        eq(liveLong(), 0, 'z3 ' + name + ': nessun timer lungo vivo');
+        cb();
+      });
+    });
+  }
+  failing(7, 'STORAGE_ERR', 3, function () { failing(6, 'NOT_SUPPORTED', 0, function () { failing(3, 'BAD_FORMAT', 0, next); }); });
+}]);
+
+cases.push(['z4 AF: orologio 1.2.0 -> nessun MSG 13 e nessuna tupla; aggiornato, la scelta arriva da sola', function (next) {
+  var en = lookEnv(0, { setup: function (e) { e.watch.noLooks = true; } });
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function () {
+    var looks = mine([1, 4, 2, -1]).concat([{ slot: 1, photo_id: 0x3333, look: [1, 2, 3, -1] }]);
+    pageSave(en, lookPayload(looks, { order: [0, 1], photos: [newPhoto(1, 0x3333)] }), function (out, l) {
+      eq(msgs(out, MSG_LOOKS).length, 0, 'z4: nessun MSG 13');
+      eq(out.filter(function (d) { return d[keys.LOOKS] !== undefined; }).length, 0, 'z4: nessuna tupla LOOKS');
+      check(hasLog(en, '[sync] fine: {"photosOk":1,"photosFailed":0,"settings":null,"order":"OK","deletes":[],"photoCodes":[]}', l), 'z4: riepilogo di sempre');
+      eq(JSON.stringify(savedAlbum().photos[0].look), '[1,4,2,-1]', 'z4: la scelta resta sul telefono');
+      en.watch.noLooks = false;                     /* orologio aggiornato: le foto ci sono gia' */
+      l = logs.length;
+      en.pebble.fire('ready');
+      waitFor(function () { return findLog(en, FINE, l) >= 0; }, function () {
+        check(hasLog(en, FINE_LOOKS, l), 'z4: aggiornato: solo MSG 13');
+        eq(en.watch.slots[0].look + ',' + en.watch.slots[1].look, 0x76 + ',' + 0x8E, 'z4: aspetti sull\'orologio');
+        next();
+      });
+    });
+  });
+}]);
+
+cases.push(['z5 AF: foto estranea con un aspetto: mai toccata; Salva a orologio lontano; slot alti', function (next) {
+  var en = lookEnv(0, { setup: function (e) { e.watch._commit(7, 1, 34200, 0x999, 77, 0x59B); } });
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function () {
+    pageSave(en, lookPayload(mine([0, -1, -1, -1])), function (out) {
+      var d = msgs(out, MSG_LOOKS)[0] || {}, en2;
+      eq((d[keys.LOOKS] || []).slice(14, 16).join(), '155,5', 'z5: la parola della foto estranea e\' rispecchiata');
+      eq(en.watch.slots[7].look + ',' + en.watch.slots[0].look, 0x59B + ',1', 'z5: orologio');
+      /* pagina aperta prima di qualunque HELLO: foto con aspetto nello slot alto, quella dell'orologio resta */
+      en2 = phoneEnv({}, { setup: function (e) { e.pebble.nackNext = 1000; e.watch._commit(0, 1, 34200, 0x1234, 9, 0x76); } });
+      openBeforeHello(en2, 'z5', function (st) {
+        pageSave(en2, { v: 1, settings: copy(st.settings), order: [0], deleted: [], photos: [newPhoto(0, 0x77)],
+                        looks: [{ slot: 0, photo_id: 0x77, look: [1, 2, 3, -1] }] }, function (out2) {
+          eq(en2.watch.slots[0].look + ',' + en2.watch.slots[11].look, 0x76 + ',' + 0x8E, 'z5: aspetto nello slot 11, foto 0 intatta');
+          eq(msgs(out2, MSG_LOOKS).length, 0, 'z5: nessun MSG 13');
+          next();
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['z6 AF, dev: looks nello stato del dev server (ready) e in /save.json', function (next) {
+  function state(look, over) {
+    var s = { v: 1, full: true, seq: 1, order: [0], deleted: [], photos: [{ slot: 0, photo_id: 0x1111, fmt: 1, len: 34200, crc: crcA, url: '/photo/0.raw6' }] }, k;
+    if (look) { s.looks = mine(look); }
+    for (k in (over || {})) { s[k] = over[k]; }
+    return s;
+  }
+  var en = lookEnv(0, { platform: 'pypkjs', devState: state([1, 2, 3, -1]) });
+  waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) {
+    check(!err, 'z6: sync conclusa');
+    /* l'ordine dell'album di partenza non e' mai stato mandato: 13, poi 11; nessuna foto */
+    check(hasLog(en, FINE_LOOKS.replace('"order":null', '"order":"OK"')), 'z6: --looks al ready');
+    eq(en.watch.received.join(), '1,13,11', 'z6: MSG 13 prima dell\'ordine, nessuna foto'); eq(en.watch.slots[0].look, 0x8E, 'z6: parola 0x008E');
+    devSave(en, state(null, { seq: 2 }), function () {
+      eq(count(en, MSG_LOOKS), 1, 'z6: stato senza looks: l\'aspetto resta');
+      devSave(en, state([-1, -1, -1, -1], { seq: 3 }), function () {
+        eq(count(en, MSG_LOOKS) + ',' + en.watch.slots[0].look, '2,0', 'z6: tutto -1: tolto');
+        next();
+      });
     });
   });
 }]);

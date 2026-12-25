@@ -27,7 +27,7 @@ PYTHON  ?= python3
 NODE    ?= node
 PHOTO_PREP = ../../../tools/photo_prep.py
 
-TESTS = test_timefmt test_crc test_photo_codec test_luma test_rotation test_storage test_storage_adv test_sync_proto test_model
+TESTS = test_timefmt test_crc test_photo_codec test_luma test_look test_rotation test_storage test_storage_adv test_sync_proto test_model
 # S7: test_sync (sync.c compilato INALTERATO su host con lo shim AppMessage/dict) entra in `all` solo se il file esiste.
 TESTS += $(if $(wildcard test_sync.c),test_sync,)
 # Revisione v1.9 (05/09, F36): test_sync compilato anche come build M (-DGALLERIA_DEBUG_TIMING=1): la riga
@@ -61,25 +61,29 @@ $(OUT)/test_rotation: test_rotation.c $(SRC_DIR)/rotation.c $(SRC_DIR)/rotation.
 
 # storage.c usa <pebble.h>: viene compilato INALTERATO con lo shim host in shim/ (-Ishim davanti
 # a -I$(SRC_DIR), che è già dentro CFLAGS).
-$(OUT)/test_storage: test_storage.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h | $(OUT)
+$(OUT)/test_storage: test_storage.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -o $@ test_storage.c shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c
 
 # Revisione v1.9 (05/09): test adversariali aggiuntivi di storage.c (migrazione a metà, album disabilitato,
 # ritentativi del timer, open_ms, chiavi legacy): stessa ricetta di test_storage.
-$(OUT)/test_storage_adv: test_storage_adv.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h | $(OUT)
+$(OUT)/test_storage_adv: test_storage_adv.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -o $@ test_storage_adv.c shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c
 
 # sync_proto.c e' puro ma trascina storage.c/settings.c (<pebble.h>): stesso trattamento con -Ishim.
-$(OUT)/test_sync_proto: test_sync_proto.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/sync_proto.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/photo_codec.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h | $(OUT)
+$(OUT)/test_sync_proto: test_sync_proto.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/sync_proto.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/photo_codec.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -o $@ test_sync_proto.c shim/pebble_shim.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c
 
 # model.c usa <pebble.h> e le API di ui_photo/ui_time: compilato INALTERATO con lo shim + shim/ui_fake.c
 # (ui_photo_*/ui_time_photo_changed finti che registrano le chiamate). Revisione post code-review 29/08 (F1).
-$(OUT)/test_model: test_model.c shim/pebble.h shim/pebble_shim.c shim/ui_fake.c shim/ui_fake.h $(SRC_DIR)/ui_photo.h $(SRC_DIR)/ui_time.h $(SRC_DIR)/model.c $(SRC_DIR)/model.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/rotation.c $(SRC_DIR)/rotation.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c $(SRC_DIR)/gal_types.h | $(OUT)
+$(OUT)/test_model: test_model.c shim/pebble.h shim/pebble_shim.c shim/ui_fake.c shim/ui_fake.h $(SRC_DIR)/ui_photo.h $(SRC_DIR)/ui_time.h $(SRC_DIR)/model.c $(SRC_DIR)/model.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/rotation.c $(SRC_DIR)/rotation.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c $(SRC_DIR)/gal_types.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -o $@ test_model.c shim/pebble_shim.c shim/ui_fake.c $(SRC_DIR)/model.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/rotation.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c
 
 $(OUT)/test_luma: test_luma.c $(SRC_DIR)/luma.c $(SRC_DIR)/luma.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ test_luma.c $(SRC_DIR)/luma.c
+
+# AF (25/12/2026): look.h (aspetto dell'ora di una foto, parola di 16 bit) e' un header puro: nessun .c da collegare.
+$(OUT)/test_look: test_look.c $(SRC_DIR)/look.h $(SRC_DIR)/settings.h | $(OUT)
+	$(CC) $(CFLAGS) -o $@ test_look.c
 
 $(OUT)/test_datefmt: test_datefmt.c $(SRC_DIR)/datefmt.c $(SRC_DIR)/datefmt.h $(SRC_DIR)/settings.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ test_datefmt.c $(SRC_DIR)/datefmt.c
@@ -88,22 +92,25 @@ $(OUT)/test_datefmt: test_datefmt.c $(SRC_DIR)/datefmt.c $(SRC_DIR)/datefmt.h $(
 # MESSAGE_KEY_*), model.c + rotation.c reali (F1: hold della rotazione durante la sync) e i finti ui_*
 # di shim/ui_fake.c (estesi con le ui_time_* usate da sync.c). Pinna F1, F2 (timer di silenzio), F4 (outbox
 # esatta + tripwire), coda outbox, decodifica per lunghezza di tupla, negoziazione del chunk.
-$(OUT)/test_sync: test_sync.c shim/pebble.h shim/pebble_shim.c shim/ui_fake.c shim/ui_fake.h $(SRC_DIR)/sync.c $(SRC_DIR)/sync.h $(SRC_DIR)/sync_proto.c $(SRC_DIR)/sync_proto.h $(SRC_DIR)/model.c $(SRC_DIR)/model.h $(SRC_DIR)/rotation.c $(SRC_DIR)/rotation.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c $(SRC_DIR)/gal_types.h $(SRC_DIR)/ui_photo.h $(SRC_DIR)/ui_time.h | $(OUT)
+$(OUT)/test_sync: test_sync.c shim/pebble.h shim/pebble_shim.c shim/ui_fake.c shim/ui_fake.h $(SRC_DIR)/sync.c $(SRC_DIR)/sync.h $(SRC_DIR)/sync_proto.c $(SRC_DIR)/sync_proto.h $(SRC_DIR)/model.c $(SRC_DIR)/model.h $(SRC_DIR)/rotation.c $(SRC_DIR)/rotation.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c $(SRC_DIR)/gal_types.h $(SRC_DIR)/ui_photo.h $(SRC_DIR)/ui_time.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -o $@ test_sync.c shim/pebble_shim.c shim/ui_fake.c $(SRC_DIR)/sync.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/model.c $(SRC_DIR)/rotation.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c
 
 # Build M di test_sync (F36): stesso file e stesse dipendenze, in piu' -DGALLERIA_DEBUG_TIMING=1 (caso gap_once).
-$(OUT)/test_sync_timing: test_sync.c shim/pebble.h shim/pebble_shim.c shim/ui_fake.c shim/ui_fake.h $(SRC_DIR)/sync.c $(SRC_DIR)/sync.h $(SRC_DIR)/sync_proto.c $(SRC_DIR)/sync_proto.h $(SRC_DIR)/model.c $(SRC_DIR)/model.h $(SRC_DIR)/rotation.c $(SRC_DIR)/rotation.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c $(SRC_DIR)/gal_types.h $(SRC_DIR)/gal_log.h $(SRC_DIR)/ui_photo.h $(SRC_DIR)/ui_time.h | $(OUT)
+$(OUT)/test_sync_timing: test_sync.c shim/pebble.h shim/pebble_shim.c shim/ui_fake.c shim/ui_fake.h $(SRC_DIR)/sync.c $(SRC_DIR)/sync.h $(SRC_DIR)/sync_proto.c $(SRC_DIR)/sync_proto.h $(SRC_DIR)/model.c $(SRC_DIR)/model.h $(SRC_DIR)/rotation.c $(SRC_DIR)/rotation.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c $(SRC_DIR)/gal_types.h $(SRC_DIR)/gal_log.h $(SRC_DIR)/ui_photo.h $(SRC_DIR)/ui_time.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -DGALLERIA_DEBUG_TIMING=1 -o $@ test_sync.c shim/pebble_shim.c shim/ui_fake.c $(SRC_DIR)/sync.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/model.c $(SRC_DIR)/rotation.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c
 
 
 # Autotest del tool Python (pack6/pack1/CRC32 contro i vettori noti; nessuna foto necessaria).
 # D165 (22/11/2026): anche tools/pbw_info.py --selftest (.pbw sintetici in memoria, solo stdlib; tools/README.md §20).
+# AF (25/12/2026): e tools/gate/looks_parse.py --selftest (parser del caso degli aspetti per foto del gate; serve Pillow).
 PBW_INFO = ../../../tools/pbw_info.py
+LOOKS_PARSE = ../../../tools/gate/looks_parse.py
 pyselftest:
 	$(PYTHON) $(PHOTO_PREP) --selftest
 	@if [ -f $(BUILD_I18N) ]; then $(PYTHON) $(BUILD_I18N) --selftest; else echo "pyselftest: $(BUILD_I18N) assente, saltato"; fi
 	@if [ -f $(GLOSS_CHECK) ]; then $(PYTHON) $(GLOSS_CHECK) --selftest; else echo "pyselftest: $(GLOSS_CHECK) assente, saltato"; fi
 	@if [ -f $(PBW_INFO) ]; then $(PYTHON) $(PBW_INFO) --selftest; else echo "pyselftest: $(PBW_INFO) assente, saltato"; fi
+	@if [ -f $(LOOKS_PARSE) ]; then $(PYTHON) $(LOOKS_PARSE) --selftest; else echo "pyselftest: $(LOOKS_PARSE) assente, saltato"; fi
 
 # Test node del PKJS: base64url (src/pkjs/b64.js + fixture test/fixture_photo.js generata da
 # ./gen_sync_fixture.py), album (S5b: src/pkjs/album.js + crc.js), motore di sync (S5b:
@@ -191,7 +198,7 @@ pagecheck:
 	else echo "pagecheck: cablaggio C di S18 (mese in automatico D173 / batteria D175) cambiato in ui_time.c o main.c"; exit 1; fi
 
 # UX-4 (D132): tripwire del glossario. La tabella «viva» di docs/design/galleria-s10-i18n.md §3 deve
-# coprire TUTTE le 134 chiavi di i18n/messages.json con gli stessi testi, parola per parola: il tool
+# coprire TUTTE le chiavi di i18n/messages.json con gli stessi testi, parola per parola: il tool
 # (solo stdlib) esce 1 elencando le chiavi mancanti o in piu', le righe che non si allineano alle
 # chiavi e le celle con parole diverse; le differenze di sola forma le stampa e basta. Il suo
 # --selftest sta in `pyselftest`. Uso e formato della tabella: tools/README.md §19.

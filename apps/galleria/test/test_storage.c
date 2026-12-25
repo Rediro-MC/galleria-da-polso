@@ -21,12 +21,16 @@
  * (F05); (17) ritentativi del timer: 1 + STORAGE_WRITE_RETRIES scatti, contatore azzerato da ogni
  * evento nuovo, register NULL nel ritentativo (F12); (18) init con timer pendente, chiave 0 con
  * errore generico, chiave 10 di schema diverso, open_ms con l'orologio finto (F34/F48);
- * clear_slot idempotente (F31) in (11). */
+ * clear_slot idempotente (F31) in (11).
+ * AF (25/12/2026, D206-D208): aspetto dell'ora foto per foto (casi test_looks_*). Record della 1.2.0 ricostruito byte
+ * per byte (length u32) e riletto; record schema 2 finche' nessuna foto ha un aspetto, 3 nello stesso record appena ce
+ * n'e' uno e di nuovo 2 tolto l'ultimo; chiave 0 sempre 2; storage_set_looks; parole non valide nel file -> 0. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <pebble.h>          /* shim host: test/shim/pebble.h (-Ishim davanti a -I../src/c) */
 #include "storage.h"
+#include "look.h"            /* AF: GAL_LOOK_NONE, gal_look_pack */
 #include "crc.h"
 
 static int g_ok, g_fail;
@@ -109,7 +113,7 @@ static int manifest_is_default(const GalManifest *m) {
   }
   for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
     if (m->slots[k].state != GAL_SLOT_EMPTY || m->slots[k].format != 0
-        || m->slots[k].generation != 0 || m->slots[k].length != 0
+        || m->slots[k].generation != 0 || m->slots[k].length != 0 || m->slots[k].look != 0
         || m->slots[k].crc32 != 0 || m->slots[k].photo_id != 0) {
       return 0;
     }
@@ -179,7 +183,7 @@ static void build_valid_state(void) {
   fresh(QUOTA_OK);
   fill_photo();
   CHECK_EQ(write_photo(3), STORAGE_OK);
-  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, PHOTO_LEN, 0xABCD1234u, 42u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, PHOTO_LEN, 0xABCD1234u, 42u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
 }
 
@@ -194,6 +198,7 @@ _Static_assert(sizeof(GalSettings) == 20, "GalSettings deve essere 20 B");
 _Static_assert(sizeof(GalRotState) == 4, "GalRotState deve essere 4 B");
 _Static_assert(sizeof(GalManifest) <= GAL_CHUNK_BYTES, "il manifest deve stare in una chiave persist");
 _Static_assert(GAL_SCHEMA == 2, "schema persistito corrente");
+_Static_assert(GAL_SCHEMA_LOOKS == 3, "schema del record con almeno un aspetto per foto (AF, D207)");
 
 static void test_sizes(void) {
   CHECK_EQ(sizeof(GalManifest), 234);
@@ -203,6 +208,16 @@ static void test_sizes(void) {
   CHECK_EQ(sizeof(GalSettings), 20);
   CHECK_EQ(GAL_SCHEMA, 2);
   CHECK(sizeof(GalManifest) <= GAL_CHUNK_BYTES);        /* una sola chiave persist */
+  /* AF (D207): look sta nei 16 bit alti di quello che fino alla 1.2.0 era length (uint32): stessi byte */
+  CHECK_EQ(offsetof(GalSlotMeta, state), 0);
+  CHECK_EQ(offsetof(GalSlotMeta, format), 1);
+  CHECK_EQ(offsetof(GalSlotMeta, generation), 2);
+  CHECK_EQ(offsetof(GalSlotMeta, length), 4);
+  CHECK_EQ(offsetof(GalSlotMeta, look), 6);
+  CHECK_EQ(offsetof(GalSlotMeta, crc32), 8);
+  CHECK_EQ(offsetof(GalSlotMeta, photo_id), 12);
+  CHECK_EQ(GAL_SCHEMA_LOOKS, 3);
+  CHECK_EQ(GAL_LOOKS_BYTES, 24);
   CHECK_EQ(offsetof(GalManifest, crc16), 232);
   CHECK_EQ(offsetof(GalManifest, order), 6);
   CHECK_EQ(offsetof(GalManifest, shake_offset), 18);
@@ -279,7 +294,7 @@ static void test_disabled_quota(void) {
   memset(ord, GAL_SLOT_NONE, sizeof(ord));
   ord[0] = 0;
   CHECK_EQ(storage_write_chunk(0, 0, data, sizeof(data)), STORAGE_DISABLED);
-  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 1u, 1u), STORAGE_DISABLED);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 1u, 1u, GAL_LOOK_NONE), STORAGE_DISABLED);
   CHECK_EQ(storage_set_order(ord), STORAGE_DISABLED);
   CHECK_EQ(storage_clear_slot(0), STORAGE_DISABLED);
   uint8_t rd[GAL_CHUNK_BYTES];
@@ -348,7 +363,7 @@ static void test_disabled_quota(void) {
   fresh(QUOTA_OK);
   fill_photo();
   CHECK_EQ(write_photo(1), STORAGE_OK);
-  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, PHOTO_LEN, 0x1234u, 7u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, PHOTO_LEN, 0x1234u, 7u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(storage_valid_slots(), 1);
   shim_set_quota(QUOTA_BAD);
   CHECK(storage_init() == false);
@@ -360,7 +375,7 @@ static void test_disabled_quota(void) {
     uint8_t rd2[GAL_CHUNK_BYTES];
     CHECK(storage_read_chunk(1, 0, rd2, sizeof(rd2)) < 0);   /* ...ma i chunk non si leggono */
   }
-  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, PHOTO_LEN, 1u, 1u), STORAGE_DISABLED);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, PHOTO_LEN, 1u, 1u, GAL_LOOK_NONE), STORAGE_DISABLED);
 }
 
 /* ---- 4. foto: 134 chunk + commit + rilettura ---- */
@@ -391,7 +406,7 @@ static void test_photo_commit(void) {
   CHECK_EQ(storage_valid_slots(), 0);
 
   const uint32_t crc = crc32_update(0, g_photo, PHOTO_LEN);
-  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, PHOTO_LEN, crc, 0xDEADBEEFu), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, PHOTO_LEN, crc, 0xDEADBEEFu, GAL_LOOK_NONE), STORAGE_OK);
   /* una foto = 134 chunk + 1 manifest + 1 schema (solo la prima volta) */
   CHECK_EQ(shim_write_count(), PHOTO_CHUNKS + 2);
   CHECK_EQ(shim_key_len(GAL_KEY_SCHEMA), 4);
@@ -428,7 +443,7 @@ static void test_photo_commit(void) {
 
   /* ri-commit dello stesso slot: generation +1, order invariato, solo il manifest riscritto */
   int w = shim_write_count();
-  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, PHOTO_LEN, crc ^ 1u, 0xC0FFEEu), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, PHOTO_LEN, crc ^ 1u, 0xC0FFEEu, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(shim_write_count(), w + 1);
   CHECK_EQ(m->slots[3].generation, 2);
   CHECK_EQ(m->slots[3].crc32, crc ^ 1u);
@@ -439,7 +454,7 @@ static void test_photo_commit(void) {
 
   /* secondo slot: accodato in order[] */
   CHECK_EQ(storage_write_chunk(7, 0, g_photo, GAL_CHUNK_BYTES), STORAGE_OK);
-  CHECK_EQ(storage_commit_slot(7, FMT_RAW6, GAL_CHUNK_BYTES, 0x1111u, 7u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(7, FMT_RAW6, GAL_CHUNK_BYTES, 0x1111u, 7u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(m->order[0], 3);
   CHECK_EQ(m->order[1], 7);
   CHECK_EQ(m->order[2], GAL_SLOT_NONE);
@@ -450,7 +465,7 @@ static void test_photo_commit(void) {
   fill_photo();
   shim_reset_write_count();
   CHECK_EQ(write_photo(5), STORAGE_OK);
-  CHECK_EQ(storage_commit_slot(5, FMT_RAW6, PHOTO_LEN, crc32_update(0, g_photo, PHOTO_LEN), 5u),
+  CHECK_EQ(storage_commit_slot(5, FMT_RAW6, PHOTO_LEN, crc32_update(0, g_photo, PHOTO_LEN), 5u, GAL_LOOK_NONE),
            STORAGE_OK);
   CHECK_EQ(shim_write_count(), PHOTO_CHUNKS + 1);
   CHECK_EQ(m->order[2], 5);
@@ -519,10 +534,10 @@ static void test_manifest_corrupt(void) {
     expect_rejected(g_tmp, sizeof(GalManifest), "magic diverso (crc valido)");
 
     memcpy(&mm, g_ref, sizeof(mm));
-    mm.schema = GAL_SCHEMA + 1;                          /* schema futuro nel manifest */
+    mm.schema = GAL_SCHEMA_LOOKS + 1;                    /* AF: il 3 e' valido (test_looks_*), il futuro e' il 4 */
     memcpy(g_tmp, &mm, sizeof(mm));
     manifest_fix_crc(g_tmp);
-    expect_rejected(g_tmp, sizeof(GalManifest), "schema 3 (crc valido)");
+    expect_rejected(g_tmp, sizeof(GalManifest), "schema 4 (crc valido)");
 
     memcpy(&mm, g_ref, sizeof(mm));
     mm.schema = 1;                                       /* schema 1 ma 234 B: non e' un V1 */
@@ -568,7 +583,8 @@ static void test_manifest_corrupt(void) {
 /* ---- 6. schema futuro/negativo nella chiave 0: reset dei metadati, chunk intatti ---- */
 
 static void test_schema_reset(void) {
-  const int32_t variants[] = { GAL_SCHEMA + 1, 127, -1, -2147483647 - 1 };
+  /* AF (D207): il primo schema futuro e' il 4 (una chiave 0 = 3 si legge: test_looks_key0) */
+  const int32_t variants[] = { GAL_SCHEMA_LOOKS + 1, 127, -1, -2147483647 - 1 };
   for (size_t v = 0; v < sizeof(variants) / sizeof(variants[0]); v++) {
     build_valid_state();
     GalSettings s;
@@ -664,19 +680,26 @@ static void test_args(void) {
   CHECK(storage_read_chunk(0, 1, rd, sizeof(rd)) < 0);          /* chiave assente */
   CHECK_EQ(storage_read_chunk(0, 0, rd, sizeof(rd)), (int)sizeof(rd));
 
-  CHECK_EQ(storage_commit_slot(GAL_MAX_SLOTS, FMT_RAW6, PHOTO_LEN, 0, 1), STORAGE_ERR);
-  CHECK_EQ(storage_commit_slot(255, FMT_RAW6, PHOTO_LEN, 0, 1), STORAGE_ERR);
-  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 0, 0, 1), STORAGE_ERR);
-  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, (uint32_t)GAL_KEYS_PER_SLOT * GAL_CHUNK_BYTES + 1u, 0, 1),
+  CHECK_EQ(storage_commit_slot(GAL_MAX_SLOTS, FMT_RAW6, PHOTO_LEN, 0, 1, GAL_LOOK_NONE), STORAGE_ERR);
+  CHECK_EQ(storage_commit_slot(255, FMT_RAW6, PHOTO_LEN, 0, 1, GAL_LOOK_NONE), STORAGE_ERR);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 0, 0, 1, GAL_LOOK_NONE), STORAGE_ERR);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, (uint32_t)GAL_KEYS_PER_SLOT * GAL_CHUNK_BYTES + 1u, 0, 1, GAL_LOOK_NONE),
            STORAGE_ERR);
-  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 0xFFFFFFFFu, 0, 1), STORAGE_ERR);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 0xFFFFFFFFu, 0, 1, GAL_LOOK_NONE), STORAGE_ERR);
+  CHECK(!shim_key_exists(GAL_KEY_MANIFEST));
+  /* AF (D207): length e' un uint16 -> 65.536 (il vecchio limite accettato) ora e' rifiutato, senza troncarlo a 0 */
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, (uint32_t)GAL_KEYS_PER_SLOT * GAL_CHUNK_BYTES, 0, 1, GAL_LOOK_NONE),
+           STORAGE_ERR);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 65536u + PHOTO_LEN, 0, 1, GAL_LOOK_NONE), STORAGE_ERR);
   CHECK(!shim_key_exists(GAL_KEY_MANIFEST));
   CHECK_EQ(shim_write_count(), 2);
   CHECK_EQ(storage_valid_slots(), 0);
-  /* limite superiore accettato */
-  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, (uint32_t)GAL_KEYS_PER_SLOT * GAL_CHUNK_BYTES, 0, 1),
-           STORAGE_OK);
+  CHECK(manifest_is_default(storage_manifest()));
+  /* limite superiore accettato: 65.535, senza sporcare la parola look vicina */
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 65535u, 0, 1, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(storage_valid_slots(), 1);
+  CHECK_EQ(storage_manifest()->slots[0].length, 65535u);
+  CHECK_EQ(storage_manifest()->slots[0].look, 0);
 
   CHECK_EQ(storage_set_order(NULL), STORAGE_ERR);
   CHECK_EQ(storage_clear_slot(GAL_MAX_SLOTS), STORAGE_ERR);
@@ -710,7 +733,7 @@ static void test_write_failures(void) {
   GalManifest before;
   memcpy(&before, storage_manifest(), sizeof(before));
   shim_fail_writes_after(0);
-  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, 512u, 7u, 9u), STORAGE_NO_SPACE);
+  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, 512u, 7u, 9u, GAL_LOOK_NONE), STORAGE_NO_SPACE);
   CHECK(memcmp(&before, storage_manifest(), sizeof(before)) == 0);
   CHECK(!shim_key_exists(GAL_KEY_SCHEMA));
   CHECK(!shim_key_exists(GAL_KEY_MANIFEST));
@@ -718,14 +741,14 @@ static void test_write_failures(void) {
   shim_fail_writes_after(-1);
 
   /* commit riuscito, poi commit che fallisce sulla scrittura del manifest */
-  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, 512u, 7u, 9u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, 512u, 7u, 9u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(storage_manifest()->slots[2].generation, 1);
   memcpy(&before, storage_manifest(), sizeof(before));
   static uint8_t key1[sizeof(GalManifest)];
   memcpy(key1, key_bytes(GAL_KEY_MANIFEST), sizeof(key1));
 
   shim_fail_writes_after(0);
-  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, 1024u, 0x99u, 11u), STORAGE_NO_SPACE);
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, 1024u, 0x99u, 11u, GAL_LOOK_NONE), STORAGE_NO_SPACE);
   CHECK(memcmp(&before, storage_manifest(), sizeof(before)) == 0);      /* RAM ripristinata */
   CHECK(memcmp(key1, key_bytes(GAL_KEY_MANIFEST), sizeof(key1)) == 0);  /* chiave 1 invariata */
   CHECK_EQ(storage_manifest()->slots[4].state, GAL_SLOT_EMPTY);
@@ -733,7 +756,7 @@ static void test_write_failures(void) {
   CHECK_EQ(storage_manifest()->order[1], GAL_SLOT_NONE);
   CHECK_EQ(storage_valid_slots(), 1);
   /* stesso slot: nemmeno generation deve avanzare */
-  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, 512u, 7u, 9u), STORAGE_NO_SPACE);
+  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, 512u, 7u, 9u, GAL_LOOK_NONE), STORAGE_NO_SPACE);
   CHECK_EQ(storage_manifest()->slots[2].generation, 1);
   CHECK(memcmp(&before, storage_manifest(), sizeof(before)) == 0);
   /* set_order e clear_slot: stesso ripristino */
@@ -747,7 +770,7 @@ static void test_write_failures(void) {
   CHECK_EQ(storage_valid_slots(), 1);
   /* errore generico sul manifest -> STORAGE_ERR (sempre con ripristino) */
   shim_fail_writes_code(E_ERROR);
-  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, 1024u, 0x99u, 11u), STORAGE_ERR);
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, 1024u, 0x99u, 11u, GAL_LOOK_NONE), STORAGE_ERR);
   CHECK(memcmp(&before, storage_manifest(), sizeof(before)) == 0);
   shim_fail_writes_code(E_OUT_OF_STORAGE);
 
@@ -782,7 +805,7 @@ static void test_write_failures(void) {
   CHECK(!shim_timer_pending());
 
   /* finita l'emergenza tutto riprende: generation avanza UNA sola volta */
-  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, 512u, 7u, 9u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, 512u, 7u, 9u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(storage_manifest()->slots[2].generation, 2);
   CHECK(memcmp(key_bytes(GAL_KEY_MANIFEST), storage_manifest(), sizeof(GalManifest)) == 0);
 }
@@ -1137,9 +1160,9 @@ static void test_clear_and_order(void) {
   memset(data, 0x77, sizeof(data));
   CHECK_EQ(storage_write_chunk(3, 0, data, GAL_CHUNK_BYTES), STORAGE_OK);
   CHECK_EQ(storage_write_chunk(3, 1, data, 100), STORAGE_OK);
-  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, 356u, 1u, 1u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, 356u, 1u, 1u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(storage_write_chunk(7, 0, data, GAL_CHUNK_BYTES), STORAGE_OK);
-  CHECK_EQ(storage_commit_slot(7, FMT_RAW6, 256u, 2u, 2u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(7, FMT_RAW6, 256u, 2u, 2u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(storage_valid_slots(), 2);
 
   int w = shim_write_count();
@@ -1230,12 +1253,12 @@ static void test_clear_and_order(void) {
     ord[i] = (uint8_t)(GAL_MAX_SLOTS - 1u - i);
   }
   CHECK_EQ(storage_set_order(ord), STORAGE_OK);
-  CHECK_EQ(storage_commit_slot(5, FMT_RAW6, 256u, 3u, 3u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(5, FMT_RAW6, 256u, 3u, 3u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK(memcmp(storage_manifest()->order, ord, sizeof(ord)) == 0);
   CHECK_EQ(storage_manifest()->slots[5].state, GAL_SLOT_VALID);
   memset(ord, 0, sizeof(ord));                          /* 12 voci uguali: nessun NONE, slot assente */
   CHECK_EQ(storage_set_order(ord), STORAGE_OK);
-  CHECK_EQ(storage_commit_slot(9, FMT_RAW6, 256u, 4u, 4u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(9, FMT_RAW6, 256u, 4u, 4u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK(memcmp(storage_manifest()->order, ord, sizeof(ord)) == 0);
   CHECK_EQ(storage_manifest()->slots[9].state, GAL_SLOT_VALID);
 
@@ -1276,7 +1299,7 @@ static void test_schema_key_writes(void) {
   mk_settings(&s, 6);
   storage_settings_changed(&s);
   CHECK(shim_timer_fire());
-  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, 256u, 1u, 1u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, 256u, 1u, 1u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(shim_write_count(), 2);                     /* due manifest, zero chiavi 0 */
 
   /* (c) chiave 0 = 1 (schema vecchio senza manifest): la prima scrittura la porta a 2 */
@@ -1819,7 +1842,7 @@ static void test_lookups(void) {
   CHECK_EQ(shim_lookup_count(), 3);
   /* commit: una sola ricerca (manifest esistente), chiave 0 mai ricercata */
   shim_lookup_reset();
-  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, 356u, 0x44u, 44u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, 356u, 0x44u, 44u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(shim_lookup_count(), 1);
   CHECK_EQ(shim_lookup_missing(), 0);
 
@@ -1867,7 +1890,7 @@ static void test_lookups(void) {
   /* (g) schema futuro: la ricerca delle chiavi da cancellare e' inevitabile (4 delete), poi il
    *     manifest a vuoto: nessuna ricerca in piu' oltre a quelle */
   build_valid_state();
-  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA + 1), 4);
+  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA_LOOKS + 1), 4);   /* AF: 4, il 3 si legge */
   CHECK_EQ(storage_read_chunk(3, 0, rd, sizeof(rd)), GAL_CHUNK_BYTES);   /* ultima chiave toccata: un chunk */
   shim_lookup_reset();
   CHECK(storage_init());
@@ -1898,7 +1921,7 @@ static void test_pending_then_commit(void) {
   CHECK(shim_timer_pending());
   CHECK_EQ(storage_write_chunk(0, 0, data, GAL_CHUNK_BYTES), STORAGE_OK);
   int w = shim_write_count();
-  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, GAL_CHUNK_BYTES, 0x1u, 0x10u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, GAL_CHUNK_BYTES, 0x1u, 0x10u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(shim_write_count(), w + 2);
   CHECK_EQ(shim_last_write_key(), GAL_KEY_MANIFEST);
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
@@ -1951,7 +1974,7 @@ static void test_pending_then_commit(void) {
     CHECK(storage_write_rotstate(&st));
     CHECK(shim_timer_pending());
     w = shim_write_count();
-    CHECK_EQ(storage_commit_slot(0, FMT_RAW6, GAL_CHUNK_BYTES, 0x2u, 0x11u), STORAGE_OK);
+    CHECK_EQ(storage_commit_slot(0, FMT_RAW6, GAL_CHUNK_BYTES, 0x2u, 0x11u, GAL_LOOK_NONE), STORAGE_OK);
     CHECK_EQ(shim_write_count(), w + 1);
     memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
     CHECK_EQ(rec.shake_offset, 21);
@@ -1966,7 +1989,7 @@ static void test_pending_then_commit(void) {
   memcpy(g_ref, key_bytes(GAL_KEY_MANIFEST), sizeof(GalManifest));
   w = shim_write_count();
   shim_fail_writes_after(0);
-  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, GAL_CHUNK_BYTES, 0x3u, 0x12u), STORAGE_NO_SPACE);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, GAL_CHUNK_BYTES, 0x3u, 0x12u, GAL_LOOK_NONE), STORAGE_NO_SPACE);
   CHECK_EQ(shim_write_count(), w);
   CHECK(memcmp(key_bytes(GAL_KEY_MANIFEST), g_ref, sizeof(GalManifest)) == 0);
   CHECK(storage_read_settings(&out));
@@ -2151,7 +2174,7 @@ static void test_init_edges(void) {
       shim_fail_writes_after(0);
       shim_fail_writes_code(codes[i]);
       shim_log_reset();
-      CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 256u, 1u, 1u), STORAGE_ERR);
+      CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 256u, 1u, 1u, GAL_LOOK_NONE), STORAGE_ERR);
       CHECK(!shim_key_exists(GAL_KEY_SCHEMA));
       CHECK(!shim_key_exists(GAL_KEY_MANIFEST));
       CHECK_EQ(storage_manifest()->slots[0].state, GAL_SLOT_EMPTY);
@@ -2160,10 +2183,10 @@ static void test_init_edges(void) {
       CHECK_EQ(shim_log_errors(), 1);
     }
     shim_fail_writes_code(E_OUT_OF_STORAGE);
-    CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 256u, 1u, 1u), STORAGE_NO_SPACE);
+    CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 256u, 1u, 1u, GAL_LOOK_NONE), STORAGE_NO_SPACE);
     shim_fail_writes_after(-1);
     /* finita l'emergenza la chiave 0 viene scritta (il fallimento non ha alzato s_schema_ok) */
-    CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 256u, 1u, 1u), STORAGE_OK);
+    CHECK_EQ(storage_commit_slot(0, FMT_RAW6, 256u, 1u, 1u, GAL_LOOK_NONE), STORAGE_OK);
     CHECK_EQ(shim_write_count(), 2);
     CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
   }
@@ -2235,7 +2258,7 @@ static void test_init_edges(void) {
   CHECK(!storage_init());
   CHECK_EQ(storage_open_ms(), 2150);
   shim_set_quota(QUOTA_OK);
-  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA + 1), 4);
+  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA_LOOKS + 1), 4);   /* AF: 4, il 3 si legge */
   CHECK(storage_init());
   CHECK_EQ(storage_open_ms(), 2150);
   /* il valore misurato non dipende dal contenuto del file: stesso passo, file con record e chunk */
@@ -2814,6 +2837,451 @@ static void test_settings_s14(void) {
   storage_flush();
 }
 
+/* ---- 21. AF (D206-D208): aspetto dell'ora foto per foto ---- */
+
+static void put16(uint8_t *p, uint32_t v) {
+  p[0] = (uint8_t)(v & 0xFFu);
+  p[1] = (uint8_t)((v >> 8) & 0xFFu);
+}
+
+static void put32(uint8_t *p, uint32_t v) {
+  put16(p, v & 0xFFFFu);
+  put16(p + 2, v >> 16);
+}
+
+/* Il manifest come lo scrive la 1.2.0, BYTE PER BYTE (nessuna struct di gal_types.h): slot da 16 B = state u8,
+ * format u8, generation u16, length U32, crc32 u32, photo_id u32. Foto negli slot 0..n-1 in ordine, impostazioni date
+ * (18 B, schema e CRC rimessi qui). */
+static void build_120(uint8_t *b, uint8_t n, const GalSettings *st) {
+  memset(b, 0, 234);
+  put32(b, 0x314C4147u);                     /* "GAL1" */
+  b[4] = 2;                                  /* schema */
+  b[5] = 12;                                 /* slot_count */
+  memset(b + 6, 0xFF, 12);                   /* order */
+  for (uint8_t k = 0; k < n; k++) {
+    uint8_t *s = b + 20 + 16u * k;
+    b[6 + k] = k;
+    s[0] = 1;                                /* VALID */
+    s[1] = 1;                                /* raw6 */
+    put16(s + 2, 1);                         /* generation */
+    put32(s + 4, PHOTO_LEN);                 /* length U32: byte 6-7 a zero */
+    put32(s + 8, 0xC0DE0000u + k);           /* crc32 */
+    put32(s + 12, 0xA0000001u + k);          /* photo_id */
+  }
+  memcpy(b + 212, st, 18);
+  b[212] = 1;                                /* GAL_SETTINGS_SCHEMA */
+  put16(b + 230, crc16_ccitt(b + 212, 18));
+  put16(b + 232, crc16_ccitt(b, 232));
+}
+
+/* Accettato dalla 1.2.0? (prv_manifest_valid di allora: solo lo schema 2) */
+static int accepted_by_120(const uint8_t *b) {
+  return b[0] == 'G' && b[1] == 'A' && b[2] == 'L' && b[3] == '1' && b[4] == 2 && b[5] == 12
+      && crc16_ccitt(b, 232) == (uint16_t)(b[232] | (b[233] << 8));
+}
+
+/* Parola look dello slot k letta dai BYTE del record persistito. */
+static uint16_t rec_look(uint8_t k) {
+  const uint8_t *s = key_bytes(GAL_KEY_MANIFEST) + 20 + 16u * k;
+  return (uint16_t)(s[6] | (s[7] << 8));
+}
+
+/* Il record in persist e' quello in RAM ed e' integro; la chiave 0 vale 2. */
+static void check_record(int schema) {
+  const uint8_t *b = key_bytes(GAL_KEY_MANIFEST);
+  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), 234);
+  CHECK(memcmp(b, storage_manifest(), 234) == 0);
+  CHECK_EQ(crc16_ccitt(b, 232), (uint16_t)(b[232] | (b[233] << 8)));
+  CHECK_EQ(b[4], schema);
+  CHECK_EQ(accepted_by_120(b), schema == 2);
+  CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), 2);
+}
+
+static void looks_table(uint8_t *t, uint8_t slot, uint16_t w) {
+  put16(t + 2u * slot, w);
+}
+
+#define W_A  0x0013u                         /* basso + LECO */
+#define W_B  0x008Eu                         /* grande + Barlow + pieno 3D (byte basso >= 0x80) */
+#define W_C  0x059Bu                         /* tutte le voci, byte alto pieno */
+
+/* (a) record della 1.2.0 riletto: stessi campi, look 0 ovunque, nessuna scrittura, nessuna riga nuova nel log */
+static void test_looks_record_120(void) {
+  GalSettings st, out;
+  uint8_t rec[234];
+  mk_settings(&st, 7);
+  build_120(rec, 5, &st);
+  CHECK(accepted_by_120(rec));
+  reset_all(QUOTA_OK);
+  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, 2), 4);
+  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, rec, sizeof(rec)), (int)sizeof(rec));
+  shim_reset_write_count();
+  shim_log_reset();
+  shim_lookup_reset();
+  CHECK(storage_init());
+  CHECK_EQ(shim_write_count(), 0);           /* nessuna conversione */
+  CHECK_EQ(shim_lookup_count(), 2);          /* chiave 0 + manifest, come prima */
+  CHECK_EQ(shim_delete_count(), 0);
+  CHECK(!shim_timer_pending());
+  CHECK_EQ(shim_log_find("record schema"), 0);
+  CHECK_EQ(shim_log_warnings(), 0);
+  CHECK_EQ(storage_valid_slots(), 5);
+  CHECK(memcmp(storage_manifest(), rec, sizeof(rec)) == 0);
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    const GalSlotMeta *m = &storage_manifest()->slots[k];
+    CHECK_EQ(m->look, 0);
+    CHECK_EQ(m->length, k < 5 ? PHOTO_LEN : 0);
+    CHECK_EQ(m->photo_id, k < 5 ? 0xA0000001u + k : 0);
+    CHECK_EQ(m->crc32, k < 5 ? 0xC0DE0000u + k : 0);
+  }
+  CHECK(storage_read_settings(&out));
+  CHECK(settings_eq_payload(&out, &st));
+
+  /* un Salva sopra quel record: cambiano solo le impostazioni (byte 212-231) e i CRC, il file resta della 1.2.0 */
+  GalSettings st2;
+  mk_settings(&st2, 11);
+  storage_settings_changed(&st2);
+  CHECK(shim_timer_fire());
+  CHECK_EQ(shim_write_count(), 1);
+  build_120(rec, 5, &st2);
+  CHECK(memcmp(key_bytes(GAL_KEY_MANIFEST), rec, sizeof(rec)) == 0);
+  check_record(2);
+}
+
+/* (b) D216: installazione nuova + Salva + 12 commit senza aspetti = il file della 1.2.0, byte per byte */
+static void test_looks_new_install(void) {
+  GalSettings st;
+  uint8_t rec[234];
+  fresh(QUOTA_OK);
+  shim_log_reset();
+  mk_settings(&st, 3);
+  storage_settings_changed(&st);
+  CHECK(shim_timer_fire());
+  check_record(2);
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    CHECK_EQ(storage_commit_slot(k, FMT_RAW6, PHOTO_LEN, 0xC0DE0000u + k, 0xA0000001u + k, GAL_LOOK_NONE), STORAGE_OK);
+    check_record(2);
+  }
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    CHECK_EQ(rec_look(k), 0);                /* byte 6-7 di ogni slot */
+  }
+  build_120(rec, GAL_MAX_SLOTS, &st);
+  CHECK(memcmp(key_bytes(GAL_KEY_MANIFEST), rec, sizeof(rec)) == 0);
+  CHECK_EQ(shim_key_count(), 2);             /* nessuna chiave nuova */
+  CHECK(storage_init());
+  CHECK_EQ(storage_valid_slots(), GAL_MAX_SLOTS);
+  CHECK_EQ(shim_log_find("record schema"), 0);
+}
+
+/* (c) commit con la parola: schema 3 NELLO STESSO record della foto; torna 2 tolta l'ultima, per ognuna delle tre
+ * strade (sostituzione, clear, set_looks) */
+static void test_looks_schema_roundtrip(void) {
+  uint8_t t[GAL_LOOKS_BYTES];
+  bool changed;
+  fresh(QUOTA_OK);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 1u, 10u, GAL_LOOK_NONE), STORAGE_OK);
+  check_record(2);
+  shim_reset_write_count();
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, PHOTO_LEN, 2u, 11u, W_B), STORAGE_OK);
+  CHECK_EQ(shim_write_count(), 1);           /* foto, aspetto e schema: UNA scrittura */
+  check_record(3);
+  CHECK_EQ(rec_look(4), W_B);
+  CHECK_EQ(rec_look(0), 0);
+  CHECK_EQ(storage_manifest()->slots[4].look, W_B);
+  CHECK_EQ(storage_manifest()->slots[4].length, PHOTO_LEN);   /* la parola non tocca length */
+  CHECK_EQ(storage_manifest()->slots[4].crc32, 2u);
+  CHECK_EQ(storage_manifest()->slots[4].photo_id, 11u);
+  /* riavvio: riletto con l'aspetto, una sola riga di log, nessuna scrittura */
+  shim_reset_write_count();
+  shim_log_reset();
+  CHECK(storage_init());
+  CHECK_EQ(shim_write_count(), 0);
+  CHECK_EQ(shim_log_find("storage: record schema 3 (looks)"), 1);
+  CHECK_EQ(shim_log_warnings(), 0);
+  CHECK_EQ(storage_valid_slots(), 2);
+  CHECK_EQ(storage_manifest()->slots[4].look, W_B);
+  /* le altre scritture del record conservano l'aspetto: impostazioni, ordine, una foto senza aspetto */
+  GalSettings s;
+  mk_settings(&s, 5);
+  storage_settings_changed(&s);
+  CHECK(shim_timer_fire());
+  check_record(3);
+  uint8_t ord[GAL_MAX_SLOTS];
+  memset(ord, GAL_SLOT_NONE, sizeof(ord));
+  ord[0] = 4;
+  ord[1] = 0;
+  CHECK_EQ(storage_set_order(ord), STORAGE_OK);
+  check_record(3);
+  CHECK_EQ(storage_commit_slot(7, FMT_RAW6, PHOTO_LEN, 3u, 12u, GAL_LOOK_NONE), STORAGE_OK);
+  check_record(3);
+  CHECK_EQ(rec_look(4), W_B);
+  CHECK_EQ(rec_look(7), 0);
+
+  /* strada 1: sostituzione nello stesso slot SENZA aspetto (nessun clear prima): la foto nuova non eredita */
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, PHOTO_LEN, 4u, 13u, GAL_LOOK_NONE), STORAGE_OK);
+  CHECK_EQ(storage_manifest()->slots[4].look, 0);
+  CHECK_EQ(storage_manifest()->slots[4].generation, 2);
+  check_record(2);
+  shim_log_reset();
+  CHECK(storage_init());
+  CHECK_EQ(shim_log_find("record schema"), 0);
+
+  /* sostituzione CON un altro aspetto: vale quello nuovo */
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, PHOTO_LEN, 5u, 14u, W_A), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, PHOTO_LEN, 6u, 15u, W_C), STORAGE_OK);
+  CHECK_EQ(rec_look(4), W_C);
+  check_record(3);
+
+  /* strada 2: clear. Con due aspetti il primo clear lascia 3, il secondo rimette 2 */
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 1u, 10u, W_A), STORAGE_OK);
+  CHECK_EQ(storage_clear_slot(4), STORAGE_OK);
+  CHECK_EQ(storage_manifest()->slots[4].state, GAL_SLOT_EMPTY);
+  CHECK_EQ(storage_manifest()->slots[4].look, 0);
+  CHECK_EQ(rec_look(4), 0);
+  check_record(3);
+  shim_reset_write_count();
+  CHECK_EQ(storage_clear_slot(0), STORAGE_OK);
+  CHECK_EQ(shim_write_count(), 1);
+  check_record(2);
+
+  /* strada 3: set_looks; schema 3 e ritorno a 2, una scrittura per volta */
+  memset(t, 0, sizeof(t));
+  looks_table(t, 7, W_C);
+  shim_reset_write_count();
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK(changed);
+  check_record(3);
+  CHECK_EQ(rec_look(7), W_C);
+  memset(t, 0, sizeof(t));
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK(changed);
+  check_record(2);
+  CHECK_EQ(shim_write_count(), 2);
+
+  /* l'UNICO aspetto nello slot k, per ogni k (primo e ultimo compresi): schema 3 al commit, 2 tolto con set_looks */
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    fresh(QUOTA_OK);
+    CHECK_EQ(storage_commit_slot(k, FMT_RAW6, PHOTO_LEN, 1u, 10u, W_A), STORAGE_OK);
+    check_record(3);
+    for (uint8_t j = 0; j < GAL_MAX_SLOTS; j++) {
+      CHECK_EQ(rec_look(j), j == k ? W_A : 0);
+    }
+    memset(t, 0, sizeof(t));
+    changed = false;
+    CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+    CHECK(changed);
+    check_record(2);
+    CHECK_EQ(rec_look(k), 0);
+  }
+
+  /* UN SOLO campo suo per volta (disposizione, carattere, stile, colore: il colore sta nel byte alto): basta per lo
+   * schema 3. W_A, W_B e W_C hanno sempre la disposizione, quindi da sole non lo provano */
+  static const uint16_t ONE[] = { 0x0001, 0x0004, 0x0020, 0x0100 };
+  for (uint8_t i = 0; i < sizeof(ONE) / sizeof(ONE[0]); i++) {
+    fresh(QUOTA_OK);
+    CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 1u, 10u, ONE[i]), STORAGE_OK);
+    check_record(3);
+    CHECK_EQ(rec_look(0), ONE[i]);
+    memset(t, 0, sizeof(t));
+    changed = false;
+    CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+    CHECK(changed);
+    check_record(2);
+  }
+}
+
+/* (d) storage_set_looks: contratto intero */
+static void test_set_looks(void) {
+  uint8_t t[GAL_LOOKS_BYTES];
+  bool changed = true;
+  fresh(QUOTA_OK);
+  memset(t, 0, sizeof(t));
+  /* argomenti */
+  CHECK_EQ(storage_set_looks(NULL, &changed), STORAGE_ERR);
+  CHECK(!changed);
+  CHECK_EQ(storage_set_looks(NULL, NULL), STORAGE_ERR);
+  /* album vuoto: parole per slot EMPTY ignorate = tabella identica, nessuna scrittura (nemmeno la chiave 0) */
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    looks_table(t, k, W_B);
+  }
+  changed = true;
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK(!changed);
+  CHECK_EQ(shim_key_count(), 0);
+  CHECK(manifest_is_default(storage_manifest()));
+
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 1u, 10u, GAL_LOOK_NONE), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(11, FMT_RAW6, PHOTO_LEN, 2u, 11u, GAL_LOOK_NONE), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(5, FMT_RAW6, PHOTO_LEN, 3u, 12u, W_A), STORAGE_OK);
+  CHECK_EQ(storage_clear_slot(5), STORAGE_OK);
+  /* prendono la parola solo gli slot VALID (primo e ultimo compresi); UNA scrittura */
+  shim_reset_write_count();
+  changed = false;
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK(changed);
+  CHECK_EQ(shim_write_count(), 1);
+  CHECK_EQ(shim_last_write_key(), GAL_KEY_MANIFEST);
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    CHECK_EQ(storage_manifest()->slots[k].look, (k == 0 || k == 11) ? W_B : 0);
+  }
+  check_record(3);
+  /* generation, crc e ordine non cambiano: non e' una foto nuova */
+  CHECK_EQ(storage_manifest()->slots[0].generation, 1);
+  CHECK_EQ(storage_manifest()->slots[0].crc32, 1u);
+  CHECK_EQ(storage_manifest()->order[0], 0);
+  CHECK_EQ(storage_manifest()->order[1], 11);
+  /* identica: nessuna scrittura e nessuna ricerca persist, anche se cambiano le parole degli slot vuoti */
+  looks_table(t, 3, W_C);
+  shim_reset_write_count();
+  shim_lookup_reset();
+  changed = true;
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK(!changed);
+  CHECK_EQ(shim_write_count(), 0);
+  CHECK_EQ(shim_lookup_count(), 0);
+  /* `changed` NULL ammesso; ordine dei byte little endian */
+  looks_table(t, 0, 0);
+  t[22] = 0x9B;
+  t[23] = 0x05;
+  CHECK_EQ(storage_set_looks(t, NULL), STORAGE_OK);
+  CHECK_EQ(storage_manifest()->slots[0].look, 0);
+  CHECK_EQ(storage_manifest()->slots[11].look, 0x059B);
+
+  /* scrittura fallita (quota piena / errore generico): RAM ripristinata al byte, record intatto, changed false */
+  const status_t codes[2] = { E_OUT_OF_STORAGE, E_ERROR };
+  const StorageResult want[2] = { STORAGE_NO_SPACE, STORAGE_ERR };
+  for (int i = 0; i < 2; i++) {
+    GalManifest ram;
+    memcpy(&ram, storage_manifest(), sizeof(ram));
+    memset(t, 0, sizeof(t));
+    looks_table(t, 0, W_A);                  /* cambiano DUE slot: il ripristino e' dell'intera tabella */
+    shim_fail_writes_code(codes[i]);
+    shim_fail_writes_after(0);
+    changed = true;
+    CHECK_EQ(storage_set_looks(t, &changed), want[i]);
+    CHECK(!changed);
+    CHECK(memcmp(&ram, storage_manifest(), sizeof(ram)) == 0);
+    CHECK(memcmp(&ram, key_bytes(GAL_KEY_MANIFEST), sizeof(ram)) == 0);
+    shim_fail_writes_after(-1);
+    shim_fail_writes_code(E_OUT_OF_STORAGE);
+  }
+  /* il fallimento non «brucia» il cambiamento: rimandata, la stessa tabella passa */
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK(changed);
+  CHECK_EQ(rec_look(0), W_A);
+  CHECK_EQ(rec_look(11), 0);
+
+  /* impostazioni pendenti: il record di set_looks le porta con se', il timer poi non scrive altro (F05) */
+  GalSettings s, out;
+  mk_settings(&s, 8);
+  storage_settings_changed(&s);
+  shim_reset_write_count();
+  looks_table(t, 0, W_C);
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK_EQ(shim_write_count(), 1);
+  if (shim_timer_pending()) {
+    CHECK(shim_timer_fire());
+  }
+  CHECK_EQ(shim_write_count(), 1);
+  CHECK(storage_init());
+  CHECK(storage_read_settings(&out));
+  CHECK(settings_eq_payload(&out, &s));
+  CHECK_EQ(storage_manifest()->slots[0].look, W_C);
+
+  /* commit fallito: torna l'aspetto della foto di prima, non quello della foto non scritta */
+  shim_fail_writes_after(0);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 9u, 99u, W_A), STORAGE_NO_SPACE);
+  CHECK_EQ(storage_manifest()->slots[0].look, W_C);
+  CHECK_EQ(storage_clear_slot(0), STORAGE_NO_SPACE);
+  CHECK_EQ(storage_manifest()->slots[0].look, W_C);
+  CHECK_EQ(storage_manifest()->slots[0].state, GAL_SLOT_VALID);
+  shim_fail_writes_after(-1);
+  check_record(3);
+}
+
+/* (e) parola non valida nel FILE: 0 in RAM, le valide restano; storage non valida le parole che gli passano */
+static void test_looks_invalid_in_file(void) {
+  static const uint16_t BAD[] = { 0x0800, 0x8000, 0xFFFF, 0x001C, 0x00A0, 0x0600, 0x0813 };
+  const unsigned nbad = sizeof(BAD) / sizeof(BAD[0]);
+  /* ogni parola non valida in ogni slot k; accanto, nello slot g, una foto con un aspetto valido */
+  for (unsigned i = 0; i < nbad * GAL_MAX_SLOTS; i++) {
+    const uint16_t bad = BAD[i % nbad];
+    const uint8_t k = (uint8_t)(i / nbad);
+    const uint8_t g = (uint8_t)((k + 1) % GAL_MAX_SLOTS);
+    fresh(QUOTA_OK);
+    CHECK_EQ(storage_commit_slot(g, FMT_RAW6, PHOTO_LEN, 1u, 10u, W_A), STORAGE_OK);
+    CHECK_EQ(storage_commit_slot(k, FMT_RAW6, PHOTO_LEN, 2u, 11u, bad), STORAGE_OK);   /* non validata qui */
+    CHECK_EQ(rec_look(k), bad);
+    shim_reset_write_count();
+    CHECK(storage_init());
+    CHECK_EQ(shim_write_count(), 0);
+    CHECK_EQ(storage_valid_slots(), 2);      /* la foto non si perde per un aspetto rovinato */
+    CHECK_EQ(storage_manifest()->slots[g].look, W_A);
+    CHECK_EQ(storage_manifest()->slots[k].look, 0);
+    CHECK_EQ(storage_manifest()->slots[k].length, PHOTO_LEN);
+    /* sola parola rimasta nel file e non valida: alla prima scrittura il record torna schema 2 */
+    CHECK_EQ(storage_clear_slot(g), STORAGE_OK);
+    check_record(2);
+  }
+  /* record da 65.536 B o piu' della 1.2.0 (length U32 con i bit alti accesi): mai scritto da nessuna versione, ma non
+   * deve diventare un aspetto se la parola non e' valida ne' far cadere il record */
+  GalSettings st;
+  uint8_t rec[234];
+  mk_settings(&st, 2);
+  build_120(rec, 2, &st);
+  rec[20 + 7] = 0x80;
+  put16(rec + 232, crc16_ccitt(rec, 232));
+  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, rec, sizeof(rec)), (int)sizeof(rec));
+  CHECK(storage_init());
+  CHECK_EQ(storage_valid_slots(), 2);
+  CHECK_EQ(storage_manifest()->slots[0].look, 0);
+}
+
+/* (f) chiave 0 e schema del record: 3 accettato in lettura, chiave 0 riscritta a 2; schema 3 senza aspetti */
+static void test_looks_key0(void) {
+  fresh(QUOTA_OK);
+  CHECK_EQ(storage_commit_slot(2, FMT_RAW6, PHOTO_LEN, 1u, 10u, W_B), STORAGE_OK);
+  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, 3), 4);
+  shim_reset_write_count();
+  CHECK(storage_init());
+  CHECK_EQ(shim_delete_count(), 0);          /* nessun reset */
+  CHECK_EQ(shim_write_count(), 0);
+  CHECK_EQ(storage_manifest()->slots[2].look, W_B);
+  CHECK_EQ(storage_clear_slot(2), STORAGE_OK);
+  CHECK_EQ(shim_write_count(), 2);           /* chiave 0 rimessa a 2 + manifest */
+  check_record(2);
+
+  /* record schema 3 con tutte le parole a zero (non lo scriviamo mai): letto, e normalizzato alla prima scrittura */
+  GalSettings st;
+  uint8_t rec[234];
+  mk_settings(&st, 6);
+  build_120(rec, 3, &st);
+  rec[4] = 3;
+  put16(rec + 232, crc16_ccitt(rec, 232));
+  CHECK(!accepted_by_120(rec));
+  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, rec, sizeof(rec)), (int)sizeof(rec));
+  shim_log_reset();
+  shim_reset_write_count();
+  CHECK(storage_init());
+  CHECK_EQ(storage_valid_slots(), 3);
+  CHECK_EQ(shim_log_find("record schema 3"), 1);
+  CHECK_EQ(shim_write_count(), 0);           /* nessuna scrittura in piu' all'avvio */
+  CHECK_EQ(storage_clear_slot(1), STORAGE_OK);
+  check_record(2);
+
+  /* migrazione dallo schema 1: nessun aspetto, record nuovo schema 2 */
+  setup_v1(3, 0);
+  shim_log_reset();
+  CHECK(storage_init());
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    CHECK_EQ(storage_manifest()->slots[k].look, 0);
+  }
+  CHECK_EQ(storage_manifest()->slots[2].length, PHOTO_LEN);
+  CHECK(shim_timer_fire());
+  check_record(2);
+  CHECK_EQ(shim_log_find("record schema"), 0);
+}
+
 int main(void) {
   shim_set_log(getenv("GALLERIA_TEST_VERBOSE") != NULL);
   test_sizes();
@@ -2836,6 +3304,12 @@ int main(void) {
   test_init_edges();
   test_settings_lang();
   test_settings_s14();
+  test_looks_record_120();
+  test_looks_new_install();
+  test_looks_schema_roundtrip();
+  test_set_looks();
+  test_looks_invalid_in_file();
+  test_looks_key0();
   printf("storage: %d ok, %d falliti\n", g_ok, g_fail);
   return g_fail ? 1 : 0;
 }

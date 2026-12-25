@@ -1,4 +1,4 @@
-# `i18n/` — dizionari della config page (S10/D35; S11: es e pt; S12: anteprima; UX-1: lessico unico; UX-2: struttura; UX-3: flusso della foto; UX-4: una stringa fr; S14: «Ora in basso», via le frecce del font; S18: Aiuto senza tempi e con PebbleOS 4.44.3)
+# `i18n/` — dizionari della config page (S10/D35; S11: es e pt; S12: anteprima; UX-1: lessico unico; UX-2: struttura; UX-3: flusso della foto; UX-4: una stringa fr; S14: «Ora in basso», via le frecce del font; S18: Aiuto senza tempi e con PebbleOS 4.44.3; AF: aspetto dell'ora foto per foto)
 
 `messages.json` è la **sorgente unica** dei testi della config page di Galleria in **italiano,
 inglese, tedesco, francese, spagnolo e portoghese**. Sta fuori da `src/pkjs/` di proposito:
@@ -10,7 +10,9 @@ webpack non deve imbarcarlo com'è, il PKJS carica il modulo generato.
 }
 ```
 
-Oggi: **134 chiavi × 6 lingue**, 39.495 B (`wc -c i18n/messages.json`, 24/12/2026, S18 —
+Oggi: **149 chiavi × 6 lingue**, 45.455 B (`wc -c i18n/messages.json`, 25/12/2026, sessione AF, la
+1.3.0, non ancora pubblicata: +5.960 B, quindici chiavi nuove in coda e `preview_note_leco` riscritta in italiano). Nella
+1.2.0, quella nello store, sono 134 × 6 e 39.495 B, come in S18 (24/12/2026 —
 cinque voci riscritte, **D176**: −281 B; erano 39.776 B in S14, quando
 entra `opt_layout_a_bottom` (**D136**, terza voce di «Disposizione») ed escono `font_prev` e
 `font_next` con le frecce del font (**D137**): 135 − 2 + 1 = 134; **D141** riscrive inoltre i testi
@@ -19,14 +21,16 @@ di `opt_font_leco`, `lbl_info_row` e `preview_note_info` senza muovere nessun in
 UX-4, 39.820 B a fine
 UX-3, 132 × 6 e 38.127 B a fine UX-2, 126 × 6 e 36.573 B a fine UX-1, 135 × 6 e 37.529 B dopo S12,
 121 × 6 e 33.326 B prima di S12, 121 × 4 e 23.128 B nella 0.2.0).
-Testo per lingua: it 3.918 car., en 3.786, de 4.345, fr 4.465, es 3.935, pt 4.063 (la voce più lunga
+Testo per lingua: it 4.590 car., en 4.434, de 5.084, fr 5.272, es 4.623, pt 4.739 (in S18 3.918, 3.786,
+4.345, 4.465, 3.935 e 4.063; la voce più lunga
 è `help_why`: it 197 caratteri, en 184, fr 232, es 202, pt 204; solo in tedesco è `fix_tail`, 204, con
 `help_why` a 196. Fino a S14 `help_why` andava da 238 a 284).
-Le **13** chiavi dell'anteprima della watchface (S12, D46/D47; in UX-2 due sono uscite e una è
-entrata) sono `sec_preview`, `preview_cap_photo`, `preview_cap_none`,
+Le chiavi dell'anteprima della watchface sono **18**: le cinque di AF (`preview_cap_digits`,
+`preview_cap_digits_auto`, `preview_cap_own`, `preview_cap_own_auto`, `preview_cap_all`) e le **13** di
+prima (S12, D46/D47; in UX-2 due sono uscite e una è entrata), cioè `sec_preview`, `preview_cap_photo`, `preview_cap_none`,
 **`preview_cap_none_album`**, `preview_auto`, `preview_outline_on`, `preview_outline_off`,
 `preview_note_leco`, `preview_note_ampm`, `preview_note_info`, `preview_eye`,
-`preview_unavailable` e `preview_note_no_masks`. Le **ultime due** dicono cose diverse e non vanno
+`preview_unavailable` e `preview_note_no_masks`. Le **ultime due** di queste 13 dicono cose diverse e non vanno
 scambiate: `preview_unavailable` è per l'anteprima che **non si vede** (motore assente o guasto,
 canvas nascosto), `preview_note_no_masks` per l'anteprima che si vede **senza le cifre** (maschere
 mancanti nello stato: c'è solo la foto). Da **UX-3** lo stesso motore disegna anche il canvas
@@ -41,9 +45,11 @@ quelle.
 Il diario chiave per chiave (quali sono uscite, quali sono entrate, con che testo e perché) sta nel
 piano delle sessioni: `../../../docs/design/galleria-s13-ux-casual.md` §12 (UX-1, D68–D79), §13
 (UX-2, D80–D103), §14 (UX-3, D104–D125) e §15 (UX-4, D126–D133); per S12 in
-`../../../docs/design/galleria-s12-anteprima.md` (D46/D47, le chiavi dell'anteprima: 14 allora, 13 oggi). Il
-glossario di `../../../docs/design/galleria-s10-i18n.md` §3 copre **tutte e 134** le chiavi con i
-testi di oggi ed è una tripwire (`tools/galleria_gloss_check.py`, D132). Qui resta il conto.
+`../../../docs/design/galleria-s12-anteprima.md` (D46/D47, le chiavi dell'anteprima: 14 allora, 13 fino alla 1.2.0, 18 con AF); per
+AF le decisioni sono in `../../../docs/design/galleria-af-aspetto-per-foto.md` (D205–D221), le chiavi nella
+tabella qui sotto e i testi nel glossario. Il
+glossario di `../../../docs/design/galleria-s10-i18n.md` §3 copre **tutte e 149** le chiavi con i
+testi di oggi (74 righe, 900 celle) ed è una tripwire (`tools/galleria_gloss_check.py`, D132). Qui resta il conto.
 
 | Sessione | Chiavi | `messages.json` | In una riga |
 |---|---|---|---|
@@ -54,6 +60,7 @@ testi di oggi ed è una tripwire (`tools/galleria_gloss_check.py`, D132). Qui re
 | **UX-4** (14/09/2026) | 135 → **135** | 39.820 → **39.834 B** | una sola stringa, `preview_stale` in francese: «… c'est le recadrage **dans le cadre** qui compte» (**D133**, +14 B) |
 | **S14** (19/09/2026) | 135 → **134** | 39.834 → **39.776 B** | cinque feature per la v1.0: entra `opt_layout_a_bottom` («Ora in basso, info sopra», **D136**) subito dopo `opt_layout_a`, escono `font_prev` e `font_next` con le frecce accanto al font (**D137**), e **tre sono riscritte** a indici fermi (**D141**, il lessico delle tre disposizioni): `opt_font_leco` «tranne Ora grande», `lbl_info_row` «Insieme all'ora» e `preview_note_info` «sopra o sotto l'ora» («Accanto all'ora», prima scelta del 19/09 sera, diceva una posizione che l'orologio non fa mai) |
 | **S18** (24/12/2026) | 134 → **134** | 39.776 → **39.495 B** | cinque voci riscritte per la 1.1.0, a indici fermi (**D176**): `help_sync` e `fix_tail` senza tempi, `fix_tail` con la condizione «se il telefono le ha ancora» al posto di «al sicuro», `help_why` con il requisito PebbleOS 4.44.3, `fix_lead` «come ultima risorsa», `slow_lead` senza promesse sulle foto |
+| **AF** (25/12/2026, 1.3.0, non ancora pubblicata) | 134 → **149** | 39.495 → **45.455 B** | aspetto dell'ora foto per foto (**D205–D221**): **15** nuove in coda, nessuna tolta — `lbl_for`, `opt_for_all`, `opt_for_this`, `opt_like_others`, `btn_like_others`, `btn_all_alike`, `badge_own_look`, `for_note`, `preview_cap_digits`, `preview_cap_digits_auto`, `preview_cap_own`, `preview_cap_own_auto`, `msg_alike_arm`, `preview_cap_all`, `adv_for_note` —; **una riscritta**, solo in italiano: `preview_note_leco` «Font di sistema: le cifre non si vedono qui, sull'orologio sì» |
 
 ⚠️ Una chiave che esce o entra **in mezzo** sposta gli indici di tutte quelle dopo (UX-1 da
 `msg_crop_cancel`, UX-2 da `watch_flint`, UX-3 da `edit_name`): `src/pkjs/i18n.js`,
@@ -63,7 +70,9 @@ testi di oggi ed è una tripwire (`tools/galleria_gloss_check.py`, D132). Qui re
 restavano a 29 e 16 e `tools/build_i18n.py` non cambiava (D123). In **S14** invece la chiave nuova
 è proprio un'`<option>`: `OPTIONS` passa a **30** (`opt_layout_a_bottom`), `LABELS` resta 16 e
 `RENDER_ARGS['opt_hours']` rende ora **«12»** e non più «3», perché D139 aggiunge le voci
-«ogni 6 h» e «ogni 12 h».
+«ogni 6 h» e «ogni 12 h». In **AF** le chiavi nuove stanno tutte in coda, quindi nessun indice
+vecchio si sposta; tre finiscono in una `<option>` (`opt_for_all`, `opt_for_this`, `opt_like_others`) e
+una in una `.rlab` (`lbl_for`): `OPTIONS` passa a **33** e `LABELS` a **17**.
 
 ## Come si rigenera (mai a mano)
 
@@ -78,14 +87,14 @@ make -C test pagecheck                       # build_i18n --check + build_config
 
 I due file generati sono identici e **ASCII** (accenti come `\uXXXX`):
 `module.exports = { keys: [...], en: [...], it: [...], de: [...], fr: [...], es: [...], pt: [...] }`,
-array **nell'ordine del file**. `src/pkjs/i18n.js` (**36.197 B** misurati il 24/12/2026 in S18;
-36.482 B in S14, 36.500 B a fine UX-4, 36.486 B a fine UX-3, 34.859 B a fine UX-2, 33.589 B a fine UX-1, 34.031 B con 135 chiavi dopo S12,
+array **nell'ordine del file**. `src/pkjs/i18n.js` (**41.853 B** misurati il 25/12/2026, AF;
+36.197 B in S18 e nella 1.2.0, 36.482 B in S14, 36.500 B a fine UX-4, 36.486 B a fine UX-3, 34.859 B a fine UX-2, 33.589 B a fine UX-1, 34.031 B con 135 chiavi dopo S12,
 30.124 prima di S12)
 finisce nello stato dell'hash della pagina (tutte e sei le lingue: il cambio lingua nella pagina è
-istantaneo, senza tornare al PKJS; i sei dizionari pesano **36.584 caratteri** di base64url
-— 27.438 B di JSON UTF-8 × 4/3 —, erano 36.959 in S14, 36.934 a fine UX-4, 36.915 a fine UX-3, 35.024 a fine UX-2, 33.684 a fine UX-1,
+istantaneo, senza tornare al PKJS; i sei dizionari pesano **42.690 caratteri** di base64url
+— 32.017 B di JSON UTF-8 × 4/3 —, erano 36.584 (27.438 B) in S18 e nella 1.2.0, 36.959 in S14, 36.934 a fine UX-4, 36.915 a fine UX-3, 35.024 a fine UX-2, 33.684 a fine UX-1,
 ≈ 33,4 k con le 135 chiavi di S12, ≈ 30,0 k con 121 e ≈ 19,9 k con quattro lingue);
-`test/fixture_i18n.js` è la stessa cosa per i test node (stessi 36.197 B).
+`test/fixture_i18n.js` è la stessa cosa per i test node (stessi 41.853 B).
 Nell'hash viaggiano i **soli sei array** (`i18nDicts()` in `src/pkjs/index.js` scarta `keys`): la
 misura si rifà con `JSON.stringify({en,it,de,fr,es,pt})` passato per `b64.encodeUtf8`.
 
@@ -147,12 +156,13 @@ rimasto indietro.
   `--check`): la vecchia raccomandazione «≤ 28 caratteri dove si può» è diventata un controllo per
   **lista esplicita di chiavi**, misurato in code point sul testo **renderizzato** (segnaposto
   sostituiti con il valore più lungo che la pagina ci mette davvero):
-  - `OPTIONS`, le **30** chiavi che finiscono in una `<option>` (da **S14** c'è anche
-    `opt_layout_a_bottom`, la terza voce di «Disposizione», D136): **≤ 28**, con tre eccezioni a **36**
+  - `OPTIONS`, le **33** chiavi che finiscono in una `<option>` (da **S14** c'è anche
+    `opt_layout_a_bottom`, la terza voce di «Disposizione», D136; da **AF** `opt_for_all`,
+    `opt_for_this` e `opt_like_others`, D210): **≤ 28**, con tre eccezioni a **36**
     (`opt_font_leco`; `opt_lang_auto` reso con «Português»; `opt_style_no_flint` reso con la più
     lunga fra le quattro `opt_style_*` **e i due colori spenti su Duo** della stessa lingua) e
     `opt_minutes`/`opt_hours` resi con «60» e «12» (S14/D139: la pagina mette 3, 6 e 12);
-  - `LABELS`, le **16** `lbl_*` della colonna da 9,5 em: **≤ 22**.
+  - `LABELS`, le **17** `lbl_*` della colonna da 9,5 em (da **AF** anche `lbl_for`): **≤ 22**.
   Le etichette di casella (`opt_sunlight`, `opt_shake_next`, `opt_info_*`, `opt_info_bt`) e i
   paragrafi **non** sono in lista. Una chiave elencata che non esiste in `messages.json` è un
   **errore** («lista da aggiornare»), non un controllo che sparisce in silenzio.
@@ -160,7 +170,8 @@ rimasto indietro.
   («Lingua (pagina e data)»), de («Sprache (Seite, Datum)»), es («Idioma (página, fecha)») e pt
   («Idioma (página e data)»); `opt_color_auto` in fr **28/28** («automatique (selon la photo)»);
   `opt_layout_a` in fr 28/28; `opt_style_no_flint` in en 36/36. Una parola in più su una di queste e
-  la tripwire si accende: prima di allungare un testo, misurare.
+  la tripwire si accende: prima di allungare un testo, misurare. Le quattro chiavi di AF in lista sono
+  larghe: al massimo 21/28 (`opt_for_this` in fr) e 12/22 (`lbl_for` in fr).
 - **I testi solo dev/prova non stanno qui** (D72): quello che si vede unicamente con
   `mode() === 'dev'` o `'test'` è una stringa inglese cablata in `page.js`, come il ripiego di
   `page_core.js` quando lo stato manca. Una chiave in più costa byte nell'URL in tutte e sei le

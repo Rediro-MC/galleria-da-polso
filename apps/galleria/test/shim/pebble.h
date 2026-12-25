@@ -266,7 +266,7 @@ AppMessageResult app_message_outbox_send(void);
 
 /* ---- MESSAGE_KEY_* (l'SDK li genera in message_keys.auto.h da package.json; qui 10000 + indice
  * nell'ordine di package.json: MSG, PROTO, MAX_CHUNK, SLOTS, COUNT, SLOT, PHOTO_ID, FORMAT,
- * LENGTH, CRC, OFFSET, DATA, CODE, ORDER, SETTINGS, REPLY_TO, OPEN_MS — 17 chiavi dalla v1.9) ---- */
+ * LENGTH, CRC, OFFSET, DATA, CODE, ORDER, SETTINGS, REPLY_TO, OPEN_MS — 17 chiavi dalla v1.9 —, LOOKS — 18 con AF) ---- */
 #define MESSAGE_KEY_MSG        10000u
 #define MESSAGE_KEY_PROTO      10001u
 #define MESSAGE_KEY_MAX_CHUNK  10002u
@@ -284,6 +284,7 @@ AppMessageResult app_message_outbox_send(void);
 #define MESSAGE_KEY_SETTINGS   10014u
 #define MESSAGE_KEY_REPLY_TO   10015u
 #define MESSAGE_KEY_OPEN_MS    10016u   /* v1.9 (perf 04/09): HELLO.OPEN_MS */
+#define MESSAGE_KEY_LOOKS      10017u   /* AF (D208): HELLO.LOOKS, ALBUM_LOOKS, PHOTO_BEGIN.LOOKS */
 
 /* ================= hook di test (non fanno parte dell'SDK) ================= */
 
@@ -385,8 +386,8 @@ bool  shim_timer_fire_ctx(void *data);
 
 /* ================= AppMessage: stato finto e hook ================= */
 
-/* Dimensioni massime dello shim: outbox ≤ 2 KB (sync.c ne chiede 146 dal S18: HELLO con OPEN_MS,
- * v1.9, e con SETTINGS, D174; erano 119), inbox ≤ 4.608 B (4.096 di DATA + intestazioni). */
+/* Dimensioni massime dello shim: outbox ≤ 2 KB (sync.c ne chiede 177 con AF: HELLO con OPEN_MS,
+ * v1.9, SETTINGS, D174, e LOOKS, D208; erano 146 dal S18 e 119 nella v1.9), inbox ≤ 4.608 B (4.096 di DATA + intestazioni). */
 #define SHIM_AM_OUTBOX_CAP 2048u
 #define SHIM_AM_INBOX_CAP  4608u
 #define SHIM_AM_SENT_MAX   64                /* messaggi spediti REGISTRATI per scenario (S7: era 16,
@@ -399,8 +400,9 @@ bool  shim_timer_fire_ctx(void *data);
 #define SHIM_AM_SETTINGS_CAP 32              /* S18: byte della tupla SETTINGS di un messaggio SPEDITO
                                               * copiati (l'HELLO ne manda sizeof(GalSettings) = 20; il
                                               * tetto e' piu' largo per vedere una tupla troppo lunga) */
+#define SHIM_AM_LOOKS_CAP  32                /* AF: idem per la tupla LOOKS (l'HELLO ne manda GAL_LOOKS_BYTES = 24) */
 #define SHIM_AM_KEYS_CAP   12                /* S18: chiavi di un messaggio SPEDITO registrate in ordine di
-                                              * scrittura (l'HELLO ne ha 8) */
+                                              * scrittura (l'HELLO ne ha 9 con AF) */
 
 /* Campi trovati in un messaggio spedito (presenza della chiave). */
 enum ShimSentField {
@@ -416,6 +418,7 @@ enum ShimSentField {
   SHIM_S_REPLY_TO  = 1u << 9,
   SHIM_S_OPEN_MS   = 1u << 10,               /* v1.9: HELLO.OPEN_MS (F13) */
   SHIM_S_SETTINGS  = 1u << 11,               /* S18 (D174): HELLO.SETTINGS, 18 B di impostazioni + CRC LE */
+  SHIM_S_LOOKS     = 1u << 12,               /* AF (D208): HELLO.LOOKS, 12 parole look LE */
 };
 
 /* Copia decodificata di un messaggio passato a app_message_outbox_send(). */
@@ -432,6 +435,9 @@ typedef struct {
   uint16_t settings_len;                     /* S18: lunghezza della tupla MESSAGE_KEY_SETTINGS (0 se assente) */
   uint8_t  settings_type;                    /* S18: tipo della tupla (TUPLE_BYTE_ARRAY atteso) */
   uint8_t  settings[SHIM_AM_SETTINGS_CAP];   /* S18: i suoi byte (al piu' SHIM_AM_SETTINGS_CAP copiati) */
+  uint16_t looks_len;                        /* AF: come settings_*, per la tupla MESSAGE_KEY_LOOKS */
+  uint8_t  looks_type;
+  uint8_t  looks[SHIM_AM_LOOKS_CAP];
   uint32_t keys[SHIM_AM_KEYS_CAP];           /* S18: chiavi delle tuple nell'ordine in cui stanno nel dizionario */
 } ShimSentMsg;
 
@@ -444,7 +450,7 @@ int      shim_am_open_count(void);           /* chiamate ad app_message_open (an
 bool     shim_am_is_open(void);
 AppMessageResult shim_am_last_open_result(void);
 uint32_t shim_am_inbox_size(void);           /* dimensione richiesta all'apertura */
-uint32_t shim_am_outbox_size(void);          /* idem (F4: 146 B dal S18; 119 nella v1.9) */
+uint32_t shim_am_outbox_size(void);          /* idem (F4: 177 B con AF; 146 dal S18, 119 nella v1.9) */
 void     shim_am_set_inbox_max(uint32_t n);  /* valore di app_message_inbox_size_maximum() */
 void     shim_am_set_open_result(AppMessageResult r);  /* open forzata a fallire (≠ OK) */
 /* F4: cambia la dimensione dell'outbox DOPO l'apertura (sync.c la calcola in sync_init: è l'unico

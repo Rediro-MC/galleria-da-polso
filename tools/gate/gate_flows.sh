@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gate_flows.sh <etichetta> [passo...]      passi: F1..F8 (nessuno = tutti, nell'ordine sotto)
+# gate_flows.sh <etichetta> [passo...]      passi: F1..F11 (nessuno = tutti, nell'ordine sotto)
 #
 # Flussi "telefono finto" di Galleria in emulatore, da rieseguire IDENTICI prima e dopo un cambio (tool, SDK, pypkjs,
 # sorgenti). Istruzioni e riferimenti: README.md qui accanto.
@@ -13,11 +13,18 @@
 #       (tools/galleria_browser.py) che cambia il font e salva -> webviewclosed -> /save.json -> SETTINGS
 #   F7  durabilita' del localStorage di pypkjs: pebble kill (SIGTERM) dopo una sync, install a dev server SPENTO
 #   F8  tempi (ms per foto e durata della sync) dai log di F1 (emery) e F5 (le altre)
-# Ordine di default: F1 F2 F4 F6 F7 F3 F5 F8 (F3 e F5 azzerano l'emulatore; F2/F4/F6/F7 partono dall'album di
-# F1, e se lanciati da soli rifanno prima una sync a freddo di "prep"). F1 (salvo la build), F2, F3, F4, F6 e F7
-# sono legati a emery e si saltano se non e' in GATE_PLATS.
+#   F9  aspetto dell'ora di UNA foto gia' sull'orologio (AF, --looks): dato, riavvio, tolto, riavvio; la foto non riparte mai.
+#       Poi solo il colore, un aspetto con disposizione e font propri, e sotto di lui le impostazioni generali che cambiano
+#   F10 foto nuova con un aspetto (la parola viaggia nel PHOTO_BEGIN), poi foto sostituita nello stesso slot: non eredita
+#   F11 aggiornamento sopra un'installazione della 1.2.0 (GATE_OLD_PBW, senza wipe), un aspetto, ritorno alla 1.2.0 e di
+#       nuovo la build nuova
+# Ordine di default: F1 F2 F4 F6 F7 F3 F5 F8 F9 F10 F11 (F3, F5, F9, F10 e F11 azzerano l'emulatore; F2/F4/F6/F7 partono
+# dall'album di F1, e se lanciati da soli rifanno prima una sync a freddo di "prep"). F1 (salvo la build), F2, F3, F4,
+# F6, F7, F9, F10 e F11 sono legati a emery e si saltano se non e' in GATE_PLATS. F9-F11 stanno in coda perche' un aspetto
+# dato con --looks non si toglie riavviando il dev server senza --looks: cambierebbe gli scatti dei flussi dopo.
+# In fondo, riga AF0: nei log di F1-F7 nessuna riga `look:` e nessun record schema 3 (D216).
 # Variabili: GATE_ROOT (di serie ~/galleria-gate/gate), GATE_PLATS (di serie "emery flint"), GATE_EPOCH, GATE_SETTLE,
-# GATE_GRACE.
+# GATE_GRACE, GATE_OLD_PBW (F11, di serie il file congelato della 1.2.0 in ~/galleria-gate/s20-2026-12-24/release/).
 # Uscite in $GATE_ROOT/<etichetta>/flows/: flows.log (ogni comando con ora, rc e durata),
 # logs/ (log grezzi, .parsed.json, .times), shots/, SUMMARY.txt (una riga per passo, chiave=valore, per il diff).
 # Le foto sintetiche si generano in $GATE_ROOT/photos/ (gen_flow_photos.py, stessi byte a ogni corsa).
@@ -60,7 +67,7 @@ bad = [p for p in sys.argv[2:] if p not in ok]
 if bad or not sys.argv[2:]:
     sys.exit('GATE_PLATS non valida: %s (nomi separati da SPAZI, fra: %s)' % (' '.join(map(repr, bad)) or 'vuota', ' '.join(ok)))
 EOF
-L="${1:?uso: gate_flows.sh <etichetta> [F1 ... F8]}"; shift
+L="${1:?uso: gate_flows.sh <etichetta> [F1 ... F11]}"; shift
 W="$G/work/$L"; APP="$W/apps/galleria"
 F="$G/$L/flows"; SH="$F/shots"; LG="$F/logs"
 EPOCH="${GATE_EPOCH:-1795252080}"     # 21/11/2026 10:08:00 locale (uguale per ogni corsa)
@@ -72,6 +79,13 @@ F4_SETTINGS='{"font":4,"layout":1}'   # Francois One, «Ora grande»
 SIGDFL="$HERE/sigdfl.py"
 PARSE="$HERE/flows_parse.py"
 PHOTOS=("$G/photos/flow_0_notte.png" "$G/photos/flow_1_sabbia.png" "$G/photos/flow_2_strisce.png")
+PHOTO4="$G/photos/flow_3_fasce.png"    # solo F10; fuori da PHOTOS (e da photos.sha256): i passi di prima usano le stesse tre
+LOOK_SLOT=2                           # con 3 foto, intervallo e ordine di serie, alle 10:08 si vede lo slot 2
+# F11: la 1.2.0 pubblicata (UUID vero: in emulatore e' necessario, con un altro il persist sarebbe un altro). Non si ricompila.
+OLD_PBW="${GATE_OLD_PBW:-$HOME/galleria-gate/s20-2026-12-24/release/galleria_1.2.0_candidato.pbw}"
+OLD_SHA=9789f7aecc5d807cd53ae23f1cbd87c980ec77da8659acd819bf606288700991
+VIVO=""                               # =1 davanti ad af_step: scatto del cambio dal vivo (vedi li')
+PBW=""                                # non vuota = run_install installa questo file al posto della build della copia
 mkdir -p "$SH" "$LG" "$F/summary.d" "$F/devwork"
 STATE="$F/state.txt"
 RUN_ID="$(date +%Y%m%d_%H%M%S)_$$"
@@ -151,8 +165,8 @@ copy_apps() {   # come gate_core.sh copy_apps
 }
 ensure_photos() {
   local p
-  for p in "${PHOTOS[@]}"; do [ -f "$p" ] || { x python3 "$HERE/gen_flow_photos.py" "$G/photos"; break; }; done
-  for p in "${PHOTOS[@]}"; do [ -f "$p" ] || { say "ERRORE: foto mancante $p"; return 1; }; done
+  for p in "${PHOTOS[@]}" "$PHOTO4"; do [ -f "$p" ] || { x python3 "$HERE/gen_flow_photos.py" "$G/photos"; break; }; done
+  for p in "${PHOTOS[@]}" "$PHOTO4"; do [ -f "$p" ] || { say "ERRORE: foto mancante $p"; return 1; }; done
 }
 # rm_build: al posto di `pebble clean`, che in una copia puo' cancellare il build/ dell'ORIGINALE (CLAUDE.md di radice):
 # si cancella build/ solo se la cartella e' davvero la copia e non l'app del repo
@@ -212,6 +226,13 @@ import sys
 from PIL import Image
 a=Image.open(sys.argv[1]).convert('RGB'); b=Image.open(sys.argv[2]).convert('RGB')
 sys.exit(0 if a.size==b.size and a.tobytes()==b.tobytes() else 1)" "$1" "$2" 2>/dev/null; }
+# pxdiff <a.png> <b.png>: quanti pixel sono diversi e in quale riquadro
+pxdiff() { python3 -c "
+import sys
+from PIL import Image, ImageChops
+a, b = (Image.open(p).convert('RGB') for p in sys.argv[1:3])
+d = ImageChops.difference(a, b)
+print('dimensioni' if a.size != b.size else '%d pixel, riquadro %s' % (sum(1 for p in zip(*[iter(d.tobytes())] * 3) if any(p)), d.getbbox()))" "$1" "$2" 2>/dev/null; }
 pxsha() { python3 -c "
 import hashlib,sys
 from PIL import Image
@@ -316,9 +337,9 @@ dev_stop() {
 # Tool nuovo: stesso comando ('App install succeeded.' invariata, tool_cli F13).
 install_bg() {
   local plat=$1 log=$2 secs=$3
-  say "\$ (bg) pebble install --emulator $plat --logs   [timeout -s INT $secs, sigdfl] > ${log#"$F"/}"
-  bash -c 'cd "$1" && exec timeout -s INT "$2" python3 "$3" pebble install --emulator "$4" --logs' _ \
-    "$APP" "$secs" "$SIGDFL" "$plat" > "$log" 2>&1 &
+  say "\$ (bg) pebble install ${PBW:+$PBW }--emulator $plat --logs   [timeout -s INT $secs, sigdfl] > ${log#"$F"/}"
+  bash -c 'cd "$1" && exec timeout -s INT "$2" python3 "$3" pebble install ${5:+"$5"} --emulator "$4" --logs' _ \
+    "$APP" "$secs" "$SIGDFL" "$plat" "$PBW" > "$log" 2>&1 &
   LOGPID=$!
   echo "start $(now_ms)" > "$log.times"
 }
@@ -360,6 +381,7 @@ sync_done() {   # sync_done <n foto> <log>: ultima fine pulita e n slot distinti
 fine_any() { fine_clean "$1"; }
 settings_done() { grep -qF '[sync] SETTINGS -> ' "$1" && fine_clean "$1" && [[ $(last_fine "$1") == *'"settings":'* ]]; }
 cfg_done() { grep -qF '[dev] salvataggio seq' "$1" && fine_clean "$1" && [[ $(last_fine "$1") == *'"settings":"OK"'* ]]; }
+looks_done() { grep -qF '[sync] ALBUM_LOOKS -> ' "$1" && fine_clean "$1" && [[ $(last_fine "$1") == *'"looks":'* ]]; }
 # app_fault <log>: 0 se l'app e' andata in crash (puo' ripartire da sola e lasciare buoni sync e scatti)
 app_fault() { grep -q 'App fault' "$1" 2>/dev/null && say "    APP FAULT in ${1#"$F"/}"; }
 # run_install <plat> <tag> <timeout_s> <cond> [arg...]: install con log fino a <cond>, poi GRACE s e stop.
@@ -631,9 +653,205 @@ step_F8() {
   return $rc
 }
 
+# ---------------------------------------------------------------- F9-F11: aspetto dell'ora foto per foto (AF)
+# attese <passo> <riga chiave=valore> <chiave=valore>...: ritorna quante attese non ci sono, e le scrive
+attese() {
+  local id=$1 k=" $2 " a n=0; shift 2
+  for a in "$@"; do
+    [[ $k == *" $a "* ]] && continue
+    n=$(( n + 1 )); say "    $id: atteso $a, trovato $(grep -oE " ${a%%=*}=[^ ]*" <<< "$k" | head -1)"
+  done
+  return $n
+}
+# af_step <id> <timeout_s> <condizione> [arg...]: dev server + install (senza wipe) + scatto + attese. Legge tre elenchi:
+#   DEVARGS  argomenti del dev server dopo --album
+#   ATTESE   chiavi di flows_parse.py, piu' photo_get, con il valore che devono avere
+#   UGUALE   <scatto>=1 (al pixel uguale) o =0 (diverso); se lo scatto non e' di questa corsa si usa l'impronta nota
+#            (px_noto, in SUMMARY `same_as_…=1:noto`); se non c'e' neanche quella: `na`, che conta come un'attesa mancata
+#   w_err=0 vale per tutti i passi, salvo un w_err diverso in ATTESE
+#   VIVO=1 af_step …: il cambio arriva alla foto GIA' a video. Lo scatto a ora fissa non basta: la sua sonda sull'ora cambia
+#     slot e ricarica la foto, quindi mostrerebbe l'aspetto giusto anche se il ridisegno dal vivo non facesse niente. Percio'
+#     si scatta anche <passo>_emery_vivo.png a log chiuso e PRIMA di ogni altro comando, e dev'essere uguale al pixel allo
+#     scatto a ora fissa. Il minuto: passi e ora fissa si danno PRIMA dell'installazione (10:08:00, l'ora che l'emulatore ha
+#     gia': nessun cambio di foto); se quando lo scatto finisce il minuto puo' essere cambiato, vivo=tardi, che e' un KO
+# px_noto <scatto>: impronta (pxsha) di s20f, cioe' della 1.2.0 con SDK 4.44, per F9-F11 lanciati senza F1 e F4.
+# Vale solo all'ora fissa di serie. F9.1 e' per costruzione lo scatto di F4.
+px_noto() {
+  [ "$EPOCH" = 1795252080 ] || return 1
+  case $1 in
+    f1_emery.png) echo 200x228:c18f95cf5b7d ;;
+    f4_emery.png|f9_1_emery.png) echo 200x228:11769439d78c ;;
+    *) return 1 ;;
+  esac
+}
+af_step() {
+  local id=$1 to=$2 tag rc src k k2 n u ref want got come noto werr=w_err=0 same="" fix="" vivo="" png; shift 2
+  tag=${id,,}; tag=${tag/./_}
+  dev_start "$tag" --album "${DEVARGS[@]}" || { sum_line "$id" KO devserver=fail; return 1; }
+  if [ -n "$VIVO" ] && emu_alive emery; then
+    x pebble emu-steps "$STEPS" --emulator emery
+    fix=$(now_ms); x pebble emu-set-time "$EPOCH" --emulator emery
+  fi
+  run_install emery "${tag}_emery" "$to" "$@"; rc=$?
+  png="$SH/${tag}_emery_vivo.png"
+  if [ -n "$VIVO" ]; then
+    rm -f "$png"; vivo=nessuno
+    if [ -z "$fix" ]; then vivo=freddo
+    elif grab emery "$png"; then
+      # 2 s di margine: l'orologio dell'emulatore parte dopo `fix`, quindi qui il tempo passato e' stimato per eccesso
+      [ $(( $(now_ms) - fix )) -lt $(( (58 - EPOCH % 60) * 1000 )) ] && vivo=ok || vivo=tardi
+    fi
+  fi
+  dev_stop
+  [ "$COLD" = 1 ] && warm emery
+  tf24 emery
+  shot emery "${tag}_emery.png"; src=$?
+  if [ "$vivo" = ok ]; then
+    pixeq "$png" "$SH/${tag}_emery.png" && vivo=1 || { vivo=0; say "    $id: scatto dal vivo diverso da quello a ora fissa: $(pxdiff "$png" "$SH/${tag}_emery.png")"; }
+  fi
+  k="$(kv "$LG/${tag}_emery.log" install ready payload piano n_begin ok failed looks_res w_msg13 w_schema settings_res w_msg10 fine \
+       w_storage w_settings w_crc warn_pkjs err_pkjs w_err) photo_get=$(grep -cE 'GET +/photo/' "$LG/devserver_$tag.log")"
+  # a freddo la foto a video dipende dall'ora del PC: queste chiavi restano fuori dal SUMMARY
+  k2=$(kv "$LG/${tag}_emery.log" w_key0 w_look_n w_look w_luma_look w_luma_style w_luma_band)
+  [ "$COLD" = 1 ] || k="$k $k2"
+  case " ${ATTESE[*]}" in *" w_err="*) werr="" ;; esac
+  attese "$id" "$k $k2" install=ok $werr err_pkjs=0 "${ATTESE[@]}"; n=$?
+  if [ -n "$vivo" ]; then
+    [ "$vivo" = 1 ] || { n=$(( n + 1 )); say "    $id: scatto dal vivo: $vivo, atteso 1"; }
+    same=" vivo=$vivo"
+  fi
+  for u in "${UGUALE[@]}"; do
+    ref=${u%=*}; want=${u##*=}; got=na; come=""
+    if [ -f "$SH/$ref" ] && [ "$SH/$ref" -nt "$STARTED" ]; then
+      pixeq "$SH/$ref" "$SH/${tag}_emery.png" && got=1 || got=0
+    elif noto=$(px_noto "$ref"); then
+      come=:noto; [ "$(pxsha "$SH/${tag}_emery.png")" = "$noto" ] && got=1 || got=0
+      say "    $id: $ref non e' di questa corsa: confronto con l'impronta nota $noto"
+    fi
+    [ "$got" = "$want" ] || { n=$(( n + 1 )); say "    $id: scatto rispetto a $ref: uguale=$got$come, atteso $want"; }
+    same="$same same_as_${ref%.png}=$got$come"
+  done
+  sum_line "$id" "$(okko $(( rc + src + n )))" "$k $(shotkv "${tag}_emery.png")$same"
+  return $(( rc + src + n ))
+}
+af_start() {   # af_start <F9|F10|F11>: emulatore azzerato; 1 = il passo non si puo' fare
+  has_plat emery || { say "$1: emery non e' in GATE_PLATS, salto"; return 2; }
+  ensure_build || { sum_line "$1" KO build=fail; return 1; }
+  emu_reset; st_set emery_shot ""
+}
+step_F9() {
+  local tot=0; af_start F9 || return $(( $? % 2 ))
+  DEVARGS=("${PHOTOS[@]}")
+  ATTESE=(n_begin=3 looks_res=- w_msg13=- w_schema=-); UGUALE=(f1_emery.png=1)
+  af_step F9.0 180 sync_done 3 || tot=1
+  # Francois One, «Ora grande» sulla sola foto a video: e' l'aspetto che F4 ottiene con le impostazioni generali
+  DEVARGS=("${PHOTOS[@]}" --looks "{\"$LOOK_SLOT\":[1,4,-1,-1]}")
+  ATTESE=(n_begin=0 photo_get=0 looks_res=OK w_msg13=0 w_schema=2 w_key0=2 settings_res=-
+          w_look_n=1 "w_look=slot=${LOOK_SLOT}_raw=0016_lay=1_font=4_sty=0_col=0" w_luma_look=1 w_luma_style=0 w_luma_band=0)
+  UGUALE=(f9_0_emery.png=0 f4_emery.png=1)
+  VIVO=1 af_step F9.1 90 looks_done || tot=1
+  ATTESE=(n_begin=0 photo_get=0 looks_res=- w_msg13=- w_schema=3 w_key0=2 settings_res=-); UGUALE=(f9_1_emery.png=1)
+  af_step F9.2 90 fine_any || tot=1
+  DEVARGS=("${PHOTOS[@]}" --looks "{\"$LOOK_SLOT\":[-1,-1,-1,-1]}")
+  ATTESE=(n_begin=0 photo_get=0 looks_res=OK w_msg13=0 w_schema=3 w_key0=2 settings_res=-
+          w_look_n=1 "w_look=slot=${LOOK_SLOT}_raw=0000_lay=0_font=0_sty=0_col=0" w_luma_look=1 w_luma_style=0 w_luma_band=0)
+  UGUALE=(f9_0_emery.png=1)
+  VIVO=1 af_step F9.3 90 looks_done || tot=1
+  ATTESE=(n_begin=0 photo_get=0 looks_res=- w_msg13=- w_schema=2 w_key0=2 settings_res=-); UGUALE=(f9_0_emery.png=1)
+  af_step F9.4 90 fine_any || tot=1
+  # solo il colore (giallo) su una foto senza altre scelte: ridisegno senza toccare strip e fascia, quindi luma(style)
+  DEVARGS=("${PHOTOS[@]}" --looks "{\"$LOOK_SLOT\":[-1,-1,-1,3]}")
+  ATTESE=(n_begin=0 photo_get=0 looks_res=OK w_msg13=0 w_schema=2 w_key0=2 settings_res=-
+          w_look_n=1 "w_look=slot=${LOOK_SLOT}_raw=0400_lay=0_font=0_sty=0_col=3" w_luma_look=0 w_luma_style=1 w_luma_band=0)
+  UGUALE=(f9_4_emery.png=0)
+  VIVO=1 af_step F9.5 90 looks_done || tot=1
+  # di nuovo l'aspetto di F9.1 (disposizione e font propri; stile e colore «come le altre»), stavolta da un colore proprio
+  DEVARGS=("${PHOTOS[@]}" --looks "{\"$LOOK_SLOT\":[1,4,-1,-1]}")
+  ATTESE=(n_begin=0 photo_get=0 looks_res=OK w_msg13=0 w_schema=3 w_key0=2 settings_res=-
+          w_look_n=1 "w_look=slot=${LOOK_SLOT}_raw=0016_lay=1_font=4_sty=0_col=0" w_luma_look=1 w_luma_style=0 w_luma_band=0)
+  UGUALE=(f9_1_emery.png=1 f9_5_emery.png=0)
+  VIVO=1 af_step F9.6 90 looks_done || tot=1
+  # impostazioni generali, SOLO le due voci che questa foto sceglie da se' («Ora in basso», Staatliches): non cambia niente
+  DEVARGS=("${PHOTOS[@]}" --looks "{\"$LOOK_SLOT\":[1,4,-1,-1]}" --settings '{"font":5,"layout":2}')
+  ATTESE=(n_begin=0 photo_get=0 looks_res=- w_msg13=- w_schema=3 w_key0=2 settings_res=OK w_msg10=0
+          w_look_n=0 w_luma_look=0 w_luma_style=0 w_luma_band=0)
+  UGUALE=(f9_6_emery.png=1)
+  VIVO=1 af_step F9.7 90 settings_done || tot=1
+  # e ora una voce che la foto EREDITA (stile trasparente): qui la foto a video deve cambiare, tenendo disposizione e font
+  DEVARGS=("${PHOTOS[@]}" --looks "{\"$LOOK_SLOT\":[1,4,-1,-1]}" --settings '{"font":5,"layout":2,"digit_style":1}')
+  ATTESE=(n_begin=0 photo_get=0 looks_res=- w_msg13=- w_schema=3 w_key0=2 settings_res=OK w_msg10=0
+          w_settings=persist_layout=2_font=5_sty=0_interval=30_order=0_shake=1_lang=0
+          w_look_n=1 "w_look=slot=${LOOK_SLOT}_raw=0016_lay=1_font=4_sty=1_col=0" w_luma_look=0 w_luma_style=1 w_luma_band=0)
+  UGUALE=(f9_7_emery.png=0)
+  VIVO=1 af_step F9.8 90 settings_done || tot=1
+  return $tot
+}
+step_F10() {
+  local tot=0; af_start F10 || return $(( $? % 2 ))
+  DEVARGS=("${PHOTOS[@]}" --looks "{\"$LOOK_SLOT\":[1,4,-1,-1]}")
+  ATTESE=(n_begin=3 looks_res=- w_msg13=- w_schema=-); UGUALE=(f9_1_emery.png=1 f4_emery.png=1)
+  af_step F10.0 180 sync_done 3 || tot=1
+  ATTESE=(n_begin=0 looks_res=- w_msg13=- w_schema=3 w_key0=2); UGUALE=(f10_0_emery.png=1)
+  af_step F10.1 90 fine_any || tot=1
+  # la terza foto cambia, senza --looks: la foto nuova nello stesso slot NON deve ereditare l'aspetto di quella tolta
+  DEVARGS=("${PHOTOS[0]}" "${PHOTOS[1]}" "$PHOTO4")
+  ATTESE=(n_begin=1 looks_res=- w_msg13=- w_schema=3 w_key0=2); UGUALE=(f10_0_emery.png=0)
+  af_step F10.2 120 sync_done 1 || tot=1
+  ATTESE=(n_begin=0 looks_res=- w_msg13=- w_schema=2 w_key0=2); UGUALE=(f10_2_emery.png=1)
+  af_step F10.3 90 fine_any || tot=1
+  return $tot
+}
+step_F11() {
+  local tot=0 st="persist_layout=1_font=4_sty=0_interval=30_order=0_shake=1_lang=0"
+  has_plat emery || { say "F11: emery non e' in GATE_PLATS, salto"; return 0; }
+  [ -f "$OLD_PBW" ] || { say "ERRORE: manca il .pbw vecchio $OLD_PBW (GATE_OLD_PBW)"; sum_line F11 KO old_pbw=assente; return 1; }
+  if [ -z "${GATE_OLD_PBW:-}" ] && [ "$(sha256sum "$OLD_PBW" | cut -d' ' -f1)" != "$OLD_SHA" ]; then
+    say "ERRORE: $OLD_PBW non e' il file congelato della 1.2.0"; sum_line F11 KO old_pbw=sha; return 1
+  fi
+  af_start F11 || return $(( $? % 2 ))
+  # 1.2.0: tre foto e impostazioni proprie
+  PBW="$OLD_PBW"; DEVARGS=("${PHOTOS[@]}" --settings "$F4_SETTINGS")
+  ATTESE=(n_begin=3 looks_res=- settings_res=OK w_msg10=0); UGUALE=(f4_emery.png=1)
+  af_step F11.0 180 sync_done 3 || tot=1
+  # build nuova sopra, senza wipe: foto e impostazioni restano, il file non cambia schema da solo
+  PBW=""; DEVARGS=("${PHOTOS[@]}")
+  ATTESE=(n_begin=0 looks_res=- w_msg13=- settings_res=- w_schema=2 w_key0=2 w_storage=manifest=persist,valid=3 "w_settings=$st"); UGUALE=(f11_0_emery.png=1)
+  af_step F11.1 90 fine_any || tot=1
+  # un aspetto: la foto a video torna «Ora in alto» con Anton, cioe' lo scatto di F1
+  DEVARGS=("${PHOTOS[@]}" --looks "{\"$LOOK_SLOT\":[0,0,-1,-1]}")
+  ATTESE=(n_begin=0 looks_res=OK w_msg13=0 settings_res=- w_schema=2 w_key0=2
+          w_look_n=1 "w_look=slot=${LOOK_SLOT}_raw=0005_lay=0_font=0_sty=0_col=0" w_luma_look=1 w_luma_style=0 w_luma_band=0)
+  UGUALE=(f11_0_emery.png=0 f1_emery.png=1)
+  VIVO=1 af_step F11.2 90 looks_done || tot=1
+  ATTESE=(n_begin=0 looks_res=- w_schema=3 w_key0=2 w_storage=manifest=persist,valid=3 "w_settings=$st"); UGUALE=(f11_2_emery.png=1)
+  af_step F11.3 90 fine_any || tot=1
+  # ritorno alla 1.2.0: ignora il record schema 3 (album vuoto in RAM) e il telefono rimanda foto e impostazioni
+  PBW="$OLD_PBW"; DEVARGS=("${PHOTOS[@]}")
+  # w_err=1: e' la sua riga `storage: manifest invalid (… schema 3 …): ignored`, qui attesa
+  # w_key0=2: ha ignorato il record; con una chiave 0 sconosciuta avrebbe azzerato il file, con le altre chiavi uguali
+  ATTESE=(n_begin=3 looks_res=- settings_res=OK w_msg10=0 w_schema=- w_key0=2 w_storage=manifest=default,valid=0 w_err=1); UGUALE=(f11_0_emery.png=1)
+  af_step F11.4 180 sync_done 3 || tot=1
+  # di nuovo la build nuova: tutto resta tranne gli aspetti, che il PKJS 1.2.0 ha tolto anche dal suo album (atteso, D207)
+  PBW=""
+  ATTESE=(n_begin=0 looks_res=- w_msg13=- settings_res=- w_schema=2 w_key0=2 w_storage=manifest=persist,valid=3 "w_settings=$st"); UGUALE=(f11_0_emery.png=1)
+  af_step F11.5 90 fine_any || tot=1
+  return $tot
+}
+# af_zero: D216 sui log di F1-F7 di questa corsa. 0 = nessuna riga di aspetti per foto (o nessun log da guardare)
+af_zero() {
+  local f n=0 c=0
+  for f in "$LG"/f[1-7]_*.log; do
+    [ -f "$f" ] && [ "$f" -nt "$STARTED" ] || continue
+    n=$(( n + 1 )); c=$(( c + $(grep -cE '> looks?: |storage: record schema 3|\[sync\] ALBUM_LOOKS' "$f") ))
+  done
+  [ $n = 0 ] && return 0
+  sum_line AF0 "$(okko $c)" "log=$n righe_aspetti=$c"
+  [ $c = 0 ]
+}
+
 # ---------------------------------------------------------------- uscita pulita
-leftovers() {
-  ps -eo pid,args | grep -E '[q]emu-pebble|[-]m pypkjs|[g]alleria_devserver|[g]eckodriver|[e]mu-app-config|[f]irefox.*-headless|[w]ebsockify' | cut -c1-160
+leftovers() {   # il comando di pypkjs porta il token dell'account: sempre mascherato prima di stamparlo
+  ps -eo pid,args | grep -E '[q]emu-pebble|[-]m pypkjs|[g]alleria_devserver|[g]eckodriver|[e]mu-app-config|[f]irefox.*-headless|[w]ebsockify' | sed -E 's/--oauth[ =][^ ]+/--oauth [MASCHERATO]/g' | cut -c1-160
 }
 cleanup() {
   local why=${1:-fine}
@@ -648,7 +866,7 @@ trap 'trap - INT TERM; say "interrotto"; cleanup interrotto; exit 130' INT TERM
 
 # ---------------------------------------------------------------- main
 T0=$SECONDS
-[ $# -eq 0 ] && set -- F1 F2 F4 F6 F7 F3 F5 F8
+[ $# -eq 0 ] && set -- F1 F2 F4 F6 F7 F3 F5 F8 F9 F10 F11
 REQ="$*"
 say "=== gate_flows label=$L passi: $* (tool $TOOLVER, piattaforme ${PLATS[*]}, SDK $SDKV, pypkjs $PYPKJS, EPOCH=$EPOCH $(date -d @"$EPOCH" '+%F %T'), run $RUN_ID)"
 copy_apps
@@ -663,6 +881,7 @@ for s in "$@"; do
   [ $rc = 0 ] || BADSTEPS="$BADSTEPS $s"
   say "--- fine $s rc=$rc ($((SECONDS - t)) s)"
 done
+af_zero || BADSTEPS="$BADSTEPS AF0"
 cleanup fine
 say "ESITO: $(wc -w <<< "$BADSTEPS") passi falliti:${BADSTEPS:- nessuno}"
 [ -z "$BADSTEPS" ]

@@ -2,7 +2,7 @@
  * controllo e uno per foto (regola 11, S7): i tempi per chunk si accumulano in max/media e finiscono
  * nella riga di PHOTO_END (S8 li misura sul PT2); la riga per chunk resta in LOGV per il gate.
  *
- * S5a, deviazione dal design D9: app_message_close() NON è esportata dall'SDK 4.33.1 (assente da
+ * S5a, deviazione dal design D9: app_message_close() NON è esportata dall'SDK (4.33.1 allora, 4.44 oggi; assente da
  * pebble.h e da libpebble.a; esiste solo dentro il firmware) e app_message_open() ritorna
  * APP_MSG_INVALID_STATE se già aperta → nessuna "inbox a due fasi". L'inbox è UNA, aperta in init()
  * con la dimensione del chunk massimo (4.096 B di DATA + intestazioni: 4.153 B) e resta aperta
@@ -10,7 +10,7 @@
  * app_message.c, letto il 29/08/2026), quindi la si può aprire anche senza telefono connesso. Il
  * chunk annunciato in HELLO viene rinegoziato a ogni JS_READY da app_message_inbox_size_maximum()
  * (dipende dalle capability del telefono connesso: 8.200 con l'app Core / emulatore). L'outbox è
- * esatto (regola 7, F4): dict_calc_buffer_size del HELLO (146 B dal S18: + SETTINGS 20 B, D174), che è per costruzione il messaggio
+ * esatto (regola 7, F4): dict_calc_buffer_size del HELLO (177 B: 146 dal S18, + LOOKS 24 B con AF, D208), che è per costruzione il messaggio
  * più grande; gli esiti delle dict_write_* sono accumulati e un messaggio incompleto lascia un
  * WARNING (tripwire per l'emulatore) ma parte comunque (OUT_WRITING si chiude solo con send). */
 #include <pebble.h>
@@ -18,6 +18,7 @@
 #include "sync_proto.h"
 #include "storage.h"
 #include "settings.h"
+#include "look.h"
 #include "model.h"
 #include "ui_photo.h"
 #include "ui_time.h"
@@ -30,7 +31,7 @@
 static bool      s_inited;
 static uint32_t  s_inbox_size;       /* aperta in init: overhead + slack + chunk massimo */
 static uint32_t  s_overhead;         /* dict_calc_buffer_size(4, 4, 4, 4, 0) + slack */
-static uint32_t  s_outbox_size;      /* F4: dict_calc_buffer_size del HELLO (146 B, S18), il messaggio più grande */
+static uint32_t  s_outbox_size;      /* F4: dict_calc_buffer_size del HELLO (177 B, AF), il messaggio più grande */
 static AppTimer *s_idle_timer;
 static uint8_t   s_idle_gen;         /* F2: generazione del timer di silenzio (contesto del callback) */
 static SyncOut   s_queue[SYNC_OUT_QUEUE];
@@ -142,7 +143,7 @@ static void prv_pump_one(void) {
    * scartata in silenzio da dict_write_* (PebbleOS dict.c) e il messaggio partirebbe tronco. */
   DictionaryResult dr = dict_write_uint8(it, MESSAGE_KEY_MSG, o->msg);
   switch (o->msg) {
-    case SYNC_MSG_HELLO:                       /* 1 + 8·7 + SYNC_HELLO_VALUE_BYTES = 146 B = outbox esatto */
+    case SYNC_MSG_HELLO:                       /* 1 + 9·7 + SYNC_HELLO_VALUE_BYTES = 177 B = outbox esatto */
       dr |= dict_write_uint8(it, MESSAGE_KEY_PROTO, o->proto);
       dr |= dict_write_uint8(it, MESSAGE_KEY_FORMAT, o->format);
       dr |= dict_write_uint16(it, MESSAGE_KEY_MAX_CHUNK, o->max_chunk);
@@ -153,6 +154,9 @@ static void prv_pump_one(void) {
       }
       if (o->settings) {                       /* S18 (D174): impostazioni correnti (18 B + CRC), DOPO SLOTS */
         dr |= dict_write_data(it, MESSAGE_KEY_SETTINGS, o->settings, sizeof(GalSettings));
+      }
+      if (o->looks) {                          /* AF (D208): aspetto di ogni foto (12 parole), DOPO SETTINGS */
+        dr |= dict_write_data(it, MESSAGE_KEY_LOOKS, o->looks, GAL_LOOKS_BYTES);
       }
       break;
     case SYNC_MSG_SYNC_READY:                  /* 1 + 2·7 + 3 = 18 B */
@@ -312,6 +316,7 @@ static void prv_decode(DictionaryIterator *it, SyncIn *in) {
   if (prv_get_bytes(it, MESSAGE_KEY_DATA, &in->data, &in->data_len))             { in->fields |= SYNC_F_DATA; }
   if (prv_get_bytes(it, MESSAGE_KEY_ORDER, &in->order, &in->order_len))          { in->fields |= SYNC_F_ORDER; }
   if (prv_get_bytes(it, MESSAGE_KEY_SETTINGS, &in->settings, &in->settings_len)) { in->fields |= SYNC_F_SETTINGS; }
+  if (prv_get_bytes(it, MESSAGE_KEY_LOOKS, &in->looks, &in->looks_len))          { in->fields |= SYNC_F_LOOKS; }
 }
 
 /* ---- callback AppMessage ---- */
@@ -443,9 +448,17 @@ void sync_env_settings_changed(const GalSettings *b) {
       ui_time_tick(t);                       /* riformatta ora e riga info */
     }
   }
-  if (b->layout != n->layout || b->font != n->font) {
+  /* AF (D211): conta l'aspetto EFFETTIVO della foto a video. Una voce che la foto sceglie da sé (campo ≠ 0 nella
+   * sua parola look) non cambia quando cambia quella generale: nessuna strip ricaricata per niente. Il Bordo di
+   * contrasto è solo generale. */
+  const uint16_t raw = model_current_look();   /* 0 o una parola valida (storage e sync_proto scartano le altre) */
+  const bool lay = b->layout != n->layout && !GAL_LOOK_LAYOUT(raw);
+  const bool fnt = b->font != n->font && !GAL_LOOK_FONT(raw);
+  const bool sty = b->digit_style != n->digit_style && !GAL_LOOK_STYLE(raw);
+  const bool col = b->text_color != n->text_color && !GAL_LOOK_COLOR(raw);
+  if (lay || fnt) {
     ui_time_layout_changed();                /* strip e griglia; include colore e redraw completo */
-  } else if (b->text_color != n->text_color || b->outline != n->outline || b->digit_style != n->digit_style) {
+  } else if (col || b->outline != n->outline || sty) {
     ui_time_style_changed();                 /* palette delle strip + redraw (S8-stile: anche lo stile delle cifre) */
   } else {
     ui_time_request_full_redraw();           /* p.es. 12/24 h nel layout B: la riga HH sta fuori fascia */
@@ -472,13 +485,13 @@ void sync_init(void) {
   s_overhead = dict_calc_buffer_size(4, (size_t)4, (size_t)4, (size_t)4, (size_t)0) + SYNC_INBOX_SLACK;
   s_inbox_size = s_overhead + prv_platform_chunk();
   /* Outbox esatto (regola 7, F4): HELLO {PROTO u8, FORMAT u8, MAX_CHUNK u16, CRC u16, OPEN_MS u16,
-   * SLOTS 60 B, SETTINGS 20 B (S18, D174)} = 1 + 8·7 + SYNC_HELLO_VALUE_BYTES = 146 B è per costruzione il messaggio più grande (STATUS 44 B,
+   * SLOTS 60 B, SETTINGS 20 B (S18, D174), LOOKS 24 B (AF, D208)} = 1 + 9·7 + SYNC_HELLO_VALUE_BYTES = 177 B è per costruzione il messaggio più grande (STATUS 44 B,
    * SYNC_READY 18 B), quindi basta a tutti. Un campo in più senza aggiornare questa riga fa scattare
    * il tripwire di prv_pump_one al primo HELLO in emulatore invece di consumare margine in silenzio. */
-  s_outbox_size = dict_calc_buffer_size(8, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
-                                        (size_t)SYNC_SLOTS_BYTES, sizeof(GalSettings));
+  s_outbox_size = dict_calc_buffer_size(9, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
+                                        (size_t)SYNC_SLOTS_BYTES, sizeof(GalSettings), (size_t)GAL_LOOKS_BYTES);
 #ifdef GALLERIA_DEBUG_OUTBOX
-  s_outbox_size = GALLERIA_DEBUG_OUTBOX;     /* build di test: outbox forzato (p.es. 100 → HELLO senza SLOTS ma con SETTINGS + WARNING) */
+  s_outbox_size = GALLERIA_DEBUG_OUTBOX;     /* build di test: outbox forzato (p.es. 100 → HELLO con SETTINGS ma senza SLOTS né LOOKS + WARNING) */
 #endif
   sync_proto_init(ui_photo_native_format(), prv_negotiate_chunk());
   /* Callback PRIMA di open (regola 7). Una sola apertura per esecuzione (vedi intestazione). */

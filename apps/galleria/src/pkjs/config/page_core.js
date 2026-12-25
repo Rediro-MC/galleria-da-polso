@@ -99,6 +99,37 @@
     return s + String.fromCharCode.apply(null, buf);
   }
 
+  /* AF (D205/D209): l'aspetto di UNA foto, quattro voci in quest'ordine: -1 = «come le altre»
+   * oppure il valore dell'impostazione. I limiti sono quelli di SETTINGS_FIELDS, non una copia.
+   * normLook torna sempre un array NUOVO: un aspetto assente o non valido vale «come le altre»
+   * (come sanitizePhoto in album.js, una sola voce fuori posto fa cadere tutto l'aspetto). */
+  var LOOK = ['layout', 'font', 'digit_style', 'text_color'];
+  function normLook(a) {
+    var ok = isArray(a) && a.length === 4, i, f;
+    for (i = 0; ok && i < SETTINGS_FIELDS.length; i++) {
+      f = LOOK.indexOf(SETTINGS_FIELDS[i][0]);
+      if (f >= 0) { ok = isInt(a[f]) && a[f] >= -1 && a[f] <= SETTINGS_FIELDS[i][2]; }
+    }
+    return ok ? a.slice(0) : [-1, -1, -1, -1];
+  }
+  /* impostazioni generali + scelte della foto, poi le regole di sempre (LECO, D21) */
+  function lookOver(st, look) {
+    var s = {}, k, i;
+    for (k in st) { s[k] = st[k]; }
+    for (i = 0; i < 4; i++) { if (look[i] >= 0) { s[LOOK[i]] = look[i]; } }
+    return normalizeSettings(s);
+  }
+  /* solo le tessere TOCCATE, cioe' con l'aspetto diverso da com'era all'apertura (o alla nascita):
+   * il resto non si riscrive mai, neppure se il Duo lo mostra convertito */
+  function looksOf(tiles) {
+    var out = [], i, t;
+    for (i = 0; i < tiles.length; i++) {
+      t = tiles[i];
+      if (t.look && t.look.join() !== t.look0.join()) { out.push({ slot: t.slot, photo_id: t.id, look: t.look.slice(0) }); }
+    }
+    return out;
+  }
+
   function defaultSettings() { return normalizeSettings({}); }
   function normalizeSettings(obj) {
     var s = {}, i, f, v;
@@ -129,6 +160,7 @@
     if (!p || typeof p !== 'object') { return null; }
     out = { id: isInt(p.id) ? (p.id >>> 0) : 0, name: truncateName(p.name), fmts: {} };
     if (thumbFits(p.thumb)) { out.thumb = p.thumb; }
+    if (p.look) { out.look = normLook(p.look); }
     for (f = 1; f <= 2; f++) {
       fm = p.fmts && p.fmts[f];
       if (fm && typeof fm === 'object' && isInt(fm.crc)) { out.fmts[f] = { len: FMT_LEN[f], crc: fm.crc >>> 0 }; }
@@ -196,7 +228,7 @@
     function take(k) {
       p = state.photos[k]; fm = p.fmts[state.fmt]; ws = w && w.slots[k];
       used.push(k);
-      tiles.push({ slot: k, kind: 'album', name: p.name, thumb: p.thumb || null, hasFmt: !!fm,
+      tiles.push({ slot: k, kind: 'album', id: p.id, look: normLook(p.look), look0: normLook(p.look), name: p.name, thumb: p.thumb || null, hasFmt: !!fm,
                    pending: !!fm && !(ws && ws.state === 1 && ws.crc === fm.crc) });
     }
     for (i = 0; i < state.order.length; i++) { k = state.order[i]; if (state.photos[k] && !has(del, k) && !has(used, k)) { take(k); } }
@@ -233,7 +265,8 @@
     return ios ? Math.min(cap, 200) : cap;
   }
   function thumbFits(t) { return typeof t === 'string' && t.length <= MAX_THUMB_CHARS && t.indexOf('data:image/') === 0; }
-  /* model = {settings, tiles (ordine finale), deleted, added: [{slot, photo_id, fmt, len, crc, data, name, thumb?}]} */
+  /* AF: looks (aspetti toccati) e' facoltativa; senza, il payload e' quello di sempre.
+   * model = {settings, tiles (ordine finale), deleted, added: [{slot, photo_id, fmt, len, crc, data, name, thumb?}]} */
   function buildPayload(model) {
     var tiles = model.tiles || [], added = model.added || [], order = [], photos = [], i, a, e;
     for (i = 0; i < tiles.length; i++) { if (isSlot(tiles[i].slot) && !has(order, tiles[i].slot)) { order.push(tiles[i].slot); } }
@@ -244,7 +277,10 @@
       photos.push(e);
       if (isSlot(a.slot) && !has(order, a.slot)) { order.push(a.slot); }
     }
-    return { v: 1, settings: normalizeSettings(model.settings), order: order, deleted: slotList(model.deleted), photos: photos };
+    e = { v: 1, settings: normalizeSettings(model.settings), order: order, deleted: slotList(model.deleted), photos: photos };
+    a = looksOf(tiles);
+    if (a.length) { e.looks = a; }
+    return e;
   }
   /* "2150" -> "2,2" ("2.2" in inglese): il numero dell'avviso di avvio lento, un decimale. */
   function secondsText(ms, lang) {
@@ -289,7 +325,8 @@
              : over + '. Photos to remove with ✕ (among those to save): ' + k + '. Then save; add the others by reopening the settings';
   }
 
-  return { SETTINGS_FIELDS: SETTINGS_FIELDS, INTERVALS: INTERVALS, MAX_SLOTS: MAX_SLOTS, MAX_THUMB_CHARS: MAX_THUMB_CHARS,
+  return { LOOK: LOOK, normLook: normLook, lookOver: lookOver, looksOf: looksOf,
+    SETTINGS_FIELDS: SETTINGS_FIELDS, INTERVALS: INTERVALS, MAX_SLOTS: MAX_SLOTS, MAX_THUMB_CHARS: MAX_THUMB_CHARS,
     MAX_NAME: MAX_NAME, FMT_LEN: FMT_LEN, decodeState: decodeState, b64urlToBytes: b64urlToBytes, utf8Decode: utf8Decode,
     defaultSettings: defaultSettings, normalizeSettings: normalizeSettings, defaultState: defaultState, buildTiles: buildTiles,
     freeSlot: freeSlot, buildPayload: buildPayload, payloadKb: payloadKb, capMessage: capMessage, thumbFits: thumbFits,

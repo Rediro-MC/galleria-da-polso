@@ -25,6 +25,8 @@
  * non leggono piu' le chiavi dei payload (45,6 KB l'una): lo storage finto conta i getItem PER CHIAVE.
  * S18 (D174/D178): la sezione 12 pinna lo specchio delle impostazioni dell'orologio, la fusione a tre
  * vie, pageShownSettings e gli slot alti; i blob sono costruiti nel test, non con settingsBytes().
+ * AF (D205-D209): la sezione 13 pinna l'aspetto dell'ora per foto: tre stati di `look`, chi decide ogni parola
+ * della tabella, snapshot dopo gli esiti, pagePhotos().
  * Mutation testing: GAL_ALBUM=/percorso/album.js sostituisce il modulo sotto test (la copia mutata va
  * in una cartella con accanto b64.js e crc.js, p.es. `cp -r src/pkjs /tmp/mut && sed -i ... /tmp/mut/album.js
  * && GAL_ALBUM=/tmp/mut/album.js NODE_PATH=shim node test/test_album.js`): il test DEVE diventare rosso.
@@ -3078,6 +3080,332 @@ function refCrcStep(c, byte) {
   a.applyPayload({ v: 1, photos: [entry(0, 84, 1)] }, {});
   a.applyPayload({ v: 1, order: [0], deleted: [0], photos: [entry(0, 84, 1)] }, O);
   eqJson(slotsOf(a), [0], 'stesso id con deleted [0]: resta nello slot 0');
+})();
+
+/* ============================================================ 13. AF: aspetto dell'ora foto per foto */
+
+sec('13. AF/D205-D209: aspetto per foto (look), piano, tabella ALBUM_LOOKS, snapshot, pagina');
+
+var ZERO12 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/* 12 parole: words({0: 0x123}) */
+function words(o) { var a = ZERO12.slice(), k; for (k in o) { a[+k] = o[k]; } return a; }
+/* parola → coppia di byte LE della tabella, scritta qui e non con album.js */
+function le(ws) { var b = []; ws.forEach(function (w) { b.push(w % 256, Math.floor(w / 256)); }); return b; }
+function lhello(ws, o) { var h = hello(o); h.settingsCrc = 0x7EE7; h.looks = ws; return h; }
+function plook(a, k) { var p = a.data.photos[k]; return p ? p.look : null; }
+function phLook(pl, slot) { var i; for (i = 0; i < pl.photos.length; i++) { if (pl.photos[i].slot === slot) { return pl.photos[i].look; } } return 'ERR'; }
+function lk(slot, id, look) { return { slot: slot, photo_id: id, look: look }; }
+function save(a, p, o) { p.v = 1; return a.applyPayload(p, o || {}); }
+/* ciò che la pagina riceve per lo slot k, passando dal JSON come nell'hash */
+function shownLook(a, k) { var p = JSON.parse(JSON.stringify(a.pagePhotos()))[k]; return p ? p.look : null; }
+/* foto nello slot, già registrata sul telefono */
+function withPhoto(slot, id, look) {
+  var f = freshAlbum();
+  save(f.a, { photos: [entry(slot, id, 1)], looks: look ? [lk(slot, id, look)] : undefined });
+  return f;
+}
+var NONE = [-1, -1, -1, -1];
+
+(function () {
+  /* parola: valori calcolati a mano (D206) e andata e ritorno su tutte le 65.536 parole */
+  var T = [[NONE, 0], [[2, 3, -1, -1], 0x13], [[1, 4, 2, -1], 0x76], [[2, 5, 2, -1], 0x7B], [[1, 2, 3, -1], 0x8E], [[1, 0, -1, -1], 0x06],
+           [[-1, -1, -1, 3], 0x400], [[0, -1, -1, -1], 1], [[-1, -1, -1, 0], 0x100], [[2, 5, 3, 4], 0x59B]];
+  var w, u, valid = 0, bad = 0;
+  T.forEach(function (t) {
+    eq(Album.packLook(t[0]), t[1], 'packLook ' + JSON.stringify(t[0]));
+    eqJson(Album.unpackLook(t[1]), t[0], 'unpackLook 0x' + t[1].toString(16));
+  });
+  eq(Album.packLook(undefined), 0, 'packLook(assente) = 0');
+  for (w = 0; w <= 0xFFFF; w++) {
+    u = Album.unpackLook(w);
+    if (u) { valid++; if (Album.packLook(u) !== w) { bad++; } }
+  }
+  eq(valid, 4 * 7 * 5 * 6, 'parole valide: 4 x 7 x 5 x 6');
+  eq(bad, 0, 'parole valide: andata e ritorno esatta');
+  [-1, 0x10000, 1.5, null, undefined, '1', 0x800, 0x1C, 0xA0, 0x600].forEach(function (x) {
+    eq(Album.unpackLook(x), null, 'unpackLook(' + x + ') = null');
+  });
+})();
+
+(function () {
+  /* rilettura dal disco: i tre stati restano distinti, un look fuori formato sparisce e la foto resta */
+  function p(id, l) { var r = rec(id, C6); if (l !== undefined) { r.look = l; } return r; }
+  var badOnes = [[0, 0, 0], [3, 0, 0, 0], [0, 6, 0, 0], [0, 0, 4, 0], [0, 0, 0, 5], [-2, 0, 0, 0], [0, 0, 0, '1'], [0.5, 0, 0, 0], 'x', { length: 4 }, null, 7];
+  var a = storedAlbum({ photos: [p(1), p(2, NONE), p(3, [1, -1, 2, 0])], order: [0, 1, 2] }).load();
+  eq(plook(a, 0), undefined, 'album vecchio: look assente');
+  check(!('look' in a.data.photos[0]), 'album vecchio: nemmeno la chiave (JSON identico a prima)');
+  eqJson(plook(a, 1), NONE, 'esplicito tutto -1 conservato');
+  eqJson(plook(a, 2), [1, -1, 2, 0], 'esplicito conservato');
+  badOnes.forEach(function (b) {
+    var x = storedAlbum({ photos: [p(9, b)], order: [0] }).load();
+    check(pid(x, 0) === 9 && !('look' in x.data.photos[0]), 'look fuori formato ' + JSON.stringify(b) + ': tolto, foto tenuta');
+  });
+  /* snapshot: looks normalizzato (12 interi u16 oppure null) */
+  [[words({ 1: 5 }), words({ 1: 5 })], [undefined, null], [null, null], [[1, 2], null], [words({ 0: -1 }), null], [words({ 0: 70000 }), null],
+   [words({ 0: '1' }), null], ['x', null]].forEach(function (t) {
+    var f = storedAlbum({}), w = { at: 1, format: 1, slots: [], foreign: [], looks: t[0] };
+    f.st.setItem(Album.WKEY, JSON.stringify(w));
+    eqJson(f.load().data.watch.looks, t[1], 'snapshot looks ' + JSON.stringify(t[0]));
+  });
+})();
+
+(function () {
+  /* applyPayload: ogni transizione fra i tre stati */
+  var f = withPhoto(3, 0x33), a = f.a, r, n;
+  function step(look, exp, changed, what) {
+    r = save(a, { looks: [lk(3, 0x33, look)] });
+    eqJson(plook(a, 3), exp, what);
+    eq(r.changed, changed, what + ': changed');
+    eq(r.errors.length, 0, what + ': nessun errore');
+    eqJson(plook(new Album(f.st, log), 3), exp, what + ': su disco');
+  }
+  check(!('look' in a.data.photos[3]), 'foto nuova senza looks: assente');
+  step(NONE, NONE, true, 'assente → esplicito tutto -1');
+  step(NONE, NONE, false, 'esplicito uguale: nessun cambio');
+  step([0, 1, -1, 3], [0, 1, -1, 3], true, '-1 → voci');
+  step([0, 1, -1, 2], [0, 1, -1, 2], true, 'una voce cambiata');
+  step(NONE, NONE, true, 'voci → tutto -1');
+  step([2, -1, -1, -1], [2, -1, -1, -1], true, 'di nuovo una voce');
+  eq(r.ok && a.data.settingsSet, false, 'gli aspetti non toccano settingsSet');
+  eq(a.data.orderGen, 1, 'ne\' l\'ordine');
+  /* senza la chiave looks: niente cambia (delta, full, foto idempotente) */
+  save(a, { order: [3] });
+  save(a, { photos: [entry(3, 0x33, 1)] }, { full: true });
+  eqJson(plook(a, 3), [2, -1, -1, -1], 'payload senza looks: aspetto conservato, anche in full con la stessa foto');
+  /* stesso id, CRC nuovo (altro ritaglio): la scelta e' della foto e resta */
+  save(a, { photos: [entryB(3, 0x33, 1)] });
+  eqJson(plook(a, 3), [2, -1, -1, -1], 'stesso photo_id, altro CRC: aspetto conservato');
+  /* sostituzione con un altro id: la foto nuova non eredita */
+  save(a, { photos: [entry(3, 0x34, 1)] });
+  check(pid(a, 3) === 0x34 && !('look' in a.data.photos[3]), 'sostituita: la foto nuova non eredita');
+  /* foto e aspetto nello stesso payload */
+  save(a, { photos: [entry(5, 0x55, 1)], looks: [lk(5, 0x55, [1, 2, 3, 4])] });
+  eqJson(plook(a, 5), [1, 2, 3, 4], 'foto nuova con aspetto');
+  /* l'array del chiamante non viene tenuto per riferimento */
+  var mine = [1, 1, 1, 1]; save(a, { looks: [lk(5, 0x55, mine)] }); mine[0] = 2;
+  eqJson(plook(a, 5), [1, 1, 1, 1], 'copia, non riferimento');
+  /* voci rotte: errore della voce, il resto vale */
+  n = LOGS.length;
+  r = save(a, { looks: [null, 'x', lk(12, 0x55, NONE), lk(5, 0x99, NONE), lk(7, 0x55, NONE), lk(5, 0x55, [0, 0, 0]), lk(5, 0x55, [0, 0, 0, 5]),
+                        lk(3, 0x34, [0, -1, -1, -1])], order: [5, 3] });
+  eq(r.ok, true, 'voci rotte: payload ok'); eq(r.errors.length, 7, 'voci rotte: 7 errori');
+  eqJson(plook(a, 5), [1, 1, 1, 1], 'voci rotte: foto 5 invariata');
+  eqJson(plook(a, 3), [0, -1, -1, -1], 'voci rotte: la voce buona vale');
+  eqJson(a.data.order, [5, 3], 'voci rotte: il resto del payload vale');
+  check(asciiLogs(n), 'voci rotte: log ASCII');
+  /* AF-rev: al piu' 12 voci; la tredicesima e' un errore e non vale */
+  r = save(a, { looks: words({}).map(function () { return lk(5, 0x55, [1, 1, 1, 1]); }).concat([lk(5, 0x55, [2, 2, 2, 2])]) });
+  check(r.ok && hasErr(r, 'looks: 13 voci'), 'troppe voci: errore'); eqJson(plook(a, 5), [1, 1, 1, 1], 'troppe voci: la tredicesima non vale');
+  r = save(a, { looks: { 0: 1 } }); check(r.ok && hasErr(r, 'looks non e\' un array') && !r.changed, 'looks non array: errore, nessun effetto');
+  /* photo_id int32 negativo = lo stesso id u32 */
+  save(a, { photos: [entry(6, 0x80000001, 1)], looks: [lk(6, 0x80000001 | 0, [0, 0, 0, 0])] });
+  eqJson(plook(a, 6), [0, 0, 0, 0], 'photo_id con segno');
+  /* un aspetto per una foto eliminata dallo stesso payload: errore, niente foto fantasma */
+  r = save(a, { deleted: [6], looks: [lk(6, 0x80000001, NONE)] });
+  check(a.data.photos[6] === null && hasErr(r, 'foto diversa o assente'), 'aspetto di una foto eliminata: errore');
+  /* foto non registrata (dati rotti): il suo aspetto non finisce su quella che c'era */
+  save(a, { photos: [entryB(5, 0x56, 1, { crc: 1 })], looks: [lk(5, 0x56, [2, 2, 2, 2])] });
+  check(pid(a, 5) === 0x55, 'foto rotta: resta la vecchia'); eqJson(plook(a, 5), [1, 1, 1, 1], 'foto rotta: aspetto della vecchia intatto');
+  /* rollback: JSON non scritto → aspetto di prima, in RAM e su disco */
+  f.st.failPattern = ALBUM_RE;
+  r = save(a, { looks: [lk(5, 0x55, [2, 2, 2, 2])] });
+  check(!r.ok && !r.changed && hasErr(r, ROLLED_BACK), 'rollback: ok falso');
+  eqJson(plook(a, 5), [1, 1, 1, 1], 'rollback: aspetto di prima in RAM');
+  f.st.failPattern = null;
+  eqJson(plook(new Album(f.st, log), 5), [1, 1, 1, 1], 'rollback: e su disco');
+})();
+
+(function () {
+  /* T3: stessa immagine tolta e rimessa nello stesso slot (stesso id, stesso CRC: ramo idempotente) */
+  var f = withPhoto(4, 0x44, [1, 5, 2, 3]), a = f.a, w = Album.packLook([1, 5, 2, 3]), pl, r;
+  r = save(a, { deleted: [4], photos: [entry(4, 0x44, 1)] });
+  eqJson(plook(a, 4), NONE, 'tolta e rimessa: "come le altre" ESPLICITO');
+  eq(r.changed, true, 'tolta e rimessa: changed');
+  pl = a.plan(lhello(words({ 4: w }), { valid: [[4, C6]] }));
+  eqJson(planSlots(pl), [], 'tolta e rimessa: la foto non riparte');
+  eqJson(pl.looks, le(ZERO12), 'tolta e rimessa: la tabella azzera la parola dell\'orologio');
+  /* con un aspetto scelto alla riaggiunta: vale quello */
+  save(a, { deleted: [4], photos: [entry(4, 0x44, 1)], looks: [lk(4, 0x44, [0, -1, -1, -1])] });
+  eqJson(plook(a, 4), [0, -1, -1, -1], 'rimessa con una scelta: vale la scelta');
+  /* due Salva: tolta (orologio lontano), poi rimessa prima che l'eliminazione sia arrivata */
+  save(a, { looks: [lk(4, 0x44, [1, 5, 2, 3])] });
+  save(a, { deleted: [4] });
+  eqJson(a.data.deleted, [4], 'eliminazione pendente');
+  save(a, { photos: [entry(4, 0x44, 1)] });
+  pl = a.plan(lhello(words({ 4: w }), { valid: [[4, C6]] }));
+  eqJson([planSlots(pl), pl.deletes, pl.looks], [[], [], le(ZERO12)], 'rimessa in un secondo Salva: la parola vecchia non torna');
+  /* una voce rotta non conta come rimessa: la foto e la sua scelta restano */
+  save(a, { looks: [lk(4, 0x44, [1, 1, 1, 1])] });
+  save(a, { deleted: [4], photos: [entry(4, 0x45, 1, { crc: 1 })] });
+  eqJson(plook(a, 4), [1, 1, 1, 1], 'voce rotta su uno slot tolto: niente cambia');
+  /* senza eliminazione la stessa foto rimandata conserva l'aspetto */
+  save(a, { photos: [entry(4, 0x44, 1, { name: 'nuovo nome' })] });
+  eqJson(plook(a, 4), [1, 1, 1, 1], 'stessa foto senza deleted: aspetto conservato');
+})();
+
+(function () {
+  /* D179: le voci seguono le loro foto negli slot alti */
+  var f = freshAlbum(), a = f.a, p, s0;
+  p = { v: 1, order: [0, 1], deleted: [], photos: [entry(0, 0x21, 1), entry(1, 0x22, 1)],
+        looks: [lk(1, 0x22, [1, -1, -1, -1]), lk(0, 0x21, [-1, 4, -1, -1])] };
+  s0 = JSON.stringify(p);
+  eq(a.applyPayload(p, { highSlots: true }).errors.length, 0, 'slot alti: nessun errore');
+  check(pid(a, 11) === 0x21 && pid(a, 10) === 0x22, 'slot alti: 0->11, 1->10');
+  eqJson([plook(a, 11), plook(a, 10)], [[-1, 4, -1, -1], [1, -1, -1, -1]], 'slot alti: ogni aspetto con la sua foto');
+  eq(JSON.stringify(p), s0, 'slot alti: payload del chiamante intatto');
+  /* una foto gia' nota resta dov'e', col suo aspetto, mentre l'aggiunta sale; una voce rotta non fa danni */
+  f = withPhoto(2, 0x31); a = f.a;
+  a.applyPayload({ v: 1, order: [2, 0], photos: [entry(0, 0x32, 1)],
+                   looks: [null, lk(2, 0x31, [2, -1, -1, -1]), lk(0, 0x32, [0, -1, -1, -1])] }, { highSlots: true });
+  eqJson([plook(a, 2), plook(a, 11)], [[2, -1, -1, -1], [0, -1, -1, -1]], 'slot alti: foto ferma e foto spostata');
+})();
+
+(function () {
+  /* piano: chi decide ogni parola della tabella */
+  var W = 0x123, L = [1, 4, 2, -1], LW = 0x76, f, a, pl, h, before;
+  /* orologio 1.2.0: looks assente o null → piano identico a oggi, anche con aspetti espliciti */
+  f = withPhoto(0, 1, L); a = f.a;
+  [undefined, null, [1, 2, 3], words({ 0: -5 })].forEach(function (x) {
+    pl = a.plan(lhello(x, { valid: [[0, C6]] }));
+    eq(pl.looks, null, 'HELLO con looks ' + JSON.stringify(x) + ': nessuna tabella');
+    eq(a.data.watch.looks, null, 'HELLO con looks ' + JSON.stringify(x) + ': snapshot null');
+  });
+  pl = a.plan(lhello(null, {}));
+  eqJson([planSlots(pl), phLook(pl, 0), pl.looks], [[0], 0, null], 'orologio 1.2.0: la foto parte senza parola');
+  /* cambio del solo aspetto: nessuna foto, ordine, eliminazione */
+  save(a, { order: [0] }); a.data.orderDirty = false;
+  pl = a.plan(lhello(ZERO12, { valid: [[0, C6]] }));
+  eqJson([planSlots(pl), pl.order, pl.deletes, pl.settings], [[], null, [], null], 'solo aspetto: nel piano nient\'altro');
+  eqJson(pl.looks, le(words({ 0: LW })), 'solo aspetto: tabella con la parola del telefono');
+  check(pl.looks.length === 24 && pl.looks.every(function (b) { return b >= 0 && b <= 255; }), 'tabella: 24 byte 0..255');
+  /* gia' in vigore: niente */
+  eq(a.plan(lhello(words({ 0: LW }), { valid: [[0, C6]] })).looks, null, 'convergenza: nessun messaggio');
+  /* esplicito tutto -1 toglie la parola; poi convergenza */
+  save(a, { looks: [lk(0, 1, NONE)] });
+  eqJson(a.plan(lhello(words({ 0: LW }), { valid: [[0, C6]] })).looks, le(ZERO12), 'tutto -1: toglie');
+  eq(a.plan(lhello(ZERO12, { valid: [[0, C6]] })).looks, null, 'tutto -1: convergenza');
+  /* assente: il telefono non impone niente */
+  a = withPhoto(0, 1).a;
+  pl = a.plan(lhello(words({ 0: W }), { valid: [[0, C6]] }));
+  eqJson([planSlots(pl), pl.looks], [[], null], 'look assente: la parola dell\'orologio resta');
+  check(!('look' in a.data.photos[0]), 'look assente: resta assente dopo il piano');
+  /* foto nuova: parola nel BEGIN, tabella ferma (lo slot tiene la parola dell'HELLO, che e' della foto di prima) */
+  a = withPhoto(0, 1, L).a;
+  pl = a.plan(lhello(words({ 0: W, 7: W }), { valid: [[0, 0xAB], [7, 0xCD]] }));
+  eqJson([planSlots(pl), phLook(pl, 0), pl.looks], [[0], LW, null], 'foto da inviare: parola nel BEGIN, nessun MSG 13');
+  a = withPhoto(0, 1).a;
+  pl = a.plan(lhello(words({ 0: W }), { valid: [[0, 0xAB]] }));
+  eqJson([phLook(pl, 0), pl.looks], [0, null], 'foto da inviare senza look: 0, non la parola della foto di prima');
+  /* tutto insieme: 0 esplicita sull'orologio, 1 da inviare, 2 da eliminare, 3 assente, 4 estranea, 5 esplicita uguale */
+  a = freshAlbum().a;
+  save(a, { photos: [entry(0, 10, 1), entryB(1, 11, 1), entry(2, 12, 1), entry(3, 13, 1), entry(5, 15, 1)],
+            looks: [lk(0, 10, L), lk(1, 11, [0, 0, 0, 0]), lk(5, 15, L)] });
+  save(a, { deleted: [2] });
+  h = lhello(words({ 0: 1, 1: 2, 2: 3, 3: 0x101, 4: 0x102, 5: LW }), { valid: [[0, C6], [1, C6], [2, C6], [3, C6], [4, 0x99], [5, C6]] });
+  before = JSON.stringify(h);
+  pl = a.plan(h);
+  eqJson([planSlots(pl), pl.deletes, phLook(pl, 1)], [[1], [2], 0x125], 'misto: foto 1 con la sua parola, eliminazione 2');
+  eqJson(pl.looks, le(words({ 0: LW, 1: 2, 2: 3, 3: 0x101, 4: 0x102, 5: LW })), 'misto: cambia solo lo slot 0');
+  eq(JSON.stringify(h), before, 'misto: l\'HELLO non viene alterato');
+  eqJson(a.data.watch.looks, words({ 0: 1, 1: 2, 2: 3, 3: 0x101, 4: 0x102, 5: LW }), 'misto: snapshot = HELLO');
+  /* parola che questo telefono non capisce (orologio piu' nuovo): rispecchiata tale e quale */
+  pl = a.plan(lhello(words({ 0: 1, 4: 0xF800 }), { valid: [[0, C6], [4, 0x99]] }));
+  eqJson(pl.looks.slice(8, 10), [0, 0xF8], 'parola estranea ignota: conservata');
+  /* foto propria senza payload, altro contenuto sull'orologio: la sua parola non si tocca (T2) */
+  a = storedAlbum({ photos: [{ id: 1, name: '', look: L, fmts: { 1: { len: LEN6, crc: C6, stored: false } } }], order: [0] }).load();
+  pl = a.plan(lhello(words({ 0: 0x22B }), { valid: [[0, 0xAB]] }));
+  eqJson([planSlots(pl), pl.looks], [[], null], 'foto non inviabile: la parola dell\'orologio resta');
+  /* formato sconosciuto, o foto senza il formato dell'orologio: nessuna tabella */
+  a = withPhoto(0, 1, L).a;
+  eq(a.plan(lhello(ZERO12, { format: 9, valid: [[0, C6]] })).looks, null, 'formato ignoto: nessuna tabella');
+  eq(a.plan(lhello(ZERO12, { format: 2, valid: [[0, C1]] })).looks, null, 'foto senza quel formato: nessuna tabella');
+  /* il piano non rilegge i payload (F12) */
+  f = withPhoto(0, 1, L); f.st.reads = {};
+  f.a.plan(lhello(ZERO12, { valid: [[0, C6]] })); f.a.pagePhotos();
+  eq(f.st.readsOf(PKEY(0, 1)), 0, 'nessuna rilettura del payload');
+})();
+
+(function () {
+  /* snapshot dopo gli esiti, e la pagina riaperta senza un nuovo HELLO */
+  var A = 0x123, L = [1, 4, 2, -1], LW = 0x76, f, a, pl, disk;
+  function done(o) { var s = { photosOk: 0, photosFailed: 0, settings: null, order: 'OK', deletes: [], photoCodes: [] }, k; for (k in o) { s[k] = o[k]; } a.onDone(s); }
+  function words2() { return a.data.watch.looks; }
+  /* T1: B (senza look) sostituisce A (0x123) nello slot 0 */
+  f = withPhoto(0, 1); a = f.a;
+  pl = a.plan(lhello(words({ 0: A, 6: A }), { valid: [[0, 0xAB], [6, 0xCD]] }));
+  eq(shownLook(a, 0), undefined, 'prima dell\'invio: CRC diverso, nessuno specchio');
+  a.onPhotoResult(pl.photos[0], true, 'OK'); done();
+  eqJson(words2(), words({ 6: A }), 'foto sostituita: la parola vecchia sparisce dallo snapshot');
+  eq(shownLook(a, 0), undefined, 'foto sostituita: la pagina non mostra l\'aspetto di quella di prima');
+  disk = new Album(f.st, log);
+  eqJson(disk.data.watch.looks, words({ 6: A }), 'foto sostituita: snapshot su disco');
+  /* B con un aspetto suo: la parola del BEGIN */
+  a = withPhoto(0, 1, L).a;
+  pl = a.plan(lhello(words({ 0: A }), { valid: [[0, 0xAB]] }));
+  a.onPhotoResult(pl.photos[0], false, 'STORAGE_ERR');
+  eqJson(words2(), words({ 0: A }), 'foto fallita: snapshot fermo');
+  a.onPhotoResult(pl.photos[0], true, 'OK'); done();
+  eqJson(words2(), words({ 0: LW }), 'foto con aspetto: nello snapshot la parola del BEGIN');
+  /* tabella OK insieme a una foto e a un\'eliminazione: ognuno il suo */
+  a = freshAlbum().a;
+  save(a, { photos: [entry(0, 10, 1), entry(1, 11, 1), entry(2, 12, 1)], looks: [lk(0, 10, L), lk(1, 11, [0, -1, -1, -1])] });
+  save(a, { deleted: [2] });
+  pl = a.plan(lhello(words({ 0: A, 1: A, 2: A, 3: A }), { valid: [[0, C6], [1, 0xAB], [2, C6], [3, 0xCD]] }));
+  a.onPhotoResult(pl.photos[0], true, 'OK');
+  done({ deletes: ['2:OK'], looks: 'OK' });
+  eqJson(words2(), words({ 0: LW, 1: 1, 3: A }), 'tabella + foto + eliminazione: snapshot = orologio');
+  /* tabella non riuscita: snapshot fermo */
+  ['STORAGE_ERR', 'send failed', null, undefined].forEach(function (code) {
+    a = withPhoto(0, 10, L).a;
+    a.plan(lhello(words({ 0: A }), { valid: [[0, C6]] }));
+    done(code === undefined ? {} : { looks: code });
+    eqJson(words2(), words({ 0: A }), 'looks ' + code + ': snapshot fermo');
+  });
+  /* orologio 1.2.0: gli esiti non inventano una tabella */
+  a = withPhoto(0, 10, L).a;
+  pl = a.plan(lhello(null, {}));
+  a.onPhotoResult(pl.photos[0], true, 'OK'); done();
+  eq(words2(), null, 'orologio 1.2.0: snapshot looks null');
+})();
+
+(function () {
+  /* pagePhotos: esplicito > specchio > assente, sempre senza rendere esplicito lo specchio */
+  var a, W = 0x123, U = [2, -1, 0, 0], f = withPhoto(0, 1), s;
+  a = f.a;
+  eq(shownLook(a, 0), undefined, 'nessuno snapshot: assente');
+  a.plan(lhello(words({ 0: W, 1: W }), { valid: [[0, C6], [1, 0x99]] }));
+  eqJson(shownLook(a, 0), U, 'specchio della parola dell\'orologio');
+  eqJson(a.pagePhotos().length, 12, '12 voci'); eq(a.pagePhotos()[1], null, 'foto estranea: null come oggi');
+  check(!('look' in a.data.photos[0]) && !('look' in a.state().photos[0]), 'lo specchio non entra nell\'album');
+  s = JSON.stringify(a.data.photos[0]);
+  a.pagePhotos()[0].look.push(1);
+  eq(JSON.stringify(a.data.photos[0]), s, 'scrivere nella copia non tocca l\'album');
+  save(a, { order: [0] });
+  check(!('look' in new Album(f.st, log).data.photos[0]), 'e nemmeno il disco, dopo un Salva');
+  /* l'esplicito vince, anche tutto -1 */
+  save(a, { looks: [lk(0, 1, NONE)] });
+  eqJson(shownLook(a, 0), NONE, 'esplicito tutto -1 batte lo specchio');
+  /* guardie: slot vuoto, CRC diverso, parola 0, parola ignota, foto senza il formato dello snapshot */
+  [[lhello(words({ 0: W }), {}), 'slot vuoto'], [lhello(words({ 0: W }), { valid: [[0, 5]] }), 'CRC diverso'],
+   [lhello(ZERO12, { valid: [[0, C6]] }), 'parola 0'], [lhello(words({ 0: 0x800 }), { valid: [[0, C6]] }), 'parola ignota'],
+   [lhello(words({ 0: W }), { format: 2, valid: [[0, C1]] }), 'altro formato'], [lhello(null, { valid: [[0, C6]] }), 'orologio 1.2.0'],
+   /* AF-rev: conta lo stato VALID, non il solo CRC */
+   [(function () { var h = lhello(words({ 0: W }), { valid: [[0, C6]] }); h.slots[0].state = 0; return h; })(), 'slot non VALID con lo stesso CRC']
+  ].forEach(function (t) {
+    var b = withPhoto(0, 1).a;
+    b.plan(t[0]);
+    eq(shownLook(b, 0), undefined, 'nessuno specchio: ' + t[1]);
+  });
+})();
+
+(function () {
+  /* due telefoni sulla stessa foto: chi non ha deciso rispetta l'altro; due scelte esplicite → l'ultimo che si collega */
+  var one = withPhoto(0, 1, [1, 4, 2, -1]).a, two = withPhoto(0, 1).a, w = words({});
+  function link(a) { var pl = a.plan(lhello(w.slice(), { valid: [[0, C6]] })); if (pl.looks) { w[0] = pl.looks[0] + 256 * pl.looks[1]; return 1; } return 0; }
+  eqJson([link(one), w[0], link(two), w[0], link(one)], [1, 0x76, 0, 0x76, 0], 'il secondo telefono non ha deciso: niente messaggi');
+  eqJson(shownLook(two, 0), [1, 4, 2, -1], 'e la sua pagina mostra la scelta del primo');
+  save(two, { looks: [lk(0, 1, [0, -1, -1, -1])] });
+  eqJson([link(two), w[0], link(two), link(one), w[0], link(one)], [1, 1, 0, 1, 0x76, 0], 'due scelte: vince l\'ultimo che si collega, senza cicli');
 })();
 
 /* ============================================================ esito */

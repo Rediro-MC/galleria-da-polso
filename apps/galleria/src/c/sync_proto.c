@@ -4,6 +4,7 @@
 #include <string.h>
 #include "sync_proto.h"
 #include "storage.h"
+#include "look.h"
 #include "photo_codec.h"
 #include "crc.h"
 
@@ -16,6 +17,7 @@ typedef struct {
   uint32_t crc_expected;
   uint32_t crc_running;
   uint32_t next;            /* prossimo offset atteso (multiplo di 256 finché < length) */
+  uint16_t look;            /* AF (D208): aspetto della foto in arrivo (tupla LOOKS del PHOTO_BEGIN; 0 se assente) */
 } SyncPending;
 
 static uint8_t     s_native_format;
@@ -27,6 +29,7 @@ static uint32_t    s_counted_id;                    /* una ripartenza da 0 della
 static SyncPending s_pend;
 static uint8_t     s_slots_buf[SYNC_SLOTS_BYTES];
 static uint8_t     s_hello_settings[sizeof(GalSettings)];   /* S18 (D174): impostazioni del HELLO + CRC in coda */
+static uint8_t     s_hello_looks[GAL_LOOKS_BYTES];          /* AF (D208): aspetto di ogni foto nel HELLO */
 
 /* ---- helper ---- */
 
@@ -57,7 +60,8 @@ static uint8_t prv_code(StorageResult r) {
   }
 }
 
-/* HELLO.SLOTS: 12 × {state u8, crc32 u32 little-endian} dal manifest in RAM. */
+/* HELLO.SLOTS: 12 × {state u8, crc32 u32 little-endian} dal manifest in RAM.
+ * AF (D208): nello stesso giro HELLO.LOOKS, 12 × parola look little endian (slot non valido = 0). */
 static void prv_build_slots(void) {
   const GalManifest *m = storage_manifest();
   for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
@@ -70,6 +74,9 @@ static void prv_build_slots(void) {
     p[2] = (uint8_t)((crc >> 8) & 0xFF);
     p[3] = (uint8_t)((crc >> 16) & 0xFF);
     p[4] = (uint8_t)((crc >> 24) & 0xFF);
+    const uint16_t look = valid ? s->look : GAL_LOOK_NONE;
+    s_hello_looks[2 * k] = (uint8_t)(look & 0xFF);
+    s_hello_looks[2 * k + 1] = (uint8_t)(look >> 8);
   }
 }
 
@@ -91,6 +98,7 @@ static SyncAction prv_hello(SyncOut *out) {
   out->open_ms = storage_open_ms();               /* v1.9: la config page avvisa se il file persist è gonfio */
   out->slots = s_slots_buf;
   out->slots_len = SYNC_SLOTS_BYTES;
+  out->looks = s_hello_looks;                      /* AF (D208) */
   return SYNC_ACT_SEND;
 }
 
@@ -98,7 +106,7 @@ static SyncAction prv_hello(SyncOut *out) {
  * (revisione S4: la quota va controllata in PHOTO_BEGIN, prima di trasferire 34 KB). Con i formati
  * v1 (≤ 34.200 B → ≤ 436 KB per 12 slot) e la quota minima di 1 MiB per l'album (786 KB ammessi)
  * il ramo NO_SPACE non è raggiungibile (test host S5a): è la rete di sicurezza per formati futuri
- * fino a 64 KB/slot (12 × 65.536 = 786 KB) o per un GAL_MAX_SLOTS più alto. */
+ * fino a 64 KB − 1 per slot (length è un uint16 dal record AF: 12 × 65.535 = 786 KB) o per un GAL_MAX_SLOTS più alto. */
 static bool prv_quota_ok(uint8_t slot, uint32_t length) {
   const GalManifest *m = storage_manifest();
   const uint32_t slots_after = (uint32_t)storage_valid_slots()
@@ -164,6 +172,18 @@ static SyncAction prv_photo_begin(const SyncIn *in, SyncOut *out) {
       || in->photo_id == 0) {
     return prv_status(out, SYNC_CODE_BAD_FORMAT, slot, 0);
   }
+  /* AF (D208): aspetto dell'ora della foto, tupla LOOKS FACOLTATIVA di 2 B (parola look little endian). Assente
+   * (telefono 1.2.0, o foto «come le altre») = 0; presente ma di un'altra lunghezza o non valida = BAD_FORMAT. */
+  uint16_t look = GAL_LOOK_NONE;
+  if (in->fields & SYNC_F_LOOKS) {
+    if (!in->looks || in->looks_len != 2) {
+      return prv_status(out, SYNC_CODE_BAD_FORMAT, slot, 0);
+    }
+    look = (uint16_t)(in->looks[0] | ((uint16_t)in->looks[1] << 8));
+    if (!gal_look_valid(look)) {
+      return prv_status(out, SYNC_CODE_BAD_FORMAT, slot, 0);
+    }
+  }
   if (!prv_quota_ok(slot, in->length)) {
     return prv_status(out, SYNC_CODE_NO_SPACE, slot, 0);
   }
@@ -203,6 +223,7 @@ static SyncAction prv_photo_begin(const SyncIn *in, SyncOut *out) {
       prv_progress(k, s_count);
     }
   }
+  s_pend.look = look;                            /* AF: vale l'ultimo BEGIN accettato, ripresa compresa */
   /* OK.OFFSET = da dove il telefono deve (ri)partire: s_pend.next (0 se non è una ripresa). */
   return prv_status(out, SYNC_CODE_OK, slot, s_pend.next);
 }
@@ -274,7 +295,7 @@ static SyncAction prv_photo_end(const SyncIn *in, SyncOut *out) {
   }
   const uint32_t length = s_pend.length;
   const StorageResult r = storage_commit_slot(slot, s_pend.format, length, s_pend.crc_expected,
-                                               s_pend.photo_id);
+                                               s_pend.photo_id, s_pend.look);   /* AF: foto e aspetto insieme */
   prv_abort_pending();
   if (r != STORAGE_OK) {
     return prv_status(out, prv_code(r), slot, 0);
@@ -335,6 +356,29 @@ static SyncAction prv_album_delete(const SyncIn *in, SyncOut *out) {
   return prv_status(out, SYNC_CODE_OK, slot, 0);
 }
 
+/* AF (D208): aspetto dell'ora delle foto già sull'orologio, tabella intera. Accettata in qualsiasi stato (come
+ * ORDER e DELETE); una parola non valida fa rifiutare TUTTO il messaggio (mai una tabella applicata a metà); quelle
+ * degli slot non VALID sono ignorate da storage_set_looks. Il modello viene avvisato solo se qualcosa è cambiato. */
+static SyncAction prv_album_looks(const SyncIn *in, SyncOut *out) {
+  if (!(in->fields & SYNC_F_LOOKS) || !in->looks || in->looks_len != GAL_LOOKS_BYTES) {
+    return prv_status(out, SYNC_CODE_BAD_FORMAT, GAL_SLOT_NONE, 0);
+  }
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    if (!gal_look_valid((uint16_t)(in->looks[2 * k] | ((uint16_t)in->looks[2 * k + 1] << 8)))) {
+      return prv_status(out, SYNC_CODE_BAD_FORMAT, GAL_SLOT_NONE, 0);
+    }
+  }
+  bool changed = false;
+  const StorageResult r = storage_set_looks(in->looks, &changed);
+  if (r != STORAGE_OK) {
+    return prv_status(out, prv_code(r), GAL_SLOT_NONE, 0);
+  }
+  if (changed) {
+    sync_env_album_changed();
+  }
+  return prv_status(out, SYNC_CODE_OK, GAL_SLOT_NONE, 0);
+}
+
 /* ---- API ---- */
 
 void sync_proto_init(uint8_t native_format, uint16_t max_chunk) {
@@ -371,6 +415,7 @@ SyncAction sync_proto_handle(const SyncIn *in, SyncOut *out) {
     case SYNC_MSG_SETTINGS:     act = prv_settings(in, out); break;
     case SYNC_MSG_ALBUM_ORDER:  act = prv_album_order(in, out); break;
     case SYNC_MSG_ALBUM_DELETE: act = prv_album_delete(in, out); break;
+    case SYNC_MSG_ALBUM_LOOKS:  act = prv_album_looks(in, out); break;
     default:                    act = prv_status(out, SYNC_CODE_NOT_SUPPORTED, GAL_SLOT_NONE, 0); break;
   }
   if (out->msg == SYNC_MSG_STATUS) {

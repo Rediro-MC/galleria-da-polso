@@ -2,10 +2,11 @@
 
 Watchface per Pebble Time 2 (`emery`) + Pebble 2 Duo (`flint`): foto dal telefono a rotazione come sfondo,
 ora grande e nitida, colore testo automatico. Valgono **tutte** le regole di `../../CLAUDE.md` (root); qui solo
-ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (S18, 24/12/2026, sulla 1.1.0: build con l'SDK
-4.44, heap in emulatore con fw 4.44.3; la 1.2.0, nello store dal 24/12/2026 al posto della 1.1.0,
-non cambia il C (D192) e al banco di S20 dà gli stessi numeri; il 25/12/2026 tutte e due hanno
-girato sul Pebble Time 2 dell'utente, PebbleOS 4.48.3 e telefono Android, con una foto sola: che cosa si è visto e che cosa no è in fondo a questo file)**: la fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
+ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (sessione AF, 25/12/2026: build con l'SDK
+4.44, heap in emulatore con fw 4.44.3, corsa `af2a`)** e riguardano i sorgenti di oggi, la **1.3.0** (aspetto dell'ora foto per foto,
+D222): su GitHub dal 26/12/2026, **non pubblicata** e mai provata su un orologio o un telefono veri. **Online c'è la 1.2.0**, senza quella funzione: il suo C è
+quello della 1.1.0 (D192); il 25/12/2026 la 1.1.0 e la 1.2.0 hanno girato sul Pebble Time 2 dell'utente, PebbleOS 4.48.3 e
+telefono Android, con una foto sola (che cosa si è visto e che cosa no è in fondo a questo file). La fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
 
 ## Da leggere a inizio sessione
 1. `PIANO.md` (piano a sessioni: fare la sessione indicata in §8 "Stato", una per volta) e `../../docs/CONTINUA-QUI.md`.
@@ -21,11 +22,14 @@ girato sul Pebble Time 2 dell'utente, PebbleOS 4.48.3 e telefono Android, con un
    store, lettura pre-gate del 17/09); il gate sul telefono è `../../docs/design/galleria-s13-ux4-gate-telefono.md`.
 6. Per la **1.1.0** (S18: mese in automatico, impostazioni e telefono nuovo, batteria, testi, release con l'SDK 4.44):
    `../../docs/design/galleria-s18-release-110.md` (§3 protocollo, §7 residui e limiti, §8 release, §9 decisioni D168–D180).
-7. Per il **blocco in corso** (S20, 1.2.0: un solo SDK, pebble-tool 5.5.1, permessi nuovi):
+7. Per il **blocco 1** (S20, 1.2.0: un solo SDK, pebble-tool 5.5.1, permessi nuovi):
    `../../docs/design/galleria-s20-base-nuova-120.md` (§1 decisioni D185–D204, §2 contratti, §3 gate, §5 risultati: banco verde, 1.2.0 pubblicata il 24/12/2026 e prova su Android con l'app dello store, D204, fatta il 25/12/2026) e il runbook della
    prova sul telefono, `../../docs/design/galleria-s20-prova-android.md`. Per i **blocchi successivi** (S21–S24, Pebble Round 2):
    `../../docs/design/galleria-s19-piano-blocchi.md` (§3 regole comuni, §4 blocchi, §5 decisioni dell'utente: le domande 1–7
    hanno risposta, D185–D191).
+8. Per la **1.3.0** (aspetto dell'ora foto per foto: sessione AF, 25/12/2026, fuori dal piano S19 e prima del blocco 2; non pubblicata):
+   `../../docs/design/galleria-af-aspetto-per-foto.md` (§1 decisioni D205–D222, §2 contratto C, §3 PKJS, §4 pagina, §5 prove, §7
+   domande per l'utente). Da leggere prima di toccare persist, protocollo, `ui_time.c` o la sezione «Aspetto dell'ora» della pagina.
 
 ## Comandi
 ```bash
@@ -34,16 +38,17 @@ cd ~/ProgettiClaude/Pebble/apps/galleria
 pebble build 2>&1 | grep -A4 "MEMORY USAGE"            # annotare in PIANO.md §5; SDK attivo 4.44 = sviluppo E release (parte solo su fw ≥ 4.44.3)
 pebble clean && pebble build                             # S18/D168: build di RELEASE = SDK attivo 4.44, senza GALLERIA_DEFINES: controllo qui sotto, poi store/PUBLISH.md
 #   (S20/D192: si pubblica il file CONGELATO nato da questa build, con il suo SHA-256, senza ricompilare)
-python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint --max-fw-min 4.44.3 --expect-version 1.2.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 build/galleria.pbw   # D170, D201, attese di S20: uscita 0
+python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint --max-fw-min 4.44.3 --expect-version 1.3.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 build/galleria.pbw   # D170, D201, attese di S20: uscita 0
+#   D222: dal 26/12/2026 `package.json` dice 1.3.0 (numero deciso dall'utente); online c'è ancora la 1.2.0
 pebble install --emulator emery --logs                   # emulatore fresco: la watchface parte
 pebble screenshot --emulator emery --no-open shot_emery.png
 pebble install --emulator flint && pebble screenshot --emulator flint --no-open shot_flint.png
 pebble emu-set-timeline-quick-view on --emulator emery   # Quick View (peek 59 px su emery)
 pebble emu-time-format --format 12h --emulator emery     # 12h|24h (NON "12"/"24": fallisce in silenzio)
 pebble emu-tap --direction x+ --emulator emery           # shake → foto successiva (S4: log "rot(shake)")
-make -C test                                             # ~75 s, tutto: test host (gcc) timefmt, crc, photo_codec (+fixture), luma, rotation, storage,
-#   sync_proto, model e sync (sync.c inalterato con lo shim AppMessage/dict; shim persist/timer/ui_fake in test/shim/; con SRC_DIR=<copia> usare anche
-#   OUT=<altra dir> RELATIVO a test/: il target run-% antepone ./) + pyselftest + pagecheck (dal S18 PRIMA di jstest: un artefatto vecchio si scopre lì) + jstest (b64, album, motore sync con orologio finto, smoke, index_retry,
+make -C test                                             # 89 s a macchina scarica (AF; 88–101 s con altro in corso), tutto: test host (gcc) timefmt, crc,
+#   photo_codec (+fixture), luma, look (AF: look.h), rotation, storage, storage_adv, sync_proto, model, datefmt, sync e sync_timing (lo stesso test_sync.c come build M; sync.c inalterato con lo shim AppMessage/dict; shim persist/timer/ui_fake in test/shim/; con SRC_DIR=<copia> usare anche
+#   OUT=<altra dir> RELATIVO a test/: il target run-% antepone ./) + pyselftest (dentro anche `tools/gate/looks_parse.py --selftest`, AF) + pagecheck (dal S18 PRIMA di jstest: un artefatto vecchio si scopre lì) + jstest (b64, album, motore sync con orologio finto, smoke, index_retry,
 #   devstorage, devpage, pipeline, preview, page) + devtest (dev server --selftest) + dumbtest (dbm.dumb + pebble kill, SIGTERM) + glosscheck (UX-4/D132,
 #   tools/galleria_gloss_check.py: la tabella di docs/design/galleria-s10-i18n.md §3 deve coprire TUTTE le chiavi di messages.json con testi uguali parola
 #   per parola: ogni chiave nuova o riscritta vuole la sua riga nella tabella) + logstats (galleria_logstats.py --selftest + test_logstats.py) + cards (test_cards.py).
@@ -52,11 +57,19 @@ make -C test                                             # ~75 s, tutto: test ho
 #   AUTO_LANG, le due guardie della batteria): chi tocca quelle righe di proposito aggiorna il Makefile e rifà il collaudo in emulatore
 make -C test csptest                                     # S20/D196: config page con e senza la CSP dell'app Pebble (manifest 2) in Firefox headless, ~15 s, FUORI da `all`;
 #   da rifare a ogni modifica della pagina; la prima volta scarica realm_guard.js (GPL, mai nel repo); se fallisce, make esce sempre con 2: guardare la sua ultima riga, `Error 1` = pagina diversa o rotta, `Error 2` = manca un prerequisito; non è la WebView di Android
-../../tools/gate/gate_core.sh s21a all                    # S20: gate ripetibile in emulatore (~45 min, emulatore in ESCLUSIVA, fa `pebble wipe`; porta 8765 libera; in background).
+../../tools/gate/gate_core.sh s21a all                    # S20: gate ripetibile in emulatore (~1 ora, emulatore in ESCLUSIVA, fa `pebble wipe`; porta 8765 libera; in background).
 #   Etichetta (qui s21a, s21f) sempre nuova; uscite in ~/galleria-gate/gate/; verde = ultima riga `ESITO: 0 problemi`; per fermarlo `kill <PID>` (uscita 130)
-../../tools/gate/gate_flows.sh s21f                       # i 12 flussi del telefono finto (6–10 min); verde = `ESITO: 0 passi falliti` (un `App fault` nel log dà `KO`)
+#   AF: `af2a` 3.586 s (59 min 46 s), di cui 957 s il passo nuovo `looks` (aspetti per foto; da solo: `gate_core.sh <etichetta> looks`).
+#   119 PNG attesi = 85 + 34 `lk_*`. In fondo controlla le soglie di D220 (§Vincoli, Budget); da sole:
+#   `python3 ../../tools/gate/looks_parse.py soglie ~/galleria-gate/gate/<etichetta> emery flint`
+../../tools/gate/gate_flows.sh s21f                       # i flussi F0–F11 del telefono finto (`af2f` 863 s = 14 min 23 s); verde = `ESITO: 0 passi falliti` (un `App fault` nel log dà `KO`)
+#   AF: 32 righe in SUMMARY.txt = le 12 di prima (F0–F8) + F9.0–F9.8, F10.0–F10.3, F11.0–F11.5 (aspetto dato e tolto, foto nuova con aspetto, 1.2.0 → oggi → 1.2.0 → oggi)
+#   + `AF0` (nessuna traccia di aspetti in F1–F7)
 python3 ../../tools/gate/compare.py ~/galleria-gate/s20-2026-12-24/banco/s20b s21a > ~/galleria-gate/gate/cmp.txt
-#   verde = «Del gate … identici 72 su 72», «con heap diverso: 0», nessun avviso di build nuovo. Riferimenti della 1.2.0, fuori dal repo: s20b (scatti) e, lì
+#   verde = «Del gate … identici 72 su 72», «Foto lette dall'album» 2 su 2, 0 avvisi di build nuovi, 0 errori nuovi, 0 righe `look:` fuori posto. Heap: «con heap
+#   diverso: 0» vale SOLO se il C non è cambiato rispetto al riferimento; contro s20b (1.2.0) dopo AF l'atteso è 37 log (25 emery, 12 flint), tutti fra −1.592 e
+#   −1.608 B (visto in `af1a` e `af2a`): un calo diverso è da spiegare. Fra due corse con `looks` possono differire `lk_p2_emery` e `lk_p3_flint`: la prima foto dipende
+#   dalla mezz'ora del PC. `compare.py` esce con 0 anche con differenze: leggere le righe. Riferimenti della 1.2.0, fuori dal repo: s20b (scatti) e, lì
 #   accanto, s20f (flussi: `diff` dei due SUMMARY.txt); comandi interi, variabili e differenze attese in tools/gate/README.md
 ../../tools/gate/fw_release.sh start emery ~/galleria-gate/fw-img/v4.48.3 [--ritardo 40]   # S20/D202: un .pbw su un PebbleOS più nuovo di quello dell'SDK (provato: 4.48.3);
 #   stampa i comandi `--qemu` da usare; --ritardo 40 solo per la sync delle foto; si chiude con `fw_release.sh stop tutti`, non con `pebble kill`; immagini e limiti: README lì
@@ -70,6 +83,8 @@ python3 ../../tools/galleria_devserver.py --album a.jpg b.jpg [--scenario seq|du
 #   S18: `--settings` con valori uguali ai correnti non manda più SETTINGS; con `--settings`, o dopo un Salva della PAGINA DI PROVA con le impostazioni, il server
 #   ripropone tutti i campi a ogni `ready` (può partire un SETTINGS non chiesto); un Salva della config page vera in relay no: per provare «Salva senza tocchi»
 #   usare la relay SENZA `--settings` (tools/README.md §11)
+#   AF: `--looks '{"1": [1, 4, -1, -1]}'` (con `--album`) dà alla foto dello slot 1 «Ora grande» e Francois One: [layout, font, digit_style, text_color], −1 = come le
+#   altre. Per toglierlo quattro −1: riavviare il server senza `--looks` lo lascia com'è
 BROWSER=true pebble emu-app-config --emulator emery &     # apre (senza browser) il ritorno della pagina: curl -X POST localhost:8765/save -d '{...}'
 #   poi curl "localhost:<porta ss -ltnp>/close?<token>" (vedi PIANO §4 S5b)
 rm ~/.local/share/pebble-sdk/4.44/emery/qemu_spi_flash.bin   # orologio azzerato con album del "telefono" intatto (pebble wipe cancella anche il localStorage di pypkjs)
@@ -77,7 +92,8 @@ rm ~/.local/share/pebble-sdk/4.44/emery/qemu_spi_flash.bin   # orologio azzerato
 #   tocca solo quella)
 GALLERIA_DEFINES="GALLERIA_DEMO_INDEX=1 GALLERIA_DEBUG_OUTLINE=1" pebble build   # define di test (wscript): demo 2 fissa (album vuoto), alone forzato;
 #   anche GALLERIA_DEBUG_TEXT_COLOR=3 (giallo)/4 (Oxford), GALLERIA_DEBUG_BT_OFF, GALLERIA_DEBUG_PERSIST, GALLERIA_DEBUG_OUTBOX=100 (outbox troppo
-#   piccola → WARNING tripwire `dict_write -> 2, msg 2 incompleto`, HELLO senza SLOTS ma con SETTINGS)
+#   piccola → WARNING tripwire `dict_write -> 2, msg 2 incompleto`, HELLO con SETTINGS ma senza SLOTS né LOOKS: per il
+#   telefono è un orologio senza foto e che non capisce gli aspetti, AF)
 GALLERIA_DEFINES="GALLERIA_DEBUG_SEED=1 GALLERIA_DEBUG_INTERVAL=1" pebble build   # S4: copia le demo in persist (slot 0/1, =2 riscrive) + rotazione ogni minuto
 #   anche GALLERIA_DEBUG_ORDER=1 (casuale), GALLERIA_DEBUG_SETTINGS_SAVE=1 (salva in persist gli hook FONT/LAYOUT/…: poi una build normale li rilegge),
 #   GALLERIA_DEBUG_CORRUPT_SLOT=1 (chunk 0 dello slot 1 alterato in lettura → CRC MISMATCH → fallback allo slot successivo)
@@ -92,13 +108,17 @@ GALLERIA_DEFINES="GALLERIA_DEBUG_LAYOUT=1 GALLERIA_DEBUG_FONT=4 GALLERIA_DEBUG_S
 #   1 en, 2 it, 3 de, 4 fr, 5 es, 6 pt → data da datefmt.c e separatore delle migliaia
 GALLERIA_DEFINES="GALLERIA_DEBUG_AUTO_LANG=2" pebble build   # S18/D173: lingua automatica FINTA (1 en, 2 it, 3 de, 4 fr, 5 es, 6 pt): finge la lingua del locale
 #   per il mese e per il separatore delle migliaia (l'emulatore è en_US: il giorno resta inglese, «Thu 24 Dic»); senza effetto con GALLERIA_DEBUG_LANG ≠ 0
+GALLERIA_DEFINES="GALLERIA_DEBUG_SEED=1 GALLERIA_DEBUG_LOOK0=0x0013 GALLERIA_DEBUG_LOOK1=0x0076" pebble build   # AF/D214: un aspetto proprio alle foto degli slot 0 e 1
+#   (parola di src/c/look.h: bit 0–1 layout+1, 2–4 font+1, 5–7 stile+1, 8–10 colore+1; campo 0 = come le altre). 0x0013 = «Ora in basso» + Font di sistema; 0x0076 =
+#   «Ora grande» + Francois One + trasparente 3D; 0x0400 = solo giallo. A ogni avvio, dopo il seed; restano nel persist: una build normale li rilegge (`pebble wipe`)
 GALLERIA_DEFINES="GALLERIA_LOG_VERBOSE=1 GALLERIA_DEBUG_HEAP=1 GALLERIA_DEBUG_TIMING=1" pebble build   # S7 (gal_log.h): LOGV = righe per chunk/strip/risorsa/bt;
 #   LOGH = `heap <fase>` (services, unsub, qv, shake, sync_end); TIMING = `draw: mode=%u full=%d %d ms` per render e `tick: %d ms` per tick.
 #   Log di produzione (≤ 80 car.): `sync: end s= c= n= commit photo ch max avg heap`, `sync: msg= f= -> act= out= code= off= st= heap`,
 #   `photo: slot %u persist crc ok|MISMATCH %u ch %d ms heap u/f`, `luma(...): m= b= h= ph= w= bad=(w/b) mean= fg= halo=`,
 #   `ui_time: cs= bt= loc= WxH unob= lay= font= mode= band=`, `ui_time: lang= sep= mon=` (S18: mon=f lingua forzata, t tabella, p pack),
-#   `batt: %u%% chg= plug= up … min` (S18: solo all'avvio e quando percentuale, carica o spina cambiano)
-python3 ../../tools/build_i18n.py                        # i18n/messages.json (134 chiavi × 6 lingue it, en, de, fr, es, pt; 39.495 B) → src/pkjs/i18n.js (36.197 B)
+#   `batt: %u%% chg= plug= up … min` (S18: solo all'avvio e quando percentuale, carica o spina cambiano),
+#   `look: slot= raw= lay= font= sty= col=` e `storage: record schema 3 (looks)` (AF: solo se c'entra una foto con scelte sue; quando, in §Vincoli, Log)
+python3 ../../tools/build_i18n.py                        # i18n/messages.json (149 chiavi × 6 lingue it, en, de, fr, es, pt; 45.455 B) → src/pkjs/i18n.js (41.853 B)
 #   + test/fixture_i18n.js (ASCII, array nell'ORDINE del file); --check dentro pagecheck (PRIMA di quello della pagina) con la TRIPWIRE di lunghezza
 #   D70 (liste OPTIONS 28/36 e LABELS 22 sul testo renderizzato, nessuna eccezione); --selftest 32 (anche in `make -C test pyselftest`)
 python3 ../../tools/build_config_page.py                 # S6: inlina src/pkjs/config/ → src/pkjs/config_page.js (strip dei commenti; --check = make -C test pagecheck,
@@ -138,8 +158,9 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 ```
 
 ## Vincoli specifici
-- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.2.0** (S20/D194,
-  **online dal 24/12/2026**; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
+- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.3.0** (**D222**,
+  decisa dall'utente il 26/12/2026: sono gli aspetti per foto; su GitHub, **non ancora nello store**; online c'è la **1.2.0**, S20/D194,
+  dal 24/12/2026, senza; storia e record delle release: solo `store/PUBLISH.md`, non copiarli
   qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
   finisce in `companyName` del `.pbw`);
   licenza del codice **MIT** (`LICENSE` in radice, U1; terze parti in `THIRD-PARTY-NOTICES.md`); `watchface: true`;
@@ -163,20 +184,29 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   push su richiesta dell'utente e la CI verde
   (`store/PUBLISH.md`, «Dal blocco 1 (S20): release 1.2.0»). La 1.2.0 è uscita così il 24/12/2026, senza la prova su Android per
   decisione dell'utente (D204).
-- Budget: statico ≤ 40 KB emery / ≤ 45 KB flint (= «Total footprint in RAM» della build pulita senza define; S18,
-  24/12/2026: **29.952 / 29.840 B**; footprint, risorse e heap rimisurati sulla 1.2.0 in S20: identici —
-  `arm-none-eabi-size -A` .text+.data+.bss + 248; S18 è costata **+544 B** ovunque: `.text` +504,
-  soprattutto `prv_auto_month` +124, `gal_lang_from_locale` +78 non più inline, `datefmt_auto_month` +64, e `.bss` +40 =
-  `s_hello_settings` 20, `s_queue` 16, `s_batt_logged` 3 + 1; prima, S17: 29.408 / 29.296;
-  una build con `GALLERIA_DEBUG_AUTO_LANG` occupa MENO, 29.780 B su emery: mai misurare il budget con quella);
+- Budget: statico ≤ 40.000 B emery / ≤ 45.000 B flint (D220; = «Total footprint in RAM» della build pulita senza define; AF,
+  25/12/2026: **31.512 / 31.400 B**, +1.560 sulla 1.2.0 (29.952 / 29.840): `.text` +1.492, `.bss` +60, `.data` +4, `.got` +4.
+  Con `arm-none-eabi-size -A` è .text+.data+.bss **+ 252** (fino alla 1.2.0 +248: `.got` è passata da 68 a 72 B); senza `-A` è la
+  colonna `dec`. Una build con `GALLERIA_DEBUG_AUTO_LANG` occupa meno di quella pulita (visto in S18): mai misurare il budget con quella);
   risorse invariate (**176.668 / 50.596 B**, tetto 256 KB); una sola foto in RAM (8Bit
-  full-screen = 45.600 B su emery); heap libero a regime (S18, build SDK 4.44 senza define, layout A con Anton,
-  dopo il primo render in emulatore: **41.300 B** su emery, **24.020 B** su flint con fw 4.44.3, erano 41.868 / 24.588 in
-  S17; «Ora grande» 37.372 / 23.600 B); sull'orologio vero (Time 2, PebbleOS 4.48.3, 1.2.0 dello store, layout di serie, album
-  vuoto, 25/12/2026) **41.300 B**, come in emulatore. **Soglie per piattaforma** (S20/D200, stesse condizioni; sostituiscono quella di D28):
-  emery «Ora in alto» e «Ora in basso» **≥ 40.000 B**, «Ora grande» con il font peggiore **≥ 35.000 B** (oggi 35.764 con
-  Francois One); flint **≥ 23.500 B**, «Ora grande» **≥ 22.500 B** (oggi 23.080). Con la Quick View aperta in «Ora grande» su
-  emery il valore è solo stimato (≈ 28 KB): nessuna soglia finché non si misura (blocco 2).
+  full-screen = 45.600 B su emery).
+  - **Heap libero dopo il primo render** (`af2a`, emulatore con fw 4.44.3, build SDK 4.44 senza define, layout A con Anton):
+    **39.708 B** su emery, **22.428 B** su flint (1.2.0: 41.300 / 24.020); «Ora grande» con Anton 35.772 / 22.000, con Francois One, il
+    font peggiore, 34.164 / 21.480 (varianti del gate, build con define). AF costa fra 1.592 e 1.608 B: 1.560 di statico, 32 di outbox,
+    il resto allineamenti. Sull'orologio vero è misurata solo la 1.2.0 (Time 2, PebbleOS 4.48.3, layout di serie, album vuoto,
+    25/12/2026): **41.300 B**, come in emulatore.
+  - **«Ora grande» raggiunta da una foto con un'altra disposizione** ha circa 2 KB in meno che all'avvio: restano allocati i 2.052 B
+    della cache del servizio Health del firmware (D217). Francois One: 32.160 B su emery, 19.476 su flint; con la Quick View aperta 24.580 /
+    16.524 (li misura il passo `looks`).
+  - **Soglie D220** (AF; sostituiscono D200, che valeva per la 1.2.0: emery 40.000 / 35.000 B, flint 23.500 / 22.500 B). Le controlla
+    `gate_core.sh` con la tabella `SOGLIE` di `tools/gate/looks_parse.py`; sono spie di regressione, non limiti di funzionamento:
+
+    | Heap libero, almeno | emery | flint |
+    |---|---:|---:|
+    | primo render, «Ora in alto» e «Ora in basso» con un font a sprite | 38.500 | 22.000 |
+    | primo render, «Ora grande» (font peggiore) | 33.500 | 21.000 |
+    | «Ora grande» dopo una foto con un'altra disposizione | 31.500 | 19.000 |
+    | lo stesso con la Quick View aperta | 24.000 | 16.000 |
 - `MINUTE_UNIT` sempre; **mai secondi**; nessun timer continuo; rotazione foto legata al contatore dei minuti; animazioni: nessuna.
 - Ridisegno mirato: al tick solo la fascia dinamica (layout A: fascia dell'ora `[0,106)`; **layout 2 «Ora in basso»
   (S14/D136): la stessa fascia, alta uguale, ancorata al fondo dell'area non ostruita — `[122,228)` su emery
@@ -207,6 +237,15 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     **anche quando cambia solo la fascia** (la modalità non cambia). Gate 19/09: emery fascia `[122,228)`, riga info 124..146,
     inchiostro Anton 154..217 (specchio esatto delle righe 10..73 di «Ora in alto»); flint fascia `[92,168)`.
     S18: `ui_time_band_height()` non c'è più (D177).
+  - **Aspetto dell'ora per foto** (AF, D205–D221): ogni foto può avere le sue Disposizione, Font, Stile cifre e Colore, voce per voce;
+    voce non scelta = impostazione generale. Bordo di contrasto, formato dell'ora, riga info, lingua e rotazione restano generali; le foto
+    demo usano le generali. Formato unico: parola `look` di 16 bit (`look.h`; bit 11–15 riservati a 0; 0 = come le altre). Il campo
+    layout ha 2 bit ed è pieno: una quarta disposizione non ci sta (`_Static_assert`).
+    `model.c` copia la parola in RAM quando **carica** la foto (`model_current_look()`; `storage_manifest()` può cambiare sotto la foto a
+    video durante una sync); `ui_time.c` tiene l'aspetto **effettivo** in `s_look`, scritto solo da `prv_sync_look`. In `ui_time.c`, per
+    quelle quattro voci, **mai `settings_get()`**: si legge `s_look`.
+    In «Ora grande» senza Quick View `prv_load_strips` scarica la strip A **prima** di caricare la B: mai due strip insieme a un cambio
+    foto. `prv_refresh_mode` rimette la palette **sempre** (CUI-1), anche se modalità e fascia non cambiano: non rimetterci l'`if`.
   - **Mese della data in automatico** (S18/D173): con `lang` 0 e locale it/de/fr/es/pt, se `strftime("%b")` di **dicembre** dà
     esattamente `"Dec"` (il pack non traduce i mesi) il mese viene da `MON` di `datefmt.c` per **tutti** i mesi
     (`datefmt_auto_month`, pura; `NULL` = vale il pack); il giorno resta del pack, composto `"%s %d %s"`. Un solo helper,
@@ -223,16 +262,30 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     «Sa, 5. Sep» / «Sam 5 Sept.» / «sá 5 sep» / «Sáb 5 de Set» —, `DATEFMT_MAX_LEN` 14, `datefmt_thousands_sep()` en `,`
     it/de/**es/pt** `.` fr **spazio** (D41: nessuna eccezione); in auto l'orologio resta su `strftime`, salvo
     il mese quando il pack non lo traduce: S18/D173, qui sopra) e gli header
-    `gal_types.h`/`settings.h`; test in `test/` (`storage.c`, `settings.c` e `sync_proto.c` si testano su host con lo shim
+    `gal_types.h`/`settings.h`/**`look.h`** (AF: `gal_look_valid`, `gal_look_resolve`, `gal_look_pack`, `static inline`; `test_look.c`); test in `test/` (`storage.c`, `settings.c` e `sync_proto.c` si testano su host con lo shim
     `test/shim/pebble.h`).
   - PKJS (S5b, ES5): `index.js` (eventi Pebble, modalità dev, retry), `album.js` (puro: album in `localStorage`, diff/piano),
     `sync.js` (motore), `devserver.js`, `crc.js`, `b64.js`; niente `atob`/`Uint8Array`/ES6.
-- Persist (`docs/design/galleria.md` §4; **schema 2 dal 04/09/2026**): chiave 0 schema, 1 manifest unico da 234 B
+- Persist (`docs/design/galleria.md` §4; **schema 2 dal 04/09/2026**, record 2 **o 3** da AF: voce qui sotto): chiave 0 schema, 1 manifest unico da 234 B
   (`GalManifest` = slot + ordine + **impostazioni**; `shake_offset` riservato: l'app non lo legge né lo aggiorna — 0 su file
   nuovo, sul file migrato resta l'ultimo valore della chiave 2 — D19; scritto per ultimo nella sync), `1000 + slot·256 + i`
   chunk da 256 B; le chiavi 2 (rotstate) e 10 (impostazioni) dello schema 1 vengono lette una volta dalla migrazione in
   `storage_init` e mai più scritte né cancellate.
   12 slot; file ≤ ~512 KiB; `persist_get_max_size()` ≥ 1 MiB altrimenti modalità demo.
+  - **Aspetti nel record (AF, D207)**: `GalSlotMeta` resta di 16 B, con `uint16_t length` + `uint16_t look` al posto di `uint32_t length`
+    (i 16 bit alti erano sempre 0): nessuna chiave nuova, nessuna conversione, una foto può avere al massimo 65.535 B. **La chiave 0 si
+    scrive sempre 2** (`GAL_SCHEMA`): con un valore maggiore la 1.2.0 cancellerebbe manifest e impostazioni (`prv_reset_meta`; i chunk
+    delle foto resterebbero nel file). `manifest.schema` si ricalcola dal contenuto a
+    **ogni** scrittura (`prv_write_manifest_any`): 3 (`GAL_SCHEMA_LOOKS`) se almeno una parola è ≠ 0, altrimenti 2; chi non usa la
+    funzione, o toglie l'ultimo aspetto, ha un file come quello della 1.2.0.
+    `storage_commit_slot` ha un sesto parametro `look` (foto e aspetto nello stesso record, mai quello della foto di prima);
+    `storage_clear_slot` lo azzera; `storage_set_looks` con una tabella identica non scrive. `storage_init` mette a 0 in RAM una parola non
+    valida o su uno slot senza foto, senza scrivere.
+  - **Ritorno alla 1.2.0** (AF, D207; F11 del gate): record 2 → nessun effetto; record 3 → la 1.2.0 lo **ignora senza cancellarlo** (album
+    vuoto, impostazioni di serie). Alla prima sync il telefono rimanda le sue foto e, se ne ha di proprie, le impostazioni, e il record
+    viene riscritto: si perdono gli aspetti, le foto di un altro telefono e le impostazioni di un telefono «specchio». Tornando alla
+    versione nuova prima di una sync è tutto come prima (solo su host). È scritto in `store/PUBLISH.md`, «Nota per la 1.3.0», in fondo
+    a «Ritorno indietro (dalla 1.2.0)».
   - **Perché un solo record (revisione perf 04/09)**: sul PT2 reale il firmware apre il file persist senza page cache e ogni
     ricerca di chiave è una scansione lineare (~0,4 s con 12 foto; 2 scansioni già alla prima chiamata persist, che è
     l'apertura; una a vuoto per ogni chiave assente) → mai leggere chiavi che possono mancare; mai scrivere su persist in
@@ -297,15 +350,21 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   di Sebastian Kowalski e *Bryce Canyon After Snow (Unsplash)* di Emanuel Hahn): usabili anche nello store e negli asset di
   `store/`, rigenerabili byte per byte con i comandi `photo_prep.py` annotati in `resources/photos/README.md` (provenienza, SHA,
   CRC32, `--stats`).
-- Colore testo: `ui_time_photo_changed()` a ogni cambio foto (luma a freddo), `ui_time_band_changed()` se cambia solo la fascia
+- Colore testo: `ui_time_photo_changed()` a ogni cambio foto (luma a freddo), **`ui_time_look_changed()`** se il telefono cambia
+  l'aspetto della foto già a video (AF; la chiama `model.c:prv_apply`, mai durante l'hold di una sync), `ui_time_band_changed()` se cambia solo la fascia
   (isteresi), `ui_time_style_changed()`/`ui_time_layout_changed()` per le impostazioni e **`ui_time_lang_changed()`** (S10/D37:
   chiamata da `sync_env_settings_changed` quando cambia `lang` — ricalcola il separatore delle migliaia, riformatta la data,
   ridisegna la fascia info; log `ui_time: lang= sep= mon=`); **`sync_env_settings_changed` esce subito se le impostazioni sono
-  identiche** (S18/D177: stesso `memcmp` di `settings_apply`, nessun ridisegno); mai nel tick; colore, contorno e **stile delle cifre** (`digit_style`)
+  identiche** (S18/D177: stesso `memcmp` di `settings_apply`, nessun ridisegno) e **non ricarica strip né palette per una voce che la
+  foto a video ha di suo** (AF); mai nel tick; colore, contorno e **stile delle cifre** (`digit_style`)
   diventano palette in `ui_time.c:prv_apply_text_style()` (S8-stile). **S14/D140: l'alone automatico si accende già a
   `bad_pct` ≥ 15 %** (`LUMA_HALO_PCT`, era `>`): **cinque** copie della stessa regola — `luma.c`, `ui_time.c`
   (`prv_apply_text_style`), `preview.js`, `photo_prep.py`, `gen_test_cards.py` — cambiano insieme, e `pagecheck` ha la
   tripwire `grep` sulle due copie C.
+  **Ordine obbligato a ogni cambio foto o di aspetto (AF, D211)**: foto nel bitmap → `prv_sync_look` → strip, modalità e fascia
+  (`prv_look_geometry`) → posizioni → luma **a freddo** sulla fascia nuova → palette → un solo ridisegno (`prv_cold_style`). A freddo anche
+  quando il telefono cambia disposizione o font della foto a video (`luma(look)`): è ciò che mostra l'anteprima; se cambiano solo stile o
+  colore si passa da `ui_time_style_changed()` (`luma(style)`). L'isteresi resta per Quick View e impostazioni generali.
 - Cifre (S3): sprite `2BitPalette` da `resources/digits/` (generate da `tools/gen_digits.py --fit-width --no-colon-b --pack`
   dai TTF OFL in `resources/fonts/`: rigenerare strip **e** `digit_metrics.h` insieme, mai a mano).
   - S7: la taglia B ha 10 glifi, `ink[DIGITS_GLYPH_COLON] = {0,0}` e `ui_digits` tratta i glifi con `w == 0` come assenti,
@@ -321,21 +380,29 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     `gal_font_strip()` (0 Anton, 1 Bebas, 2 Barlow, 3 Francois One, 4 Staatliches; LECO nessuna strip); i 4 **stili**
     (`digit_style`) sono **solo palette** (`ui_digits_set_palette(size, fill, ring, shadow)`), stessa risorsa e stesso blit.
   - **Layout B tiene solo la strip B** (S7, D16: la A viene caricata solo per la durata della Quick View in `prv_refresh_mode`,
-    mai in `update_proc`, e scaricata al `did_change` che la chiude; fallimento → LECO); LECO solo in A — cioè con
+    mai in `update_proc`, e scaricata al `did_change` che la chiude; fallimento → LECO; AF: layout e font sono quelli
+    **effettivi** della foto a video, quindi le strip possono cambiare a ogni cambio foto); LECO solo in A — cioè con
     «Ora in alto» **e** «Ora in basso» (S14/D136), mai con «Ora grande».
 - AppMessage (S5a): **una sola inbox** da 4.153 B (emery: 41 B di intestazioni + 16 di margine + chunk 4.096 = 16 chunk persist
   per messaggio; flint 3.129 B) aperta in `init()` e mai chiusa: `app_message_close()` **non è nell'SDK** (D9 rivista); outbox
-  esatta **146 B** da `dict_calc_buffer_size` (S18/D174, 8 tuple: `SYNC_HELLO_VALUE_BYTES` = 89 in `sync_proto.h`; erano 119 e
-  69) con WARNING tripwire se una tupla non entra; chunk rinegoziato a ogni `JS_READY`; `SYNC_REQUEST{COUNT, OFFSET}` (v1.8: "Foto k/n" riprende
+  esatta **177 B** da `dict_calc_buffer_size` (AF/D208, 9 tuple: `SYNC_HELLO_VALUE_BYTES` = 113 in `sync_proto.h`; erano 146 e 89 dal
+  S18, 119 e 69 nella v1.9) con WARNING tripwire se una tupla non entra; chunk rinegoziato a ogni `JS_READY`; `SYNC_REQUEST{COUNT, OFFSET}` (v1.8: "Foto k/n" riprende
   da k dopo un BUSY) e `PHOTO_BEGIN` porta anche `COUNT` = **k** facoltativo (numero d'ordine della foto nella sync, chiave già
-  esistente: nessuna messageKey nuova, restano 17; R01: "Foto k/n" arriva a n/n contando le foto saltate, fallback al contatore
+  esistente: nessuna messageKey nuova; R01: "Foto k/n" arriva a n/n contando le foto saltate, fallback al contatore
   locale se `COUNT` manca o è 0); protocollo in `sync_proto.c` (puro, stati IDLE/SYNCING, testato su host con lo shim) +
   `sync.c` (dizionari, coda outbox, timer 30 s); `HELLO` porta anche `CRC` delle impostazioni e ogni `STATUS` porta `REPLY_TO`
-  = il `MSG` a cui risponde (v1.7) e `OPEN_MS` = ms della prima chiamata persist (v1.9, **17 messageKeys**: dopo un cambio
-  `pebble clean`). **S18/D174: l'`HELLO` porta anche i VALORI delle impostazioni**, tupla `SETTINGS` di 20 B scritta dopo
+  = il `MSG` a cui risponde (v1.7) e `OPEN_MS` = ms della prima chiamata persist (v1.9). Le **messageKeys sono 18** (l'ultima, in coda, è `LOOKS`, AF): dopo un cambio di `messageKeys`
+  `pebble clean`. **S18/D174: l'`HELLO` porta anche i VALORI delle impostazioni**, tupla `SETTINGS` di 20 B scritta dopo
   `SLOTS` (18 B di `GalSettings` + CRC-16 ricalcolato little endian, uguale a `HELLO.CRC`, mai il campo `crc16` in RAM; chiave
-  già esistente: restano 17, `SYNC_PROTO_VERSION` 1). Il timer di silenzio non allocabile abbandona la sync (WARNING) invece di lasciarla in SYNCING con la
+  già esistente, `SYNC_PROTO_VERSION` 1). Il timer di silenzio non allocabile abbandona la sync (WARNING) invece di lasciarla in SYNCING con la
   rotazione congelata; `prv_elapsed_ms` mai negativo.
+  - **Aspetti nel protocollo (AF, D208; `SYNC_PROTO_VERSION` resta 1)**: `HELLO.LOOKS` = 24 B (12 parole little endian, slot vuoto = 0), scritta
+    **per ultima**, dopo `SETTINGS`; la sua presenza dice al telefono che l'orologio capisce gli aspetti. Una foto **nuova** porta la sua parola
+    nel `PHOTO_BEGIN` (`LOOKS` facoltativa di 2 B; assente = 0; vale l'ultimo `BEGIN` accettato) e il commit la scrive con la foto.
+    Per le foto **già sull'orologio** c'è **MSG 13 `ALBUM_LOOKS`** (tabella intera, 24 B), che il telefono manda **per primo**, prima di
+    `SETTINGS`: accettato in qualsiasi stato, `STATUS` con slot `0xFF`; una sola parola non valida fa rifiutare tutto (`BAD_FORMAT`).
+    Una `LOOKS` che non è un array di byte vale assente (D219). Un campo in più nell'`HELLO` si aggiunge insieme in `SYNC_HELLO_VALUE_BYTES`,
+    in `sync_init` e nei pin di `test_sync_proto.c`/`test_sync.c`.
   - Lato telefono (S5b, design §5.1): album in `localStorage` (`galleria.v1.album` + `galleria.v1.p<slot>.<fmt>`; S7/F12:
     `fmts[fmt].stored` dice se il payload è su disco e `plan()`/`summary()`/`state()`/`applyPayload()` non rileggono mai i
     payload; `load()` con payload sparito rimuove i metadati del formato, nessun ciclo di retry; album pre-S7 migrati con una
@@ -350,11 +417,21 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     aggiunte da una pagina aperta senza snapshot dell'orologio (D179); la chiave `galleria.v1.cfg` tiene i due valori se il
     PKJS riparte a pagina aperta (D180). Con `settingsSet` vero nulla cambia: due telefoni con impostazioni proprie → vince
     l'ultimo che si collega (D134).
+  - **Aspetti sul telefono (AF, D209; regole in `src/pkjs/CLAUDE.md`)**: `photos[k].look` = `[layout, font, digit_style, text_color]`, −1 = come
+    le altre. *Tre stati*: assente = questo telefono non ha mai deciso (la pagina mostra l'aspetto che ha l'orologio, il telefono non lo impone);
+    esplicito con almeno una voce; esplicito tutto −1 = «come le altre» deciso qui, e toglie l'aspetto dall'orologio. MSG 13 parte solo
+    se la tabella differisce dall'`HELLO`. Con un orologio 1.2.0 non parte niente e la scelta resta sul telefono. Stessa foto su due
+    telefoni con aspetti espliciti diversi: vince l'ultimo che si collega.
   - **Residui accettati** (dettaglio in `galleria-s18-release-110.md` §7): un campo cambiato prima di qualunque HELLO porta con sé i
     default del telefono; una foto locale mai inviata e tolta prima del primo HELLO può cancellare la foto che l'orologio ha in
     quello slot; con due orologi di cui uno alla 1.0.0 la nota `settings_note` può mancare; slot liberi insufficienti → le foto
     restano dove le ha messe la pagina; LECO con stile ≠ 0 (solo hook o dev server): cambiando il font lo stile ricompare; finché
     il telefono non è né autorità né specchio la nota dice «valgono quando tocchi Salva» ma un Salva senza modifiche non manda nulla.
+    **Di AF (D218)**: (a) una strip che non si carica si riprova solo al cambio di aspetto, alla Quick View o al riavvio; (b) se nello
+    stesso Salva una foto torna «come le altre» e cambiano le generali, per la durata di un messaggio usa le generali vecchie; (c) con il
+    Font di sistema come generale lo stile generale va a «pieno» (D21) e le foto che lo ereditano lo seguono; (d) una foto aggiunta che
+    l'orologio ha già nello stesso slot, senza che il telefono lo sappia, tiene l'aspetto dell'orologio; (e) con due orologi la pagina
+    mostra gli aspetti dell'ultimo `HELLO`; (f) un aspetto cambiato con un Salva a sync in corso arriva al giro dopo.
   - **Insidie dell'emulatore (S18)**: per vedere «impostazioni allineate» su un telefono nuovo installare prima un'ALTRA
     watchface (altrimenti il PKJS di Galleria parte prima che `pebble install --logs` si attacchi); lo specchio resta nel
     `localStorage` di pypkjs fra una build e l'altra (serve un CRC diverso o `pebble wipe`); `settings: persist` non stampa
@@ -370,15 +447,19 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   messaggio di controllo della sync, uno per foto ricevuta/caricata, uno per cambio foto, uno per decisione di colore, tutti gli
   ERROR/WARNING), formati ≤ 80 caratteri; tutto il resto è `LOGV` (solo `GALLERIA_LOG_VERBOSE`)
   o `LOGH` (solo `GALLERIA_DEBUG_HEAP`).
+  **Righe di AF**: `look: slot=%u raw=%04x lay=%u font=%u sty=%u col=%u` (valori effettivi) quando l'aspetto effettivo cambia **e** c'entra una
+  foto con scelte sue, mai all'avvio; `storage: record schema 3 (looks)` all'avvio, solo se il record letto è schema 3; `luma(look): …`.
+  Senza aspetti per foto nessuna delle tre deve comparire (D216; `compare.py` e `AF0` cercano le prime due). La riga d'avvio `ui_time: cs= …`
+  stampa ora disposizione, font e stile **effettivi**. Solo con gli hook: `looks: debug -> …` e due WARNING `looks: debug slot …`.
 - **Config page, anteprima della watchface, i18n della pagina, gate ripetibile**: tripwire e regole in
-  `src/pkjs/CLAUDE.md` (caricato solo lavorando sotto `src/pkjs/`): **leggerlo prima** di toccare `test/test_page.js`,
+  `src/pkjs/CLAUDE.md` (caricato solo lavorando sotto `src/pkjs/`; da AF anche le regole della riga «Vale per»): **leggerlo prima** di toccare `test/test_page.js`,
   `test/test_preview.js`, `i18n/messages.json`, `../../tools/build_config_page.py` o `../../tools/build_i18n.py`.
 - Stato dei lavori e delle release: `PIANO.md` §8, `../../docs/CONTINUA-QUI.md`, `store/PUBLISH.md` (non duplicarli qui).
   **Le release notes dello store si scrivono SOLO IN INGLESE** (regola dal 18/09/2026; `store/LISTING.md` §3). Il gate
   P01–P20 sul telefono (`../../docs/design/galleria-s13-ux4-gate-telefono.md`) non è mai stato fatto. **Visto dal vivo
   il 25/12/2026** (Time 2 + Android, 1.2.0 dello store): installazione, avvio, passi, data, config page, una foto, «Ora in basso» applicata
   senza riavvio; **non visti**: aggiornamento sopra un'installazione esistente, permesso negato, più foto, Quick View, «Ora grande», Pebble 2 Duo,
-  iPhone (dettaglio: `../../docs/design/galleria-s20-base-nuova-120.md` §5.9). P09: le impostazioni
+  iPhone (dettaglio: `../../docs/design/galleria-s20-base-nuova-120.md` §5.9). Gli **aspetti per foto** (AF) non sono mai stati provati dal vivo. P09: le impostazioni
   applicate senza riavvio si leggono da `sync: msg=10 … code=0` e `luma(band|style)`, perché `settings: persist` è
   scritta solo in `settings_init` (dal S18 un SETTINGS identico non dà più righe `luma`); un `.pbw` non è riproducibile al byte (`manifest.json` porta un timestamp).
 - **Screenshot nel repo** (politica dal 17/09/2026): `docs/design/galleria/` tiene **un set per gate** e ogni PNG è citato per
@@ -395,4 +476,6 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   `[album] impostazioni dell'orologio rifiutate (…)` (una per HELLO rifiutato), `[album] …: foto nuove negli slot alti (0->11,…)` o
   `…: slot alti insufficienti…`, `[config] galleria.v1.cfg non scritta|non letta|non tolta|non valida…`; il testo delle
   eccezioni dello storage passa da `errText` (solo ASCII, 40 caratteri).
+  Righe nuove di AF: `[sync] ALBUM_LOOKS -> <codice>`; in `[sync] fine: {…}` la chiave `"looks":"<codice>"`, **ultima** e presente solo se il
+  MSG 13 è partito (senza risposta, al posto del codice il motivo della chiusura); un esito diverso da OK entra nei falliti come `looks:<codice>`.
 - Mai dichiarare una sessione finita senza build verde emery+flint, screenshot controllati e `PIANO.md`/`CONTINUA-QUI.md` aggiornati.

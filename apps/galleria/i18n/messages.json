@@ -840,7 +840,7 @@
     "pt": "não"
   },
   "preview_note_leco": {
-    "it": "Font di sistema: qui non si vedono, sull'orologio sì",
+    "it": "Font di sistema: le cifre non si vedono qui, sull'orologio sì",
     "en": "System font: the digits don't appear here, but they do on the watch",
     "de": "Systemschrift: Die Ziffern sind hier nicht zu sehen, auf der Uhr schon",
     "fr": "Police système : les chiffres ne s'affichent pas ici, mais sur la montre oui",
@@ -1070,5 +1070,125 @@
     "fr": "Enregistrez ces photos, puis rouvrez les réglages pour en ajouter d'autres",
     "es": "Guarda estas fotos y vuelve a abrir los ajustes para añadir más",
     "pt": "Salve estas fotos e reabra as configurações para adicionar mais"
+  },
+  "lbl_for": {
+    "it": "Vale per",
+    "en": "Applies to",
+    "de": "Gilt für",
+    "fr": "S'applique à",
+    "es": "Se aplica a",
+    "pt": "Vale para"
+  },
+  "opt_for_all": {
+    "it": "tutte le foto",
+    "en": "all photos",
+    "de": "alle Fotos",
+    "fr": "toutes les photos",
+    "es": "todas las fotos",
+    "pt": "todas as fotos"
+  },
+  "opt_for_this": {
+    "it": "solo questa foto",
+    "en": "only this photo",
+    "de": "nur dieses Foto",
+    "fr": "cette photo seulement",
+    "es": "solo esta foto",
+    "pt": "só esta foto"
+  },
+  "opt_like_others": {
+    "it": "come le altre",
+    "en": "like the others",
+    "de": "wie die anderen",
+    "fr": "comme les autres",
+    "es": "como las demás",
+    "pt": "como as outras"
+  },
+  "btn_like_others": {
+    "it": "Rimetti come le altre",
+    "en": "Make it like the others",
+    "de": "Wieder wie die anderen",
+    "fr": "Remettre comme les autres",
+    "es": "Dejar como las demás",
+    "pt": "Deixar como as outras"
+  },
+  "btn_all_alike": {
+    "it": "Stesso aspetto per tutte",
+    "en": "Same look for all",
+    "de": "Gleiches Aussehen für alle",
+    "fr": "Même aspect pour toutes",
+    "es": "Mismo aspecto para todas",
+    "pt": "Mesma aparência para todas"
+  },
+  "badge_own_look": {
+    "it": "aspetto proprio",
+    "en": "own look",
+    "de": "eigenes Aussehen",
+    "fr": "aspect personnalisé",
+    "es": "aspecto propio",
+    "pt": "aparência própria"
+  },
+  "for_note": {
+    "it": "Ciò che hai scelto per una sola foto non cambia.",
+    "en": "What you chose for a single photo does not change.",
+    "de": "Was du für ein einzelnes Foto gewählt hast, ändert sich nicht.",
+    "fr": "Ce que vous avez choisi pour une seule photo ne change pas.",
+    "es": "Lo que has elegido para una sola foto no cambia.",
+    "pt": "O que você escolheu para uma só foto não muda."
+  },
+  "preview_cap_digits": {
+    "it": "{0}: qui vedi solo l'ora, non la foto",
+    "en": "{0}: here you see only the time, not the photo",
+    "de": "{0}: Hier siehst du nur die Uhrzeit, nicht das Foto",
+    "fr": "{0} : ici, vous voyez seulement l'heure, pas la photo",
+    "es": "{0}: aquí ves solo la hora, no la foto",
+    "pt": "{0}: aqui você vê só a hora, não a foto"
+  },
+  "preview_cap_digits_auto": {
+    "it": "{0}: qui vedi solo l'ora, non la foto; sull'orologio il colore dipende dalla foto",
+    "en": "{0}: here you see only the time, not the photo; on the watch the color depends on the photo",
+    "de": "{0}: Hier siehst du nur die Uhrzeit, nicht das Foto; auf der Uhr richtet sich die Farbe nach dem Foto",
+    "fr": "{0} : ici, vous voyez seulement l'heure, pas la photo ; sur la montre, la couleur dépend de la photo",
+    "es": "{0}: aquí ves solo la hora, no la foto; en el reloj el color depende de la foto",
+    "pt": "{0}: aqui você vê só a hora, não a foto; no relógio a cor depende da foto"
+  },
+  "preview_cap_own": {
+    "it": "Qui vedi solo l'ora, con l'aspetto scelto per tutte le foto: {0} ne ha uno proprio",
+    "en": "Here you see only the time, with the look chosen for all photos: {0} has its own look",
+    "de": "Hier siehst du nur die Uhrzeit, mit dem Aussehen für alle Fotos: {0} hat ein eigenes Aussehen",
+    "fr": "Ici, vous voyez seulement l'heure, avec l'aspect choisi pour toutes les photos : {0} a son propre aspect",
+    "es": "Aquí ves solo la hora, con el aspecto elegido para todas las fotos: {0} tiene su propio aspecto",
+    "pt": "Aqui você vê só a hora, com a aparência escolhida para todas as fotos: {0} tem aparência própria"
+  },
+  "preview_cap_own_auto": {
+    "it": "Qui vedi solo l'ora, con l'aspetto scelto per tutte le foto: {0} ne ha uno proprio; sull'orologio il colore dipende dalla foto",
+    "en": "Here you see only the time, with the look chosen for all photos: {0} has its own look; on the watch the color depends on the photo",
+    "de": "Hier siehst du nur die Uhrzeit, mit dem Aussehen für alle Fotos: {0} hat ein eigenes Aussehen; auf der Uhr richtet sich die Farbe nach dem Foto",
+    "fr": "Ici, vous voyez seulement l'heure, avec l'aspect choisi pour toutes les photos : {0} a son propre aspect ; sur la montre, la couleur dépend de la photo",
+    "es": "Aquí ves solo la hora, con el aspecto elegido para todas las fotos: {0} tiene su propio aspecto; en el reloj el color depende de la foto",
+    "pt": "Aqui você vê só a hora, com a aparência escolhida para todas as fotos: {0} tem aparência própria; no relógio a cor depende da foto"
+  },
+  "msg_alike_arm": {
+    "it": "Tocca di nuovo per dare lo stesso aspetto a tutte le foto",
+    "en": "Tap again to give all photos the same look",
+    "de": "Tippe erneut, um allen Fotos das gleiche Aussehen zu geben",
+    "fr": "Appuyez de nouveau pour donner le même aspect à toutes les photos",
+    "es": "Toca de nuevo para dar el mismo aspecto a todas las fotos",
+    "pt": "Toque de novo para dar a mesma aparência a todas as fotos"
+  },
+  "preview_cap_all": {
+    "it": "L'aspetto vale per tutte le foto: per cambiarne una sola, sceglila in «{0}».",
+    "en": "The look applies to all photos: to change just one, choose it in “{0}”.",
+    "de": "Das Aussehen gilt für alle Fotos: Um nur eines zu ändern, wähle es bei „{0}“.",
+    "fr": "L'aspect s'applique à toutes les photos : pour en changer une seule, choisissez-la dans « {0} ».",
+    "es": "El aspecto se aplica a todas las fotos: para cambiar solo una, elígela en «{0}».",
+    "pt": "A aparência vale para todas as fotos: para mudar só uma, escolha-a em «{0}»."
+  },
+  "adv_for_note": {
+    "it": "Queste impostazioni valgono per tutte le foto.",
+    "en": "These settings apply to all photos.",
+    "de": "Diese Einstellungen gelten für alle Fotos.",
+    "fr": "Ces réglages s'appliquent à toutes les photos.",
+    "es": "Estos ajustes se aplican a todas las fotos.",
+    "pt": "Estas configurações valem para todas as fotos."
   }
 }

@@ -60,12 +60,15 @@
   <h2 data-i18n="sec_settings"></h2>
   <p id="settingsNote" class="help" style="display:none" data-i18n="settings_note"></p>
   <h3 data-i18n="sec_look"></h3>
+  <p class="row" id="forRow" style="display:none"><label for="s_for" class="rlab" data-i18n="lbl_for"></label> <select id="s_for"></select> <img id="forThumb" alt="" style="display:none"></p>
+  <p id="forNote" class="help" style="display:none" data-i18n="for_note"></p>
   <p class="row"><label for="s_layout" class="rlab" data-i18n="lbl_layout"></label> <select id="s_layout"></select></p>
   <p class="row" id="fontRow"><label for="s_font" class="rlab" data-i18n="lbl_font"></label> <select id="s_font"></select></p>
   <p class="row"><label for="s_digit_style" class="rlab" data-i18n="lbl_digit_style"></label> <select id="s_digit_style"></select></p>
   <p id="s_style_hint" class="help" style="display:none" data-i18n="style_hint"></p>
   <p id="styleFlintHelp" class="help" style="display:none" data-i18n="style_flint_help"></p>
   <p class="row"><label for="s_text_color" class="rlab" data-i18n="lbl_text_color"></label> <select id="s_text_color"></select></p>
+  <p class="row" id="forResetRow" style="display:none"><button type="button" id="forReset" class="btn small"></button></p>
   <div id="wfPrev">
     <h3 data-i18n="sec_preview"></h3>
     <div class="prevwrap"><canvas id="wfPreview"></canvas></div>
@@ -76,6 +79,7 @@
     <p class="row"><label for="s_lang" class="rlab" data-i18n="lbl_lang"></label> <select id="s_lang"></select></p>
     <p class="row"><button type="button" id="advBtn" class="btn small" aria-expanded="false" aria-controls="advBody"><span data-i18n="adv_btn"></span> <span class="arrow" aria-hidden="true">▾</span></button></p>
     <div id="advBody" style="display:none">
+      <p id="advForNote" class="help" style="display:none" data-i18n="adv_for_note"></p>
       <p class="row"><label for="s_clock_mode" class="rlab" data-i18n="lbl_clock_mode"></label> <select id="s_clock_mode"></select></p>
       <p class="row"><label for="s_leading_zero" class="rlab" data-i18n="lbl_leading_zero"></label> <select id="s_leading_zero"></select></p>
       <p class="row"><label for="s_outline" class="rlab" data-i18n="lbl_outline"></label> <select id="s_outline"></select></p>

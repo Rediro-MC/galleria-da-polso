@@ -11,6 +11,9 @@ solo** (bianco o nero, in base alla foto).
 > dallo store, pagina delle impostazioni, una foto, passi. Non sono stati provati l'aggiornamento sopra
 > un'installazione esistente, l'iPhone e il Pebble 2 Duo. Le novità della 1.1.0 sono qui sotto; serve
 > **PebbleOS 4.44.3 o più recente** («Requisiti»).
+>
+> I sorgenti di questo repository sono quelli della **1.3.0**, **non ancora pubblicata** nello store: ha una
+> funzione in più, l'**aspetto dell'ora foto per foto** (25/12/2026). Qui sotto è segnata «dalla 1.3.0».
 
 |  |  |
 |---|---|
@@ -18,8 +21,8 @@ solo** (bianco o nero, in base alla foto).
 | ![Galleria su emery con la foto chiara](../../docs/design/galleria/s9_emery_a_anton_chiara.png)<br>**emery** — «Ora in alto», Anton, foto di esempio chiara → testo nero | ![Galleria su emery, Ora grande, contorno con ombra](../../docs/design/galleria/s9_emery_b_francois_trasparente3d_scura.png)<br>**emery** — «Ora grande», Francois One, stile «contorno con ombra» |
 
 Screenshot dal gate **S9-prep** (05/09/2026), con le due foto di esempio CC0 e nessuna foto tua;
-tutti gli altri sono in `../../docs/design/galleria/`. La **pagina delle impostazioni di oggi** è
-quella del gate **S14** del **19/09/2026** (qui sotto); del gate del **14/09/2026** resta la pagina
+tutti gli altri sono in `../../docs/design/galleria/`. La **pagina delle impostazioni della 1.2.0** è
+quella del gate **S14** del **19/09/2026** (qui sotto; la riga «Vale per» della 1.3.0 non è in nessuno scatto); del gate del **14/09/2026** resta la pagina
 com'era prima di quelle novità (nella 1.1.0 cambiano solo i testi della sezione «Aiuto»): `s13_ux4_page_it_editor_400.png` («Ritaglio» aperto, con la
 cornice e l'anteprima dell'orologio sotto) e `s13_ux4_page_it_adv_400.png` («Altre impostazioni»
 aperte). Dal gate della notte prima restano la pagina intera (`s13_ux3_page_it_400.png`), la tessera
@@ -155,6 +158,32 @@ Nell'ordine in cui la scorri:
    Staatliches — e l'aiuto sparisce appena li scegli; con un **Pebble 2 Duo** collegato e «solo
    contorno» avvisa anche che lì il contorno delle cifre è **sottile**, e che con foto molto
    dettagliate conviene lo stile pieno.
+
+   **Dalla 1.3.0: un aspetto diverso per una foto.** La 1.2.0, quella nello store, non ce
+   l'ha: lì le quattro voci valgono sempre per tutte le foto. Con la 1.3.0 ogni foto può avere le
+   sue, una per una: se di una foto cambi solo il font, le altre tre voci restano quelle di tutte.
+   - **Una foto che c'è già**: sopra «Disposizione» c'è la riga **«Vale per»**, che parte da «tutte le
+     foto». Scegli lì la foto (numero nell'elenco e fine del nome, per esempio «Foto 3 · …84512399»; se
+     c'è, accanto si vede la miniatura) e cambia le voci che vuoi: quelle lasciate su **«come le
+     altre»** seguono la scelta fatta per tutte le foto.
+   - **Una foto che stai aggiungendo**: con «Ritaglio» aperto «Vale per» offre «tutte le foto» e
+     **«solo questa foto»**. La foto nasce con le sue scelte solo se la riga è su «solo questa foto»
+     quando tocchi «Usa questa foto».
+   - **Il segno**: la tessera di una foto con scelte sue porta l'etichetta **«aspetto proprio»**. Se ce
+     n'è almeno una, con «tutte le foto» una riga ricorda «Ciò che hai scelto per una sola foto non
+     cambia.»
+   - **Tornare indietro**: con la foto scelta in «Vale per», **«Rimetti come le altre»** toglie le sue
+     scelte con un tocco. Con «tutte le foto», **«Stesso aspetto per tutte»** le toglie a tutte e
+     chiede **due tocchi**: al primo la pagina dice «Tocca di nuovo per dare lo stesso aspetto a tutte
+     le foto». I due pulsanti compaiono solo se c'è qualcosa da togliere, e il secondo non c'è mentre
+     «Ritaglio» è aperto. Una foto tolta e aggiunta di nuovo riparte «come le altre», se mentre la
+     aggiungi non le dai scelte sue.
+   - **Resta uguale per tutte le foto**: bordo di contrasto, formato ora e zero davanti all'ora,
+     «Insieme all'ora», lingua e cambio foto (ogni quanto, ordine, scossa). Con una foto scelta «Altre
+     impostazioni» lo dice: «Queste impostazioni valgono per tutte le foto.»
+   - Come ogni altra modifica, arriva all'orologio con **Salva**. Le foto di un altro telefono e quelle
+     senza il formato di questo orologio non sono in elenco; la riga non compare se non c'è nessuna
+     foto da scegliere. Le foto di esempio usano sempre l'aspetto di tutte.
 5. Subito sotto «Colore dell'ora», ultima voce di «Aspetto dell'ora», c'è l'**«Anteprima»** (dal
    06/09/2026): la foto con i **pixel veri** — quella scelta con l'**occhio** 👁︎ in basso a sinistra
    della miniatura; mentre «Ritaglio» è aperto questa sezione sparisce, perché l'anteprima si vede
@@ -179,8 +208,17 @@ Nell'ordine in cui la scorri:
      acceso (se le hai tolte tutte, o con «Ora grande», la nota non compare); di Quick View e testo
      ingrandito la pagina non dice più niente;
    - con il **Font di sistema** e una delle due disposizioni con l'ora piccola («Ora in alto» o «Ora
-     in basso») si vede la sola foto: «Font di sistema: qui non si vedono, sull'orologio sì» (con
-     «Ora grande» l'anteprima disegna Anton, come fa l'orologio);
+     in basso») si vede la sola foto: «Font di sistema: qui non si vedono, sull'orologio sì» (dalla
+     1.3.0 «Font di sistema: le cifre non si vedono qui, sull'orologio sì»; con «Ora
+     grande» l'anteprima disegna Anton, come fa l'orologio);
+   - **dalla 1.3.0** l'anteprima segue «Vale per». Di una foto già salvata la pagina non ha
+     i pixel: si vedono **solo le cifre** su un fondo neutro, e la didascalia lo dice («*nome*: qui vedi
+     solo l'ora, non la foto»; con il colore automatico aggiunge «sull'orologio il colore dipende dalla
+     foto»). Con il Font di sistema e l'ora piccola non si vedono nemmeno le cifre: resta il fondo neutro
+     con la nota qui sopra. Con «tutte le foto», se si vede una foto vera e in elenco ce ne sono almeno
+     due, la didascalia aggiunge «L'aspetto vale per tutte le foto: per cambiarne una sola, sceglila in
+     «Vale per».» L'occhio di una foto con un aspetto suo, o qualunque occhio se in «Vale per» è già scelta
+     una foto, sposta lì anche «Vale per»;
    - se qualcosa va storto la sezione dice «Anteprima non disponibile» e il resto della pagina
      continua a funzionare.
 
@@ -219,7 +257,8 @@ segue la **lingua dell'orologio** (se è una di queste sei; altrimenti inglese),
 impostazioni» — permette di sceglierne una a mano: sono **7 voci**, «Automatica (orologio:
 Italiano)», «English», «Italiano», «Deutsch», «Français», «Español», «Português». Il
 cambio è **immediato**, senza ricaricare la pagina e senza passare dall'orologio: tutti e sei i
-dizionari (134 voci di testo per lingua) viaggiano nell'indirizzo della pagina.
+dizionari (134 voci di testo per lingua nella 1.2.0, 149 nella 1.3.0) viaggiano
+nell'indirizzo della pagina.
 
 La stessa impostazione vale anche **sull'orologio**: con «Automatica» la data resta quella del
 firmware (quindi segue il *language pack* installato, anche russo o cinese) — dalla **1.1.0** con il
@@ -266,6 +305,9 @@ fare è scritto nella sezione «Aiuto» della pagina, e più in esteso qui sotto
   **Pebble 2 Duo** lo schermo è in bianco e nero e l'ombra non è disponibile: le due voci con ombra
   sono **spente** (dove il telefono le mostra lo stesso dicono «(non sul Duo)») e valgono come le
   corrispondenti piatte. Con il **Font di sistema** lo stile non si applica (resta pieno).
+- **Aspetto foto per foto** (dalla 1.3.0, non ancora nello store): quando arriva una foto con
+  scelte sue, disposizione, font, stile cifre e colore dell'ora cambiano insieme alla foto; le altre
+  usano l'aspetto scelto per tutte.
 - **Cambio foto**: la foto cambia da sola ogni 5, 15, 30 o 60 minuti, ogni 3, **6** o **12** ore
   (le ultime due dal 19/09/2026), oppure una volta al giorno alle 4:00 — o **mai**, se preferisci
   tenerne una sola (di serie: ogni 30 min) —, in ordine «come l'elenco» o «a caso». Il calcolo
@@ -343,7 +385,11 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
   finora. La pagina di S14 è più corta di 418 B — la sua parte in base64 passa da 113.968 a **113.412**
   caratteri (⌈85.058 / 3⌉ × 4) — ma l'ordine di grandezza non cambia: i due totali
   restano da rimisurare al prossimo gate. Con la 1.1.0 la parte in base64 è di **113.304** caratteri; con
-  3 foto l'indirizzo misura circa 202.000 caratteri su Pebble Time 2. Vedi `PIANO.md` §7.
+  3 foto l'indirizzo misura circa 202.000 caratteri su Pebble Time 2. Con la 1.3.0 (aspetto foto
+  per foto, 25/12/2026, non ancora pubblicata) la parte in base64 è di **121.064** caratteri e
+  l'indirizzo ad album vuoto di **207.624** su Pebble Time 2 e **183.957** su Pebble 2 Duo; un
+  indirizzo così lungo non è mai stato provato su un iPhone, e su Android il massimo aperto davvero è
+  209.247 (19/09/2026). Vedi `PIANO.md` §7.
 - **La memoria dell'app non si rimpicciolisce mai da sola**: eliminare o sostituire foto non libera
   spazio nel file dell'orologio (il firmware lo ricompatta solo quando è quasi pieno). Con PebbleOS
   4.40.0 o più recente un file cresciuto non dovrebbe più rallentare l'avvio: vedi «Galleria si avvia
@@ -361,6 +407,9 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
   l'anteprima si sposta sotto la cornice), mostra un'**ora campione** (12:34) e non disegna la riga
   delle info, «PM», Quick View né il testo ingrandito; con il **Font di sistema** non disegna le
   cifre (salvo «Ora grande», dove l'orologio stesso usa Anton).
+- L'**aspetto foto per foto** (1.3.0) è provato solo in emulatore, sul PC e in Firefox: su
+  un orologio o un telefono veri non è mai girato. Se la stessa foto ha aspetti diversi su due telefoni,
+  vince l'ultimo che si collega.
 - La pagina delle impostazioni è in **sei lingue** (en/it/de/fr/es/pt), ma il **listing dello store**
   resta in inglese: lo store Pebble non è localizzato e, dal **18/09/2026**, anche le note di rilascio
   si scrivono solo in inglese (quelle della 0.2.0 e della 0.4.0, con una riga per lingua, restano come
@@ -374,13 +423,14 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
 src/c/         main.c, ui_time.c, ui_photo.c, ui_digits.c, model.c, storage.c, sync.c, settings.c
                logica pura senza pebble.h (testabile su host): timefmt.c, luma.c, crc.c,
                photo_codec.c, rotation.c, sync_proto.c, datefmt.c (data per lingua, S10+S11)
-               + gal_types.h, settings.h, digit_metrics.h
+               + gal_types.h, settings.h, digit_metrics.h, look.h (aspetto per foto: una parola di
+               16 bit per slot)
 src/pkjs/      index.js (eventi Pebble, modalità dev, retry), album.js (album in localStorage e
                diff), sync.js (motore), devserver.js, crc.js, b64.js, config_page.js (generato),
                i18n.js (dizionari della pagina, generato), digit_masks.js (maschere delle cifre
                per l'anteprima, generato)
 i18n/          messages.json: i testi della config page in it/en/de/fr/es/pt (sorgente unica,
-               134 chiavi × 6 lingue) + README.md (formato, rigenerazione, regole del lessico)
+               149 chiavi × 6 lingue) + README.md (formato, rigenerazione, regole del lessico)
 src/pkjs/config/  sorgenti ES5 della config page: page.html, page.css, page_core.js, page.js,
                pipeline.js (porting byte-esatto di tools/photo_prep.py),
                preview.js (motore dell'anteprima: porting di ui_time.c/ui_digits.c/luma.c)
@@ -390,7 +440,7 @@ store/         quello che serve per pubblicare: icone 48/80/144 e screenshot eme
                da make_assets.py), description.txt, release_notes_*.txt, LISTING.md (il listing,
                con «affermazione → fonte») e PUBLISH.md (la ricetta di pebble publish)
 test/          test host in C (gcc) + test node + selftest Python; fixtures/ con i dati dei test,
-               fra cui logs/ (14 log veri di emulatore e orologio più uno sintetico, per
+               fra cui logs/ (14 log veri di emulatore e orologio più due sintetici, per
                galleria_logstats.py)
 ../../tools/   photo_prep.py (foto → raw6/raw1), gen_digits.py (TTF → strip + digit_metrics.h +
                digit_masks.js), build_config_page.py (inlina la config page), build_i18n.py
@@ -409,6 +459,7 @@ Documenti: `PIANO.md` (piano a sessioni, memoria in §5, problemi aperti in §7)
 `../../docs/design/galleria-s14-feature-v1.md` (le cinque feature del 19/09/2026),
 `../../docs/design/galleria-s18-release-110.md` (la 1.1.0),
 `../../docs/design/galleria-s20-base-nuova-120.md` (la 1.2.0),
+`../../docs/design/galleria-af-aspetto-per-foto.md` (la 1.3.0, l'aspetto foto per foto, D205–D222),
 `i18n/README.md`, `CLAUDE.md` (regole di lavoro sull'app).
 
 ### Dettagli tecnici
@@ -442,7 +493,8 @@ Dietro le novità del **19/09/2026** (sessione S14, cinque feature per la v1.0; 
   rotazione resta il conto dei minuti locali diviso l'intervallo, quindi cadono su ore tonde. Le
   **frecce del font** sono uscite (**D137**) e la pagina delle impostazioni ne è uscita più
   leggera: **85.058 B** inlinati, con l'avviso soft a 86.016 B e il tetto a 98.304 B (**84.977 B**
-  con la 1.1.0).
+  con la 1.1.0 e la 1.2.0; **90.798 B** con l'aspetto foto per foto, sopra l'avviso, accettato con
+  la decisione **D212**, e **7.506 B** sotto il tetto).
 
 Dietro le novità della **1.1.0** (`../../docs/design/galleria-s18-release-110.md`):
 
@@ -455,6 +507,19 @@ Dietro le novità della **1.1.0** (`../../docs/design/galleria-s18-release-110.m
 - **Batteria** (**D175**): l'orologio ridisegna la riga delle info solo se cambiano la percentuale o lo
   stato di carica.
 
+Dietro l'**aspetto foto per foto** (1.3.0, 25/12/2026, non ancora pubblicata; spec
+`../../docs/design/galleria-af-aspetto-per-foto.md`):
+
+- **Sull'orologio** ogni foto porta una parola di 16 bit (`src/c/look.h`, **D206**): quattro campi, uno
+  per voce, dove 0 vuol dire «come le altre». Sta in 16 bit che prima erano sempre a zero, quindi il
+  record resta di **234 B** e chi non usa la funzione ha un file identico a quello della 1.2.0
+  (**D207**).
+- **Dal telefono** l'aspetto di una foto nuova viaggia con la foto; quello di una foto già sull'orologio
+  cambia con un messaggio solo, senza rimandare la foto (**D208**). Un telefono che non ha mai deciso
+  l'aspetto di una foto mostra quello dell'orologio e non lo impone (**D209**).
+- **Tornando alla 1.2.0** con almeno una foto con aspetto proprio l'album resta vuoto finché il telefono
+  non rimanda le sue foto, e gli aspetti si perdono: `store/PUBLISH.md`, «Ritorno indietro».
+
 ## Build, test, emulatore
 
 ```bash
@@ -466,7 +531,7 @@ python3 ../../tools/build_i18n.py   # solo i dizionari (i18n/messages.json → s
 pebble clean && pebble build 2>&1 | grep -A4 "MEMORY USAGE"   # SDK 4.44: sviluppo e release (PebbleOS >= 4.44.3)
 python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health \
   --expect-platforms emery,flint --max-fw-min 4.44.3 \
-  --expect-version 1.2.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 \
+  --expect-version 1.3.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 \
   build/galleria.pbw                                         # controllo di release: uscita 0
 
 pebble install --emulator emery --logs
@@ -475,7 +540,7 @@ pebble install --emulator flint && pebble screenshot --emulator flint --no-open 
 
 make -C test                  # tutti i test host: C (gcc), node, selftest Python
 make -C test csptest          # config page con e senza la CSP dell'app Android, in Firefox headless (~15 s; la prima volta serve la rete; fuori da `make -C test`)
-../../tools/gate/gate_core.sh prova1 all   # gate ripetibile: ~45 min, emulatore in esclusiva, fa `pebble wipe`; prima leggere ../../tools/gate/README.md
+../../tools/gate/gate_core.sh prova1 all   # gate ripetibile: ~1 ora (3.586 s nella corsa af2a del 25/12/2026), emulatore in esclusiva, fa `pebble wipe`; prima leggere ../../tools/gate/README.md
 
 # config page in emulatore (dev server al posto della pagina data:)
 python3 ../../tools/galleria_devserver.py --page-dir src/pkjs/config
@@ -542,9 +607,9 @@ che invecchiano.
 - **Codice dell'app**: **MIT** — decisione **U1** presa dall'autore il **05/09/2026**. Il testo integrale è in
   **`LICENSE`** nella radice del repository («Copyright (c) 2026 **Rediro**»); il repository
   (`https://github.com/Rediro-MC/galleria-da-polso`) è pubblico (decisione **U4**).
-- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.2.0**, nel
-  repository e nello store, pubblicata il **24/12/2026** (stesso programma della 1.1.0, permessi nuovi); prima di
-  lei la **1.1.0**, dello stesso giorno (novità in «Che cosa cambia nella 1.1.0»), la **1.0.0** del
+- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.3.0** nel
+  repository (aspetto foto per foto, non ancora pubblicata) e **1.2.0** nello store, pubblicata il **24/12/2026**
+  (stesso programma della 1.1.0, permessi nuovi); prima della 1.2.0 la **1.1.0**, dello stesso giorno (novità in «Che cosa cambia nella 1.1.0»), la **1.0.0** del
   **20/09/2026** (le cinque novità di **S14**: vedi «Dettagli tecnici») e la **0.4.0** del
   **18/09/2026** (spagnolo e portoghese più la pagina delle impostazioni rifatta;
   la 0.2.0 è stata il multilingua di S10, la **0.3.0** è stata scritta ma non è mai stata

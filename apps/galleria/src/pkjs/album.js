@@ -8,8 +8,9 @@
  *
  * Chiavi:
  *   galleria.v1.album        JSON {v, photos[12], order[], orderGen, settings{}, settingsSet, deleted[], orderDirty}
- *   galleria.v1.watch        JSON {at, format, maxChunk, settingsCrc, openMs, slots[12], foreign[]} = ultimo HELLO (per la config page)
- *                            (`openMs`, v1.9: ms dell'apertura del file persist sull'orologio; null se l'HELLO non lo porta)
+ *   galleria.v1.watch        JSON {at, format, maxChunk, settingsCrc, openMs, looks, slots[12], foreign[]} = ultimo HELLO (per la config page)
+ *                            (`openMs`, v1.9: ms dell'apertura del file persist sull'orologio; null se l'HELLO non lo porta;
+ *                            `looks`, AF: 12 parole con l'aspetto di ogni foto; null se l'orologio non le manda, <= 1.2.0)
  *   galleria.v1.p<slot>.<fmt>  payload base64url senza padding (fmt 1 raw6 emery, 2 raw1 flint)
  *
  * Campo `stored` (S7, F12): ogni formato dei metadati (`photos[k].fmts[fmt].stored`) dice se il
@@ -24,6 +25,12 @@
  * prossimo _load e nel primo plan() che tocca quel formato) — un errore di lettura transitorio non
  * deve mai registrare un `false` permanente, che impedirebbe per sempre l'invio della foto.
  *
+ * Campo `look` (AF, D205/D206/D209: docs/design/galleria-af-aspetto-per-foto.md): aspetto dell'ora di UNA foto,
+ * `photos[k].look` = [layout, font, digit_style, text_color], ogni voce -1 ("come le altre") o il valore
+ * dell'impostazione. Tre stati: ASSENTE (album scritto fino alla 1.2.0, o questo telefono non ha mai deciso: il
+ * telefono non impone niente e la pagina mostra cio' che dice l'orologio), ESPLICITO con almeno una voce, ESPLICITO
+ * tutto -1 ("come le altre", deciso qui: toglie dall'orologio un aspetto che c'era). `v` dell'album resta 1.
+ *
  * Regole del piano (stateless come le foto sull'orologio):
  *   foto → da inviare se lo slot sull'orologio non è VALID con lo stesso CRC del formato nativo;
  *   deletes → slot in `deleted` ancora VALID sull'orologio;
@@ -36,6 +43,11 @@
  *              d.settings a quelle dell'orologio: la pagina mostra le impostazioni vere, settingsSet
  *              resta falso e il telefono non manda SETTINGS. Blob assente (orologio 1.0.0), lungo
  *              != 20 o che non torna → nessun allineamento (comportamento di prima).
+ *   aspetti (AF/D208) → solo se l'HELLO porta `looks`. Foto da inviare: la sua parola in photos[i].look (va nel
+ *              PHOTO_BEGIN). Foto gia' sull'orologio con lo stesso CRC e `look` esplicito: la parola del telefono
+ *              nella tabella `looks` (MSG 13). Tutto il resto (foto estranee, foto senza `look`, slot nel piano delle
+ *              foto o delle eliminazioni) conserva la parola dell'HELLO. La tabella e' nel piano solo se differisce
+ *              dall'HELLO. Due telefoni con la stessa foto e aspetti espliciti diversi: vince l'ultimo che si collega.
  * Le foto del piano hanno load(cb) al posto di bytes: il motore decodifica una foto per volta.
  *
  * Regole di applyPayload (revisione post code-review S5b, F6/F8/F10):
@@ -54,7 +66,9 @@
  *   settingsSet. Se la pagina è stata aperta senza lo snapshot dell'orologio (d.watch ancora null, o
  *   opts.noWatch: l'HELLO è arrivato a pagina aperta) le foto AGGIUNTE da un payload delta della
  *   PAGINA (opts.highSlots, che index.js passa solo da webviewclosed) vanno negli slot liberi più
- *   alti (11, 10…) e l'ordine viene rimappato (_highSlots). */
+ *   alti (11, 10…) e l'ordine viene rimappato (_highSlots).
+ *   Aspetti (AF/D209): `looks` si applica DOPO le foto e la rinumerazione, solo alla foto con quel photo_id; una foto
+ *   tolta e rimessa riparte da "come le altre" esplicito. */
 var b64 = require('./b64');
 var crc = require('./crc');
 
@@ -91,6 +105,11 @@ var SETTINGS_FIELDS = [
   ['lang', 0, 6, 0]               /* S10/D31, S11/D39: byte 13 (ex secondo `reserved`); 0 = auto, 1 en, 2 it, 3 de, 4 fr, 5 es, 6 pt */
 ];
 
+/* AF/D206: aspetto di una foto. Voci nell'ordine di `look`: [bit di partenza, valore massimo, maschera]; nella
+ * parola il campo vale valore + 1 (0 = "come le altre"). Gemello di src/c/look.h: bit 11-15 riservati, a 0. */
+var LOOK_FIELDS = [[0, 2, 3], [2, 5, 7], [5, 3, 7], [8, 4, 7]];   /* layout, font, digit_style, text_color */
+var LOOK_RESERVED = 0xF800;
+
 /* ---- helper puri ---- */
 
 function isInt(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v; }
@@ -112,6 +131,48 @@ function uniqueSlots(list) {
   for (i = 0; i < list.length; i++) {
     v = list[i];
     if (isSlot(v) && !seen[v]) { seen[v] = true; out.push(v); }
+  }
+  return out;
+}
+
+/* `look` valido (4 interi, ognuno -1..massimo) → copia nuova; altrimenti null. */
+function cleanLook(l) {
+  var out = [], i;
+  if (!isArray(l) || l.length !== LOOK_FIELDS.length) { return null; }
+  for (i = 0; i < LOOK_FIELDS.length; i++) {
+    if (!isInt(l[i]) || l[i] < -1 || l[i] > LOOK_FIELDS[i][1]) { return null; }
+    out.push(l[i]);
+  }
+  return out;
+}
+
+/* [layout, font, digit_style, text_color] → parola di 16 bit; assente (undefined/null) → 0. */
+function packLook(l) {
+  var w = 0, i;
+  if (!l) { return 0; }
+  for (i = 0; i < LOOK_FIELDS.length; i++) { w |= (l[i] + 1) << LOOK_FIELDS[i][0]; }
+  return w;
+}
+
+/* Parola → [layout, font, digit_style, text_color]; null se non e' valida (bit riservati, campo fuori intervallo). */
+function unpackLook(w) {
+  var out = [], i, v;
+  if (!isInt(w) || w < 0 || w > 0xFFFF || (w & LOOK_RESERVED)) { return null; }
+  for (i = 0; i < LOOK_FIELDS.length; i++) {
+    v = ((w >> LOOK_FIELDS[i][0]) & LOOK_FIELDS[i][2]) - 1;
+    if (v > LOOK_FIELDS[i][1]) { return null; }
+    out.push(v);
+  }
+  return out;
+}
+
+/* Le 12 parole di HELLO.LOOKS (o dello snapshot) → copia nuova; qualunque altra forma → null. */
+function cleanWords(a) {
+  var out = [], k;
+  if (!isArray(a) || a.length !== MAX_SLOTS) { return null; }
+  for (k = 0; k < MAX_SLOTS; k++) {
+    if (!isInt(a[k]) || a[k] < 0 || a[k] > 0xFFFF) { return null; }
+    out.push(a[k]);
   }
   return out;
 }
@@ -224,10 +285,12 @@ function emptyData() {
 /* Rilegge un record foto dal JSON, scartando ciò che non torna. `stored` assente o non booleano
  * (album scritto prima di S7) → null = "da sondare": lo risolve _migrateStored(). */
 function sanitizePhoto(p) {
-  var out, f, fm, n = 0;
+  var out, f, fm, look, n = 0;
   if (!p || typeof p !== 'object' || !isInt(p.id) || p.id === 0) { return null; }
   out = { id: u32(p.id), name: (typeof p.name === 'string') ? p.name.slice(0, 64) : '', fmts: {} };
   if (typeof p.thumb === 'string' && p.thumb.length <= MAX_THUMB_CHARS) { out.thumb = p.thumb; }
+  look = cleanLook(p.look);                /* AF: assente o fuori formato → assente ("non deciso qui") */
+  if (look) { out.look = look; }
   for (f = 1; f <= 2; f++) {
     fm = p.fmts ? p.fmts[f] : null;
     if (fm && fm.len === FMT_LEN[f] && isInt(fm.crc)) {
@@ -323,6 +386,7 @@ Album.prototype._loadWatch = function () {
   if (!w || typeof w !== 'object' || !w.slots || typeof w.slots.length !== 'number') { return null; }
   /* Snapshot scritto prima di v1.9 (senza `openMs`): resta valido, il campo vale null. */
   w.openMs = isInt(w.openMs) ? (w.openMs & 0xFFFF) : null;
+  w.looks = cleanWords(w.looks);           /* AF: snapshot di prima, o di un orologio <= 1.2.0 → null */
   return w;
 };
 
@@ -403,7 +467,8 @@ function decodeChecked(str, fmt, expectedCrc) {
   return bytes;
 }
 
-/* payload = {v:1, settings?, order?, deleted?, photos?: [{slot, photo_id, fmt, len, crc, data?, url?, name?, thumb?}]}
+/* payload = {v:1, settings?, order?, deleted?, photos?: [{slot, photo_id, fmt, len, crc, data?, url?, name?, thumb?}],
+ *            looks?: [{slot, photo_id, look: [layout, font, digit_style, text_color]}]}   (AF/D209, passo 3b)
  * opts.full: stato completo (slot non elencati → eliminati); opts.allowUrl: voci senza `data`
  * ammesse come "solo metadati" (dev server, payload scaricato a richiesta dal loader);
  * opts.shown (S18): impostazioni mostrate dalla pagina (pageShownSettings), per la fusione a tre vie
@@ -431,12 +496,13 @@ Album.prototype.applyPayload = function (payload, opts) {
   var self = this;
   var res = { ok: true, changed: false, added: [], updated: [], deleted: [], errors: [] };
   var ids = {}, listed = {}, i, e, slot, fmt, id, crcv, cur, bytes, payload64, prev, k, key, order, st, w;
-  var shown, incoming, touched;
+  var shown, incoming, touched, look;
   var fullUnsafe = false;   /* voci non identificabili: in `full` niente eliminazioni implicite */
   var written = [];         /* [slot, fmt, valore precedente | null] per ogni setPayload riuscito (rollback) */
   var pending = {};         /* 'slot.fmt' → [slot, fmt]: rimozioni di payload rimandate a dopo _save() */
   var orig = {};            /* slot → {fmt: stored} dei metadati ORIGINALI, prima di ogni mutazione */
   var prevs = {};           /* 'slot.fmt' → byte del payload ORIGINALE (o null): letti una volta sola */
+  var gone = {};            /* AF: slot tolti da questo payload, o in un Salva di prima e non ancora dall'orologio */
   opts = opts || {};
   if (!payload || typeof payload !== 'object' || payload.v !== V) {
     res.ok = false;
@@ -444,6 +510,13 @@ Album.prototype.applyPayload = function (payload, opts) {
     return res;
   }
   if (opts.highSlots && (d.watch === null || opts.noWatch) && !opts.full) { payload = this._highSlots(payload); }   /* S18/D174: slot 0 */
+  (isArray(payload.deleted) ? uniqueSlots(payload.deleted) : []).concat(d.deleted).forEach(function (k) { gone[k] = true; });
+  /* AF/D209: foto messa in uno slot appena tolto = foto appena aggiunta, che nella pagina nasce "come le altre". Va
+   * detto ESPLICITO: se e' la stessa immagine (stesso id e CRC: ramo idempotente, o eliminazione mai arrivata
+   * all'orologio) la foto non riparte, e con `look` assente tornerebbe l'aspetto di prima. */
+  function resetLook(s, p) {
+    if (gone[s] && (!p.look || packLook(p.look))) { p.look = [-1, -1, -1, -1]; res.changed = true; }
+  }
   function pendRemove(s, f) { pending[s + '.' + f] = [s, f]; }
   /* un payload scritto ora annulla una rimozione decisa prima per la stessa chiave (voce dev senza
    * data seguita da una con data; secondo formato della stessa foto nuova) */
@@ -520,6 +593,7 @@ Album.prototype.applyPayload = function (payload, opts) {
         }
         if (typeof e.name === 'string' && e.name !== cur.name) { cur.name = e.name.slice(0, 64); res.changed = true; }
         if (typeof e.thumb === 'string' && e.thumb.length <= MAX_THUMB_CHARS && e.thumb !== cur.thumb) { cur.thumb = e.thumb; res.changed = true; }
+        resetLook(slot, cur);
         continue;                                               /* idempotente */
       }
       /* PRIMA il payload nuovo (la stessa chiave si sovrascrive), POI la foto vecchia: se setItem
@@ -551,6 +625,7 @@ Album.prototype.applyPayload = function (payload, opts) {
         if (res.updated.indexOf(slot) < 0 && res.added.indexOf(slot) < 0) { res.updated.push(slot); }
       }
       cur.fmts[fmt] = { len: FMT_LEN[fmt], crc: crcv, stored: payload64 ? true : false };
+      resetLook(slot, cur);
       res.changed = true;
     }
   }
@@ -574,6 +649,23 @@ Album.prototype.applyPayload = function (payload, opts) {
   });
   /* uno slot riempito da questo payload non può restare fra le eliminazioni pendenti */
   d.deleted = d.deleted.filter(function (k) { return !d.photos[k]; });
+
+  /* 3b. aspetti per foto (AF/D209), a foto registrate e slot tolti: ogni voce vale solo per la foto con quel
+   * photo_id (una foto non registrata o sostituita non prende l'aspetto di un'altra). Voce rotta = errore della
+   * voce, il resto del payload vale. */
+  if (payload.looks !== undefined && !isArray(payload.looks)) { res.errors.push('looks non e\' un array'); }
+  if (isArray(payload.looks)) {
+    if (payload.looks.length > MAX_SLOTS) { res.errors.push('looks: ' + payload.looks.length + ' voci, al piu\' ' + MAX_SLOTS); }
+    for (i = 0; i < payload.looks.length && i < MAX_SLOTS; i++) {
+      e = payload.looks[i];
+      if (!e || typeof e !== 'object' || !isSlot(e.slot)) { res.errors.push('looks ' + i + ': voce non valida'); continue; }
+      cur = d.photos[e.slot];
+      look = cleanLook(e.look);
+      if (!look) { res.errors.push('looks slot ' + e.slot + ': aspetto non valido'); continue; }
+      if (!cur || cur.id !== u32(e.photo_id)) { res.errors.push('looks slot ' + e.slot + ': foto diversa o assente'); continue; }
+      if (!cur.look || !sameArray(cur.look, look)) { cur.look = look; res.changed = true; }
+    }
+  }
 
   /* 4. ordine */
   if (isArray(payload.order)) {
@@ -641,7 +733,7 @@ Album.prototype.applyPayload = function (payload, opts) {
  * basso, ma l'orologio può già avere foto lì (dell'altro telefono, o di prima della reinstallazione):
  * il piano le sovrascriverebbe. Qui le foto AGGIUNTE (slot senza foto locale, o con
  * una foto che questo stesso payload elimina: la pagina riusa quello slot) passano negli slot liberi più ALTI (11, 10, …: l'orologio si riempie dal
- * basso) e `order` viene rimappato allo stesso modo, prima che si scriva qualunque payload.
+ * basso) e `order` e `looks` (AF: ogni voce segue la sua foto) vengono rimappati allo stesso modo, prima che si scriva qualunque payload.
  * Una foto di id diverso su uno slot NON eliminato è una sostituzione e resta dov'è (spostarla
  * lascerebbe nell'album anche la vecchia).
  * Candidati: slot senza foto locale, non fra le eliminazioni (pendenti o del payload) e non usati
@@ -699,17 +791,26 @@ Album.prototype._highSlots = function (payload) {
       out.order.push((isSlot(k) && map[k] !== undefined) ? map[k] : k);
     }
   }
+  if (isArray(payload.looks)) {
+    out.looks = [];
+    for (i = 0; i < payload.looks.length; i++) {
+      e = payload.looks[i];
+      out.looks.push((e && typeof e === 'object' && isSlot(e.slot) && map[e.slot] !== undefined) ? copyWithSlot(e, map[e.slot]) : e);
+    }
+  }
   this.log('[album] ' + when + ': foto nuove negli slot alti (' + desc.join(',') + ')');
   return out;
 };
 
 /* Piano di sync per l'HELLO ricevuto (sync.js provider.plan). hello = {format, maxChunk,
- * settingsCrc|null|undefined, openMs, slots: [12 × {state, crc}], settings: 20 byte|null (S18)}. */
+ * settingsCrc|null|undefined, openMs, slots: [12 × {state, crc}], settings: 20 byte|null (S18),
+ * looks: 12 parole|null|undefined (AF)}. */
 Album.prototype.plan = function (hello) {
   var d = this.data, self = this, ws, mirrored = false;
   var fmt = hello.format, slots = hello.slots || [];
-  var out = { photos: [], settings: null, order: null, deletes: [] };
+  var out = { photos: [], settings: null, order: null, deletes: [], looks: null };
   var k, p, w, valid, myCrc, foreign = [], orderBytes, i, wslots = [], stored, probed = false;
+  var words = cleanWords(hello.looks), table = words ? words.slice() : null;   /* AF: null = orologio <= 1.2.0, niente aspetti */
 
   for (k = 0; k < MAX_SLOTS; k++) {
     w = slots[k] || { state: 0, crc: 0 };
@@ -732,7 +833,10 @@ Album.prototype.plan = function (hello) {
       this.log('[album] slot ' + k + ': nessun payload nel formato ' + fmt + ' dell\'orologio (da rifare il ritaglio)');
       continue;
     }
-    if (valid && w.crc === p.fmts[fmt].crc) { continue; }          /* già sull'orologio */
+    if (valid && w.crc === p.fmts[fmt].crc) {                      /* già sull'orologio */
+      if (table && p.look) { table[k] = packLook(p.look); }        /* AF: solo un aspetto ESPLICITO si impone */
+      continue;
+    }
     stored = p.fmts[fmt].stored;
     if (stored === null) {
       /* migrazione non conclusa (la sonda di _load non aveva risposto): una sonda UNA TANTUM qui,
@@ -750,7 +854,7 @@ Album.prototype.plan = function (hello) {
       this.log('[album] slot ' + k + ': payload fmt ' + fmt + ' assente e nessun loader: saltata');
       continue;
     }
-    out.photos.push(this._planPhoto(k, fmt, p));
+    out.photos.push(this._planPhoto(k, fmt, p, table ? packLook(p.look) : 0));
   }
 
   /* eliminazioni: solo quelle ancora VALID; le altre sono già fatte */
@@ -759,6 +863,16 @@ Album.prototype.plan = function (hello) {
     if (wslots[k].state === 1) { out.deletes.push(k); return true; }
     return false;
   });
+
+  /* AF/D208: la tabella parte solo se dice qualcosa di nuovo. Si congela qui: un Salva a sync in corso vale per il
+   * piano dopo. _planLooks/_helloLooks servono a onDone per lo snapshot. */
+  this._helloLooks = words;
+  this._planLooks = null;
+  if (table && !sameArray(table, words)) {
+    this._planLooks = table;
+    out.looks = [];
+    for (k = 0; k < MAX_SLOTS; k++) { out.looks.push(table[k] & 0xFF, (table[k] >> 8) & 0xFF); }
+  }
 
   if (d.orderDirty || out.photos.length || out.deletes.length) {
     this._planOrderGen = d.orderGen;      /* onDone azzera orderDirty solo se l'ordine è ancora questo (revisione S5b) */
@@ -794,6 +908,7 @@ Album.prototype.plan = function (hello) {
               /* v1.9 (perf 04/09): tempo di apertura del file persist; la config page avvisa se e'
                * sopra la soglia. Orologio vecchio (campo assente) -> null, mai un avviso. */
               openMs: isInt(hello.openMs) ? (hello.openMs & 0xFFFF) : null,
+              looks: words ? words.slice() : null,
               slots: wslots, foreign: foreign };
   this._saveWatch();
   /* eliminazioni già fatte sull'orologio: via dalla lista; `probed` = campi `stored` appena decisi */
@@ -823,9 +938,11 @@ Album.prototype._dropCorrupt = function (slot, fmt, why) {
   this._save();
 };
 
-Album.prototype._planPhoto = function (slot, fmt, p) {
+/* `look` (AF) = parola che viaggia nel PHOTO_BEGIN, congelata al piano: se cambia prima dell'invio ci pensa il
+ * prossimo HELLO, con ALBUM_LOOKS. */
+Album.prototype._planPhoto = function (slot, fmt, p, look) {
   var self = this;
-  var photo = { slot: slot, photoId: p.id, format: fmt, length: FMT_LEN[fmt], crc: p.fmts[fmt].crc, name: p.name };
+  var photo = { slot: slot, photoId: p.id, format: fmt, length: FMT_LEN[fmt], crc: p.fmts[fmt].crc, name: p.name, look: look };
   photo.load = function (cb) {
     /* L'album può essere cambiato dopo il piano (Save durante la sync): il piano vale solo se lo slot
      * ha ancora la stessa foto; altrimenti la foto salta e il prossimo HELLO rifà il piano. */
@@ -867,7 +984,7 @@ Album.prototype._planPhoto = function (slot, fmt, p) {
 
 /* Esiti della sync (sync.js provider.onDone). */
 Album.prototype.onDone = function (summary) {
-  var d = this.data, changed = false, watchChanged = false, self = this;
+  var d = this.data, changed = false, watchChanged = false, self = this, w = d.watch, k;
   if (!summary) { return; }
   if (summary.order === 'OK' && d.orderDirty && this._planOrderGen === d.orderGen) { d.orderDirty = false; changed = true; }
   (summary.deletes || []).forEach(function (s) {
@@ -876,19 +993,29 @@ Album.prototype.onDone = function (summary) {
       d.deleted.splice(d.deleted.indexOf(k), 1);
       changed = true;
     }
-    if (parts[1] === 'OK' && self._watchSlot(k, 0, 0)) { watchChanged = true; }   /* S6: snapshot per la config page */
+    if (parts[1] === 'OK' && self._watchSlot(k, 0, 0, 0)) { watchChanged = true; }   /* S6: snapshot per la config page */
   });
+  /* AF: tabella accettata → nello snapshot i soli slot che cambiava rispetto all'HELLO; gli altri (foto arrivate ed
+   * eliminazioni di questa stessa sync) li ha gia' aggiornati _watchSlot. */
+  if (summary.looks === 'OK' && this._planLooks && w && w.looks) {
+    for (k = 0; k < MAX_SLOTS; k++) {
+      if (this._planLooks[k] !== this._helloLooks[k]) { w.looks[k] = this._planLooks[k]; watchChanged = true; }
+    }
+  }
   if (changed) { this._save(); }
   if (watchChanged) { this._saveWatch(); }
 };
 
 /* S6: lo snapshot dell'HELLO (`watch`, stato per la config page) viene aggiornato con gli esiti della
  * sync, così la pagina aperta subito dopo non mostra "da inviare" foto appena arrivate né slot
- * appena eliminati. Il prossimo HELLO lo sostituisce comunque per intero. */
-Album.prototype._watchSlot = function (slot, state, crc) {
+ * appena eliminati. Il prossimo HELLO lo sostituisce comunque per intero. AF: con lo slot cambia anche la parola
+ * dell'aspetto (`look`: quella mandata nel PHOTO_BEGIN, 0 per uno slot svuotato), altrimenti la foto nuova, che ha il
+ * CRC giusto, mostrerebbe nella pagina l'aspetto di quella che ha sostituito. */
+Album.prototype._watchSlot = function (slot, state, crc, look) {
   var w = this.data.watch, i;
   if (!w || !w.slots || !isSlot(slot)) { return false; }
   w.slots[slot] = { state: state, crc: crc };
+  if (w.looks) { w.looks[slot] = look | 0; }
   if (w.foreign) {
     i = w.foreign.indexOf(slot);
     if (i >= 0) { w.foreign.splice(i, 1); }
@@ -898,7 +1025,7 @@ Album.prototype._watchSlot = function (slot, state, crc) {
 
 Album.prototype.onPhotoResult = function (photo, ok, code) {
   this.log('[album] foto slot ' + (photo ? photo.slot : '?') + ': ' + (ok ? 'OK' : 'fallita (' + code + ')'));
-  if (ok && photo && this._watchSlot(photo.slot, 1, u32(photo.crc))) { this._saveWatch(); }
+  if (ok && photo && this._watchSlot(photo.slot, 1, u32(photo.crc), photo.look)) { this._saveWatch(); }
 };
 
 Album.prototype.setLoader = function (fn) { this.loader = fn; };
@@ -913,6 +1040,29 @@ Album.prototype.state = function () {
   var d = this.data;
   return { v: V, photos: d.photos, order: d.order.slice(), settings: d.settings, settingsSet: d.settingsSet,
            deleted: d.deleted.slice(), orderDirty: d.orderDirty, watch: d.watch };
+};
+
+/* AF/D209: le foto per la config page, con `look` gia' DECISO: quello esplicito di questo telefono, altrimenti lo
+ * specchio dell'orologio (parola dello snapshot, se lo slot e' VALID con lo stesso CRC e la parola e' != 0), altrimenti
+ * assente. Le voci con uno specchio sono COPIE: state() da' le foto per riferimento e scriverci renderebbe esplicito, e
+ * poi definitivo su disco, cio' che questo telefono non ha mai deciso. */
+Album.prototype.pagePhotos = function () {
+  var d = this.data, w = d.watch, out = [], k, p, ws, look, c, f;
+  for (k = 0; k < MAX_SLOTS; k++) {
+    p = d.photos[k];
+    ws = (w && w.looks && w.slots) ? w.slots[k] : null;
+    if (p && !p.look && ws && ws.state === 1 && w.looks[k] && p.fmts[w.format] && p.fmts[w.format].crc === u32(ws.crc)) {
+      look = unpackLook(w.looks[k]);
+      if (look) {
+        c = {};
+        for (f in p) { if (Object.prototype.hasOwnProperty.call(p, f)) { c[f] = p[f]; } }
+        c.look = look;
+        p = c;
+      }
+    }
+    out.push(p);
+  }
+  return out;
 };
 
 Album.prototype.count = function () {
@@ -954,4 +1104,6 @@ module.exports.settingsCrc = settingsCrc;
 module.exports.decodeSettings = decodeSettings;
 module.exports.pageShownSettings = pageShownSettings;
 module.exports.SETTINGS_FIELDS = SETTINGS_FIELDS;
+module.exports.packLook = packLook;       /* AF/D206 */
+module.exports.unpackLook = unpackLook;
 module.exports.INTERVALS = INTERVALS;   /* S14/D139: i test pinnano la lista unica degli intervalli */

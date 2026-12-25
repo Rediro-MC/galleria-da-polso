@@ -4,6 +4,7 @@
 #include "ui_photo.h"
 #include "ui_time.h"
 #include "photo_codec.h"
+#include "model.h"           /* AF: model_current_look() letta DENTRO le notifiche, come fa ui_time.c */
 
 static uint8_t  s_fmt;
 static GSize    s_size;
@@ -11,10 +12,11 @@ static bool     s_loaded;
 static uint16_t s_fail_mask;
 static bool     s_resource_ok;
 
-static int      s_persist_calls, s_resource_calls, s_changed_calls;
+static int      s_persist_calls, s_resource_calls, s_changed_calls, s_look_calls;   /* AF: ui_time_look_changed */
 static int      s_tick_calls, s_layout_calls, s_style_calls, s_full_calls, s_progress_calls;
 static int      s_lang_calls, s_lang_order, s_ui_seq;   /* S10: ui_time_lang_changed + ordine fra le notifiche */
 static int      s_progress_index, s_progress_count;
+static int      s_look_seen, s_look_order;                /* AF: parola vista dall'ultima notifica; ordine */
 static uint8_t  s_last_slot;
 static uint16_t s_last_generation;
 static uint32_t s_last_resource;
@@ -64,6 +66,17 @@ bool ui_photo_load_resource(uint32_t resource_id) {
 
 void ui_time_photo_changed(void) {
   s_changed_calls++;
+  s_look_seen = model_current_look();
+}
+
+/* AF (D211): chiamata da model.c quando la foto a video resta la stessa ma cambia la sua parola look. */
+void ui_time_look_changed(void) {
+  s_ui_seq++;
+  s_look_calls++;
+  s_look_seen = model_current_look();
+  if (s_look_order == 0) {
+    s_look_order = s_ui_seq;
+  }
 }
 
 /* S7: le ui_time_* usate da sync.c (sync_env_settings_changed / sync_env_progress). Nessun effetto:
@@ -121,6 +134,9 @@ void shim_ui_reset_counters(void) {
   s_persist_calls = 0;
   s_resource_calls = 0;
   s_changed_calls = 0;
+  s_look_calls = 0;
+  s_look_seen = -1;
+  s_look_order = 0;
   s_last_slot = 0xFF;
   s_last_generation = 0;
   s_last_resource = 0;
@@ -147,7 +163,10 @@ uint16_t shim_ui_last_generation(void)                 { return s_last_generatio
 int      shim_ui_resource_calls(void)                  { return s_resource_calls; }
 uint32_t shim_ui_last_resource(void)                   { return s_last_resource; }
 int      shim_ui_photo_changed(void)                   { return s_changed_calls; }
-int      shim_ui_total_calls(void)                     { return s_persist_calls + s_resource_calls + s_changed_calls; }
+int      shim_ui_total_calls(void)                     { return s_persist_calls + s_resource_calls + s_changed_calls + s_look_calls; }
+int      shim_ui_look_changed(void)                    { return s_look_calls; }
+int      shim_ui_look_seen(void)                       { return s_look_seen; }
+int      shim_ui_look_order(void)                      { return s_look_order; }
 int      shim_ui_tick_calls(void)                      { return s_tick_calls; }
 int      shim_ui_layout_calls(void)                    { return s_layout_calls; }
 int      shim_ui_style_calls(void)                     { return s_style_calls; }
@@ -157,4 +176,4 @@ int      shim_ui_progress_index(void)                  { return s_progress_index
 int      shim_ui_progress_count(void)                  { return s_progress_count; }
 int      shim_ui_lang_calls(void)                      { return s_lang_calls; }
 int      shim_ui_lang_order(void)                      { return s_lang_order; }
-int      shim_ui_time_calls(void)                      { return s_tick_calls + s_layout_calls + s_style_calls + s_full_calls + s_lang_calls; }
+int      shim_ui_time_calls(void)                      { return s_tick_calls + s_layout_calls + s_style_calls + s_full_calls + s_lang_calls + s_look_calls; }

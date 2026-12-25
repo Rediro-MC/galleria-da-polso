@@ -1,5 +1,9 @@
 # Galleria — specifica S6: config page (crop, quantizzazione, anteprima, impostazioni)
 
+> → **25/12/2026 (AF, versione 1.3.0, non ancora pubblicata)**: in «Aspetto dell'ora» c'è in più la riga «Vale per» (`#forRow`, `#s_for`)
+> e nel payload la chiave `looks`. Struttura in `galleria.md` §6, contratto e misure in `galleria-af-aspetto-per-foto.md` §4 e §9.2. Qui
+> sotto resta la pagina fino alla 1.2.0.
+>
 > → **24/12/2026 (S18, versione 1.1.0, pubblicata il 24/12/2026)**: undicesima revisione, «Revisione S18» in fondo — testi
 > dell'Aiuto, regole del Duo su `fmt === 2`, impostazioni dell'orologio nella pagina di un telefono nuovo.
 >

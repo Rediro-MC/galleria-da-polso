@@ -23,6 +23,8 @@
  * Revisione v1.9 (05/09, F26): caso (k) fuori focus SENZA hold — shake, impostazioni e album cambiati
  * mentre una notifica copre la watchface non toccano bitmap ne' persist; al ritorno in primo piano
  * UNA sola applicazione "rot(focus)"; un tick sullo stesso slot non fa ricerche persist (F10).
+ * AF (D211): casi (l)-(o), la parola look della foto a video (model_current_look) copiata al caricamento, il cambio del
+ * solo aspetto (ui_time_look_changed), mai durante l'hold, slot sostituito durante una sync.
  *
  * Isolamento: model.c ha stato static senza reset (s_shake resta se il manifest non e' leggibile,
  * s_bad_mask e s_tap_subscribed non vengono azzerati da model_init): ogni caso scrive rotstate 0
@@ -35,6 +37,7 @@
 #include "ui_fake.h"
 #include "model.h"
 #include "storage.h"
+#include "look.h"            /* AF: GAL_LOOK_NONE, gal_look_pack */
 #include "settings.h"
 #include "rotation.h"
 #include "photo_codec.h"
@@ -74,7 +77,7 @@ static uint16_t chunk_len(uint16_t i) {
 }
 
 /* Scrive i chunk e committa lo slot (generation + 1), come PHOTO_DATA×N + PHOTO_END. */
-static void commit_photo(uint8_t slot) {
+static void commit_photo_look(uint8_t slot, uint16_t look) {   /* AF: con l'aspetto arrivato nel PHOTO_BEGIN */
   int errors = 0;
   for (uint16_t i = 0; i < PHOTO_CHUNKS; i++) {
     if (storage_write_chunk(slot, i, g_photo + (uint32_t)i * GAL_CHUNK_BYTES, chunk_len(i)) != STORAGE_OK) {
@@ -82,7 +85,11 @@ static void commit_photo(uint8_t slot) {
     }
   }
   CHECK_EQ(errors, 0);
-  CHECK_EQ(storage_commit_slot(slot, FMT_RAW6, PHOTO_LEN, g_crc, 0x100u + slot), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(slot, FMT_RAW6, PHOTO_LEN, g_crc, 0x100u + slot, look), STORAGE_OK);
+}
+
+static void commit_photo(uint8_t slot) {
+  commit_photo_look(slot, GAL_LOOK_NONE);
 }
 
 /* ---- tempo: 29/08/2026, ora:minuto ---- */
@@ -741,6 +748,258 @@ static void test_out_of_focus_no_hold(void) {
   shutdown();
 }
 
+/* ---- AF (D211): parola look della foto a video ---- */
+
+#define W_A  0x0013u                         /* basso + LECO */
+#define W_B  0x008Eu                         /* grande + Barlow + pieno 3D */
+#define W_C  0x0400u                         /* solo giallo */
+
+/* Tabella intera come ALBUM_LOOKS, SENZA avvisare il modello (lo fa sync.c a fine sync). */
+static void set_look(uint8_t slot, uint16_t w) {
+  uint8_t t[GAL_LOOKS_BYTES];
+  bool changed = false;
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    const uint16_t v = (k == slot) ? w : storage_manifest()->slots[k].look;
+    t[2u * k] = (uint8_t)(v & 0xFFu);
+    t[2u * k + 1u] = (uint8_t)(v >> 8);
+  }
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK(changed);
+}
+
+/* (l) copia in RAM presa al caricamento, notifica gia' con la parola nuova; demo = 0. */
+static void test_look_follows_photo(void) {
+  fresh(0);
+  commit_photo_look(0, W_A);
+  commit_photo_look(1, GAL_LOOK_NONE);
+  commit_photo_look(2, W_B);
+  shim_ui_reset_counters();
+  model_init();                              /* silenzioso anche con un aspetto: ui_time_init lo legge da se' */
+  CHECK_EQ(shim_ui_photo_changed(), 0);
+  CHECK_EQ(shim_ui_look_changed(), 0);
+  CHECK_EQ(model_current_look(), storage_manifest()->slots[model_current_slot()].look);
+  model_album_changed();
+  model_tick(at(10, 0));                     /* 120 mod 3 = 0 */
+  static const uint16_t W[3] = { W_A, GAL_LOOK_NONE, W_B };
+  CHECK_EQ(model_current_slot(), 0);
+  CHECK_EQ(model_current_look(), W_A);
+  shim_ui_reset_counters();
+  shim_lookup_reset();
+  shim_reset_write_count();
+  for (int i = 1; i <= 6; i++) {             /* due giri: ogni foto ritrova il suo aspetto */
+    model_tick(at(10, 5 * i));
+    CHECK_EQ(model_current_slot(), i % 3);
+    CHECK_EQ(model_current_look(), W[i % 3]);
+    CHECK_EQ(shim_ui_photo_changed(), i);
+    CHECK_EQ(shim_ui_look_seen(), W[i % 3]); /* la parola e' gia' quella nuova DENTRO ui_time_photo_changed */
+  }
+  CHECK_EQ(shim_ui_look_changed(), 0);       /* il cambio foto non passa mai da look_changed */
+  CHECK_EQ(shim_lookup_count(), 0);
+  CHECK_EQ(shim_write_count(), 0);
+
+  /* tolte tutte le foto: demo, parola 0 */
+  for (uint8_t k = 0; k < 3; k++) {
+    CHECK_EQ(storage_clear_slot(k), STORAGE_OK);
+  }
+  shim_ui_reset_counters();
+  model_album_changed();
+  CHECK_EQ(model_current_slot(), GAL_SLOT_NONE);
+  CHECK_EQ(model_current_look(), 0);
+  CHECK_EQ(shim_ui_photo_changed(), 1);
+  CHECK_EQ(shim_ui_look_changed(), 0);
+  CHECK_EQ(shim_ui_look_seen(), 0);
+  model_tick(at(10, 35));                    /* anche la demo dopo */
+  CHECK_EQ(model_current_look(), 0);
+  shutdown();
+}
+
+/* (m) cambia SOLO l'aspetto della foto a video: look_changed una volta, nessuna lettura, nessuna riga rot(...). */
+static void test_look_changed_only(void) {
+  fresh(2);
+  boot(10, 0);
+  CHECK_EQ(model_current_slot(), 0);
+  CHECK_EQ(model_current_look(), 0);
+  const int n = shim_log_find("rot(");
+  set_look(0, W_A);
+  CHECK_EQ(model_current_look(), 0);         /* il manifest e' cambiato, la copia non ancora */
+  shim_lookup_reset();
+  model_album_changed();
+  CHECK_EQ(shim_ui_look_changed(), 1);
+  CHECK_EQ(shim_ui_look_seen(), W_A);        /* copia aggiornata PRIMA della notifica */
+  CHECK_EQ(model_current_look(), W_A);
+  CHECK_EQ(shim_ui_photo_changed(), 0);
+  CHECK_EQ(shim_ui_persist_calls(), 0);      /* la foto e' gia' nel bitmap */
+  CHECK_EQ(shim_ui_resource_calls(), 0);
+  CHECK_EQ(shim_ui_total_calls(), 1);
+  CHECK_EQ(shim_ui_time_calls(), 1);
+  CHECK_EQ(shim_lookup_count(), 0);
+  CHECK_EQ(shim_log_find("rot("), n);
+  /* niente altro: tick, focus, album_changed ripetuto */
+  model_tick(at(10, 1));
+  model_focus(false);
+  model_focus(true);
+  model_album_changed();
+  CHECK_EQ(shim_ui_total_calls(), 1);
+  /* cambiato l'aspetto di un'ALTRA foto: nulla adesso, la sua parola quando tocca a lei */
+  set_look(1, W_B);
+  model_album_changed();
+  CHECK_EQ(shim_ui_total_calls(), 1);
+  CHECK_EQ(model_current_look(), W_A);
+  model_tick(at(10, 5));
+  CHECK_EQ(model_current_slot(), 1);
+  CHECK_EQ(model_current_look(), W_B);
+  CHECK_EQ(shim_ui_photo_changed(), 1);
+  CHECK_EQ(shim_ui_look_changed(), 1);
+  /* tolto (torna «come le altre»): notifica anche quella */
+  set_look(1, GAL_LOOK_NONE);
+  model_album_changed();
+  CHECK_EQ(shim_ui_look_changed(), 2);
+  CHECK_EQ(shim_ui_look_seen(), 0);
+  CHECK_EQ(model_current_look(), 0);
+  shutdown();
+
+  /* fuori focus: rimandato al ritorno in primo piano (una volta) */
+  fresh(2);
+  boot(10, 0);
+  model_focus(false);
+  set_look(0, W_C);
+  model_album_changed();
+  model_tick(at(10, 1));
+  CHECK_EQ(shim_ui_total_calls(), 0);
+  CHECK_EQ(model_current_look(), 0);
+  model_focus(true);
+  CHECK_EQ(shim_ui_look_changed(), 1);
+  CHECK_EQ(shim_ui_total_calls(), 1);
+  CHECK_EQ(model_current_look(), W_C);
+  shutdown();
+
+  /* demo a video e senza bitmap: mai look_changed, anche se il manifest cambia aspetti */
+  fresh(0);
+  boot(10, 0);
+  commit_photo_look(3, W_A);
+  storage_clear_slot(3);
+  model_album_changed();
+  CHECK_EQ(shim_ui_look_changed(), 0);
+  CHECK_EQ(model_current_look(), 0);
+  shutdown();
+  fresh(1);
+  shim_ui_set_size(0, 0);
+  boot(10, 0);
+  model_album_changed();
+  shim_ui_reset_counters();
+  model_tick(at(10, 5));
+  CHECK_EQ(shim_ui_look_changed(), 0);
+  shutdown();
+}
+
+/* (n) hold di sync: la copia non segue il manifest; al rilascio una sola notifica, qualunque sia la strada. */
+static void test_look_hold(void) {
+  for (int way = 0; way < 2; way++) {        /* 0: model_album_changed (SYNC_DONE); 1: model_sync_hold(false) */
+    fresh(2);
+    boot(10, 0);
+    model_sync_hold(true);
+    set_look(0, W_B);
+    model_tick(at(10, 1));
+    model_focus(false);
+    model_focus(true);
+    model_settings_changed();
+    model_sync_hold(true);
+    CHECK_EQ(shim_ui_total_calls(), 0);
+    CHECK_EQ(shim_ui_look_changed(), 0);
+    CHECK_EQ(model_current_look(), 0);
+    if (way == 0) {
+      model_album_changed();
+    } else {
+      model_sync_hold(false);
+    }
+    CHECK_EQ(shim_ui_look_changed(), 1);
+    CHECK_EQ(shim_ui_look_seen(), W_B);
+    CHECK_EQ(shim_ui_total_calls(), 1);
+    CHECK_EQ(model_current_look(), W_B);
+    shutdown();
+  }
+  /* cambiato e rimesso com'era durante l'hold: niente */
+  fresh(2);
+  boot(10, 0);
+  model_sync_hold(true);
+  set_look(0, W_B);
+  set_look(0, GAL_LOOK_NONE);
+  model_album_changed();
+  CHECK_EQ(shim_ui_total_calls(), 0);
+  shutdown();
+  /* nello stesso hold cambia l'aspetto E tocca a un'altra foto: solo photo_changed, con la parola della foto nuova */
+  fresh(2);
+  boot(10, 0);
+  model_sync_hold(true);
+  set_look(0, W_A);
+  set_look(1, W_C);
+  model_tick(at(10, 5));
+  model_album_changed();
+  CHECK_EQ(shim_ui_photo_changed(), 1);
+  CHECK_EQ(shim_ui_look_changed(), 0);
+  CHECK_EQ(shim_ui_look_seen(), W_C);
+  CHECK_EQ(model_current_slot(), 1);
+  shutdown();
+}
+
+/* (o) slot a video sostituito durante una sync: finche' la foto vecchia e' a video vale la SUA parola. */
+static void test_look_slot_replaced(void) {
+  fresh(0);
+  commit_photo_look(0, W_A);
+  boot(10, 0);
+  CHECK_EQ(model_current_look(), W_A);
+  model_sync_hold(true);
+  CHECK_EQ(storage_clear_slot(0), STORAGE_OK);   /* PHOTO_BEGIN: aspetto dello slot azzerato nel manifest */
+  model_tick(at(10, 1));
+  CHECK_EQ(model_current_look(), W_A);
+  commit_photo_look(0, W_B);                 /* PHOTO_END: foto nuova con un altro aspetto */
+  model_tick(at(10, 2));
+  CHECK_EQ(model_current_look(), W_A);
+  CHECK_EQ(shim_ui_total_calls(), 0);
+  model_album_changed();
+  CHECK_EQ(shim_ui_persist_calls(), 1);
+  CHECK_EQ(shim_ui_photo_changed(), 1);
+  CHECK_EQ(shim_ui_look_changed(), 0);       /* e' una foto nuova, non un cambio di aspetto */
+  CHECK_EQ(shim_ui_look_seen(), W_B);
+  CHECK_EQ(model_current_look(), W_B);
+
+  /* sostituita da una foto senza aspetto: non eredita */
+  shim_ui_reset_counters();
+  model_sync_hold(true);
+  CHECK_EQ(storage_clear_slot(0), STORAGE_OK);
+  commit_photo(0);
+  model_album_changed();
+  CHECK_EQ(shim_ui_photo_changed(), 1);
+  CHECK_EQ(shim_ui_look_seen(), 0);
+  CHECK_EQ(model_current_look(), 0);
+  shutdown();
+
+  /* sync interrotta dopo il BEGIN: slot vuoto al rilascio -> demo con le generali */
+  fresh(0);
+  commit_photo_look(0, W_A);
+  boot(10, 0);
+  model_sync_hold(true);
+  CHECK_EQ(storage_clear_slot(0), STORAGE_OK);
+  model_sync_hold(false);
+  CHECK_EQ(model_current_slot(), GAL_SLOT_NONE);
+  CHECK_EQ(model_current_look(), 0);
+  CHECK_EQ(shim_ui_look_changed(), 0);
+  CHECK_EQ(shim_ui_photo_changed(), 1);
+  shutdown();
+
+  /* foto illeggibile: il bitmap e' perso, si passa all'altra con la SUA parola */
+  fresh(0);
+  commit_photo_look(0, W_A);
+  commit_photo_look(1, W_B);
+  boot(10, 0);
+  shim_ui_set_persist_fail_mask(1u << 1);
+  model_tick(at(10, 5));
+  CHECK_EQ(model_current_slot(), 0);
+  CHECK_EQ(model_current_look(), W_A);
+  CHECK_EQ(shim_ui_look_seen(), W_A);
+  shutdown();
+}
+
 /* ================================ main ================================ */
 
 static void run(const char *name, void (*fn)(void)) {
@@ -764,6 +1023,10 @@ int main(void) {
   run("bad_slot_album_changed",   test_bad_slot_and_album_changed);
   run("shake_debounce",           test_shake_debounce);
   run("out_of_focus_no_hold",     test_out_of_focus_no_hold);
+  run("look_follows_photo",       test_look_follows_photo);
+  run("look_changed_only",        test_look_changed_only);
+  run("look_hold",                test_look_hold);
+  run("look_slot_replaced",       test_look_slot_replaced);
   printf("test_model: %d ok, %d falliti\n", g_ok, g_fail);
   return g_fail ? 1 : 0;
 }

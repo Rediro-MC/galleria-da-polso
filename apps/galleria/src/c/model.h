@@ -37,5 +37,10 @@ void model_album_changed(void);
 void model_sync_hold(bool on);
 /* Slot persist mostrato, GAL_SLOT_NONE se è una demo. */
 uint8_t model_current_slot(void);
+/* AF (D211): parola look (look.h) della foto MOSTRATA, copiata dal manifest quando la foto è stata caricata — durante
+ * una sync il manifest cambia sotto la foto ancora a video, questa copia no. 0 (come le altre) per le demo e senza
+ * foto. Se il telefono cambia l'aspetto della foto a video (ALBUM_LOOKS) il modello aggiorna la copia e chiama
+ * ui_time_look_changed(), mai durante l'hold di sync. */
+uint16_t model_current_look(void);
 
 #endif /* GALLERIA_MODEL_H */

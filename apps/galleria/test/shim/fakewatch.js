@@ -12,6 +12,9 @@
  *   w.openMs = 2150;                                 // HELLO.OPEN_MS (v1.9); w.noOpenMs = orologio vecchio
  *   w.noHelloSettings = true;                        // S18/D174: HELLO senza la tupla SETTINGS (orologio 1.0.0)
  *   w.helloSettingsLen = 19;                         // S18: tupla SETTINGS troncata a N byte (prova del rifiuto)
+ *   w.slots[k].look;                                 // AF/D206: parola dell'aspetto della foto (0 = come le altre)
+ *   w.noLooks = true;                                // AF: orologio 1.2.0 (HELLO senza LOOKS, MSG 13 -> NOT_SUPPORTED, tupla del BEGIN ignorata)
+ *   w.helloLooksLen = 23;                            // AF: tupla LOOKS dell'HELLO troncata a N byte (prova del rifiuto)
  *   w.progress                                        // [k, n] di "Foto k/n" (SYNC_REQUEST{OFFSET}: F3)
  *
  * `nameKeys` (S8, bug di campo F-S8-1 del 30/08/2026): l'app Core Devices (Android) consegna al PKJS
@@ -57,7 +60,8 @@ function toNameKeys(d) {
 }
 
 var MSG = { JS_READY: 1, HELLO: 2, SYNC_REQUEST: 3, SYNC_READY: 4, PHOTO_BEGIN: 5, PHOTO_DATA: 6,
-            PHOTO_END: 7, STATUS: 8, SYNC_DONE: 9, SETTINGS: 10, ALBUM_ORDER: 11, ALBUM_DELETE: 12 };
+            PHOTO_END: 7, STATUS: 8, SYNC_DONE: 9, SETTINGS: 10, ALBUM_ORDER: 11, ALBUM_DELETE: 12,
+            ALBUM_LOOKS: 13 };
 var CODE = { OK: 0, CRC_ERR: 1, NO_SPACE: 2, BAD_FORMAT: 3, BUSY: 4, SEQ_ERR: 5, NOT_SUPPORTED: 6, STORAGE_ERR: 7 };
 var FMT_LEN = { 1: 34200, 2: 3024 };
 var MAX_SLOTS = 12, SLOT_NONE = 0xFF, CHUNK = 256;
@@ -67,6 +71,12 @@ var DEFAULT_SETTINGS = [1, 0, 0, 0, 0, 0, 0, 30, 0, 0, 1, 15, 0, 0, 0, 0, 0, 0];
  * MSG.SETTINGS e' lo specchio di settings_validate() (src/c/settings.c): S8 alza il font a <= 5
  * (D22: 4 Francois One, 5 Staatliches) e aggiunge il controllo digit_style <= 3 (D21); S14 alza
  * layout a <= 2 (D136) e mette 360 e 720 nella lista degli intervalli (D139). */
+
+/* AF/D206: gal_look_valid() (src/c/look.h): bit 11-15 a 0, campo font <= 6, stile <= 4, colore <= 5. */
+function lookValid(w) {
+  return (w & 0xF800) === 0 && ((w >> 2) & 7) <= 6 && ((w >> 5) & 7) <= 4 && ((w >> 8) & 7) <= 5;
+}
+function word(a, i) { return (a[i] & 255) | ((a[i + 1] & 255) << 8); }
 
 function FakeWatch(opts) {
   opts = opts || {};
@@ -82,6 +92,9 @@ function FakeWatch(opts) {
    * 1.0.0, che non la manda; `helloSettingsLen` (solo test) la tronca o la allunga. */
   this.noHelloSettings = !!opts.noHelloSettings;
   this.helloSettingsLen = 0;
+  /* AF/D208: orologio 1.2.0, che non conosce gli aspetti per foto. */
+  this.noLooks = !!opts.noLooks;
+  this.helloLooksLen = 0;
   this.log = opts.log || function () {};
   /* F-S8-1: payload verso il PKJS con le chiavi-NOME e i byte con segno (app Core Devices). */
   this.nameKeys = (opts.nameKeys !== undefined) ? !!opts.nameKeys : NAMEKEYS_DEFAULT;
@@ -96,7 +109,7 @@ FakeWatch.prototype.wipe = function () {
   var k;
   this.slots = [];
   this.buffers = [];
-  for (k = 0; k < MAX_SLOTS; k++) { this.slots.push({ state: 0, crc: 0, photoId: 0, generation: 0 }); this.buffers.push(null); }
+  for (k = 0; k < MAX_SLOTS; k++) { this.slots.push({ state: 0, crc: 0, photoId: 0, generation: 0, look: 0 }); this.buffers.push(null); }
   this.order = [];
   this.settings = DEFAULT_SETTINGS.slice();
   this.state = 'IDLE';
@@ -115,6 +128,8 @@ FakeWatch.prototype.validSlots = function () {
 function u32(v) { return (v === undefined || v === null) ? undefined : (v >>> 0); }
 function u8(v) { v = u32(v); return (v === undefined) ? undefined : (v > 255 ? 255 : v); }
 
+/* `slot` = quello RICEVUTO anche negli STATUS d'errore, come prv_status() di sync_proto.c; undefined (tupla SLOT
+ * assente, o messaggio che non riguarda uno slot) = SLOT_NONE. */
 FakeWatch.prototype._status = function (code, slot, offset) {
   var d = {};
   d[keys.MSG] = MSG.STATUS; d[keys.CODE] = code; d[keys.SLOT] = (slot === undefined) ? SLOT_NONE : slot;
@@ -124,10 +139,12 @@ FakeWatch.prototype._status = function (code, slot, offset) {
 };
 
 FakeWatch.prototype._hello = function () {
-  var d = {}, slots = [], k, c, blob;
+  var d = {}, slots = [], looks = [], k, c, blob;
   for (k = 0; k < MAX_SLOTS; k++) {
     c = this.slots[k].state ? this.slots[k].crc : 0;
     slots.push(this.slots[k].state, c & 255, (c >>> 8) & 255, (c >>> 16) & 255, (c >>> 24) & 255);
+    c = this.slots[k].state ? (this.slots[k].look | 0) : 0;          /* AF: slot non valido = 0 */
+    looks.push(c & 255, (c >>> 8) & 255);
   }
   d[keys.MSG] = MSG.HELLO; d[keys.PROTO] = 1; d[keys.FORMAT] = this.format;
   d[keys.MAX_CHUNK] = this.albumEnabled ? this.maxChunk : 0;
@@ -143,6 +160,7 @@ FakeWatch.prototype._hello = function () {
     }
     d[keys.SETTINGS] = blob;
   }
+  if (!this.noLooks) { d[keys.LOOKS] = this.helloLooksLen ? looks.slice(0, this.helloLooksLen) : looks; }   /* dopo SETTINGS */
   return d;
 };
 
@@ -157,9 +175,10 @@ FakeWatch.prototype.idle = function () {
   return true;
 };
 
-FakeWatch.prototype._commit = function (slot, fmt, length, crc32, photoId) {
+FakeWatch.prototype._commit = function (slot, fmt, length, crc32, photoId, look) {
   var s = this.slots[slot];
   s.state = 1; s.format = fmt; s.length = length; s.crc = crc32; s.photoId = photoId; s.generation++;
+  s.look = look | 0;                                  /* AF: nello stesso record, mai la parola della foto di prima */
   if (this.order.indexOf(slot) < 0) { this.order.push(slot); }
 };
 
@@ -186,8 +205,11 @@ FakeWatch.prototype.handle = function (d) {
 };
 
 FakeWatch.prototype._handle = function (d, msg) {
-  var slot, fmt, len, c, off, id, data, p, s, k, i, b, order, seen, ended, blob, n, chunks;
+  var slot, fmt, len, c, off, id, data, p, s, k, i, b, order, seen, ended, blob, n, chunks, look;
   switch (msg) {
+    case 0:                                          /* tupla MSG assente (SYNC_MSG_NONE): nessuna risposta */
+      return null;
+
     case MSG.JS_READY:
       return this._hello();
 
@@ -206,18 +228,27 @@ FakeWatch.prototype._handle = function (d, msg) {
       return s;
 
     case MSG.PHOTO_BEGIN:
-      if (this.state !== 'SYNCING') { return this._status(CODE.BUSY); }
-      slot = u8(d[keys.SLOT]); fmt = u8(d[keys.FORMAT]); len = u32(d[keys.LENGTH]); c = u32(d[keys.CRC]);
-      off = u32(d[keys.OFFSET]); id = u32(d[keys.PHOTO_ID]);
-      if (slot === undefined || fmt === undefined || len === undefined || c === undefined || off === undefined || id === undefined) {
-        return this._status(CODE.BAD_FORMAT);
+      slot = u8(d[keys.SLOT]);
+      if (this.state !== 'SYNCING') { return this._status(CODE.BUSY, slot); }
+      fmt = u8(d[keys.FORMAT]); len = u32(d[keys.LENGTH]); c = u32(d[keys.CRC]);
+      off = u32(d[keys.OFFSET]) || 0; id = u32(d[keys.PHOTO_ID]);            /* OFFSET facoltativo: assente = 0 */
+      if (slot === undefined || fmt === undefined || len === undefined || c === undefined || id === undefined) {
+        return this._status(CODE.BAD_FORMAT, slot);
       }
       if (slot >= MAX_SLOTS || fmt !== this.format || len !== FMT_LEN[fmt] || id === 0) { return this._status(CODE.BAD_FORMAT, slot); }
+      /* AF/D208: tupla LOOKS facoltativa di 2 B; assente = 0, altra lunghezza o parola non valida = BAD_FORMAT.
+       * D219: una tupla che non e' un array di byte (es. un numero) vale come assente (prv_get_bytes di sync.c). */
+      look = 0;
+      if (!this.noLooks && Array.isArray(d[keys.LOOKS])) {
+        if (d[keys.LOOKS].length !== 2) { return this._status(CODE.BAD_FORMAT, slot); }
+        look = word(d[keys.LOOKS], 0);
+        if (!lookValid(look)) { return this._status(CODE.BAD_FORMAT, slot); }
+      }
       p = this.pending;
       if (p && p.slot === slot && p.photoId === id && p.crc === c && off === p.next) {
         /* ripresa: CRC parziale conservato, "Foto k/n" fermo */
       } else {
-        if (this.slots[slot].state === 1) { this.slots[slot].state = 0; this.slots[slot].crc = 0; }   /* svuotato nel manifest */
+        if (this.slots[slot].state === 1) { this.slots[slot].state = 0; this.slots[slot].crc = 0; this.slots[slot].look = 0; }   /* svuotato nel manifest */
         this.pending = p = { slot: slot, fmt: fmt, length: len, crc: c, photoId: id, next: 0, buf: [] };
         if (!(this.countedSlot === slot && this.countedId === id)) {
           this.countedSlot = slot; this.countedId = id;
@@ -227,15 +258,17 @@ FakeWatch.prototype._handle = function (d, msg) {
           this._progress(k, this.count);
         }
       }
+      p.look = look;                                  /* vale l'ultimo BEGIN accettato, ripresa compresa */
       return this._status(CODE.OK, slot, p.next);
 
     case MSG.PHOTO_DATA:
-      if (this.state !== 'SYNCING') { return this._status(CODE.BUSY); }
+      slot = u8(d[keys.SLOT]);
+      if (this.state !== 'SYNCING') { return this._status(CODE.BUSY, slot); }
       p = this.pending;
-      if (!p) { return this._status(CODE.SEQ_ERR, SLOT_NONE, 0); }
-      slot = u8(d[keys.SLOT]); off = u32(d[keys.OFFSET]); data = d[keys.DATA];
+      if (!p) { return this._status(CODE.SEQ_ERR, slot, 0); }
+      off = u32(d[keys.OFFSET]); data = d[keys.DATA];
       if (slot !== p.slot) { return this._status(CODE.SEQ_ERR, p.slot, p.next); }
-      if (off === undefined || !data) { return this._status(CODE.SEQ_ERR, p.slot, p.next); }
+      if (off === undefined || !Array.isArray(data)) { return this._status(CODE.SEQ_ERR, p.slot, p.next); }
       n = data.length;
       if (off < p.next) { this.log('[watch] duplicato off=' + off + ' ignorato'); return null; }
       if (off > p.next || off % CHUNK !== 0 || n === 0 || n > this.maxChunk || off + n > p.length ||
@@ -247,19 +280,20 @@ FakeWatch.prototype._handle = function (d, msg) {
       return null;                                   /* nessuna risposta: basta l'ACK */
 
     case MSG.PHOTO_END:
-      if (this.state !== 'SYNCING') { return this._status(CODE.BUSY); }
-      slot = u8(d[keys.SLOT]); id = u32(d[keys.PHOTO_ID]);
+      slot = u8(d[keys.SLOT]);
+      if (this.state !== 'SYNCING') { return this._status(CODE.BUSY, slot); }
+      id = u32(d[keys.PHOTO_ID]);
       p = this.pending;
       if (!p) {
         if (slot !== undefined && slot < MAX_SLOTS && this.slots[slot].state === 1 && this.slots[slot].photoId === id) {
           return this._status(CODE.OK, slot, this.slots[slot].length);   /* ritrasmissione dopo il commit */
         }
-        return this._status(CODE.SEQ_ERR, SLOT_NONE, 0);
+        return this._status(CODE.SEQ_ERR, slot, 0);
       }
       if (slot !== p.slot) { return this._status(CODE.SEQ_ERR, p.slot, p.next); }
       if (p.next !== p.length) { return this._status(CODE.SEQ_ERR, p.slot, p.next); }
       if (crc.crc32(p.buf) !== p.crc) { this.pending = null; return this._status(CODE.CRC_ERR, slot, 0); }
-      this._commit(slot, p.fmt, p.length, p.crc, p.photoId);
+      this._commit(slot, p.fmt, p.length, p.crc, p.photoId, p.look);
       this.buffers[slot] = p.buf;
       this.pending = null;
       return this._status(CODE.OK, slot, p.length);
@@ -296,15 +330,26 @@ FakeWatch.prototype._handle = function (d, msg) {
         if (ended || b >= MAX_SLOTS || seen[b]) { return this._status(CODE.BAD_FORMAT); }
         seen[b] = true;
       }
+      if (!this.albumEnabled) { return this._status(CODE.NOT_SUPPORTED); }     /* STORAGE_DISABLED */
       this.order = order.filter(function (x) { return x !== SLOT_NONE; });
       return this._status(CODE.OK);
 
     case MSG.ALBUM_DELETE:
       slot = u8(d[keys.SLOT]);
-      if (slot === undefined || slot >= MAX_SLOTS) { return this._status(CODE.BAD_FORMAT); }
-      this.slots[slot].state = 0; this.slots[slot].crc = 0; this.buffers[slot] = null;
+      if (slot === undefined || slot >= MAX_SLOTS) { return this._status(CODE.BAD_FORMAT, slot); }
       if (this.pending && this.pending.slot === slot) { this.pending = null; }
+      if (!this.albumEnabled) { return this._status(CODE.NOT_SUPPORTED, slot); }     /* STORAGE_DISABLED */
+      this.slots[slot].state = 0; this.slots[slot].crc = 0; this.slots[slot].look = 0; this.buffers[slot] = null;
       return this._status(CODE.OK, slot);
+
+    case MSG.ALBUM_LOOKS:
+      if (this.noLooks) { return this._status(CODE.NOT_SUPPORTED); }
+      blob = d[keys.LOOKS];
+      if (!blob || blob.length !== 2 * MAX_SLOTS) { return this._status(CODE.BAD_FORMAT); }
+      for (k = 0; k < MAX_SLOTS; k++) { if (!lookValid(word(blob, 2 * k))) { return this._status(CODE.BAD_FORMAT); } }
+      if (!this.albumEnabled) { return this._status(CODE.NOT_SUPPORTED); }     /* STORAGE_DISABLED */
+      for (k = 0; k < MAX_SLOTS; k++) { this.slots[k].look = this.slots[k].state === 1 ? word(blob, 2 * k) : 0; }
+      return this._status(CODE.OK);
 
     default:
       return this._status(CODE.NOT_SUPPORTED);

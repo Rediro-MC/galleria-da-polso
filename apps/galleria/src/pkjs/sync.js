@@ -7,18 +7,25 @@
  *   sync.resync();      // dopo una modifica dell'album: nuovo JS_READY → HELLO → piano (S5b)
  *
  * provider.plan(hello) → { photos: [{slot, photoId, format, length, crc, bytes | load(cb)}],
- *                          settings: bytes20|null, order: bytes12|null, deletes: [slot, ...] }
+ *                          settings: bytes20|null, order: bytes12|null, deletes: [slot, ...],
+ *                          looks: bytes24|null }   (AF/D208: tabella degli aspetti per foto, MSG 13; facoltativo)
+ *                        (photos[i].look, AF: parola di 16 bit con l'aspetto della foto, tupla LOOKS del PHOTO_BEGIN;
+ *                        assente o 0 = "come le altre", la tupla si omette)
  *                        (bytes = Array di 0..255; load(cb(err, bytes)) = caricamento pigro, S5b:
  *                        il motore decodifica UNA foto per volta e libera i byte dopo l'esito)
  * provider.onPhotoResult(photo, ok, code)   (opzionale)
  * provider.onDone(summary)                  (opzionale) summary = { photosOk, photosFailed, settings, order,
- *                        deletes ['slot:CODE'], photoCodes ['slot:CODE' per ogni foto fallita], error? }
+ *                        deletes ['slot:CODE'], photoCodes ['slot:CODE' per ogni foto fallita], error?,
+ *                        looks? }   (AF: ULTIMA chiave, solo se ALBUM_LOOKS e' partito; sempre un codice: se la sync
+ *                        si chiude prima della risposta vale quello di `error`, cioe' 'watchdog')
  * provider.onReadyFailed(why)               (opzionale: JS_READY non consegnato, o nessun HELLO dopo i rinvii)
  * hooks (solo test): beforeData(photo, offset, n) → 'skip' | 'dup' | 'stop' | undefined
  * hello = { proto, format, maxChunk, settingsCrc (null se l'orologio non lo manda), openMs (v1.9,
  *            perf 04/09: ms dell'apertura del file persist sull'orologio; null se non lo manda), slots[12],
  *            settings (S18/D174: i 20 B di GalSettings dell'orologio, 0..255, byte 18-19 = CRC-16 LE;
- *            null se la tupla manca o non e' lunga 20, cioe' orologio 1.0.0) }
+ *            null se la tupla manca o non e' lunga 20, cioe' orologio 1.0.0),
+ *            looks (AF/D208: 12 parole u16, l'aspetto di ogni foto; null se la tupla manca o non e' lunga 24, cioe'
+ *            orologio <= 1.2.0: allora non partono ne' MSG 13 ne' la tupla LOOKS nel PHOTO_BEGIN) }
  *
  * Regole (D9): JS_READY → HELLO atteso entro 10 s dall'ACK (l'HELLO nasce solo dal JS_READY e l'outbox
  * dell'orologio non ritenta): 2 rinvii di JS_READY, poi provider.onReadyFailed (retry lungo di index.js);
@@ -51,7 +58,8 @@ function gv(p, name) {
 
 var MSG = {
   JS_READY: 1, HELLO: 2, SYNC_REQUEST: 3, SYNC_READY: 4, PHOTO_BEGIN: 5, PHOTO_DATA: 6,
-  PHOTO_END: 7, STATUS: 8, SYNC_DONE: 9, SETTINGS: 10, ALBUM_ORDER: 11, ALBUM_DELETE: 12
+  PHOTO_END: 7, STATUS: 8, SYNC_DONE: 9, SETTINGS: 10, ALBUM_ORDER: 11, ALBUM_DELETE: 12,
+  ALBUM_LOOKS: 13
 };
 var CODE = {
   OK: 0, CRC_ERR: 1, NO_SPACE: 2, BAD_FORMAT: 3, BUSY: 4, SEQ_ERR: 5, NOT_SUPPORTED: 6, STORAGE_ERR: 7
@@ -87,6 +95,9 @@ var s = {
   statusTimer: null,
   lastStatusMsg: null,  // messaggio da rinviare se lo STATUS non arriva
   summary: null,
+  hasLooks: false,      // AF: l'ultimo HELLO portava LOOKS (l'orologio capisce gli aspetti per foto)
+  looksSent: false,     // AF: ALBUM_LOOKS partito in questa sync
+  looksCode: null,      // AF: il suo esito; finish() lo mette in coda al riepilogo
   running: false,
   watchdog: null,
   helloTimer: null,     // attesa dell'HELLO dopo l'ACK di un JS_READY (fuori da cancelWait: non è un'attesa di STATUS)
@@ -209,6 +220,15 @@ function parseSettingsBlob(arr) {
   return out;
 }
 
+/* AF/D208: la tupla LOOKS dell'HELLO (24 B, dopo SETTINGS) -> 12 parole u16 little endian; assente o di
+ * un'altra lunghezza (orologio <= 1.2.0, tupla troncata) -> null. */
+function parseLooks(arr) {
+  var out = [], k;
+  if (!arr || typeof arr.length !== 'number' || arr.length !== 24) { return null; }
+  for (k = 0; k < 12; k++) { out.push((arr[k * 2] & 0xFF) | ((arr[k * 2 + 1] & 0xFF) << 8)); }
+  return out;
+}
+
 function parseHello(p) {
   var c = gv(p, 'CRC'), om = gv(p, 'OPEN_MS');
   return {
@@ -221,19 +241,36 @@ function parseHello(p) {
      * (l'orologio misura sempre). */
     openMs: (om === undefined || om === null) ? null : (om & 0xFFFF),
     slots: parseSlots(gv(p, 'SLOTS')),
-    settings: parseSettingsBlob(gv(p, 'SETTINGS'))
+    settings: parseSettingsBlob(gv(p, 'SETTINGS')),
+    looks: parseLooks(gv(p, 'LOOKS'))
   };
 }
 
-/* ---- piano: impostazioni / ordine / eliminazioni, poi foto ---- */
+/* ---- piano: aspetti per foto / impostazioni / ordine / eliminazioni, poi foto ---- */
 
 function runPlan() {
   var plan = s.plan;
   s.summary = { photosOk: 0, photosFailed: 0, settings: null, order: null, deletes: [], photoCodes: [] };
   var steps = [];
-  /* Gli STATUS di SETTINGS/ALBUM_ORDER hanno SLOT 0xFF, quello di ALBUM_DELETE lo slot: uno STATUS con un
+  s.looksSent = false;
+  s.looksCode = null;
+  /* Gli STATUS di SETTINGS/ALBUM_ORDER/ALBUM_LOOKS hanno SLOT 0xFF, quello di ALBUM_DELETE lo slot: uno STATUS con un
    * altro SLOT è la risposta tardiva a un altro messaggio e non va consumato (revisione S5b). Un invio
    * fallito dopo il backoff chiude la sync come per le foto (il telefono è scollegato). */
+  /* AF/D208: gli aspetti delle foto GIA' sull'orologio partono per PRIMI: se lo stesso Salva cambia anche le
+   * impostazioni generali, la foto a video ha gia' le sue scelte quando arriva SETTINGS (nessun lampo). Un esito
+   * diverso da OK non ferma la sync. Le foto nuove portano il loro aspetto nel PHOTO_BEGIN (sendBegin). */
+  if (plan.looks && s.hasLooks) {
+    steps.push(function (next) {
+      var d = {}; d[keys.MSG] = MSG.ALBUM_LOOKS; d[keys.LOOKS] = plan.looks;
+      s.looksSent = true;
+      sendForStatus(d, function (st) {
+        if (st.slot !== SLOT_NONE) { return false; }
+        s.looksCode = codeName(st.code); s.log('[sync] ALBUM_LOOKS -> ' + codeName(st.code)); next();
+        return true;
+      }, function () { s.looksCode = 'send failed'; abortSync('send failed'); });
+    });
+  }
   if (plan.settings) {
     steps.push(function (next) {
       var d = {}; d[keys.MSG] = MSG.SETTINGS; d[keys.SETTINGS] = plan.settings;
@@ -306,6 +343,11 @@ function finish() {
   s.photosDone = null;
   s.readyHandler = null;
   s.busyRetries = 0;
+  /* AF: ultima chiave, anche dopo `error`; senza MSG 13 il riepilogo non cambia. Mai null: chi legge i log distingue
+   * cosi' "partito e rimasto senza risposta" (il codice della chiusura) da "mai partito" (chiave assente) */
+  if (s.looksSent) { summary.looks = s.looksCode || summary.error || 'no status'; }
+  s.looksSent = false;
+  s.looksCode = null;
   s.log('[sync] fine: ' + JSON.stringify(summary));
   if (s.provider && s.provider.onDone) {
     try { s.provider.onDone(summary); } catch (e) { s.log('[sync] onDone: ' + e); }
@@ -507,6 +549,8 @@ function sendBegin() {
   d[keys.CRC] = p.crc | 0;
   d[keys.OFFSET] = c.offset | 0;
   d[keys.COUNT] = (s.photoIndex + 1) | 0;   // R01: k di "Foto k/n" (le foto saltate senza BEGIN accettato contano)
+  /* AF/D208: l'aspetto viaggia con la foto e l'orologio lo scrive al commit, nello stesso record (assente = "come le altre") */
+  if (s.hasLooks && p.look) { d[keys.LOOKS] = [p.look & 0xFF, (p.look >> 8) & 0xFF]; }
   s.log('[sync] PHOTO_BEGIN slot ' + p.slot + ' offset ' + c.offset);
   sendForStatus(d, function (st) {
     switch (st.code) {
@@ -671,6 +715,7 @@ function onMessage(e) {
       }
       s.maxChunk = hello.maxChunk;
       if (s.running) { s.log('[sync] HELLO durante una sync: ignorato'); return; }
+      s.hasLooks = hello.looks !== null;
       try {
         s.plan = s.provider.plan(hello) || {};
       } catch (e) {
@@ -778,6 +823,7 @@ module.exports = {
     s.started = false; s.provider = null; s.hooks = {}; s.maxChunk = 0; s.plan = null; s.photos = [];
     s.photoIndex = 0; s.cur = null; s.busyRetries = 0; s.readyHandler = null; s.photosDone = null;
     s.statusHandler = null; s.lastStatusMsg = null; s.summary = null; s.running = false; s.rerun = false;
+    s.hasLooks = false; s.looksSent = false; s.looksCode = null;
     s.runId++;
   }
 };

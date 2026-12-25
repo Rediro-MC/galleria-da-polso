@@ -2,7 +2,9 @@
  * emulatore (Pebble.platform === 'pypkjs'). Il dev server fa le veci della config page: da lì
  * arrivano lo stato dell'album (GET /state.json, payload "full" con url al posto di data) e i
  * payload delle foto (GET /photo/<k>.raw6|raw1?b64=1, base64url), scaricati a richiesta dal loader
- * dell'album e poi salvati in localStorage come sul telefono. XHR di pypkjs: con la 2.0.7 un
+ * dell'album e poi salvati in localStorage come sul telefono. Lo stato (/state.json e /save.json) passa INTERO ad
+ * album.applyPayload, quindi puo' portare anche `looks: [{slot, photo_id, look}]`, l'aspetto dell'ora per foto
+ * (AF/D209, --looks del dev server); senza la chiave gli aspetti restano quelli dell'album. XHR di pypkjs: con la 2.0.7 un
  * errore non emette 'error' (solo status 0 + readyState 4); la 3.x (sorgente 3.0.4) emette anche
  * 'error' (o 'timeout') e poi readystatechange con status 0. Si usa onreadystatechange + un timer
  * di guardia, che vale con entrambe. */

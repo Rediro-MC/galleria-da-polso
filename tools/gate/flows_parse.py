@@ -16,6 +16,9 @@ import os
 import re
 import sys
 
+sys.dont_write_bytecode = True          # importato dal repo: niente __pycache__ in tools/gate
+from compare import BAD                 # noqa: E402  (stesso elenco di parole d'errore del confronto)
+
 RE_TS = re.compile(r'^\[(\d\d):(\d\d):(\d\d)\] (.*)$')
 RE_PKJS = re.compile(r'^pkjs> (?:(\./src/pkjs/[\w./-]+:\d+:\d+) )?(.*)$')
 RE_WATCH = re.compile(r'^([\w.]+):(\d+)> (.*)$')
@@ -129,6 +132,10 @@ def facts(path):
                               if m.startswith('[sync] SETTINGS (') and re.search(r'\((\d+) B\)', m)])
     d['settings_res'] = lst(every('[sync] SETTINGS -> '))
     d['order_res'] = lst(every('[sync] ALBUM_ORDER -> '))
+    # aspetto dell'ora per foto (AF): esito di ALBUM_LOOKS e ultimo riepilogo con "looks" ('-' = messaggio mai partito)
+    d['looks_res'] = lst(every('[sync] ALBUM_LOOKS -> '))
+    lk = [re.search(r'"looks":"([^"]*)"', f) for f in fines]
+    d['looks_fine'] = next((m.group(1) for m in reversed(lk) if m), '-')
     # scenari di guasto (F3)
     sc = first('[dev] scenario di guasto "', r'"([^"]+)"')
     d['scen'] = sc or '-'
@@ -178,16 +185,36 @@ def facts(path):
     ctl = [c for c in ctl if c]
     d['w_msg'] = lst(['%s:%s' % (c.group(1), c.group(4)) for c in ctl])
     d['w_msg10'] = lst([c.group(4) for c in ctl if c.group(1) == '10'])
+    d['w_msg13'] = lst([c.group(4) for c in ctl if c.group(1) == '13'])
     per = [re.match(r'^photo: slot (\d+) persist crc (\w+)', m) for m in wmsgs]
     d['w_persist'] = lst(['%s:%s' % p.group(1, 2) for p in per if p])
     st_ = [p.group(2) for p in per if p]      # senza lo slot: quale foto si carica dipende dall'ora del PC
     d['w_crc'] = ('MISMATCH' if any(x != 'ok' for x in st_) else 'ok') if st_ else 'none'
-    sto = next((m for m in wmsgs if m.startswith('storage: ')), None)
+    # la riga `quota=`: prima possono uscire `record schema 3 (looks)` o, dalla 1.2.0, `manifest invalid … ignored`
+    sto = next((m for m in wmsgs if m.startswith('storage: quota=')), None) \
+        or next((m for m in wmsgs if m.startswith('storage: ')), None)
     if sto:
         mm = re.search(r'manifest=(\S+) valid=(\d+)', sto)
         d['w_storage'] = ('manifest=%s,valid=%s' % mm.group(1, 2)) if mm else compact(sto)
     else:
         d['w_storage'] = '-'
+    # schema del RECORD letto all'avvio, non quello della chiave 0 (che resta 2): 3 = almeno un aspetto per foto nel
+    # file, 2 = nessuno, - = nessun record valido (file nuovo, o record schema 3 letto dalla 1.2.0)
+    if any(m.startswith('storage: record schema 3') for m in wmsgs):
+        d['w_schema'] = '3'
+    else:
+        d['w_schema'] = '2' if sto and 'manifest=persist' in sto else '-'
+    # chiave 0 del file, cioe' `schema=` della riga `quota=`: se la 1.2.0 trovasse un valore che non conosce AZZEREREBBE il
+    # file invece di ignorare il solo record, e w_schema e w_storage sarebbero gli stessi (F11.4)
+    mm = re.search(r'\bschema=(\d+)', sto or '')
+    d['w_key0'] = mm.group(1) if mm else '-'
+    # look: e luma(: dipendono dalla foto a video, cioe' dall'ora del PC se l'emulatore parte a freddo: nel SUMMARY solo a
+    # emulatore caldo (F9-F11). look = colore deciso a freddo dopo un cambio di aspetto dal vivo, style = sola palette
+    lo = [m for m in wmsgs if m.startswith('look: ')]
+    d['w_look_n'] = len(lo)
+    for why in ('look', 'style', 'band'):
+        d['w_luma_' + why] = sum(1 for m in wmsgs if m.startswith('luma(%s): ' % why))
+    d['w_look'] = compact(lo[-1][len('look: '):]) if lo else '-'
     se = next((m for m in wmsgs if m.startswith('settings: ')), None)
     d['w_settings'] = compact(se[len('settings: '):]) if se else '-'
     ui = [m for m in wmsgs if m.startswith('ui_time: cs=')]
@@ -206,7 +233,8 @@ def facts(path):
     else:
         d['w_luma'] = '-'
     d['w_idle'] = sum(1 for m in wmsgs if 'idle -> IDLE' in m)
-    wbad = [m for m in wmsgs if re.search(r'ERROR|WARN|failed|dropped|MISMATCH|incompleto|unusable|App fault', m)]
+    # `30 s idle -> IDLE` e' contato in w_idle: nello scenario interrupt di F3 e' cio' che si vuole vedere
+    wbad = [m for m in wmsgs if BAD.search(m) and 'idle -> IDLE' not in m]
     d['w_err'] = len(wbad)
     d['w_err_txt'] = compact(wbad[0], 80) if wbad else '-'
     w_fw = next((m for m in wmsgs if m.startswith('watch: fw ')), None)

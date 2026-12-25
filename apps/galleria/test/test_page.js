@@ -57,6 +57,9 @@
  * 6c il ridisegno a ogni cambio di font/stile/layout/colore/contorno/lingua e la nota LECO;
  * 6d la foto vera (editor in corso, aggiunta, chiusura); 6e il degrado quando il motore manca o
  * lancia; 6f un giro con il motore vero (src/pkjs/config/preview.js), se e' gia' in cartella.
+ * Parte AF (in fondo) — aspetto dell'ora foto per foto: AF1 page_core; AF2 «Vale per»; AF3 le generali
+ * restano generali; AF4 una voce alla volta e look0 sul Duo; AF5 regole sui valori risolti; AF6 «Insieme
+ * all'ora»; AF7 editor; AF8 slot riusato; AF9 lingua; AF10 anteprima; AF11 ripristino, avviso, segno.
  * Parte 7 — UX-2 struttura e aspetto: 7a la riga dei KB solo da meta' tetto in su (U-03/D91);
  * 7b la riga «Questo e' l'ordine delle foto» (U-04/D93); 7c «Altre impostazioni» ripiegate,
  * l'apertura derivata dallo stato e la riga «Insieme all'ora» (U-08/D88/D89); 7d la riga del Font con
@@ -657,6 +660,12 @@ section('1h. UX-2 e UX-3: chiavi uscite e chiavi nuove del dizionario (§4)', fu
   var nuove3 = ['btn_loading', 'msg_del_arm', 'edit_adv_btn', 'preview_stale', 'edit_preview_cap',
                 'msg_sending', 'btn_close', 'btn_cancel_armed', 'unsaved_hint', 'footer_send',
                 'cap_next_help'];
+  /* AF (D210/D213): «Vale per» e l'aspetto foto per foto, quindici chiavi in coda (la 13a e' di D219, le
+   * ultime due della revisione: a chi valgono le tendine e «Altre impostazioni») */
+  var nuoveAF = ['lbl_for', 'opt_for_all', 'opt_for_this', 'opt_like_others', 'btn_like_others', 'btn_all_alike',
+                 'badge_own_look', 'for_note', 'preview_cap_digits', 'preview_cap_digits_auto', 'preview_cap_own',
+                 'preview_cap_own_auto', 'msg_alike_arm', 'preview_cap_all', 'adv_for_note'];
+  var prima = I18N.keys.slice(0, -nuoveAF.length);
   var mancanti = [], residue = [], i;
   for (i = 0; i < via2.length; i++) { if (I18N.keys.indexOf(via2[i]) >= 0) { residue.push(via2[i]); } }
   for (i = 0; i < via3.length; i++) { if (I18N.keys.indexOf(via3[i]) >= 0) { residue.push(via3[i]); } }
@@ -668,9 +677,10 @@ section('1h. UX-2 e UX-3: chiavi uscite e chiavi nuove del dizionario (§4)', fu
   /* i18n/README.md e contratto §5 A2: le chiavi nuove vanno IN CODA, nell'ordine di §4.
    * L'appartenenza da sola non lo prova (un dizionario con le nuove in testa passerebbe), e
    * l'ordine conta davvero: gli indici sono quel che finisce nell'artefatto. */
-  eqJson(I18N.keys.slice(-nuove3.length), nuove3,
-         'UX-3: le 11 chiavi nuove sono le ultime, nell\'ordine di §4 (D116)');
-  eqJson(I18N.keys.slice(-(nuove2.length + nuove3.length), -nuove3.length), nuove2,
+  eqJson(I18N.keys.slice(-nuoveAF.length), nuoveAF, 'AF: le 15 chiavi nuove sono le ultime, nell\'ordine');
+  eqJson(prima.slice(-nuove3.length), nuove3,
+         'UX-3: subito prima ci sono le 11 di UX-3, nell\'ordine di §4 (D116)');
+  eqJson(prima.slice(-(nuove2.length + nuove3.length), -nuove3.length), nuove2,
          'S14: e subito prima ci sono le 10 rimaste di UX-2, nello stesso ordine di allora');
   /* S14/D136: la chiave del terzo layout NON sta in coda ma accanto alle sue sorelle, perche'
    * buildOpts la legge li' e il glossario di S10 §3 tiene le tre voci sulla stessa riga. */
@@ -678,7 +688,7 @@ section('1h. UX-2 e UX-3: chiavi uscite e chiavi nuove del dizionario (§4)', fu
      'S14: opt_layout_a_bottom subito dopo opt_layout_a (D136)');
   eq(I18N.keys.indexOf('opt_layout_b'), I18N.keys.indexOf('opt_layout_a') + 2,
      'S14: opt_layout_b resta l\'ultima delle tre (l\'ordine del dizionario non e\' quello della tendina)');
-  eq(I18N.keys.length, 134, 'S14: 135 - 2 + 1 = 134 chiavi (D136/D137)');
+  eq(I18N.keys.length, 149, 'AF: 134 (S14, D136/D137) + 15 = 149 chiavi');
   /* le chiavi che restano e che UX-2/UX-3 riusano: nessuna di queste puo' sparire */
   ['sec_help', 'sec_photos', 'sec_settings', 'sec_preview', 'settings_note', 'slow_lead', 'help_sync',
    'watch_flint', 'watch_unknown', 'lbl_interval', 'lbl_info_row', 'lbl_outline', 'opt_color_white',
@@ -1189,13 +1199,13 @@ section('2a. page.html: id, tag e vincoli del markup', function () {
              'editName', 'cropWrap', 'crop', 'zoomRow', 'zoom', 'fit', 'gamma', 'gammaVal', 'lift', 'liftVal',
              'dither', 'sunlight', 'sunlightRow', 'previewMode', 'previewModeRow', 'preview', 'etime',
              'editPrevCap', 'addRow', 'editAdvBtn', 'editAdvBody',
-             'addOk', 'addCancel', 'settings', 'settingsNote', 's_layout', 'fontRow', 's_font',
+             'addOk', 'addCancel', 'settings', 'settingsNote', 'forRow', 's_for', 'forThumb', 'forNote', 'forResetRow', 'forReset', 's_layout', 'fontRow', 's_font',
              's_clock_mode', 's_leading_zero', 's_interval_min', 's_order', 's_shake_next',
              's_text_color', 's_outline', 's_digit_style', 's_style_hint', 'styleFlintHelp', 's_info_row',
              's_info_row_b0', 's_info_row_b1', 's_info_row_b2', 's_info_row_b3',
              'slow', 'slowLead', 'slowHelpBtn', 'slowFix',
              'wfPrev', 'wfPreview', 'wfPrevCap', 'wfPrevNote',
-             'misc', 'advBtn', 'advBody', 'infoRow', 'infoRowLbl',
+             'misc', 'advBtn', 'advBody', 'advForNote', 'infoRow', 'infoRowLbl',
              'help', 'helpBtn', 'helpBody', 'helpWhy', 'helpFix',
              'footer', 'save', 'cancel', 'msg', 'hint'], i;
   /* ordine nel documento: una lista piatta nell'ordine di visita, per confrontare posizioni
@@ -1451,12 +1461,14 @@ section('2a. page.html: id, tag e vincoli del markup', function () {
   eq(h2s[0].attrs['data-i18n'], K('sec_settings'), 'markup: l\'h2 delle impostazioni porta la chiave sec_settings');
   /* D82: la nota sta in cima a #settings ma SOTTO il titolo di sezione (non nell'header) */
   inOrder([['h2 sec_settings', h2s[0]], ['#settingsNote', get('settingsNote')],
-           ['h3 sec_look', h3s[0]], ['#s_layout', get('s_layout')],
+           ['h3 sec_look', h3s[0]], ['#s_for', get('s_for')], ['#forNote', get('forNote')], ['#s_layout', get('s_layout')],
            ['#s_font', get('s_font')],
            ['#s_digit_style', get('s_digit_style')], ['#s_style_hint', get('s_style_hint')],
-           ['#styleFlintHelp', get('styleFlintHelp')], ['#s_text_color', get('s_text_color')],
+           ['#styleFlintHelp', get('styleFlintHelp')], ['#s_text_color', get('s_text_color')], ['#forReset', get('forReset')],
            ['#wfPrev', get('wfPrev')], ['#misc', get('misc')]],
           'markup: ordine delle impostazioni (D80)');
+  eq(get('advBody').children[0], get('advForNote'), 'markup: la riga «valgono per tutte le foto» apre #advBody (D205)');
+  eq(get('advForNote').style.display, 'none', 'markup: e nasce nascosta');
   inOrder([['#s_clock_mode', get('s_clock_mode')], ['#s_leading_zero', get('s_leading_zero')],
            ['#s_outline', get('s_outline')], ['#infoRow', get('infoRow')]],
           'markup: ordine dentro «Altre impostazioni» (D88)');
@@ -2999,7 +3011,7 @@ section('3i. #24 etichette-guida con classe rlab; le label delle caselle no', fu
     else { cbLabels++; if (/\brlab\b/.test(lab.className)) { bad.push('checkbox:' + (lab.children[0] && lab.children[0].id)); } }
   }
   eq(bad.join(','), '', '#24 le label con for=… hanno rlab, quelle delle caselle no');
-  eq(forLabels, 15, '#24 etichette-guida (label con for=…, S10: +Lingua): ' + forLabels);
+  eq(forLabels, 16, '#24 etichette-guida (label con for=…, S10: +Lingua, AF: +«Vale per»): ' + forLabels);
   eq(cbLabels, 6, '#24 label delle caselle: ' + cbLabels);
   opts = findById(root, 's_info_row_b0').parentNode.parentNode;
   rigaRow = opts.parentNode;
@@ -3512,6 +3524,12 @@ var FAM_BTN = [
    * FAM_BTN[length - 1] e vuole una famiglia che lo stato spento ce l'ha davvero. */
   { nome: 'Altre impostazioni (.btn.small in #misc)', on: inMisc(nd('button', 'btn small', 'advBtn')),
     off: inMisc(nd('button', 'btn small', 'advBtn', { disabled: '' })) },
+  /* AF (D210): il ripristino «come le altre», nella sua riga di #settings */
+  { nome: 'Rimetti come le altre (.btn.small in #settings)', on: inSettingsRow(nd('button', 'btn small', 'forReset')),
+    off: inSettingsRow(nd('button', 'btn small', 'forReset', { disabled: '' })) },
+  /* AF (D219): lo stesso pulsante armato dal primo tocco, quando vale per tutte le foto */
+  { nome: 'Stesso aspetto per tutte, armato (.btn.small.danger)', on: inSettingsRow(nd('button', 'btn small danger', 'forReset')),
+    off: inSettingsRow(nd('button', 'btn small danger', 'forReset', { disabled: '' })) },
   { nome: 'Aiuto nell\'avviso (.btn.small in #slow)', on: inSlow(nd('button', 'btn small', 'slowHelpBtn')),
     off: inSlow(nd('button', 'btn small', 'slowHelpBtn', { disabled: '' })) },
   /* UX-3 (D110): la ✕ armata dal primo tocco (.tbtns button.arm, 0,2,1). Non si disabilita
@@ -4959,7 +4977,7 @@ section('6b. S12 occhio (D47): solo sulle tessere nuove, classe pv, scelta mai s
   eq(eyeOf(h, s0), null, 'D111 ...proprio nessun nodo #eye_<slot>');
   notContains(h.el('tile_' + s0).className, 'pv', 'D111 ...e nemmeno la classe pv');
   eq(lastCall(h).raw, G.pixels[s0], 'al motore vanno comunque i pixel di quella foto');
-  eq(h.txt('wfPrevCap'), Tit('preview_cap_photo', 'prima.jpg', '12:34'), 'didascalia con nome e ora campione');
+  eq(h.txt('wfPrevCap'), Tit('preview_cap_photo', 'prima.jpg', '12:34') + CAP_ALL(), 'didascalia con nome e ora campione');
 
   h.chooseFile('seconda.jpg'); h.timers.run(); h.click('addOk');
   s1 = G.added[1].slot;
@@ -5119,7 +5137,7 @@ section('6d. S12/UX-3 anteprima con la foto vera: editor in corso, aggiunta, chi
    * aiuto e il nome intero andrebbe a capo piu' volte */
   var lungo = rep('n', 80) + '.jpg';
   h.chooseFile(lungo); h.timers.run(); h.click('addOk');
-  eq(h.txt('wfPrevCap'), Tit('preview_cap_photo', C.truncateName(lungo), '12:34'),
+  eq(h.txt('wfPrevCap'), Tit('preview_cap_photo', C.truncateName(lungo), '12:34') + CAP_ALL(),
      'didascalia: nome troncato con truncateName');
   check(h.txt('wfPrevCap').indexOf(lungo) < 0, 'il nome intero non compare nella didascalia');
 });
@@ -5716,20 +5734,20 @@ section('8b. U-05 (D110-D112): la ✕ vuole due tocchi, e ogni altra azione disa
 
   /* UX-3 rev (G12): il rovescio della controprova qui sopra, che non puo' provarlo perche' gira
    * con G.armDel gia' nullo. Qui la ✕ resta armata mentre a schermo arriva un messaggio
-   * ESTRANEO — Salva in modalita' prova, che non passa da updateKb e non tocca G.armDel —: la
+   * ESTRANEO — «Chiudi» a pagina pulita in modalita' prova, che non passa da updateKb e non tocca
+   * G.armDel (Salva dalla AF disarma: AF12c) —: la
    * freccia disarma, ma quel testo (e la sua classe) devono restare. Senza la guardia
    * «if (msgIsArm)» di page.js, o senza l'azzeramento di msgIsArm in testa a setMsg, la prima
    * freccia se lo porterebbe via: sono i due pezzi dell'invariante che D110 prescrive. */
   var h4 = loadPage({ state: stateEmery(), search: '', protocol: 'http:' });
   h4.click('del_0');
   eq(h4.G.armDel, 0, 'controprova: la ✕ e\' armata');
-  h4.click('save');
-  contains(h4.txt('msg'), EN_DEV.testPayload, 'controprova: a schermo c\'e\' il messaggio di Salva (D72)');
-  eq(h4.G.armDel, 0, 'controprova: Salva non passa da updateKb, la ✕ resta armata');
+  h4.click('cancel');
+  eq(h4.txt('msg'), 'Test mode: closed without changes', 'controprova: a schermo c\'e\' il messaggio di «Chiudi» (D72)');
+  eq(h4.G.armDel, 0, 'controprova: «Chiudi» a pagina pulita non passa da updateKb, la ✕ resta armata');
   h4.click('down_3');
   eq(h4.G.armDel, null, 'D110 la freccia disarma lo stesso');
-  contains(h4.txt('msg'), EN_DEV.testPayload, 'G12 ma con msgIsArm falso il disarmo non tocca #msg');
-  eq(h4.el('msg').className, 'okmsg', 'G12 ...ne\' la sua classe');
+  eq(h4.txt('msg'), 'Test mode: closed without changes', 'G12 ma con msgIsArm falso il disarmo non tocca #msg');
 
   /* --- il foglio (D110/D112) --- */
   arm = cssRuleList(PAGE_CSS).filter(function (r) { return r.sel === '.tbtns button.arm'; });
@@ -6303,6 +6321,654 @@ section('8f. U-14 (D117): «Aggiungi foto» si spegne PRIMA di sforare il tetto'
   eq(fire(ha.el('file'), 'change'), false, 'D117 l\'input spento non manda change');
   ha.G.addFile({ name: 'terza.jpg' });
   eq(ha.G.editorOpen, true, 'D117 ma GalPage.addFile passa lo stesso (D117: salta #file)');
+});
+
+/* ================= Parte AF. Aspetto dell'ora foto per foto (D205-D210, D213) ============= */
+
+/* Contratto: docs/design/galleria-af-aspetto-per-foto.md §4. Le quattro voci, nell'ordine di look:
+ * disposizione, font, stile, colore; -1 = «come le altre». */
+var LOOK_IDS = ['s_layout', 's_font', 's_digit_style', 's_text_color'];
+var LOOK_NONE = [-1, -1, -1, -1];
+/* n foto per TUTTI E DUE i formati (cosi' lo stesso stato vale con il Duo), nomi «IMG_00k.jpg» */
+function afState(over, looks, n) {
+  var s = mkState({ dev: false }), k, p;
+  s.settings = clone(C.defaultSettings());
+  for (k = 0; k < (n === undefined ? 3 : n); k++) {
+    p = photo('IMG_00' + k + '.jpg', 1, 500 + k, k === 1 ? undefined : 'data:image/jpeg;base64,AAA' + k);
+    p.fmts[2] = { len: 3024, crc: 700 + k };
+    if (looks && looks[k]) { p.look = looks[k]; }
+    s.photos[k] = p; s.order.push(k);
+  }
+  s.masks = fakeMasks();
+  for (k in over) { if (Object.prototype.hasOwnProperty.call(over, k)) { s[k] = over[k]; } }
+  return s;
+}
+function afPage(over, looks, n, opts) {
+  var o = { state: afState(over, looks, n), search: '', protocol: 'data:' }, k;
+  for (k in (opts || {})) { o[k] = opts[k]; }
+  return loadPage(o);
+}
+/* coda della didascalia con «tutte le foto» e almeno due foto in elenco */
+function CAP_ALL(L) { L = L || Tit; return ' \u00b7 ' + L('preview_cap_all', L('lbl_for')); }
+function lookShown(h) { return LOOK_IDS.map(function (id) { return +h.el(id).value; }); }
+function looksPay(h) { var p = h.G.buildPayload(); return p.looks === undefined ? null : p.looks; }
+function gen4(h) { var s = h.G.buildPayload().settings; return [s.layout, s.font, s.digit_style, s.text_color]; }
+function drawn4(h) { var s = lastCall(h).settings; return [s.layout, s.font, s.digit_style, s.text_color]; }
+function forVals(h) { return optVals(h, 's_for').map(String); }
+function hidden(h, id) { return h.disp(id) === 'none'; }
+function openPhoto(h, name) { h.G.addFile({ name: name }); h.timers.run(); }
+function addPhoto(h, name) { openPhoto(h, name); h.click('save'); }
+function delTile(h, slot) { h.click('del_' + slot); h.click('del_' + slot); }
+/* «Stesso aspetto per tutte»: due tocchi (D219) */
+function resetAll(h) { h.click('forReset'); h.click('forReset'); }
+function badges(h, slot) {
+  return h.el('tile_' + slot).children[1].children.filter(function (e) { return /\bbadge\b/.test(e.className || ''); })
+    .map(function (e) { return e.textContent; });
+}
+function isPv(h, slot) { return /\bpv\b/.test(h.el('tile_' + slot).className); }
+
+section('AF1. page_core: normLook, lookOver, looksOf, buildTiles, buildPayload', function () {
+  var i, st, s, t, p, bad;
+  eqJson(C.LOOK, ['layout', 'font', 'digit_style', 'text_color'], 'AF: ordine delle quattro voci (D209)');
+  eqJson(C.normLook([2, 5, 3, 4]), [2, 5, 3, 4], 'AF: massimi ammessi (D206)');
+  eqJson(C.normLook([-1, 0, -1, 0]), [-1, 0, -1, 0], 'AF: -1 e 0 sono due cose diverse');
+  bad = [undefined, null, 'x', {}, [], [0, 0, 0], [0, 0, 0, 0, 0], [3, 0, 0, 0], [0, 6, 0, 0], [0, 0, 4, 0],
+         [0, 0, 0, 5], [-2, 0, 0, 0], [0.5, 0, 0, 0], ['0', 0, 0, 0], [0, null, 0, 0]];
+  for (i = 0; i < bad.length; i++) { eqJson(C.normLook(bad[i]), LOOK_NONE, 'AF: aspetto non valido = come le altre: ' + JSON.stringify(bad[i])); }
+  s = [1, 2, 3, 4]; eq(C.normLook(s) !== s, true, 'AF: normLook torna una copia');
+  st = C.defaultSettings(); st.outline = 2;
+  t = C.lookOver(st, [1, -1, 2, -1]);
+  eqJson([t.layout, t.font, t.digit_style, t.text_color, t.outline], [1, 0, 2, 0, 2], 'AF: sovrapposizione voce per voce');
+  eq(st.layout, 0, 'AF: lookOver non tocca le generali');
+  eq(C.lookOver(st, [1, 3, -1, -1]).font, 0, 'AF: LECO propria con «Ora grande» propria = Anton');
+  st.layout = 1;
+  eq(C.lookOver(st, [-1, 3, -1, -1]).font, 0, 'AF: LECO propria con «Ora grande» ereditata = Anton');
+  s = C.decodeState('#' + hashOf(afState({ deleted: [2] }, [[0, -1, 9, 0], [2, 1, -1, 0]])));
+  eq(s.photos[0].look && JSON.stringify(s.photos[0].look), JSON.stringify(LOOK_NONE), 'AF: normPhoto, un valore fuori lista fa cadere tutto l\'aspetto');
+  eqJson(s.photos[1].look, [2, 1, -1, 0], 'AF: normPhoto conserva look');
+  eq(s.photos[2].look, undefined, 'AF: assente resta assente');
+  t = C.buildTiles(s);
+  eq(t[1].id, 501, 'AF: la tessera porta l\'id della foto');
+  eqJson([t[1].look, t[1].look0], [[2, 1, -1, 0], [2, 1, -1, 0]], 'AF: look e look0 dalla foto');
+  check(t[1].look !== t[1].look0, 'AF: look e look0 sono due array distinti');
+  eq(C.looksOf(t).length, 0, 'AF: nessuna tessera toccata');
+  p = C.buildPayload({ settings: st, tiles: t, deleted: [], added: [] });
+  eqJson(Object.keys(p), ['v', 'settings', 'order', 'deleted', 'photos'], 'AF: senza modifiche il payload ha le cinque chiavi di sempre');
+  t[1].look[0] = -1;
+  p = C.buildPayload({ settings: st, tiles: t, deleted: [], added: [] });
+  eqJson(p.looks, [{ slot: 1, photo_id: 501, look: [-1, 1, -1, 0] }], 'AF: solo la tessera toccata, con slot e photo_id');
+  eqJson(Object.keys(p.looks[0]), ['slot', 'photo_id', 'look'], 'AF: chiavi di una voce');
+});
+
+section('AF2. «Vale per»: nascita, voci, riga nascosta, riordino, tolta', function () {
+  var h, s, long1 = 'PXL_20260913_184512345.jpg', long2 = 'PXL_20260913_184512399.jpg';
+  h = afPage();
+  eq(hidden(h, 'forRow'), false, 'AF: la riga c\'e\' con foto adatte');
+  eq(h.el('s_for').value, 'all', 'AF: all\'apertura vale per tutte le foto');
+  eqJson(forVals(h), ['all', '0', '1', '2'], 'AF: tutte + una voce per foto');
+  eqJson(optTexts(h, 's_for'), [Tit('opt_for_all'), Tit('tile_slot', 1) + ' \u00b7 IMG_000',
+    Tit('tile_slot', 2) + ' \u00b7 IMG_001', Tit('tile_slot', 3) + ' \u00b7 IMG_002'], 'AF: testi delle voci');
+  eq(hidden(h, 'forThumb'), true, 'AF: con «tutte» niente miniatura');
+  eq(hidden(h, 'forNote') && hidden(h, 'forResetRow'), true, 'AF: senza aspetti propri ne\' avviso ne\' pulsante');
+  eq(h.el('s_layout').options().length, 3, 'AF: con «tutte» la Disposizione ha le 3 voci di sempre');
+  h.select('s_for', '0');
+  eqJson(lookShown(h), LOOK_NONE, 'AF: foto senza scelte = quattro «come le altre»');
+  LOOK_IDS.forEach(function (id) {
+    eq(optVals(h, id)[0], '-1', 'AF: «come le altre» e\' la prima voce di ' + id);
+    eq(optTexts(h, id)[0], Tit('opt_like_others'), 'AF: e si chiama cosi\' (' + id + ')');
+  });
+  eq(h.el('s_font').options().length, 7, 'AF: Font 6 + 1');
+  eq(hidden(h, 'forThumb'), false, 'AF: miniatura della foto scelta');
+  eq(h.el('forThumb').src, 'data:image/jpeg;base64,AAA0', 'AF: ed e\' la sua');
+  h.select('s_for', '1');
+  eq(hidden(h, 'forThumb'), true, 'AF: foto senza miniatura = niente immagine (non quella di prima)');
+  h.select('s_for', '2'); h.click('up_2');
+  eq(h.el('s_for').value, '2', 'AF: il riordino non cambia la foto scelta');
+  eqJson(forVals(h), ['all', '0', '2', '1'], 'AF: l\'elenco segue l\'ordine');
+  eq(optTexts(h, 's_for')[2], Tit('tile_slot', 2) + ' \u00b7 IMG_002', 'AF: e il numero e\' la posizione');
+  contains(h.txt('hint'), Tit('unsaved_hint'), 'AF: (il riordino resta una modifica)');
+  delTile(h, 0);
+  eq(h.el('s_for').value, '2', 'AF: tolta un\'altra foto la scelta resta');
+  h.select('s_font', '4');
+  delTile(h, 2);
+  eq(h.el('s_for').value, 'all', 'AF: tolta la foto scelta si torna a tutte');
+  eqJson(lookShown(h), [0, 0, 0, 0], 'AF: e le tendine mostrano le generali');
+  eq(h.el('s_layout').options().length, 3, 'AF: «come le altre» e\' uscita davvero dal DOM');
+  eq(looksPay(h), null, 'AF: l\'aspetto e\' morto con la tessera');
+  delTile(h, 1);
+  eq(hidden(h, 'forRow'), true, 'AF: senza foto la riga sparisce');
+  /* nomi: la coda distingue quelli dei telefoni; senza nome resta «Foto N»; niente surrogati spaiati */
+  s = afState(); s.photos[0].name = long1; s.photos[1].name = long2; s.photos[2].name = '';
+  h = loadPage({ state: s });
+  eqJson(optTexts(h, 's_for').slice(1), [Tit('tile_slot', 1) + ' \u00b7 \u202684512345',
+    Tit('tile_slot', 2) + ' \u00b7 \u202684512399', Tit('tile_slot', 3)], 'AF: coda del nome senza estensione, nome vuoto');
+  s.photos[0].name = 'aaaaa\uD83D\uDE00' + rep('b', 7) + '.jpg';
+  h = loadPage({ state: s });
+  eq(optTexts(h, 's_for')[1], Tit('tile_slot', 1) + ' \u00b7 \u2026' + rep('b', 7), 'AF: (il taglio cade in mezzo all\'emoji)');
+  check(!/[\uD800-\uDFFF]/.test(optTexts(h, 's_for')[1]), 'AF: il taglio non lascia mezza emoji');
+  /* 9 caratteri di nome entrano interi, 10 no: a 360 px la tendina chiusa non ne mostra di piu' */
+  s.photos[0].name = rep('a', 9) + '.jpeg'; s.photos[1].name = rep('a', 9) + 'b.HEIC'; h = loadPage({ state: s });
+  eqJson(optTexts(h, 's_for').slice(1, 3), [Tit('tile_slot', 1) + ' \u00b7 ' + rep('a', 9),
+    Tit('tile_slot', 2) + ' \u00b7 \u2026' + rep('a', 7) + 'b'], 'AF: confine del taglio del nome');
+  /* si toglie solo un'estensione di immagine, e mai tutto il nome */
+  s.photos[0].name = 'mare 1.5'; s.photos[1].name = '.jpg'; s.photos[2].name = 'a.b.png'; h = loadPage({ state: s });
+  eqJson(optTexts(h, 's_for').slice(1), [Tit('tile_slot', 1) + ' \u00b7 mare 1.5', Tit('tile_slot', 2) + ' \u00b7 .jpg',
+    Tit('tile_slot', 3) + ' \u00b7 a.b'], 'AF: un punto nel nome non e\' un\'estensione');
+  /* tutte le estensioni che si tolgono, una per una, anche maiuscole */
+  ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'avif', 'bmp'].forEach(function (e) {
+    s.photos[0].name = 'mare.' + e; s.photos[1].name = 'MARE.' + e.toUpperCase(); h = loadPage({ state: s });
+    eqJson(optTexts(h, 's_for').slice(1, 3), [Tit('tile_slot', 1) + ' \u00b7 mare', Tit('tile_slot', 2) + ' \u00b7 MARE'], 'AF: si toglie .' + e);
+  });
+  /* Pixel: il suffisso del modo di scatto e' uguale per tutte, le cifre no */
+  [['.PORTRAIT'], ['.MP'], ['.NIGHT'], ['.PORTRAIT-01.COVER'], ['.PORTRAIT-02.ORIGINAL']].forEach(function (x) {
+    s.photos[0].name = 'PXL_20260913_184512399' + x + '.jpg'; s.photos[1].name = 'PXL_20260913_184513777' + x + '.jpg'; h = loadPage({ state: s });
+    eqJson(optTexts(h, 's_for').slice(1, 3), [Tit('tile_slot', 1) + ' \u00b7 \u202684512399', Tit('tile_slot', 2) + ' \u00b7 \u202684513777'], 'AF-R3 il suffisso ' + x + ' non copre le cifre');
+  });
+  s.photos[0].name = 'CAMP.jpg'; s.photos[1].name = '.MP.jpg'; h = loadPage({ state: s });
+  eqJson(optTexts(h, 's_for').slice(1, 3), [Tit('tile_slot', 1) + ' \u00b7 CAMP', Tit('tile_slot', 2) + ' \u00b7 .MP'], 'AF-R3 solo dopo un punto, e mai tutto il nome');
+  /* estranee e foto senza il formato dell'orologio: fuori dall'elenco */
+  h = loadPage({ state: stateEmery() });
+  eqJson(forVals(h), ['all', '0', '5'], 'AF: fuori la 3 (solo Duo) e la 9 (solo sull\'orologio)');
+  s = mkState({ watch: { slots: [], foreign: [4] } });
+  h = loadPage({ state: s });
+  eq(hidden(h, 'forRow'), true, 'AF: con le sole foto estranee la riga non c\'e\'');
+  h = loadPage({ state: mkState({}) });
+  eq(hidden(h, 'forRow'), true, 'AF: ne\' con l\'elenco vuoto');
+  addPhoto(h, 'prima.jpg');
+  eqJson([hidden(h, 'forRow'), forVals(h).join()], [false, 'all,0'], 'AF: la prima foto aggiunta la fa comparire');
+});
+
+section('AF3. le generali restano generali: readSettings, payload, Salva, dirty', function () {
+  var set = C.normalizeSettings({ layout: 2, font: 1, digit_style: 2, text_color: 3, outline: 1, info_row: 5, lang: 0 });
+  var h = afPage({ settings: set }), prima = JSON.stringify(h.G.buildPayload()), got;
+  h.select('s_for', '1');
+  eq(JSON.stringify(h.G.buildPayload()), prima, 'AF: scegliere una foto non cambia il payload, byte per byte');
+  eq(h.txt('cancel'), Tit('btn_close'), 'AF: ne\' sporca la pagina');
+  h.select('s_layout', '1'); h.select('s_font', '5'); h.select('s_digit_style', '0'); h.select('s_text_color', '0');
+  eqJson(gen4(h), [2, 1, 2, 3], 'AF: le generali sono quelle di prima');
+  eqJson(looksPay(h), [{ slot: 1, photo_id: 501, look: [1, 5, 0, 0] }], 'AF: le quattro scelte stanno sulla foto (colore 0 = automatico scelto)');
+  eq(h.txt('cancel'), Tit('btn_cancel'), 'AF: la pagina sa di avere modifiche');
+  h.select('s_outline', '2');
+  eq(h.G.buildPayload().settings.outline, 2, 'AF: il Bordo di contrasto resta generale anche con una foto scelta');
+  h.select('s_outline', '1');
+  h.click('save');
+  got = JSON.parse(decodeURIComponent(h.navs[0].slice('pebblejs://close#'.length)));
+  eqJson(got.settings, set, 'AF: Salva con una foto scelta non cambia le generali');
+  eqJson(got.looks, [{ slot: 1, photo_id: 501, look: [1, 5, 0, 0] }], 'AF: e porta looks');
+  eqJson(got.photos, [], 'AF: senza rimandare la foto');
+  /* solo l'aspetto toccato, poi Esci: due tocchi */
+  h = afPage(); h.select('s_for', '0'); h.select('s_text_color', '2'); h.click('cancel');
+  eq(h.navs.length, 0, 'AF: Esci con un aspetto toccato chiede conferma');
+  eq(h.txt('cancel'), Tit('btn_cancel_armed'), 'AF: ed e\' armato');
+  h.select('s_for', '1');
+  eq(h.txt('cancel'), Tit('btn_cancel'), 'AF: cambiare «Vale per» e\' un\'altra azione: disarma');
+  h.click('del_1'); eq(h.G.armDel, 1, 'AF: ✕ armata');
+  h.select('s_for', '0'); eq(h.G.armDel, null, 'AF: e «Vale per» la disarma');
+  /* generali cambiate, poi una foto, poi di nuovo tutte: niente si perde */
+  h = afPage(); h.select('s_font', '4'); h.select('s_for', '0'); h.select('s_font', '1'); h.select('s_for', 'all');
+  eqJson(lookShown(h), [0, 4, 0, 0], 'AF: tornando a tutte le tendine mostrano le generali');
+  h.select('s_font', '5');
+  eqJson([gen4(h), looksPay(h)[0].look], [[0, 5, 0, 0], [-1, 1, -1, -1]], 'AF: e le due scelte convivono');
+  h.select('s_for', '0'); eqJson(lookShown(h), [-1, 1, -1, -1], 'AF: la foto ritrova la sua');
+});
+
+section('AF4. una voce alla volta e look0 (Duo con valori convertiti)', function () {
+  var h = afPage({ platform: 'flint', fmt: 2 }, [[-1, -1, 3, 4]]), o;
+  h.select('s_for', '0');
+  eqJson(lookShown(h), [-1, -1, 0, 2], 'AF: il Duo mostra stile e colore convertiti');
+  eq(looksPay(h), null, 'AF: mostrarli non li riscrive');
+  o = h.el('s_digit_style_3d2');
+  eqJson([o.disabled, o.hidden, o.textContent], [true, true, Tit('opt_style_no_flint', Tit('opt_style_solid_3d'))], 'AF: le voci del Time 2 restano spente');
+  h.select('s_font', '1');
+  eqJson(looksPay(h)[0].look, [-1, 1, 3, 4], 'AF: cambiare il Font non tocca stile e colore');
+  h.select('s_font', '-1');
+  eq(looksPay(h), null, 'AF: rimesso com\'era = nessun looks');
+  eq(h.txt('cancel'), Tit('btn_close'), 'AF: e la pagina e\' pulita');
+  h.select('s_digit_style', '1'); eqJson(looksPay(h)[0].look, [-1, -1, 1, 4], 'AF: solo lo stile');
+  h.select('s_digit_style', '0'); eq(looksPay(h), null, 'AF: 0 -> 1 -> 0 rimette il grezzo 3, non 0');
+  h.select('s_text_color', '-1'); eqJson(looksPay(h)[0].look, [-1, -1, 3, -1], 'AF: «come le altre» e\' una scelta diversa da nero');
+  h.select('s_text_color', '2'); eq(looksPay(h), null, 'AF: e tornando a nero torna il blu del Time 2');
+  h.select('s_for', '1'); h.select('s_for', '0'); h.select('s_for', 'all');
+  eq(looksPay(h), null, 'AF: girare fra le foto non scrive niente');
+  h.click('save');
+  eq(decodeURIComponent(h.navs[0]).indexOf('looks'), -1, 'AF: nel ritorno la chiave looks non c\'e\'');
+  /* emery: andata e ritorno */
+  h = afPage(null, [[2, 4, -1, 0]]); h.select('s_for', '0');
+  h.select('s_layout', '0'); h.select('s_layout', '2'); eq(looksPay(h), null, 'AF: Time 2, andata e ritorno');
+});
+
+section('AF5. regole sui valori risolti: spengono, non scrivono', function () {
+  var h = afPage({ settings: C.normalizeSettings({ layout: 0, digit_style: 1 }) }, [[-1, 3, 2, -1]]);
+  h.select('s_for', '0');
+  eqJson(lookShown(h), [-1, 3, 2, -1], 'AF: LECO propria');
+  eq(h.el('s_digit_style').disabled, true, 'AF: con LECO lo stile e\' spento');
+  h.select('s_layout', '1');
+  eqJson(lookShown(h), [1, 3, 2, -1], 'AF: «Ora grande» propria: LECO resta selezionata');
+  eq(h.el('s_font_leco').disabled, true, 'AF: ma spenta');
+  eq(h.el('s_digit_style').disabled, false, 'AF: lo stile torna attivo (l\'orologio usa Anton)');
+  eqJson(drawn4(h), [1, 0, 2, 0], 'AF: e l\'anteprima disegna Anton con lo stile della foto');
+  eqJson(looksPay(h)[0].look, [1, 3, 2, -1], 'AF: il payload porta solo la voce toccata in piu\'');
+  eq(hidden(h, 's_style_hint'), false, 'AF: il consiglio sui font guarda i valori risolti');
+  h.select('s_font', '4'); eq(hidden(h, 's_style_hint'), true, 'AF: con Francois One non serve');
+  /* «Ora grande» ereditata */
+  h = afPage({ settings: C.normalizeSettings({ layout: 1, font: 4, digit_style: 1 }) }); h.select('s_for', '0');
+  eq(h.el('s_font_leco').disabled, true, 'AF: LECO spenta con «Ora grande» ereditata');
+  eq(hidden(h, 's_style_hint'), true, 'AF: font ereditato Francois One: nessun consiglio (-1 non e\' <= 2)');
+  /* generale che diventa «Ora grande» sotto una LECO propria */
+  h = afPage(null, [[-1, 3, -1, -1]]); h.select('s_layout', '1'); h.select('s_for', '0');
+  eqJson([lookShown(h), looksPay(h)], [[-1, 3, -1, -1], null], 'AF: le generali non toccano la scelta della foto');
+  eqJson(drawn4(h), [1, 0, 0, 0], 'AF: ma l\'anteprima dice che cosa succede davvero');
+  /* LECO ereditata: stile spento, nessuna scrittura */
+  h = afPage({ settings: C.normalizeSettings({ font: 3 }) }, [[-1, -1, 2, -1]]); h.select('s_for', '0');
+  eqJson([h.el('s_digit_style').disabled, lookShown(h), looksPay(h)], [true, [-1, -1, 2, -1], null], 'AF: LECO ereditata');
+  /* con «tutte» le regole di sempre SCRIVONO ancora */
+  h = afPage({ settings: C.normalizeSettings({ font: 3 }) }); h.select('s_layout', '1');
+  eq(h.el('s_font').value, '0', 'AF: con «tutte» LECO + «Ora grande» diventa Anton come prima');
+  /* Duo: aiuto dello stile trasparente */
+  h = afPage({ platform: 'flint', fmt: 2 }, [[-1, -1, 2, -1]]); eq(hidden(h, 'styleFlintHelp'), true, 'AF: generali piene, nessun avviso');
+  h.select('s_for', '0'); eq(hidden(h, 'styleFlintHelp'), false, 'AF: la foto a contorno lo accende');
+  eq(drawn4(h)[2], 1, 'AF: e l\'anteprima del Duo riceve lo stile convertito');
+});
+
+section('AF6. «Insieme all\'ora» dipende da tutte le disposizioni in uso', function () {
+  var big = C.normalizeSettings({ layout: 1 }), h;
+  h = afPage({ settings: big }); eq(hidden(h, 'infoRow'), true, 'AF: solo «Ora grande»: nascosta');
+  h.select('s_for', '1'); h.select('s_layout', '2'); eq(hidden(h, 'infoRow'), false, 'AF: una foto «in basso»: visibile');
+  h.select('s_for', 'all'); eq(hidden(h, 'infoRow'), false, 'AF: anche tornando a «tutte»');
+  delTile(h, 1); eq(hidden(h, 'infoRow'), true, 'AF: tolta quella foto si ricalcola');
+  h = afPage({ settings: big }, [null, [0, -1, -1, -1]]); eq(hidden(h, 'infoRow'), false, 'AF: gia\' all\'apertura');
+  resetAll(h); eq(hidden(h, 'infoRow'), true, 'AF: e il ripristino la rispegne');
+  h = afPage({ settings: big }, [null, [1, 2, -1, -1]]); eq(hidden(h, 'infoRow'), true, 'AF: «Ora grande» propria non conta');
+  h = afPage(null, [[1, -1, -1, -1]]); h.select('s_for', '0'); eq(hidden(h, 'infoRow'), false, 'AF: generale in alto, foto grande: visibile');
+  h = afPage({ settings: big });
+  openPhoto(h, 'x.jpg'); h.select('s_for', 'new'); h.select('s_layout', '0');
+  eq(hidden(h, 'infoRow'), false, 'AF: conta anche la foto nell\'editor'); h.click('cancel');
+  eq(hidden(h, 'infoRow'), true, 'AF: finche\' non la si annulla');
+  /* «Altre impostazioni» si apre da solo se la riga in vista ha un valore non di fabbrica */
+  big.info_row = 5;
+  eq(hidden(afPage({ settings: big }), 'advBody'), true, 'AF: riga nascosta: blocco chiuso');
+  eq(hidden(afPage({ settings: big }, [[2, -1, -1, -1]]), 'advBody'), false, 'AF: riga visibile per una foto: blocco aperto');
+});
+
+section('AF7. editor: «solo questa foto»', function () {
+  var h = afPage(), e;
+  h.select('s_for', '1'); h.select('s_font', '2');
+  openPhoto(h, 'mamma.jpg');
+  eqJson([forVals(h), h.el('s_for').value], [['all', 'new'], 'all'], 'AF: con l\'editor aperto due voci, si parte da tutte');
+  eqJson(optTexts(h, 's_for'), [Tit('opt_for_all'), Tit('opt_for_this')], 'AF: e i loro testi');
+  eqJson(lookShown(h), [0, 0, 0, 0], 'AF: la foto scelta prima e\' stata lasciata');
+  eq(hidden(h, 'forThumb'), true, 'AF: niente miniatura');
+  h.select('s_for', 'new'); h.select('s_font', '4'); h.select('s_layout', '2');
+  eq(h.txt('cancel'), Tit('btn_add_cancel'), 'AF: il footer resta quello dell\'editor');
+  eqJson(drawn4(h), [2, 4, 0, 0], 'AF: l\'anteprima dell\'editor mostra la foto con le sue scelte');
+  check(lastCall(h).raw !== null, 'AF: e la foto e\' quella nell\'editor');
+  eqJson(gen4(h), [0, 0, 0, 0], 'AF: le generali non si muovono');
+  eq(h.txt('forReset'), Tit('btn_like_others'), 'AF: il ripristino vale anche qui');
+  h.click('save');
+  eqJson([h.el('s_for').value, lookShown(h)], ['3', [2, 4, -1, -1]], 'AF: aggiunta: la riga resta su quella foto');
+  e = h.G.buildPayload();
+  eqJson(e.looks, [{ slot: 1, photo_id: 501, look: [-1, 2, -1, -1] }, { slot: 3, photo_id: e.photos[0].photo_id, look: [2, 4, -1, -1] }],
+         'AF: l\'aspetto e\' passato alla tessera, con il photo_id della foto nuova');
+  eqJson(Object.keys(e.photos[0]).indexOf('look'), -1, 'AF: photos[] non cambia forma');
+  eqJson(drawn4(h), [2, 4, 0, 0], 'AF: l\'anteprima grande mostra la stessa cosa');
+  eq(h.txt('wfPrevCap'), Tit('preview_cap_photo', 'mamma.jpg', '12:34'), 'AF: con i pixel veri');
+  /* con «tutte» la foto nasce senza scelte e la riga resta su tutte */
+  h = afPage(); addPhoto(h, 'a.jpg');
+  eqJson([h.el('s_for').value, looksPay(h)], ['all', null], 'AF: «tutte»: nessun aspetto');
+  h.select('s_font', '4'); eqJson([gen4(h)[1], looksPay(h)], [4, null], 'AF: e la tendina cambia le generali');
+  /* scelte fatte e poi «tutte»: nasce come mostrato dall'editor; tornando indietro si ritrovano */
+  h = afPage(); openPhoto(h, 'b.jpg'); h.select('s_for', 'new'); h.select('s_font', '5'); h.select('s_for', 'all');
+  eqJson(drawn4(h), [0, 0, 0, 0], 'AF: con «tutte» l\'editor disegna le generali');
+  h.select('s_for', 'new'); eq(h.el('s_font').value, '5', 'AF: la scelta provvisoria si ritrova');
+  h.select('s_for', 'all'); h.click('save'); eq(looksPay(h), null, 'AF: con «tutte» nasce come le altre');
+  /* annulla, secondo file, errore: azzerato */
+  h = afPage(); openPhoto(h, 'c.jpg'); h.select('s_for', 'new'); h.select('s_layout', '1'); h.click('cancel');
+  eqJson([h.el('s_for').value, lookShown(h), looksPay(h)], ['all', [0, 0, 0, 0], null], 'AF: annulla');
+  eqJson(forVals(h), ['all', '0', '1', '2'], 'AF: e tornano le voci delle foto');
+  openPhoto(h, 'd.jpg'); h.select('s_for', 'new'); eqJson(lookShown(h), LOOK_NONE, 'AF: la foto dopo riparte da zero');
+  h.select('s_font', '1'); openPhoto(h, 'e.jpg');
+  eqJson([h.el('s_for').value, lookShown(h)], ['all', [0, 0, 0, 0]], 'AF: secondo file: si riparte da tutte');
+  h.select('s_for', 'new'); eqJson(lookShown(h), LOOK_NONE, 'AF: e l\'aspetto provvisorio e\' vuoto');
+  h.click('save'); eq(looksPay(h), null, 'AF: «solo questa foto» senza scelte = nessun looks');
+  eq(h.el('s_for').value, '3', 'AF: ma la riga resta su quella foto');
+  h = afPage(null, null, 3, { imgW: 0, bitmap: 'none' }); h.select('s_for', '1'); openPhoto(h, 'rotta.jpg');
+  eqJson([h.G.editorOpen, h.el('s_for').value, forVals(h).join()], [false, '1', 'all,0,1,2'], 'AF: file illeggibile: la scelta di prima resta');
+  /* cambio di lingua con l'aspetto provvisorio */
+  h = afPage(); openPhoto(h, 'f.jpg'); h.select('s_for', 'new'); h.select('s_font', '4'); h.select('s_lang', '1');
+  eqJson([optTexts(h, 's_for'), h.el('s_for').value, h.el('s_font').value], [[Ten('opt_for_all'), Ten('opt_for_this')], 'new', '4'], 'AF: lingua nell\'editor');
+  /* prima foto in assoluto: la riga nasce con l'editor e sparisce con lui */
+  h = afPage(null, null, 0); openPhoto(h, 'g.jpg'); eq(hidden(h, 'forRow'), false, 'AF: prima foto: la riga c\'e\' nell\'editor');
+  h.click('cancel'); eq(hidden(h, 'forRow'), true, 'AF: e sparisce annullando');
+});
+
+section('AF8. slot riusato nella stessa apertura: nessuna eredita\'', function () {
+  var h = afPage(null, [null, null, null, [1, 4, -1, -1]], 12), p;
+  h.select('s_for', '3'); h.select('s_font', '5');
+  delTile(h, 3); addPhoto(h, 'nuova.jpg'); p = h.G.buildPayload();
+  eq(p.photos[0].slot, 3, 'AF: la foto nuova prende lo slot 3');
+  eq(p.looks, undefined, 'AF: e nessun aspetto');
+  eqJson(badges(h, 3), [Tit('badge_new')], 'AF: ne\' il segno');
+  h.select('s_for', '3'); eqJson(lookShown(h), LOOK_NONE, 'AF: tendine vuote');
+  h.select('s_text_color', '1'); p = h.G.buildPayload();
+  eqJson(p.looks, [{ slot: 3, photo_id: p.photos[0].photo_id, look: [-1, -1, -1, 1] }], 'AF: e l\'id e\' quello nuovo');
+});
+
+section('AF9. cambio di lingua con una foto scelta', function () {
+  var h = afPage(null, [null, [-1, -1, -1, 1]]), prima;
+  h.select('s_for', '1'); prima = lookShown(h);
+  h.select('s_lang', '3');
+  eqJson([h.el('s_for').value, lookShown(h)], ['1', prima], 'AF: scelta e valori conservati');
+  eqJson(optTexts(h, 's_layout'), [Tde('opt_like_others'), Tde('opt_layout_a'), Tde('opt_layout_a_bottom'), Tde('opt_layout_b')], 'AF: Disposizione, testi al posto giusto');
+  eqJson(optVals(h, 's_layout').map(Number), [-1, 0, 2, 1], 'AF: con i loro valori');
+  eq(optTexts(h, 's_font')[4], Tde('opt_font_leco'), 'AF: LECO al suo posto');
+  eqJson(optTexts(h, 's_text_color').slice(0, 2), [Tde('opt_like_others'), Tde('opt_color_auto')], 'AF: Colore');
+  eq(optTexts(h, 's_for')[0], Tde('opt_for_all'), 'AF: anche «Vale per»');
+  eqJson([h.txt('forReset'), badges(h, 1)[0]], [Tde('btn_like_others'), Tde('badge_own_look')], 'AF: pulsante e segno');
+  h.select('s_for', 'all');
+  eqJson(optTexts(h, 's_layout'), [Tde('opt_layout_a'), Tde('opt_layout_a_bottom'), Tde('opt_layout_b')], 'AF: tornando a tutte');
+  h.select('s_lang', '2'); eq(h.txt('forNote'), Tit('for_note'), 'AF: l\'avviso segue la lingua');
+  /* Duo: il suffisso torna sulle voci giuste */
+  h = afPage({ platform: 'flint', fmt: 2 }); h.select('s_for', '0'); h.select('s_lang', '1');
+  eq(h.txt('s_digit_style_3d1'), Ten('opt_style_no_flint', Ten('opt_style_transp_3d')), 'AF: Duo, suffisso sulla voce giusta');
+});
+
+section('AF10. invariante dell\'anteprima, occhio, didascalie', function () {
+  var h = afPage(null, [null, [-1, 4, -1, -1]]);
+  eq(h.txt('wfPrevCap'), Tit('preview_cap_none_album'), 'AF: con «tutte» e nessuna foto nuova, la didascalia di sempre');
+  h.select('s_for', '0');
+  eqJson([lastCall(h).raw, h.txt('wfPrevCap')], [null, Tit('preview_cap_digits_auto', 'IMG_000.jpg')], 'AF: foto salvata, colore automatico: solo cifre e lo dice');
+  eq(isPv(h, 0), true, 'AF: la cornice segue la foto scelta');
+  h.select('s_text_color', '1'); eq(h.txt('wfPrevCap'), Tit('preview_cap_digits', 'IMG_000.jpg'), 'AF: colore scelto: didascalia semplice');
+  notContains(h.txt('wfPrevNote'), Tit('opt_color_auto'), 'AF: nessun esito del calcolo automatico senza pixel');
+  h.select('s_font', '3'); eq(h.txt('wfPrevCap'), '', 'AF: font di sistema: niente didascalia sulle cifre che non ci sono');
+  contains(h.txt('wfPrevNote'), Tit('preview_note_leco'), 'AF: solo la sua nota');
+  /* due foto nuove */
+  h = afPage(); addPhoto(h, 'a.jpg'); addPhoto(h, 'b.jpg');                    /* slot 3 e 4 */
+  eqJson([isPv(h, 3), isPv(h, 4)], [false, true], 'AF: con «tutte» l\'ultima aggiunta, come prima');
+  h.click('eye_3'); eqJson([h.el('s_for').value, isPv(h, 3)], ['all', true], 'AF: occhio senza aspetti propri: resta «tutte»');
+  h.select('s_for', '4'); h.select('s_font', '5');
+  eqJson([lastCall(h).raw === h.G.pixels[4], drawn4(h)[1], isPv(h, 4), isPv(h, 3)], [true, 5, true, false], 'AF: la foto scelta vince sull\'occhio');
+  eqJson([attrOf(h.el('eye_4'), 'aria-pressed'), attrOf(h.el('eye_3'), 'aria-pressed')], ['true', 'false'], 'AF: e aria-pressed la segue');
+  h.click('eye_3');
+  eqJson([h.el('s_for').value, lookShown(h), lastCall(h).raw === h.G.pixels[3]], ['3', LOOK_NONE, true], 'AF: occhio con una foto scelta: «Vale per» passa a quella');
+  h.select('s_for', 'all'); h.click('eye_4');
+  eqJson([h.el('s_for').value, drawn4(h)[1]], ['4', 5], 'AF: occhio su una foto con voci proprie: «Vale per» passa a lei');
+  h.select('s_for', 'all');
+  eqJson([lastCall(h).raw, h.txt('wfPrevCap')], [null, Tit('preview_cap_own_auto', 'b.jpg')], 'AF: «tutte» con l\'occhio su una foto personalizzata: fondo neutro e perche\', colore automatico compreso');
+  h.select('s_text_color', '1'); eq(h.txt('wfPrevCap'), Tit('preview_cap_own', 'b.jpg'), 'AF: colore scelto: senza la coda sul colore');
+  eqJson([isPv(h, 3), isPv(h, 4)], [false, false], 'AF: nessuna cornice');
+  h.select('s_font', '4'); eq(drawn4(h)[1], 4, 'AF: e la tendina muove cio\' che si vede');
+  /* occhio con l'editor aperto: non sposta «Vale per» */
+  openPhoto(h, 'c.jpg'); h.select('s_for', 'new'); h.select('s_font', '2'); h.click('eye_4');
+  eqJson([h.el('s_for').value, h.el('s_font').value], ['new', '2'], 'AF: con l\'editor aperto l\'occhio non tocca la riga');
+  /* senza nome: posizione, anche dopo un riordino */
+  var s = afState(null, [null, [-1, -1, -1, 1]]); s.photos[1].name = '';
+  h = loadPage({ state: s }); h.select('s_for', '1');
+  eq(h.txt('wfPrevCap'), Tit('preview_cap_digits', Tit('tile_slot', 2)), 'AF: senza nome si dice «Foto N»');
+  h.click('up_1'); eq(h.txt('wfPrevCap'), Tit('preview_cap_digits', Tit('tile_slot', 1)), 'AF: e N segue il riordino');
+  /* senza maschere non c'e' niente da vedere */
+  h = afPage({ masks: null }); h.select('s_for', '0');
+  eqJson([hidden(h, 'wfPreview'), h.txt('wfPrevCap'), h.txt('wfPrevNote')], [true, Tit('preview_unavailable'), ''], 'AF: senza maschere ne\' pixel: non disponibile');
+  h.select('s_for', 'all'); eq(hidden(h, 'wfPreview'), false, 'AF: e tornando a tutte il riquadro torna');
+});
+
+section('AF11. pulsante per la foto e per tutte, avviso, segno sulle tessere', function () {
+  var h = afPage(null, [[-1, 4, -1, -1], null, [2, -1, -1, 1]]);
+  eqJson([hidden(h, 'forNote'), hidden(h, 'forResetRow'), h.txt('forReset')], [false, false, Tit('btn_all_alike')], 'AF: con «tutte»: avviso e ripristino di tutte');
+  eq(h.txt('forNote'), Tit('for_note'), 'AF: testo dell\'avviso');
+  eqJson([0, 1, 2].map(function (k) { return badges(h, k).indexOf(Tit('badge_own_look')) >= 0; }), [true, false, true], 'AF: segno solo dove c\'e\' una scelta');
+  h.select('s_for', '1'); eqJson([hidden(h, 'forNote'), hidden(h, 'forResetRow')], [true, true], 'AF: foto senza scelte: ne\' avviso ne\' pulsante');
+  h.select('s_font', '1'); eqJson([hidden(h, 'forResetRow'), badges(h, 1).indexOf(Tit('badge_own_look')) >= 0], [false, true], 'AF: compaiono appena si sceglie');
+  h.click('forReset');
+  eqJson([lookShown(h), hidden(h, 'forResetRow'), looksPay(h), h.el('s_for').value], [LOOK_NONE, true, null, '1'], 'AF: ripristino di una foto');
+  h.select('s_for', '0'); h.click('forReset');
+  eqJson(looksPay(h), [{ slot: 0, photo_id: 500, look: LOOK_NONE }], 'AF: tolto un aspetto che c\'era: looks tutto -1, esplicito');
+  h.select('s_for', 'all'); resetAll(h);
+  eqJson(looksPay(h), [{ slot: 0, photo_id: 500, look: LOOK_NONE }, { slot: 2, photo_id: 502, look: LOOK_NONE }], 'AF: ripristino di tutte');
+  eqJson([hidden(h, 'forNote'), hidden(h, 'forResetRow'), gen4(h)], [true, true, [0, 0, 0, 0]], 'AF: via avviso e pulsante, generali intatte');
+  eq(h.txt('cancel'), Tit('btn_cancel'), 'AF: ed e\' una modifica da salvare');
+  h = afPage(null, [[-1, 4, -1, -1]]); resetAll(h);
+  eq(h.txt('cancel'), Tit('btn_cancel'), 'AF: il solo ripristino basta ad accendere «Esci senza salvare»');
+  /* le estranee non hanno aspetto e non fanno danni */
+  h = loadPage({ state: stateEmery() }); eq(hidden(h, 'forNote'), true, 'AF: con estranee nessun avviso');
+});
+
+section('AF12. «Stesso aspetto per tutte» vuole due tocchi (D219), come la ✕ (D110)', function () {
+  var h, L2 = [[-1, 4, -1, -1], null, [2, -1, -1, 1]], ARM = Tit('msg_alike_arm'), n;
+  function st(x) { return [x.G.armDel, x.el('forReset').className, attrOf(x.el('forReset'), 'aria-label'), x.txt('msg'), x.el('msg').className]; }
+  var RIPOSO = [null, 'btn small', Tit('btn_all_alike'), '', ''], ARMATO = ['all', 'btn small danger', ARM, ARM, 'warn'];
+  function riposo(x, cosa) { eqJson(st(x), RIPOSO, 'D219 disarma: ' + cosa); eq(x.G.tiles.filter(function (t) { return t.look && t.look.join() !== '-1,-1,-1,-1'; }).length > 0, true, 'D219 ...e nessun aspetto e\' andato perso: ' + cosa); }
+  h = afPage(null, L2);
+  eqJson(st(h), RIPOSO, 'D219 all\'avvio e\' a riposo');
+  h.click('forReset');
+  eqJson(st(h), ARMATO, 'D219 primo tocco: rosso, nome accessibile e messaggio in giallo');
+  eq(h.txt('forReset'), Tit('btn_all_alike'), 'D219 ...l\'etichetta resta la sua, come la ✕');
+  eqJson([looksPay(h), h.txt('cancel'), hidden(h, 'forResetRow')], [null, Tit('btn_close'), false], 'D219 ...e niente e\' cambiato');
+  h.click('forReset');
+  eqJson([st(h), hidden(h, 'forResetRow')], [RIPOSO, true], 'D219 secondo tocco: eseguito, disarmato, messaggio via');
+  eqJson(looksPay(h), [{ slot: 0, photo_id: 500, look: LOOK_NONE }, { slot: 2, photo_id: 502, look: LOOK_NONE }], 'D219 ...su tutte le foto');
+  /* ogni altra azione disarma, e il tocco dopo e' di nuovo il primo */
+  h = afPage(null, L2);
+  h.click('forReset'); h.click('down_0'); riposo(h, 'una freccia');
+  h.click('forReset'); eqJson(st(h), ARMATO, 'D219 dopo il disarmo il tocco e\' di nuovo il PRIMO');
+  h.select('s_font', '1'); riposo(h, 'un\'impostazione dell\'aspetto');
+  h.click('forReset'); h.select('s_order', '1'); riposo(h, 'un\'altra impostazione');
+  h.click('forReset'); h.select('s_for', '1'); eq(h.G.armDel, null, 'D219 disarma: «Vale per»');
+  eq(h.el('forReset').className, 'btn small', 'D219 ...e il pulsante della singola foto non nasce rosso');
+  h.select('s_for', 'all'); riposo(h, '«Vale per», tornando a tutte');
+  h.click('forReset'); h.select('s_lang', '3');
+  eqJson(st(h), [null, 'btn small', Tde('btn_all_alike'), '', ''], 'D219 disarma: la lingua (e il nome accessibile la segue)');
+  h.select('s_lang', '2');
+  /* una sola arma: ✕ e pulsante se la passano */
+  h.click('forReset'); h.click('del_1');
+  eqJson([h.G.armDel, h.el('forReset').className, h.el('del_1').className, h.G.tiles.length], [1, 'btn small', 'arm', 3], 'D219 la ✕ prende l\'arma al pulsante, senza togliere la foto');
+  h.click('forReset');
+  eqJson([st(h), h.el('del_1').className, h.G.tiles.length], [ARMATO, '', 3], 'D219 ...e il pulsante la riprende alla ✕, senza eseguire');
+  n = h.G.tiles.length; h.click('del_1'); h.click('del_1');
+  eqJson([h.G.tiles.length, looksPay(h)], [n - 1, null], 'D219 ✕ due volte: via la foto, gli aspetti restano');
+  /* il disarmo toglie solo il SUO messaggio (G12) */
+  h = afPage(null, L2, 3, { protocol: 'http:' }); h.click('forReset'); h.click('cancel');
+  eq(h.G.armDel, 'all', 'D219 (controprova: «Chiudi» a pagina pulita lascia l\'arma)');
+  h.click('down_0'); eqJson([h.G.armDel, h.txt('msg')], [null, 'Test mode: closed without changes'], 'D219 un messaggio estraneo resta');
+  /* la foto singola resta a un tocco, senza armare niente */
+  h = afPage(null, L2); h.select('s_for', '0'); h.click('forReset');
+  eqJson([h.G.armDel, h.txt('msg'), looksPay(h)], [null, '', [{ slot: 0, photo_id: 500, look: LOOK_NONE }]], 'D219 singola foto: un tocco');
+  /* editor aperto: «tutte» senza pulsante (l'avviso resta), «solo questa foto» con il suo a un tocco */
+  h = afPage(null, L2); h.click('forReset'); openPhoto(h, 'e.jpg');
+  eqJson([h.G.armDel, h.el('s_for').value, hidden(h, 'forResetRow'), hidden(h, 'forNote')], [null, 'all', true, false], 'D219 editor aperto su «tutte»: disarmato e senza pulsante');
+  h.select('s_for', 'new'); eq(hidden(h, 'forResetRow'), true, 'D219 «solo questa foto» senza scelte: niente pulsante');
+  h.select('s_font', '2'); eqJson([hidden(h, 'forResetRow'), h.txt('forReset')], [false, Tit('btn_like_others')], 'D219 con una scelta c\'e\' il suo');
+  h.click('forReset'); eqJson([lookShown(h), h.G.armDel, looksPay(h)], [LOOK_NONE, null, null], 'D219 ...a un tocco, e solo su di lei');
+  h.select('s_for', 'all'); h.click('cancel');
+  eqJson([hidden(h, 'forResetRow'), h.txt('forReset')], [false, Tit('btn_all_alike')], 'D219 chiuso l\'editor il pulsante per tutte torna');
+});
+
+section('AF12b. una sola arma: uscita contro ✕ e «Stesso aspetto per tutte», nei due versi', function () {
+  var L2 = [[-1, 4, -1, -1], null, [2, -1, -1, 1]], armi = ['forReset', 'del_1'], h, id, i;
+  function st(x) { return [x.G.armDel, x.el('forReset').className, x.el('del_1').className, x.el('cancel').className, x.txt('cancel'), x.txt('msg')]; }
+  var ESCI = [null, 'btn small', '', 'btn danger', Tit('btn_cancel_armed'), Tit('msg_unsaved')];
+  var TUTTE = ['all', 'btn small danger', '', 'btn', Tit('btn_cancel'), Tit('msg_alike_arm')];
+  var VIA = [1, 'btn small', 'arm', 'btn', Tit('btn_cancel'), Tit('msg_del_arm', 'IMG_001.jpg')];
+  for (i = 0; i < 2; i++) {
+    id = armi[i];
+    /* l'uscita si arma sopra un'altra arma */
+    h = afPage(null, L2); h.select('s_font', '2'); h.click(id);
+    eqJson(st(h), i ? VIA : TUTTE, 'AF-P6 (armato ' + id + ')');
+    h.click('cancel'); eqJson(st(h), ESCI, 'AF-P6 «Esci senza salvare» disarma ' + id);
+    h.click(id); eqJson(st(h), i ? VIA : TUTTE, 'AF-P6 il tocco dopo su ' + id + ' ARMA, e disarma l\'uscita');
+    eqJson([h.G.tiles.length, looksPay(h), h.navs.length], [3, null, 0], 'AF-P6 ...senza eseguire ne\' uscire (' + id + ')');
+    h.click('cancel'); eqJson([st(h), h.navs.length], [ESCI, 0], 'AF-P6 l\'uscita riparte dal primo tocco (' + id + ')');
+    h.click('cancel'); eq(h.navs.length, 1, 'AF-P6 e il secondo esce (' + id + ')');
+  }
+});
+
+section('AF12c. nessuna arma resta accesa sotto il messaggio di un file o di Salva', function () {
+  var L2 = [[-1, 4, -1, -1], null, [2, -1, -1, 1]], armi = ['forReset', 'del_1', 'cancel'], ROTTA = { bitmap: 'defer', imgFail: true }, h, id, i, o;
+  function st(x) { return [x.G.armDel, x.el('forReset').className, x.el('del_1').className, x.el('cancel').className, x.txt('cancel')]; }
+  function fatto(x) { return [x.G.tiles.length, looksPay(x), x.navs.length]; }
+  var RIPOSO = [null, 'btn small', '', 'btn', Tit('btn_cancel')], NIENTE = [3, null, 0], KO = Tit('msg_read_fail', 'rotta.jpg');
+  function armato(x, cosa) { check(st(x).join() !== RIPOSO.join(), 'AF-R1 (armato ' + cosa + ')'); }
+  for (i = 0; i < 3; i++) {
+    id = armi[i];
+    /* arma, poi un file: gia' durante il caricamento e' caduta */
+    h = afPage(null, L2, 3, ROTTA); h.select('s_font', '2'); h.click(id); armato(h, id);
+    h.G.addFile({ name: 'rotta.jpg' });
+    eqJson([st(h), h.txt('msg')], [RIPOSO, Tit('msg_loading', 'rotta.jpg')], 'AF-R1 scegliere un file disarma ' + id + ' mentre si carica');
+    h.env.deferred[0].rej(); eqJson([st(h), h.txt('msg')], [RIPOSO, KO], 'AF-R1 ...e dopo il file illeggibile (' + id + ')');
+    h.click(id); armato(h, id + ', di nuovo'); eqJson(fatto(h), NIENTE, 'AF-R1 ...il tocco dopo arma e non esegue (' + id + ')');
+    /* arma accesa DURANTE il caricamento: cade con l'esito */
+    h = afPage(null, L2, 3, ROTTA); h.select('s_font', '2'); h.G.addFile({ name: 'rotta.jpg' }); h.click(id); armato(h, id + ' durante il caricamento');
+    h.env.deferred[0].rej(); eqJson([st(h), h.txt('msg')], [RIPOSO, KO], 'AF-R1 armato durante il caricamento, l\'esito disarma ' + id);
+    h.click(id); eqJson(fatto(h), NIENTE, 'AF-R1 ...e il tocco dopo non esegue (' + id + ')');
+  }
+  /* elenco pieno: il file non si carica, ma il rifiuto non lascia armi */
+  h = afPage(null, L2, 12); h.click('del_1'); h.G.addFile({ name: 'x.jpg' });
+  eqJson([h.G.armDel, h.txt('msg')], [null, Tit('album_full', 12)], 'AF-R1 elenco pieno: disarmato');
+  /* Salva, in prova e sul telefono con l'evento perso (D108) */
+  for (i = 0; i < 3; i++) {
+    id = armi[i];
+    for (o = 0; o < 2; o++) {
+      h = afPage(null, L2, 3, o ? {} : { protocol: 'http:' }); h.select('s_font', '2'); h.click(id); armato(h, id); h.click('save');
+      eqJson(st(h), RIPOSO, 'AF-R2 Salva disarma ' + id + (o ? ' (telefono)' : ' (prova)'));
+      if (o) { eq(h.txt('msg'), Tit('msg_sending'), 'AF-R2 ...e il messaggio e\' il suo'); } else { contains(h.txt('msg'), EN_DEV.testPayload, 'AF-R2 ...e il messaggio e\' il suo'); }
+      if (id !== 'cancel') { h.click(id); eqJson(fatto(h), [3, null, o], 'AF-R2 ...e il tocco dopo non esegue (' + id + ')'); }
+    }
+  }
+});
+
+section('AF14. a chi valgono le tendine: didascalia con «tutte le foto», «Altre impostazioni» con una foto', function () {
+  var h, F;
+  function cap(n) { return Tit('preview_cap_photo', n, '12:34'); }
+  F = CAP_ALL();
+  contains(F, '\u00ab' + Tit('lbl_for') + '\u00bb', 'AF-P2 (la frase nomina la riga con il testo di lbl_for)');
+  h = afPage(null, null, 0); addPhoto(h, 'a.jpg');
+  eq(h.txt('wfPrevCap'), cap('a.jpg'), 'AF-P2 una sola foto in elenco: niente frase');
+  addPhoto(h, 'b.jpg'); eq(h.txt('wfPrevCap'), cap('b.jpg') + F, 'AF-P2 con due foto si\'');
+  h.click('eye_0'); eqJson([h.el('s_for').value, h.txt('wfPrevCap')], ['all', cap('a.jpg') + F], 'AF-P2 dopo l\'occhio: «Vale per» resta «tutte» e la didascalia lo dice');
+  h.select('s_lang', '3'); eq(h.txt('wfPrevCap'), Tde('preview_cap_photo', 'a.jpg', '12:34') + CAP_ALL(Tde), 'AF-P2 segue la lingua');
+  h.select('s_lang', '2');
+  h.select('s_for', '0'); eq(h.txt('wfPrevCap'), cap('a.jpg'), 'AF-P2 foto scelta: niente frase');
+  h.select('s_for', 'all'); eq(h.txt('wfPrevCap'), cap('a.jpg') + F, 'AF-P2 tornando a tutte ricompare');
+  openPhoto(h, 'c.jpg'); eq(h.txt('editPrevCap').indexOf(Tit('preview_cap_all', Tit('lbl_for'))), -1, 'AF-P2 editor aperto: non e\' nella sua didascalia');
+  h.click('cancel'); delTile(h, 1); eq(h.txt('wfPrevCap'), cap('a.jpg'), 'AF-P2 tolta l\'altra foto sparisce');
+  h = afPage(); eq(h.txt('wfPrevCap'), Tit('preview_cap_none_album'), 'AF-P2 nessuna foto con i pixel: la didascalia di sempre');
+  /* confini: contano le tessere in elenco, di qualunque tipo; e vale anche sul Duo */
+  h = loadPage({ state: mkState({ watch: { slots: [], foreign: [4] } }), search: '', protocol: 'data:' }); addPhoto(h, 'a.jpg');
+  eqJson([h.G.tiles.length, h.txt('wfPrevCap')], [2, cap('a.jpg') + F], 'AF-P2 una nuova e una che sta solo sull\'orologio: la frase c\'e\'');
+  h = afPage(null, [[1, 4, 2, -1]], 1); addPhoto(h, 'a.jpg');
+  eq(h.txt('wfPrevCap'), cap('a.jpg') + F, 'AF-P2 una nuova e una con un aspetto suo: la frase c\'e\' (li\' serve di piu\')');
+  F = afState(null, null, 1); delete F.photos[0].fmts[1]; h = loadPage({ state: F, search: '', protocol: 'data:' }); addPhoto(h, 'a.jpg'); F = CAP_ALL();
+  eqJson([h.G.tiles.filter(function (t) { return !t.hasFmt; }).length, h.txt('wfPrevCap')], [1, cap('a.jpg') + F], 'AF-P2 una nuova e una salvata solo per l\'altro modello: la frase c\'e\'');
+  h = afPage({ platform: 'flint', fmt: 2 }, null, 1); addPhoto(h, 'a.jpg');
+  eq(h.txt('wfPrevCap'), cap('a.jpg') + F, 'AF-P2 anche sul Duo');
+  h.select('s_for', '0'); eq(hidden(h, 'advForNote'), false, 'AF-P4 anche sul Duo');
+  /* P4 */
+  h = afPage(); eq(hidden(h, 'advForNote'), true, 'AF-P4 con «tutte le foto» la riga non c\'e\'');
+  h.select('s_for', '1'); eqJson([hidden(h, 'advForNote'), h.txt('advForNote')], [false, Tit('adv_for_note')], 'AF-P4 foto scelta: c\'e\'');
+  h.select('s_outline', '1'); eqJson([h.G.buildPayload().settings.outline, looksPay(h), hidden(h, 'advForNote')], [1, null, false], 'AF-P4 ed e\' vera: il bordo va nelle generali');
+  h.select('s_for', 'all'); eq(hidden(h, 'advForNote'), true, 'AF-P4 tornando a tutte sparisce');
+  h.select('s_for', '1'); delTile(h, 1); eq(hidden(h, 'advForNote'), true, 'AF-P4 tolta la foto scelta: via');
+  openPhoto(h, 'n.jpg'); eq(hidden(h, 'advForNote'), true, 'AF-P4 editor su «tutte»: no');
+  h.select('s_for', 'new'); eq(hidden(h, 'advForNote'), false, 'AF-P4 «solo questa foto»: si\'');
+  h.click('cancel'); eq(hidden(h, 'advForNote'), true, 'AF-P4 annullata: via');
+});
+
+section('AF13. look tutto -1 dal telefono = nessuna scelta propria, ovunque (D209)', function () {
+  var h = afPage({ settings: C.normalizeSettings({ layout: 1 }) }, [LOOK_NONE, LOOK_NONE, LOOK_NONE]), k, a = h.G.tiles[0];
+  eqJson(a.look, LOOK_NONE, 'AF: (lo stato e\' arrivato con look esplicito)');
+  for (k = 0; k < 3; k++) { eqJson(badges(h, k).indexOf(Tit('badge_own_look')), -1, 'AF: nessun segno sulla tessera ' + k); }
+  eqJson([hidden(h, 'forNote'), hidden(h, 'forResetRow'), hidden(h, 'infoRow')], [true, true, true], 'AF: ne\' avviso, ne\' pulsante, ne\' «Insieme all\'ora»');
+  eqJson([looksPay(h), h.txt('cancel')], [null, Tit('btn_close')], 'AF: ne\' looks nel payload, ne\' modifiche');
+  eq(JSON.stringify(h.G.buildPayload()), JSON.stringify(afPage({ settings: C.normalizeSettings({ layout: 1 }) }).G.buildPayload()), 'AF: payload uguale a quello di foto senza look');
+  h.select('s_for', '1');
+  eqJson([lookShown(h), hidden(h, 'forResetRow'), looksPay(h)], [LOOK_NONE, true, null], 'AF: scelta la foto: «come le altre» e niente pulsante');
+  h.select('s_font', '4'); eqJson(looksPay(h), [{ slot: 1, photo_id: 501, look: [-1, 4, -1, -1] }], 'AF: toccata, entra solo lei');
+  h.select('s_font', '-1'); eqJson([looksPay(h), badges(h, 1).indexOf(Tit('badge_own_look'))], [null, -1], 'AF: rimessa com\'era, di nuovo niente');
+});
+
+/* AF-rev: revisione avversaria della catena C (25/12/2026). Controlli scritti da chi NON ha scritto la pagina. */
+section('AF-rev1. didascalie vere con «tutte le foto» e l\'occhio su una foto personalizzata', function () {
+  var h = afPage(null, null, 0);
+  /* una sola foto in elenco, con voci sue: «le altre foto» non esistono */
+  openPhoto(h, 'sola.jpg'); h.select('s_for', 'new'); h.select('s_font', '4'); h.click('save');
+  h.select('s_for', 'all');
+  /* C-R1: il testo e' stato riscritto e non nomina piu' «le altre foto» (vale anche con una sola) */
+  eq(h.txt('wfPrevCap'), Tit('preview_cap_own_auto', 'sola.jpg'), 'AF-rev: con una sola foto si dice che ha un aspetto suo e che il colore dipende dalla foto');
+  notContains(Tit('preview_cap_own_auto', 'x') + Tit('preview_cap_own', 'x'), 'altre foto', 'AF-rev: con una sola foto non si parla delle «altre foto»');
+  /* font di sistema: il riquadro e' vuoto, «Cosi' si vede l'ora» e' falso (come P10 per la foto scelta) */
+  h = afPage(); openPhoto(h, 'mia.jpg'); h.select('s_for', 'new'); h.select('s_font', '4'); h.click('save');
+  h.select('s_for', 'all'); h.select('s_font', '3');
+  contains(h.txt('wfPrevNote'), Tit('preview_note_leco'), 'AF-rev: (LECO generale: la nota dice che le cifre non si vedono)');
+  eq(h.txt('wfPrevCap'), '', 'AF-rev: LECO generale: la didascalia non promette l\'ora sul fondo vuoto');
+  /* senza maschere: idem */
+  h = afPage({ masks: null }); openPhoto(h, 'mia.jpg'); h.select('s_for', 'new'); h.select('s_font', '4'); h.click('save');
+  h.select('s_for', 'all');
+  eqJson([hidden(h, 'wfPreview'), h.txt('wfPrevCap')], [true, Tit('preview_unavailable')], 'AF-rev: senza maschere la didascalia non promette l\'ora sul fondo vuoto');
+});
+
+section('AF-rev2. «Insieme all\'ora» e le foto che questo orologio non puo\' mostrare', function () {
+  /* «in uso» (§4): una foto senza il formato di questo orologio non va mai a video qui */
+  var s = afState({ settings: C.normalizeSettings({ layout: 1 }) }, [[0, -1, -1, -1]]), h;
+  delete s.photos[0].fmts[1];
+  h = loadPage({ state: s });
+  eqJson(forVals(h), ['all', '1', '2'], 'AF-rev: (la foto solo per il Duo non e\' in «Vale per»)');
+  eq(hidden(h, 'infoRow'), true, 'AF-rev: una foto senza il formato di questo orologio non tiene in vista «Insieme all\'ora»');
+  h.select('s_for', '1'); h.select('s_layout', '0');
+  eq(hidden(h, 'infoRow'), false, 'AF-rev: (una che qui si vede, si\')');
+});
+
+section('AF-rev3. voci di «Vale per» entro i 28 caratteri di D70 nelle sei lingue', function () {
+  var L = ['en', 'it', 'de', 'fr', 'es', 'pt'], i, h = afPage(null, null, 12), s, bad = [];
+  s = afState(null, null, 12);
+  for (i = 0; i < 12; i++) { s.photos[i].name = 'PXL_20260913_1845123' + (10 + i) + '.jpg'; }
+  for (i = 0; i < L.length; i++) {
+    s.settings.lang = i + 1; h = loadPage({ state: s });
+    optTexts(h, 's_for').forEach(function (t) { if (t.length > 28) { bad.push(L[i] + ':' + t.length); } });
+  }
+  eq(bad.join(' '), '', 'AF-rev: voci composte oltre i 28 caratteri');
+});
+
+section('AF-rev4. sequenze a caso contro un modello indipendente (Time 2 e Duo)', function () {
+  var seed = 20261225, giro, passo, h, f, gen, looks, sel, k, i, v, vals, bad = [], ord, D, exp, a, r;
+  function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; }
+  function dv(j, x) { return f !== 2 ? x : j === 2 ? (x === 2 ? 1 : x === 3 ? 0 : x) : j === 3 ? (x === 3 ? 1 : x === 4 ? 2 : x) : x; }
+  function regole(g) { g = g.slice(0); if (g[0] === 1 && g[1] === 3) { g[1] = 0; } if (g[1] === 3) { g[2] = 0; } g[2] = dv(2, g[2]); g[3] = dv(3, g[3]); return g; }
+  var MAXV = [2, 5, 3, 4];
+  for (giro = 0; giro < 40 && !bad.length; giro++) {
+    f = 1 + giro % 2; D = [];
+    for (k = 0; k < 4; k++) { D.push(rnd(2) ? [rnd(4) - 1, rnd(7) - 1, rnd(5) - 1, rnd(6) - 1] : null); }
+    gen = [rnd(3), rnd(6), rnd(4), rnd(5)];
+    h = afPage({ platform: f === 2 ? 'flint' : 'emery', fmt: f,
+                 settings: C.normalizeSettings({ layout: gen[0], font: gen[1], digit_style: gen[2], text_color: gen[3] }) }, D, 4);
+    gen = regole(gen); looks = D.map(function (x) { return x ? x.slice(0) : LOOK_NONE.slice(0); });
+    ord = [0, 1, 2, 3]; sel = null;
+    for (passo = 0; passo < 40 && !bad.length; passo++) {
+      r = rnd(10);
+      if (r < 3) { v = rnd(ord.length + 1); sel = v === ord.length ? null : ord[v]; h.select('s_for', sel === null ? 'all' : String(sel)); }
+      else if (r < 8) {
+        i = rnd(4); vals = optVals(h, LOOK_IDS[i]).map(Number); v = vals[rnd(vals.length)];
+        /* solo cio' che l'utente puo' toccare: tendina accesa e voce accesa */
+        if (h.el(LOOK_IDS[i]).disabled || h.el(LOOK_IDS[i]).options()[vals.indexOf(v)].disabled) { continue; }
+        h.select(LOOK_IDS[i], String(v));
+        if (sel === null) { gen[i] = v; gen = regole(gen); }
+        else { a = D[sel] ? D[sel][i] : -1; looks[sel][i] = v === dv(i, a) ? a : v; }
+      } else if (r === 8) { h.click('forReset'); if (sel === null) { h.click('forReset'); for (k = 0; k < 4; k++) { looks[k] = LOOK_NONE.slice(0); } } else { looks[sel] = LOOK_NONE.slice(0); } }
+      else if (ord.length > 1) {
+        if (rnd(3)) { h.select('s_lang', String(1 + rnd(6))); }
+        else { k = ord[rnd(ord.length)]; delTile(h, k); ord.splice(ord.indexOf(k), 1); if (sel === k) { sel = null; } }
+      }
+      exp = ord.filter(function (x) { return looks[x].join() !== (D[x] || LOOK_NONE).join(); })
+               .map(function (x) { return { slot: x, photo_id: 500 + x, look: looks[x] }; });
+      if (JSON.stringify(gen4(h)) !== JSON.stringify(gen)) { bad.push('generali ' + gen4(h) + ' attese ' + gen); }
+      if (JSON.stringify(looksPay(h) || []) !== JSON.stringify(exp)) { bad.push('looks ' + JSON.stringify(looksPay(h)) + ' attesi ' + JSON.stringify(exp)); }
+      a = sel === null ? gen : looks[sel].map(function (x, j) { return dv(j, x); });
+      if (JSON.stringify(lookShown(h)) !== JSON.stringify(a)) { bad.push('tendine ' + lookShown(h) + ' attese ' + a); }
+      a = regole(sel === null ? gen : looks[sel].map(function (x, j) { return x < 0 ? gen[j] : x; }));
+      if (JSON.stringify(drawn4(h)) !== JSON.stringify(a)) { bad.push('anteprima ' + drawn4(h) + ' attesa ' + a); }
+      if (bad.length) { bad.push('giro ' + giro + ' passo ' + passo + ' fmt ' + f + ' foto ' + sel); }
+    }
+  }
+  eq(bad.join(' | '), '', 'AF-rev: generali, looks, tendine e anteprima seguono il modello in ogni passo');
 });
 
 /* ==================================== varianti: sorgenti e artefatto inlinato =========== */

@@ -17,8 +17,10 @@ Endpoint (JSON UTF-8, `Cache-Control: no-store`, CORS `*`):
     GET  /config.html           pagina di prova, il file di --page, o la config page vera
                                 inlinata da --page-dir (S6, build_config_page.py)
     GET  /state.json            modalita' pool (--album): payload completo {v, full, seq,
-                                settings, order, deleted, photos: [una voce per FORMATO],
-                                hooks: {scenario, open_ms?, lang?}};  modalita' relay (S6,
+                                settings?, order, deleted, photos: [una voce per FORMATO],
+                                hooks: {scenario, open_ms?, lang?}, looks?: [{slot, photo_id,
+                                look: [layout, font, digit_style, text_color]}]} (`looks`
+                                solo con --looks, AF: −1 = «come le altre»);  modalita' relay (S6,
                                 senza --album): {v, seq, settings?, hooks} SENZA `full`
                                 (delta vuoto: il PKJS non cancella niente).  `hooks.open_ms`
                                 (v1.9, --open-ms) fa forzare al PKJS HELLO.openMs prima del
@@ -38,7 +40,8 @@ Endpoint (JSON UTF-8, `Cache-Control: no-store`, CORS `*`):
                                 {v, settings, order} senza `deleted` viene trattato come suo
                                 e respinto con 400, invece di passare per meta' — M2-bis F2)
                                 {v, settings (tutti i campi), order, deleted, photos?: [{slot,
-                                photo_id, fmt, len, crc, data, name, thumb?}]} -> tenuto
+                                photo_id, fmt, len, crc, data, name, thumb?}],
+                                looks?: [{slot, photo_id, look}]} -> tenuto
                                 da parte per /save.json. In tutti e due: seq+1,
                                 {"ok": true, "seq": N} (campo sconosciuto a QUALSIASI
                                 livello: 400)
@@ -72,6 +75,11 @@ Uso:
     # S11 (D39): le due lingue nuove, come hook (pagina in spagnolo) o come impostazione (pt = 6)
     python3 tools/galleria_devserver.py --album a.jpg --lang es
     python3 tools/galleria_devserver.py --album a.jpg --settings '{"lang": 6}'
+
+    # AF: aspetto proprio della foto nello slot 1 («Ora grande», Francois One, stile e colore
+    # come le altre); per toglierlo si passano quattro −1: riavviare senza --looks NON lo toglie
+    python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [1, 4, -1, -1]}'
+    python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [-1, -1, -1, -1]}'
 
     # autotest completo (nessuna rete esterna, immagini sintetiche)
     python3 tools/galleria_devserver.py --selftest
@@ -129,11 +137,13 @@ PHOTO_ENTRY_ALLOWED = ('slot', 'src')        # chiavi di una voce di `photos`
 
 # Corpo del POST /save della CONFIG PAGE vera (S6, docs/design/galleria-s6-config-page.md §3).
 # Si riconosce da `deleted`, che la pagina manda sempre (anche vuoto) e la pagina di prova non
-# manda mai. `photos` puo' mancare (nessuna foto nuova); gli altri quattro ci sono sempre.
+# manda mai. `photos` puo' mancare (nessuna foto nuova) e cosi' `looks` (AF: nessun aspetto di una
+# singola foto toccato); gli altri quattro ci sono sempre.
 PAGE_SAVE_REQUIRED = ('v', 'settings', 'order', 'deleted')
-PAGE_SAVE_ALLOWED = PAGE_SAVE_REQUIRED + ('photos',)
+PAGE_SAVE_ALLOWED = PAGE_SAVE_REQUIRED + ('photos', 'looks')
 PAGE_PHOTO_REQUIRED = ('slot', 'photo_id', 'fmt', 'len', 'crc', 'data', 'name')
 PAGE_PHOTO_ALLOWED = PAGE_PHOTO_REQUIRED + ('thumb',)
+PAGE_LOOK_REQUIRED = ('slot', 'photo_id', 'look')     # AF §3: le tre chiavi di una voce di `looks`
 MAX_NAME_CHARS = 64          # §3: nome del file troncato dalla pagina (album.js tronca comunque)
 MAX_THUMB_CHARS = 6000       # §4.6: oltre, la pagina omette la miniatura
 FMT_LEN = {FMT_RAW6: RAW6_BYTES, FMT_RAW1: RAW1_BYTES}
@@ -164,6 +174,10 @@ SETTINGS_SPEC = (
 SETTINGS_ALLOWED = {name: values for name, values, _d, _v in SETTINGS_SPEC}
 SETTINGS_RANGE_TEXT = {name: desc for name, _values, desc, _v in SETTINGS_SPEC}
 SETTINGS_DEFAULTS = {name: default for name, _values, _d, default in SETTINGS_SPEC}
+
+# AF (docs/design/galleria-af-aspetto-per-foto.md §3): aspetto dell'ora di UNA foto, quattro
+# interi in quest'ordine; −1 = «come le altre», altrimenti un valore dell'impostazione omonima.
+LOOK_FIELDS = ('layout', 'font', 'digit_style', 'text_color')
 
 B64URL_OK = re.compile(r'^[A-Za-z0-9_-]*$')
 # Come sopra ma senza la scappatoia di `$`, che accetta anche un '\n' finale: i 45.600
@@ -218,6 +232,53 @@ def validate_settings_patch(patch):
             return None, 'settings.%s: %d fuori intervallo (%s)' % (key, value, SETTINGS_RANGE_TEXT[key])
         out[key] = value
     return out, None
+
+
+def validate_look(value, label):
+    """None se `value` e' un aspetto valido [layout, font, digit_style, text_color], altrimenti
+    il messaggio d'errore. Severa come per le impostazioni: niente bool, niente valori tagliati."""
+    if not isinstance(value, list) or len(value) != len(LOOK_FIELDS):
+        return '%s: serve una lista di %d interi [%s]' % (label, len(LOOK_FIELDS), ', '.join(LOOK_FIELDS))
+    for name, item in zip(LOOK_FIELDS, value):
+        if isinstance(item, bool) or not isinstance(item, int):
+            return '%s: %s: serve un intero' % (label, name)
+        if item != -1 and item not in SETTINGS_ALLOWED[name]:
+            return '%s: %s: %d fuori intervallo (%s, oppure -1 = come le altre)' % (
+                label, name, item, SETTINGS_RANGE_TEXT[name])
+    return None
+
+
+def parse_looks(text, slots):
+    """--looks '{"<slot>": [l, f, s, c], …}' -> {slot: [l, f, s, c]}. ValueError in italiano.
+
+    `slots` = slot delle foto di --album: un aspetto per uno slot senza foto e' un errore, non
+    una voce persa in silenzio (il PKJS la ignorerebbe).
+    """
+    def senza_doppioni(pairs):
+        keys = [k for k, _v in pairs]
+        for k in keys:
+            if keys.count(k) > 1:
+                raise ValueError('--looks: slot "%s" ripetuto' % k)
+        return dict(pairs)
+
+    try:
+        raw = json.loads(text, object_pairs_hook=senza_doppioni)
+    except json.JSONDecodeError as exc:
+        raise ValueError('--looks: JSON non valido (%s)' % exc)
+    if not isinstance(raw, dict):
+        raise ValueError('--looks: serve un oggetto JSON {"<slot>": [%s]}' % ', '.join(LOOK_FIELDS))
+    out = {}
+    for key, value in raw.items():
+        if not re.match(r'\A(0|[1-9][0-9]?)\Z', key):
+            raise ValueError('--looks: "%s" non è uno slot (0..%d)' % (key, MAX_SLOTS - 1))
+        slot = int(key)
+        if slot not in slots:
+            raise ValueError('--looks: slot senza foto: %d' % slot)
+        err = validate_look(value, '--looks: slot %d' % slot)
+        if err:
+            raise ValueError(err)
+        out[slot] = list(value)
+    return out
 
 
 def normalize_order(order, slots):
@@ -495,6 +556,51 @@ def _page_photo(entry):
     return None
 
 
+def _page_looks(looks, deleted, photos):
+    """Valida `looks` (AF §3): solo le tessere toccate, una voce per slot. None o il messaggio.
+
+    Il PKJS ignora una voce che non trova la sua foto: qui invece e' un 400, perche' una voce cosi'
+    e' un difetto della pagina (l'aspetto sta sulla tessera e muore con lei, AF §4).
+    """
+    if not isinstance(looks, list):
+        return 'looks: serve una lista'
+    if not looks:
+        return 'looks: lista vuota (senza aspetti toccati la chiave non si manda)'
+    new_ids = {entry['slot']: entry['photo_id'] for entry in photos}
+    seen = set()
+    for entry in looks:
+        if not isinstance(entry, dict):
+            return 'looks: ogni voce è un oggetto {slot, photo_id, look}'
+        unknown = sorted(k for k in entry if k not in PAGE_LOOK_REQUIRED)
+        if unknown:
+            return 'looks: campo sconosciuto "%s" (ammessi: %s)' % (
+                unknown[0], ', '.join(PAGE_LOOK_REQUIRED))
+        for label in PAGE_LOOK_REQUIRED:
+            if label not in entry:
+                return 'looks: manca "%s" in una voce' % label
+        for label in ('slot', 'photo_id'):
+            err = _page_int(entry[label], 'looks.%s' % label)
+            if err:
+                return err
+        slot, photo_id = entry['slot'], entry['photo_id']
+        if slot < 0 or slot >= MAX_SLOTS:
+            return 'looks.slot: %d fuori intervallo (0..%d)' % (slot, MAX_SLOTS - 1)
+        if not 1 <= photo_id <= 0x7FFFFFFF:
+            return 'looks.photo_id: %d fuori intervallo (1..2^31-1)' % photo_id
+        err = validate_look(entry['look'], 'looks.look')
+        if err:
+            return err
+        if slot in seen:
+            return 'looks.slot: %d ripetuto' % slot
+        seen.add(slot)
+        if slot in new_ids and new_ids[slot] != photo_id:
+            return 'looks: slot %d: photo_id %d, ma la foto nuova di quello slot è %d' % (
+                slot, photo_id, new_ids[slot])
+        if slot in deleted and slot not in new_ids:
+            return 'looks: slot %d: la foto è in `deleted`' % slot
+    return None
+
+
 def empty_full_warning(relay, n_photos):
     """Righe d'allarme per il caso «`full` con zero foto», o [] se non c'e' pericolo (M2-bis F1).
 
@@ -562,6 +668,11 @@ def validate_page_payload(body):
         if entry['slot'] in used:
             return None, 'photos.slot: %d ripetuto' % entry['slot']
         used.add(entry['slot'])
+
+    if 'looks' in body:
+        err = _page_looks(body['looks'], _deleted, photos)
+        if err:
+            return None, err
     return body, None
 
 
@@ -645,7 +756,7 @@ class DevState(object):
     """Stato del server (album, ordine, impostazioni, scenario), protetto da un Lock."""
 
     def __init__(self, pool, photos, order, settings, scenario, settings_set=False,
-                 relay=False, open_ms=None, lang=None):
+                 relay=False, open_ms=None, lang=None, looks=None):
         self.lock = threading.Lock()
         self.pool = pool                     # sola lettura dopo la costruzione
         self.photos = list(photos)           # [{slot, src}] — src = indice nel pool
@@ -665,6 +776,11 @@ class DevState(object):
         # vedere la pagina "in automatico" in tedesco (il PKJS lo usa al posto di
         # getActiveWatchInfo().language: index.js, DEV). None = nessun hook.
         self.lang = None if lang is None else str(lang)
+        # AF (--looks): {slot: [layout, font, digit_style, text_color]}. L'aspetto e' della FOTO che
+        # all'avvio sta in quello slot: se la pagina di prova ne mette un'altra, la voce non esce
+        # piu' (per questo si tiene anche l'indice `src`). Torna autorita' a ogni `ready`.
+        src_by_slot = {entry['slot']: entry['src'] for entry in self.photos}
+        self.looks = {slot: (src_by_slot[slot], list(look)) for slot, look in (looks or {}).items()}
         # Modalita' relay (S6): niente album sul server, /state.json e' un delta vuoto.
         # In pool (S5b, --album) resta il payload `full: true`.
         self.relay = bool(relay)
@@ -719,7 +835,17 @@ class DevState(object):
                    'hooks': self._hooks()}
             if self.settings_set:
                 out['settings'] = dict(self.settings)
+            looks = self._looks()
+            if looks:                        # §3: chiave assente se vuota
+                out['looks'] = looks
             return out
+
+    def _looks(self):
+        """--looks tradotto in [{slot, photo_id, look}], slot crescenti (con il lock preso)."""
+        src_by_slot = {entry['slot']: entry['src'] for entry in self.photos}
+        return [{'slot': slot, 'photo_id': self.pool[src]['photo_id'], 'look': list(look)}
+                for slot, (src, look) in sorted(self.looks.items())
+                if src_by_slot.get(slot) == src]
 
     def save_dict(self):
         """/save.json: quel che il PKJS legge dopo un Save.
@@ -2268,6 +2394,65 @@ def selftest():
               rc == 0 and dj is not None and len(dj['pool']) == 1
               and dj['pool'][0]['photo_id'] == pool[1]['photo_id'] and dj['pool'][0]['i'] == 0,
               'rc=%s out=%s err=%s' % (rc, out.strip()[:60], err.strip()[-60:]))
+        # --- AF: --looks (aspetto dell'ora di singole foto) ---
+        rc, out, err = run_cli(['--dump-json', 'state', '--album', paths[0], paths[1], '--slots', '4,9',
+                                '--looks', '{"9": [1, 4, -1, -1], "4": [-1, -1, -1, -1]}'])
+        try:
+            dj = json.loads(out)
+        except ValueError:
+            dj = None
+        check('--looks: /state.json porta looks [{slot, photo_id, look}] con gli id del pool, slot crescenti',
+              rc == 0 and dj is not None and dj.get('looks') == [
+                  {'slot': 4, 'photo_id': pool[0]['photo_id'], 'look': [-1, -1, -1, -1]},
+                  {'slot': 9, 'photo_id': pool[1]['photo_id'], 'look': [1, 4, -1, -1]}]
+              and 'settings' not in dj and dj['full'] is True,
+              'rc=%s looks=%s err=%s' % (rc, dj and dj.get('looks'), err.strip()[-80:]))
+        check('senza --looks, o con `{}`: nessuna chiave `looks` in /state.json',
+              'looks' not in DevState(pool, [{'slot': 0, 'src': 0}], [0], default_settings(), 'photo').state_dict()
+              and parse_looks('{}', [0]) == {})
+        check('--looks: gli estremi degli intervalli passano',
+              parse_looks('{"0": [2, 5, 3, 4], "11": [0, 0, 0, 0]}', [0, 11])
+              == {0: [2, 5, 3, 4], 11: [0, 0, 0, 0]})
+        for label, text, want in (
+                ('JSON rotto', '{"0": [1', 'JSON non valido'),
+                ('non un oggetto', '[1, 2]', 'serve un oggetto'),
+                ('slot senza foto', '{"1": [0, 0, 0, 0]}', 'slot senza foto: 1'),
+                ('slot non numerico', '{"a": [0, 0, 0, 0]}', 'non è uno slot'),
+                ('slot non canonico', '{"00": [0, 0, 0, 0]}', 'non è uno slot'),
+                ('slot ripetuto', '{"0": [0, 0, 0, 0], "0": [1, 0, 0, 0]}', 'ripetuto'),
+                ('tre valori', '{"0": [0, 0, 0]}', '4 interi'),
+                ('non una lista', '{"0": 19}', '4 interi'),
+                ('layout 3', '{"0": [3, 0, 0, 0]}', 'layout: 3 fuori'),
+                ('font 6', '{"0": [0, 6, 0, 0]}', 'font: 6 fuori'),
+                ('digit_style 4', '{"0": [0, 0, 4, 0]}', 'digit_style: 4 fuori'),
+                ('text_color 5', '{"0": [0, 0, 0, 5]}', 'text_color: 5 fuori'),
+                ('-2', '{"0": [-2, 0, 0, 0]}', 'layout: -2 fuori'),
+                ('true', '{"0": [true, 0, 0, 0]}', 'serve un intero'),
+                ('1.0', '{"0": [1.0, 0, 0, 0]}', 'serve un intero')):
+            try:
+                parse_looks(text, [0])
+                msg = '(accettato)'
+            except ValueError as exc:
+                msg = str(exc)
+            check('--looks non valido (%s) → errore' % label, want in msg and msg.startswith('--looks'), msg)
+        rc, out, err = run_cli(['--dump-json', 'state', '--looks', '{"0": [0, 0, 0, 0]}'])
+        check('--looks senza --album → errore di argparse (2)',
+              rc == 2 and 'serve --album' in err and 'Traceback' not in err, 'rc=%s' % rc)
+        rc, out, err = run_cli(['--dump-json', 'state', '--album', paths[0], '--looks', '{"3": [0, 0, 0, 0]}'])
+        check('--looks per uno slot senza foto → errore di argparse (2)',
+              rc == 2 and 'slot senza foto: 3' in err, 'rc=%s' % rc)
+        look_state = DevState(pool, [{'slot': 0, 'src': 0}, {'slot': 1, 'src': 1}], [0, 1], default_settings(),
+                              'photo', looks={0: [0, 1, 2, 3], 1: [1, -1, -1, -1]})
+        look_state.apply_save({'photos': [{'slot': 0, 'src': 1}, {'slot': 1, 'src': 1}]})
+        check('--looks: foto dello slot 0 sostituita dalla pagina di prova → la sua voce non esce più, l\'altra sì',
+              [e['slot'] for e in look_state.state_dict()['looks']] == [1], str(look_state.state_dict().get('looks')))
+        look_state.apply_save({'photos': [{'slot': 0, 'src': 0}]})
+        check('--looks: rimessa la foto di partenza, la voce torna (l\'opzione resta autorità)',
+              look_state.state_dict().get('looks') == [
+                  {'slot': 0, 'photo_id': pool[0]['photo_id'], 'look': [0, 1, 2, 3]}])
+        check('la pagina di prova non manda `looks`: campo sconosciuto',
+              'campo sconosciuto "looks"' in (look_state.apply_save({'looks': []})[1] or ''))
+
         rc, out, err = run_cli(['--dump-json', 'boh'])
         check('--dump-json con valore ignoto → errore di argparse (2)', rc == 2 and 'usage:' in err,
               'rc=%s' % rc)
@@ -2690,6 +2875,28 @@ def selftest():
                   code == 200 and sj['seq'] == 5 and len(sj['photos']) == MAX_SLOTS
                   and sj['photos'][11]['data'] == b64url(raw6), str(sj)[:90])
 
+            # --- AF: `looks` nel Save della pagina ---
+            def look_entry(**over):
+                entry = {'slot': 7, 'photo_id': 777, 'look': [1, 4, -1, -1]}
+                entry.update(over)
+                return entry
+
+            looks_ok = [look_entry(), look_entry(slot=3, photo_id=12345, look=[-1, -1, -1, -1])]
+            check('_page_looks: foto già salvata e foto nuova dello stesso Save → valido, corpo intatto',
+                  validate_page_payload(page_body(looks=looks_ok)) == (page_body(looks=looks_ok), None))
+            check('_page_looks: stessa immagine tolta e rimessa (slot in deleted E in photos) → valido',
+                  validate_page_payload(page_body(deleted=[3], order=[3],
+                                                  looks=[look_entry(slot=3, photo_id=12345)]))[1] is None)
+            prima = relay_state.seq
+            code, res = rjson('POST', '/save', page_body(looks=looks_ok))
+            code2, sjl = rjson('GET', '/save.json')
+            check('POST pagina con `looks` → 200, e /save.json li rende uguali',
+                  code == 200 and res == {'ok': True, 'seq': prima + 1} and code2 == 200
+                  and sjl.get('looks') == looks_ok, str(res))
+            # si rimette il payload di prima: le prove che seguono confrontano /save.json con `sj`
+            relay_state.seq = prima
+            relay_state.last_payload = page_body(photos=piene, deleted=[], order=list(range(MAX_SLOTS)))
+
             senza_name = dict(photo_entry())
             del senza_name['name']
             bad_page = [
@@ -2718,6 +2925,21 @@ def selftest():
                 ('13 foto', page_body(photos=[photo_entry(slot=k, photo_id=k + 1)
                                               for k in range(MAX_SLOTS)] + [photo_entry(slot=0)])),
                 ('campo sconosciuto in cima', page_body(scenario='crc')),
+                ('looks vuoto', page_body(looks=[])),
+                ('looks non lista', page_body(looks={'7': [0, 0, 0, 0]})),
+                ('looks: voce non oggetto', page_body(looks=[[0, 0, 0, 0]])),
+                ('looks: campo sconosciuto', page_body(looks=[look_entry(crc=1)])),
+                ('looks: manca photo_id', page_body(looks=[dict_senza(look_entry(), 'photo_id')])),
+                ('looks: slot 12', page_body(looks=[look_entry(slot=MAX_SLOTS)])),
+                ('looks: photo_id 0', page_body(looks=[look_entry(photo_id=0)])),
+                ('looks: slot ripetuto', page_body(looks=[look_entry(), look_entry()])),
+                ('looks: tre valori', page_body(looks=[look_entry(look=[0, 0, 0])])),
+                ('looks: font 6', page_body(looks=[look_entry(look=[0, 6, 0, 0])])),
+                ('looks: true', page_body(looks=[look_entry(look=[True, 0, 0, 0])])),
+                ('looks: parola invece della lista', page_body(looks=[look_entry(look=19)])),
+                ('looks: photo_id diverso dalla foto nuova dello slot',
+                 page_body(looks=[look_entry(slot=3, photo_id=1)])),
+                ('looks: slot solo in deleted', page_body(looks=[look_entry(slot=0)])),
                 ('deleted con 12', page_body(deleted=[MAX_SLOTS])),
                 ('deleted con doppioni', page_body(deleted=[1, 1])),
                 ('deleted non lista', page_body(deleted=3)),
@@ -3054,6 +3276,7 @@ def build_parser():
                "  %(prog)s --album a.jpg --photo-prep-args=\"--sunlight\"\n"
                "  %(prog)s --page-dir apps/galleria/src/pkjs/config      (S6: config page vera, relay)\n"
                "  %(prog)s --album a.jpg --lang es                       (S10/S11: pagina in spagnolo automatico)\n"
+               "  %(prog)s --album a.jpg b.jpg --looks '{\"1\": [1, 4, -1, -1]}'   (AF: aspetto di una foto)\n"
                "  %(prog)s --selftest\n"
                "Poi, da un altro terminale: pebble emu-app-config --emulator emery\n"
                "Documentazione: tools/README.md §11 · specifica: docs/design/galleria.md §5.1 e §6.",
@@ -3072,6 +3295,10 @@ def build_parser():
     ap.add_argument('--settings', metavar='JSON',
                     help='impostazioni iniziali, anche parziali, p.es. \'{"layout": 1, "interval_min": 5}\' '
                          '(campi: %s)' % ', '.join('%s %s' % (n, SETTINGS_RANGE_TEXT[n]) for n, _v, _d, _x in SETTINGS_SPEC))
+    ap.add_argument('--looks', metavar='JSON',
+                    help='aspetto dell\'ora di singole foto di --album (AF): \'{"<slot>": [layout, font, '
+                         'digit_style, text_color], …}\', −1 = come le altre; per toglierlo passare '
+                         'quattro −1 (riavviare senza --looks lo lascia com\'è)')
     ap.add_argument('--scenario', choices=SCENARIOS, default='photo',
                     help='guasto iniettato nella sync del PKJS (default: photo = nessun guasto)')
     ap.add_argument('--open-ms', type=open_ms_arg, metavar='N',
@@ -3110,7 +3337,7 @@ def build_parser():
                          'server: serve al test node della pagina (apps/galleria/test/test_devpage.js)')
     ap.add_argument('--dump-json', choices=('pool', 'state'), metavar='pool|state',
                     help='stampa su stdout /pool.json o /state.json costruiti dalle opzioni date '
-                         '(--album, --slots, --order, --settings, --scenario, --relay) ed esce senza '
+                         '(--album, --slots, --order, --settings, --looks, --scenario, --relay) ed esce senza '
                          'avviare il server')
     return ap
 
@@ -3138,7 +3365,8 @@ def build_state(args, slots, order, settings, work, prep_args, verbose=True):
                     settings_set=getattr(args, 'settings_set', bool(args.settings)),
                     relay=getattr(args, 'relay_mode', False),
                     open_ms=getattr(args, 'open_ms', None),
-                    lang=getattr(args, 'lang', None))
+                    lang=getattr(args, 'lang', None),
+                    looks=getattr(args, 'looks_map', None))
 
 
 def main(argv=None):
@@ -3204,6 +3432,15 @@ def main(argv=None):
         args.settings_set = bool(patch)      # '{}' non esprime nulla: /state.json resta senza `settings` (revisione 29/08)
     else:
         args.settings_set = False
+
+    args.looks_map = {}
+    if args.looks is not None:
+        if not args.album:
+            ap.error('--looks: serve --album (l\'aspetto è di una foto del pool)')
+        try:
+            args.looks_map = parse_looks(args.looks, slots)
+        except ValueError as exc:
+            ap.error(str(exc))
 
     page_html = PAGE_HTML
     if args.page:
@@ -3315,6 +3552,9 @@ def main(argv=None):
             print('  %d foto negli slot %s · ordine %s · scenario %s · seq %d'
                   % (n, ','.join(str(s) for s in slots) or '—',
                      ','.join(str(s) for s in state.order) or '—', args.scenario, state.seq))
+            if args.looks_map:
+                print('  aspetto per foto: %s' % ' · '.join(
+                    'slot %d %s' % (k, v) for k, v in sorted(args.looks_map.items())))
             for line in empty_full_warning(state.relay, n):
                 print(line)
             if empty_full_warning(state.relay, n):

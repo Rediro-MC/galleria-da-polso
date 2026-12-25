@@ -8,7 +8,7 @@
  * test non consegna l'esito). sync_proto.c, storage.c, settings.c, model.c e rotation.c sono quelli
  * VERI (F1 end-to-end: l'hold della rotazione si osserva sulle chiamate finte di ui_photo/ui_time).
  *
- * Copre (spec S7 §2.7): F4 (outbox esatto 146 B dal S18 — 119 nella v1.9 —, HELLO completo — con OPEN_MS
+ * Copre (spec S7 §2.7): F4 (outbox esatto 177 B con AF — 146 dal S18, 119 nella v1.9 —, HELLO completo — con OPEN_MS
  * decodificata dal dizionario e forzata ≠ 0 dall'orologio finto dello shim (v1.9, F13/F49), anche con l'album
  * disabilitato e fra le tuple superstiti del tripwire —, S18 (D174): tupla SETTINGS di 20 B dopo SLOTS con
  * le impostazioni correnti e il CRC little endian RICALCOLATO (mai il campo crc16 in RAM), anche dopo un
@@ -21,6 +21,8 @@
  * per lunghezza di tupla (int32 del JS, uint8/uint16/uint32, saturazione a 255, tipi sbagliati,
  * byte array), negoziazione del chunk, HELLO, STATUS.REPLY_TO, avanzamento, sync_env_settings_changed,
  * sync_deinit e app_message_open che fallisce (S7: sync muta, coda che non si blocca, riapertura).
+ * AF (D206-D211): tupla LOOKS nell'HELLO (24 B, per ultima), ALBUM_LOOKS e PHOTO_BEGIN.LOOKS dal dizionario al modello
+ * vero, sync_env_settings_changed sull'aspetto EFFETTIVO della foto a video.
  *
  * Il runner controlla a ogni scenario che shim_am_sent_overflow() sia 0: lo shim registra i primi
  * SHIM_AM_SENT_MAX (64) messaggi spediti e oltre quel tetto shim_am_sent()/shim_am_last_sent()
@@ -44,6 +46,7 @@
 #include "sync_proto.h"
 #include "model.h"
 #include "storage.h"
+#include "look.h"            /* AF: GAL_LOOK_NONE, gal_look_pack */
 #include "settings.h"
 #include "rotation.h"
 #include "photo_codec.h"
@@ -64,7 +67,8 @@ static int g_ok, g_fail;
 #define INBOX_MAX_STD 8200u                  /* app Core / emulatore */
 #define OVERHEAD      41u                    /* dict_calc_buffer_size(4, 4, 4, 4, 0) */
 #define SLACK         16u                    /* SYNC_INBOX_SLACK */
-#define OUTBOX_EXACT  146u                   /* F4: dict_calc_buffer_size del HELLO (v1.9: + OPEN_MS = 119; S18: + SETTINGS 20 B) */
+#define OUTBOX_EXACT  177u                   /* F4: dict_calc_buffer_size del HELLO (v1.9: 119; S18: + SETTINGS = 146; AF: + LOOKS 24 B) */
+#define OUTBOX_S18    146u                   /* l'outbox fino alla 1.2.0: SETTINGS entra, LOOKS no */
 #define INBOX_EMERY   (OVERHEAD + SLACK + MAX_CHUNK)   /* 4.153 */
 
 /* ---- payload deterministici (LCG, come test_sync_proto.c) ---- */
@@ -136,7 +140,7 @@ static void seed_photo(uint8_t slot, const uint8_t *p, uint32_t crc, uint32_t ph
     }
   }
   CHECK_EQ(errors, 0);
-  CHECK_EQ(storage_commit_slot(slot, FMT_RAW6, PHOTO_LEN, crc, photo_id), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(slot, FMT_RAW6, PHOTO_LEN, crc, photo_id, GAL_LOOK_NONE), STORAGE_OK);
 }
 
 /* model_init + sync_init; contatori, log e write count azzerati (le righe di init non contano). */
@@ -188,6 +192,20 @@ static int check_hello_settings(const ShimSentMsg *m) {
   CHECK_EQ(m->settings[19], (uint8_t)(crc >> 8));
   CHECK_EQ((uint16_t)(m->settings[18] | (m->settings[19] << 8)), m->crc);   /* = tupla CRC */
   CHECK_EQ(m->crc, crc);
+  return g_fail - f0;
+}
+
+/* AF (D208): la tupla LOOKS di un HELLO spedito = TUPLE_BYTE_ARRAY di 24 B, parola LE di ogni slot VALID del manifest,
+ * 0 per gli altri. Ritorna i fallimenti. */
+static int check_hello_looks(const ShimSentMsg *m) {
+  const int f0 = g_fail;
+  CHECK(m->fields & SHIM_S_LOOKS);
+  CHECK_EQ(m->looks_len, 24);
+  CHECK_EQ(m->looks_type, TUPLE_BYTE_ARRAY);
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    const GalSlotMeta *sm = &storage_manifest()->slots[k];
+    CHECK_EQ(m->looks[2u * k] | (m->looks[2u * k + 1u] << 8), sm->state == GAL_SLOT_VALID ? sm->look : 0);
+  }
   return g_fail - f0;
 }
 
@@ -301,21 +319,23 @@ static void test_init_sizes(void) {
   CHECK(shim_am_is_open());
   CHECK_EQ(shim_am_last_open_result(), APP_MSG_OK);
   CHECK_EQ(shim_am_callbacks_registered(), 4);
-  /* F4: outbox ESATTO = dict_calc_buffer_size del HELLO = 146 B (v1.9: + OPEN_MS u16 = 119; S18/D174: + SETTINGS 20 B) */
+  /* F4: outbox ESATTO = dict_calc_buffer_size del HELLO = 177 B (v1.9: 119; S18/D174: 146; AF/D208: + LOOKS 24 B) */
   CHECK_EQ(shim_am_outbox_size(), OUTBOX_EXACT);
-  CHECK_EQ(shim_am_outbox_size(), 146u);
+  CHECK_EQ(shim_am_outbox_size(), 177u);
+  CHECK_EQ(dict_calc_buffer_size(9, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
+                                 (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings), (size_t)GAL_LOOKS_BYTES), OUTBOX_EXACT);
+  CHECK_EQ(1u + 9u * 7u + SYNC_HELLO_VALUE_BYTES, OUTBOX_EXACT);
+  CHECK_EQ(SYNC_HELLO_VALUE_BYTES, 113u);
+  /* AF: l'outbox del S18 (8 tuple, 146 B) non basterebbe piu': LOOKS resterebbe fuori */
   CHECK_EQ(dict_calc_buffer_size(8, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
-                                 (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings)), OUTBOX_EXACT);
-  CHECK_EQ(1u + 8u * 7u + SYNC_HELLO_VALUE_BYTES, OUTBOX_EXACT);
-  CHECK_EQ(SYNC_HELLO_VALUE_BYTES, 89u);
+                                 (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings)), OUTBOX_S18);
   /* l'outbox della v1.9 (7 tuple, 119 B) non basterebbe piu': SETTINGS resterebbe fuori */
   CHECK(dict_calc_buffer_size(7, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
                               (size_t)SYNC_SLOTS_BYTES) < OUTBOX_EXACT);
-  /* una tupla in piu' (9) NON entrerebbe: il tripwire deve scattare, non consumare margine */
-  CHECK_EQ(dict_calc_buffer_size(9, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
-                                 (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings), (size_t)1), 154u);
-  CHECK(dict_calc_buffer_size(9, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
-                              (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings), (size_t)1) > OUTBOX_EXACT);
+  /* una tupla in piu' (10) NON entrerebbe: il tripwire deve scattare, non consumare margine */
+  CHECK_EQ(dict_calc_buffer_size(10, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
+                                 (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings), (size_t)GAL_LOOKS_BYTES,
+                                 (size_t)1), 185u);
   /* inbox: overhead (41) + slack (16) + chunk di piattaforma (4.096) = 4.153 su emery */
   CHECK_EQ(dict_calc_buffer_size(4, (size_t)4, (size_t)4, (size_t)4, (size_t)0), OVERHEAD);
   CHECK_EQ(shim_am_inbox_size(), INBOX_EMERY);
@@ -354,18 +374,20 @@ static void test_hello(void) {
   CHECK(m != NULL);
   if (m) {
     CHECK_EQ(m->msg, SYNC_MSG_HELLO);
-    CHECK_EQ(m->tuples, 8);                  /* MSG, PROTO, FORMAT, MAX_CHUNK, CRC, OPEN_MS, SLOTS, SETTINGS (S18) */
-    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS);
+    CHECK_EQ(m->tuples, 9);                  /* MSG, PROTO, FORMAT, MAX_CHUNK, CRC, OPEN_MS, SLOTS, SETTINGS (S18), LOOKS (AF) */
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS | SHIM_S_LOOKS);
+    CHECK_EQ(check_hello_looks(m), 0);
     CHECK_EQ(check_hello_settings(m), 0);    /* S18: default del file nuovo -> CRC 0x7EE7 */
     CHECK_EQ(m->crc, 0x7EE7);
     CHECK_EQ(m->settings[18], 0xE7);
     CHECK_EQ(m->settings[19], 0x7E);
     CHECK_EQ(m->settings[0], GAL_SETTINGS_SCHEMA);
-    {   /* S18: ordine sul filo — SETTINGS per ULTIMA, dopo SLOTS (contratto D174: con un outbox corto SLOTS salta e
-         * SETTINGS resta; un ordine diverso cambierebbe che cosa sopravvive al tripwire) */
-      static const uint32_t ORDER[8] = { MESSAGE_KEY_MSG, MESSAGE_KEY_PROTO, MESSAGE_KEY_FORMAT, MESSAGE_KEY_MAX_CHUNK,
-                                         MESSAGE_KEY_CRC, MESSAGE_KEY_OPEN_MS, MESSAGE_KEY_SLOTS, MESSAGE_KEY_SETTINGS };
-      for (int i = 0; i < 8; i++) {
+    {   /* S18: ordine sul filo — SETTINGS dopo SLOTS (contratto D174: con un outbox corto SLOTS salta e
+         * SETTINGS resta; un ordine diverso cambierebbe che cosa sopravvive al tripwire). AF (D208): LOOKS per ULTIMA */
+      static const uint32_t ORDER[9] = { MESSAGE_KEY_MSG, MESSAGE_KEY_PROTO, MESSAGE_KEY_FORMAT, MESSAGE_KEY_MAX_CHUNK,
+                                         MESSAGE_KEY_CRC, MESSAGE_KEY_OPEN_MS, MESSAGE_KEY_SLOTS, MESSAGE_KEY_SETTINGS,
+                                         MESSAGE_KEY_LOOKS };
+      for (int i = 0; i < 9; i++) {
         CHECK_EQ(m->keys[i], ORDER[i]);
       }
     }
@@ -425,8 +447,9 @@ static void test_hello(void) {
   if (m) {
     CHECK_EQ(m->msg, SYNC_MSG_HELLO);
     CHECK_EQ(m->max_chunk, 0);
-    CHECK_EQ(m->tuples, 8);
-    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS);
+    CHECK_EQ(m->tuples, 9);
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS | SHIM_S_LOOKS);
+    CHECK_EQ(check_hello_looks(m), 0);
     CHECK_EQ(check_hello_settings(m), 0);    /* S18: le impostazioni viaggiano anche con l'album disabilitato */
     CHECK(m->fields & SHIM_S_OPEN_MS);
     CHECK_EQ(m->open_ms, 2150);
@@ -459,7 +482,7 @@ static void test_outbox_tripwire(void) {
   CHECK(m != NULL);
   if (m) {
     CHECK_EQ(m->msg, SYNC_MSG_HELLO);
-    CHECK_EQ(m->tuples, 7);                  /* SLOTS (67 B) non entra in 100 B; SETTINGS (27 B) si' (S18) */
+    CHECK_EQ(m->tuples, 7);                  /* SLOTS (67 B) non entra in 100 B; SETTINGS (27 B) si' (S18); LOOKS (31 B) no (AF) */
     CHECK_EQ(m->slots_len, 0);
     CHECK_EQ(m->fields & SHIM_S_SLOTS, 0);
     CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SETTINGS);   /* OPEN_MS resta fra le tuple superstiti (F13) */
@@ -470,7 +493,7 @@ static void test_outbox_tripwire(void) {
     CHECK_EQ(m->proto, SYNC_PROTO_VERSION);
   }
   ack_all();
-  /* outbox rimessa a 146: il HELLO successivo e' di nuovo completo e senza WARNING */
+  /* outbox rimessa a 177: il HELLO successivo e' di nuovo completo e senza WARNING */
   shim_log_reset();
   shim_am_force_outbox_size(OUTBOX_EXACT);
   js_ready();
@@ -479,9 +502,10 @@ static void test_outbox_tripwire(void) {
   m = shim_am_last_sent();
   CHECK(m != NULL);
   if (m) {
-    CHECK_EQ(m->tuples, 8);
+    CHECK_EQ(m->tuples, 9);
     CHECK_EQ(m->slots_len, SYNC_SLOTS_BYTES);
-    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS);
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS | SHIM_S_LOOKS);
+    CHECK_EQ(check_hello_looks(m), 0);
     CHECK_EQ(m->open_ms, 3000);
     CHECK_EQ(m->bytes, OUTBOX_EXACT);
     CHECK_EQ(check_hello_settings(m), 0);
@@ -500,19 +524,54 @@ static void test_outbox_tripwire(void) {
     CHECK_EQ(m->tuples, 7);
     CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS);
     CHECK_EQ(m->settings_len, 0);
+    CHECK_EQ(m->looks_len, 0);
     CHECK_EQ(m->bytes, 119u);                /* 1 + 6 tuple (52) + SLOTS 67 = 119 al byte: la v1.9 */
   }
   ack_all();
-  /* 145 B (un byte in meno dell'esatto): SETTINGS non entra, WARNING */
+  /* AF: l'outbox del S18 (146 B al byte) e un byte in meno dell'esatto (176): cade solo LOOKS, SETTINGS resta integra */
   shim_log_reset();
-  shim_am_force_outbox_size(OUTBOX_EXACT - 1u);
+  static const uint32_t SHORT[2] = { OUTBOX_S18, OUTBOX_EXACT - 1u };
+  for (int i = 0; i < 2; i++) {
+    shim_log_reset();
+    shim_am_force_outbox_size(SHORT[i]);
+    js_ready();
+    CHECK_EQ(shim_log_warnings(), 1);
+    CHECK_EQ(shim_log_find("incompleto"), 1);
+    m = shim_am_last_sent();
+    CHECK(m != NULL);
+    if (m) {
+      CHECK_EQ(m->tuples, 8);
+      CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS | SHIM_S_SETTINGS);
+      CHECK_EQ(m->looks_len, 0);
+      CHECK_EQ(m->bytes, OUTBOX_S18);
+      CHECK_EQ(check_hello_settings(m), 0);
+    }
+    ack_all();
+  }
+  /* 145 B: cade SETTINGS, e i 26 B liberi non bastano a LOOKS (31) */
+  shim_log_reset();
+  shim_am_force_outbox_size(OUTBOX_S18 - 1u);
   js_ready();
   CHECK_EQ(shim_log_warnings(), 1);
   m = shim_am_last_sent();
   CHECK(m != NULL);
   if (m) {
     CHECK_EQ(m->tuples, 7);
-    CHECK_EQ(m->fields & SHIM_S_SETTINGS, 0);
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SLOTS);
+  }
+  ack_all();
+  /* 110 B: SLOTS non entra, SETTINGS e LOOKS si' (le tuple dopo quella scartata restano integre) */
+  shim_log_reset();
+  shim_am_force_outbox_size(110);
+  js_ready();
+  CHECK_EQ(shim_log_warnings(), 1);
+  m = shim_am_last_sent();
+  CHECK(m != NULL);
+  if (m) {
+    CHECK_EQ(m->tuples, 8);
+    CHECK_EQ(m->fields, HELLO_FIELDS | SHIM_S_SETTINGS | SHIM_S_LOOKS);
+    CHECK_EQ(m->bytes, 110u);
+    CHECK_EQ(check_hello_looks(m), 0);
   }
   ack_all();
   shim_am_force_outbox_size(OUTBOX_EXACT);
@@ -2208,6 +2267,356 @@ static void test_open_failure(void) {
   CHECK(!shim_am_in_flight());
 }
 
+/* --- AF (D206-D211): aspetto dell'ora foto per foto, dal dizionario AppMessage al modello --- */
+
+static void put_look(uint8_t *t, uint8_t slot, uint16_t w) {
+  t[2u * slot] = (uint8_t)(w & 0xFFu);
+  t[2u * slot + 1u] = (uint8_t)(w >> 8);
+}
+
+static void album_looks(const uint8_t *t, uint16_t len) {
+  in_msg(SYNC_MSG_ALBUM_LOOKS);
+  CHECK(shim_in_bytes(MESSAGE_KEY_LOOKS, t, len));
+  CHECK(deliver());
+}
+
+static void album_looks_ok(const uint8_t *t) {
+  album_looks(t, GAL_LOOKS_BYTES);
+  CHECK_EQ(last()->msg, SYNC_MSG_STATUS);
+  CHECK_EQ(last()->code, SYNC_CODE_OK);
+  CHECK_EQ(last()->slot, GAL_SLOT_NONE);
+  CHECK_EQ(last()->reply_to, SYNC_MSG_ALBUM_LOOKS);
+  CHECK_EQ(last()->bytes, 44u);
+  CHECK_EQ(last()->fields & SHIM_S_LOOKS, 0);   /* LOOKS in uscita solo nell'HELLO */
+  ack_all();
+}
+
+static void photo_begin_look(uint8_t slot, uint32_t photo_id, uint32_t crc, const uint8_t *look, uint16_t len) {
+  in_msg(SYNC_MSG_PHOTO_BEGIN);
+  CHECK(shim_in_int32(MESSAGE_KEY_SLOT, slot));
+  CHECK(shim_in_int32(MESSAGE_KEY_PHOTO_ID, (int32_t)photo_id));
+  CHECK(shim_in_int32(MESSAGE_KEY_FORMAT, FMT_RAW6));
+  CHECK(shim_in_int32(MESSAGE_KEY_LENGTH, (int32_t)PHOTO_LEN));
+  CHECK(shim_in_int32(MESSAGE_KEY_CRC, (int32_t)crc));
+  CHECK(shim_in_bytes(MESSAGE_KEY_LOOKS, look, len));
+  CHECK(deliver());
+}
+
+/* Un album di due foto con una parola ciascuna; slot 0 a video (10:00, intervallo di serie). */
+static void start_two(uint16_t w0, uint16_t w1) {
+  fresh(QUOTA_OK, INBOX_MAX_STD, FMT_RAW6);
+  seed_photo(0, g_photo, g_crc_a, 0xA001u);
+  seed_photo(1, g_photo2, g_crc_b, 0xA002u);
+  uint8_t t[GAL_LOOKS_BYTES] = { 0 };
+  put_look(t, 0, w0);
+  put_look(t, 1, w1);
+  CHECK_EQ(storage_set_looks(t, NULL), STORAGE_OK);
+  start();
+  for (int h = 0; h < 24 && model_current_slot() != 0; h++) {
+    model_tick(at(h, 0));
+  }
+  CHECK_EQ(model_current_slot(), 0);
+  CHECK_EQ(model_current_look(), w0);
+  shim_ui_reset_counters();
+  shim_reset_write_count();
+  shim_log_reset();
+}
+
+/* HELLO: la tupla LOOKS sul filo; ALBUM_LOOKS a riposo e in SYNCING. */
+static void test_looks_message(void) {
+  uint8_t t[GAL_LOOKS_BYTES] = { 0 };
+  start_two(0x008Eu, 0x059Bu);
+  js_ready();
+  CHECK_EQ(check_hello_looks(last()), 0);
+  CHECK_EQ(last()->looks[0], 0x8E);
+  CHECK_EQ(last()->looks[1], 0x00);
+  CHECK_EQ(last()->looks[2], 0x9B);
+  CHECK_EQ(last()->looks[3], 0x05);
+  CHECK_EQ(last()->looks[4], 0);
+  CHECK_EQ(last()->bytes, OUTBOX_EXACT);
+  ack_all();
+
+  /* tabella identica: OK, nessuna scrittura, nessuna notifica */
+  put_look(t, 0, 0x008E);
+  put_look(t, 1, 0x059B);
+  album_looks_ok(t);
+  CHECK_EQ(shim_write_count(), 0);
+  CHECK_EQ(shim_ui_total_calls(), 0);
+  /* cambia la foto a video, a riposo: applicata subito, una scrittura, nessuna rilettura della foto */
+  put_look(t, 0, 0x0013);
+  album_looks_ok(t);
+  CHECK_EQ(shim_write_count(), 1);
+  CHECK_EQ(shim_ui_look_changed(), 1);
+  CHECK_EQ(shim_ui_look_seen(), 0x0013);
+  CHECK_EQ(shim_ui_total_calls(), 1);
+  CHECK_EQ(shim_ui_time_calls(), 1);
+  CHECK_EQ(shim_ui_progress_calls(), 0);
+  CHECK_EQ(sync_proto_state(), SYNC_ST_IDLE);
+  CHECK(!shim_timer_pending());
+  CHECK_EQ(shim_log_warnings(), 0);
+  /* solo l'altra foto: scritta, ma niente a video */
+  put_look(t, 1, 0);
+  album_looks_ok(t);
+  CHECK_EQ(shim_write_count(), 2);
+  CHECK_EQ(shim_ui_total_calls(), 1);
+
+  /* forme sbagliate: BAD_FORMAT, nessun effetto. Una tupla LOOKS che non e' un byte array vale «assente» */
+  const int w = shim_write_count();
+  uint8_t big[280] = { 0 };                  /* AF-rev: 280 = 256 + 24, una lunghezza troncata a 8 bit passerebbe */
+  static const uint16_t LENS[] = { 0, 2, 23, 25, 280 };
+  for (unsigned i = 0; i < sizeof(LENS) / sizeof(LENS[0]); i++) {
+    album_looks(big, LENS[i]);
+    CHECK_EQ(last()->code, SYNC_CODE_BAD_FORMAT);
+    CHECK_EQ(last()->reply_to, SYNC_MSG_ALBUM_LOOKS);
+    ack_all();
+  }
+  in_msg(SYNC_MSG_ALBUM_LOOKS);
+  CHECK(deliver());
+  CHECK_EQ(last()->code, SYNC_CODE_BAD_FORMAT);
+  ack_all();
+  static const int32_t NUMS[] = { 0, 0x008E, -1 };   /* D219: un Number (int32) non e' una tabella -> campo assente */
+  for (unsigned i = 0; i < sizeof(NUMS) / sizeof(NUMS[0]); i++) {
+    in_msg(SYNC_MSG_ALBUM_LOOKS);
+    CHECK(shim_in_int32(MESSAGE_KEY_LOOKS, NUMS[i]));
+    CHECK(deliver());
+    CHECK_EQ(last()->code, SYNC_CODE_BAD_FORMAT);
+    CHECK_EQ(last()->reply_to, SYNC_MSG_ALBUM_LOOKS);
+    ack_all();
+  }
+  put_look(t, 0, 0x8000);
+  album_looks(t, GAL_LOOKS_BYTES);
+  CHECK_EQ(last()->code, SYNC_CODE_BAD_FORMAT);
+  ack_all();
+  CHECK_EQ(shim_write_count(), w);
+  CHECK_EQ(shim_ui_total_calls(), 1);
+  CHECK_EQ(storage_manifest()->slots[0].look, 0x0013);
+
+  /* in SYNCING: STATUS subito, manifest scritto, ma a video niente fino a SYNC_DONE */
+  shim_ui_reset_counters();
+  sync_request(1);
+  ack_all();
+  put_look(t, 0, 0x0400);
+  album_looks_ok(t);
+  CHECK_EQ(storage_manifest()->slots[0].look, 0x0400);
+  CHECK_EQ(model_current_look(), 0x0013);
+  CHECK_EQ(shim_ui_total_calls(), 0);
+  in_msg(SYNC_MSG_SYNC_DONE);
+  CHECK(deliver());
+  CHECK_EQ(shim_ui_look_changed(), 1);
+  CHECK_EQ(shim_ui_look_seen(), 0x0400);
+  CHECK_EQ(shim_ui_total_calls(), 1);
+  /* e con il timeout di silenzio al posto di SYNC_DONE */
+  shim_ui_reset_counters();
+  sync_request(1);
+  ack_all();
+  put_look(t, 0, 0);
+  album_looks_ok(t);
+  CHECK_EQ(shim_ui_total_calls(), 0);
+  CHECK(shim_timer_fire());
+  CHECK_EQ(shim_ui_look_changed(), 1);
+  CHECK_EQ(model_current_look(), 0);
+
+  /* album disabilitato: NOT_SUPPORTED; l'HELLO porta comunque la tupla */
+  fresh(QUOTA_BAD, INBOX_MAX_STD, FMT_RAW6);
+  start();
+  memset(t, 0, sizeof(t));
+  album_looks(t, GAL_LOOKS_BYTES);
+  CHECK_EQ(last()->code, SYNC_CODE_NOT_SUPPORTED);
+  CHECK_EQ(last()->reply_to, SYNC_MSG_ALBUM_LOOKS);
+  ack_all();
+}
+
+/* D219 (A-R3): nel PHOTO_BEGIN una tupla LOOKS che non e' un array di byte (qui un Number, int32) vale ASSENTE: BEGIN
+ * accettato e parola 0, qualunque sia il numero (anche una parola che come array sarebbe rifiutata). La foto
+ * sostituisce ogni volta quella nello slot 0, che ha un aspetto suo: non lo eredita. */
+static void test_looks_begin_int32(void) {
+  static const int32_t NUMS[] = { 0x008E, 0x8000, -1, 0 };
+  for (unsigned i = 0; i < sizeof(NUMS) / sizeof(NUMS[0]); i++) {
+    start_two(0x0013u, 0x059Bu);
+    sync_request(1);
+    ack_all();
+    in_msg(SYNC_MSG_PHOTO_BEGIN);
+    CHECK(shim_in_int32(MESSAGE_KEY_SLOT, 0));
+    CHECK(shim_in_int32(MESSAGE_KEY_PHOTO_ID, 0xB001));
+    CHECK(shim_in_int32(MESSAGE_KEY_FORMAT, FMT_RAW6));
+    CHECK(shim_in_int32(MESSAGE_KEY_LENGTH, (int32_t)PHOTO_LEN));
+    CHECK(shim_in_int32(MESSAGE_KEY_CRC, (int32_t)g_crc_b));
+    CHECK(shim_in_int32(MESSAGE_KEY_LOOKS, NUMS[i]));
+    CHECK(deliver());
+    CHECK_EQ(last()->msg, SYNC_MSG_STATUS);
+    CHECK_EQ(last()->code, SYNC_CODE_OK);
+    CHECK_EQ(last()->slot, 0);
+    CHECK_EQ(last()->reply_to, SYNC_MSG_PHOTO_BEGIN);
+    ack_all();
+    for (uint32_t off = 0; off < PHOTO_LEN; off += MAX_CHUNK) {
+      const uint32_t rem = PHOTO_LEN - off;
+      photo_data(0, off, g_photo2 + off, (rem > MAX_CHUNK) ? (uint16_t)MAX_CHUNK : (uint16_t)rem);
+    }
+    photo_end(0);
+    CHECK_EQ(last()->code, SYNC_CODE_OK);
+    ack_all();
+    CHECK_EQ(storage_manifest()->slots[0].crc32, g_crc_b);
+    CHECK_EQ(storage_manifest()->slots[0].look, 0);
+    CHECK_EQ(storage_manifest()->slots[1].look, 0x059B);   /* l'altra foto tiene il suo */
+    in_msg(SYNC_MSG_SYNC_DONE);
+    CHECK(deliver());
+    CHECK_EQ(model_current_look(), 0);
+  }
+}
+
+/* PHOTO_BEGIN.LOOKS dal dizionario: sostituzione della foto a video, con e senza aspetto. */
+static void test_looks_photo_begin(void) {
+  uint8_t w2[4] = { 0x8E, 0x00, 0, 0 };
+  start_two(0x0013u, 0u);
+  sync_request(2);
+  ack_all();
+  /* forme sbagliate: BAD_FORMAT, la foto a video resta */
+  photo_begin_look(0, 0xB001u, g_crc_b, w2, 1);
+  CHECK_EQ(last()->code, SYNC_CODE_BAD_FORMAT);
+  ack_all();
+  {                                          /* AF-rev: 258 = 256 + 2, come sopra */
+    uint8_t big[258] = { 0 };
+    photo_begin_look(0, 0xB001u, g_crc_b, big, sizeof(big));
+    CHECK_EQ(last()->code, SYNC_CODE_BAD_FORMAT);
+    ack_all();
+  }
+  photo_begin_look(0, 0xB001u, g_crc_b, w2, 4);
+  CHECK_EQ(last()->code, SYNC_CODE_BAD_FORMAT);
+  CHECK_EQ(last()->slot, 0);
+  CHECK_EQ(last()->reply_to, SYNC_MSG_PHOTO_BEGIN);
+  ack_all();
+  CHECK_EQ(storage_valid_slots(), 2);
+  /* buona: la parola arriva fino al record, la foto a video tiene la sua fino a SYNC_DONE */
+  photo_begin_look(0, 0xB001u, g_crc_b, w2, 2);
+  CHECK_EQ(last()->code, SYNC_CODE_OK);
+  ack_all();
+  CHECK_EQ(storage_manifest()->slots[0].look, 0);
+  CHECK_EQ(model_current_look(), 0x0013);
+  for (uint32_t off = 0; off < PHOTO_LEN; off += MAX_CHUNK) {
+    const uint32_t rem = PHOTO_LEN - off;
+    photo_data(0, off, g_photo2 + off, (rem > MAX_CHUNK) ? (uint16_t)MAX_CHUNK : (uint16_t)rem);
+  }
+  photo_end(0);
+  CHECK_EQ(last()->code, SYNC_CODE_OK);
+  ack_all();
+  CHECK_EQ(storage_manifest()->slots[0].look, 0x008E);
+  CHECK_EQ(model_current_look(), 0x0013);
+  CHECK_EQ(shim_ui_total_calls(), 0);
+  in_msg(SYNC_MSG_SYNC_DONE);
+  CHECK(deliver());
+  CHECK_EQ(shim_ui_photo_changed(), 1);
+  CHECK_EQ(shim_ui_look_changed(), 0);
+  CHECK_EQ(shim_ui_look_seen(), 0x008E);
+  CHECK_EQ(model_current_look(), 0x008E);
+  /* sostituita da un telefono che non manda la tupla: non eredita */
+  shim_ui_reset_counters();
+  sync_request(1);
+  ack_all();
+  send_photo(0, 0xB002u, g_photo, g_crc_a, MAX_CHUNK);
+  in_msg(SYNC_MSG_SYNC_DONE);
+  CHECK(deliver());
+  CHECK_EQ(storage_manifest()->slots[0].look, 0);
+  CHECK_EQ(model_current_look(), 0);
+  CHECK_EQ(shim_ui_photo_changed(), 1);
+}
+
+/* sync_env_settings_changed con una foto che sceglie da se' alcune voci: ogni sottoinsieme di voci proprie (16) per
+ * ogni sottoinsieme di voci generali cambiate (16). L'atteso esce dall'aspetto effettivo (gal_look_resolve). */
+static void test_env_settings_looks(void) {
+  GalSettings base;
+  settings_set_defaults(&base);
+  base.shake_next = 1;
+  GalSettings other = base;
+  other.layout = GAL_LAYOUT_B;
+  other.font = GAL_FONT_FRANCOIS;
+  other.digit_style = GAL_STYLE_FILL_3D;
+  other.text_color = GAL_TEXT_YELLOW;
+  for (int own = 0; own < 16; own++) {
+    /* valori propri = quelli GENERALI di partenza per layout e stile (scelta uguale alla generale), diversi per gli altri */
+    const uint16_t w = gal_look_pack((own & 1) ? base.layout : -1, (own & 2) ? GAL_FONT_LECO : -1,
+                                     (own & 4) ? base.digit_style : -1, (own & 8) ? GAL_TEXT_BLACK : -1);
+    start_two(w, 0);
+    CHECK(settings_apply(&base));
+    storage_flush();
+    for (int chg = 1; chg < 16; chg++) {
+      GalSettings s = base;
+      if (chg & 1) { s.layout = other.layout; }
+      if (chg & 2) { s.font = other.font; }
+      if (chg & 4) { s.digit_style = other.digit_style; }
+      if (chg & 8) { s.text_color = other.text_color; }
+      const GalLook a = gal_look_resolve(&base, w), b = gal_look_resolve(&s, w);
+      const int lay = a.layout != b.layout || a.font != b.font;
+      const int sty = !lay && (a.digit_style != b.digit_style || a.text_color != b.text_color);
+      env_case("voci proprie", base, s, 0, lay, sty, !lay && !sty, 0);
+      env_case("voci proprie, ritorno", s, base, 0, lay, sty, !lay && !sty, 0);
+    }
+    /* il Bordo di contrasto resta generale: notifica sempre lo stile */
+    GalSettings s = base;
+    s.outline = GAL_OUTLINE_ALWAYS;
+    env_case("bordo con voci proprie", base, s, 0, 0, 1, 0, 0);
+    CHECK_EQ(model_current_look(), w);
+    CHECK_EQ(shim_ui_look_changed(), 0);
+  }
+  /* tutte e quattro proprie + ora e intervallo: tick, redraw prudente e modello come sempre, niente strip */
+  start_two(gal_look_pack(2, 1, 0, 0), 0);
+  CHECK(settings_apply(&base));
+  storage_flush();
+  GalSettings s = other;
+  s.clock_mode = GAL_CLOCK_12H;
+  s.lang = GAL_LANG_IT;
+  env_case_l("tutte proprie + clock + lang", base, s, 1, 1, 0, 0, 1, 0);
+  /* la foto accanto non ha voci proprie: con lei a video le stesse generali contano di nuovo */
+  start_two(0, gal_look_pack(2, 1, 0, 0));
+  CHECK(settings_apply(&base));
+  storage_flush();
+  env_case("aspetto di un'altra foto", base, other, 0, 1, 0, 0, 0);
+}
+
+/* Ordine del telefono (D208): ALBUM_LOOKS per primo, poi SETTINGS. */
+static void test_looks_then_settings(void) {
+  uint8_t t[GAL_LOOKS_BYTES] = { 0 };
+  GalSettings s;
+  /* a riposo: la foto a video prende la sua disposizione, la generale nuova non la tocca piu' */
+  start_two(0, 0);
+  put_look(t, 0, gal_look_pack(GAL_LAYOUT_A_BOTTOM, -1, -1, -1));
+  album_looks_ok(t);
+  s = *settings_get();
+  s.layout = GAL_LAYOUT_B;
+  s.text_color = GAL_TEXT_YELLOW;
+  in_msg(SYNC_MSG_SETTINGS);
+  CHECK(shim_in_bytes(MESSAGE_KEY_SETTINGS, (const uint8_t *)&s, sizeof(s)));
+  CHECK(deliver());
+  CHECK_EQ(last()->code, SYNC_CODE_OK);
+  ack_all();
+  CHECK_EQ(shim_ui_look_changed(), 1);
+  CHECK_EQ(shim_ui_look_order(), 1);         /* prima l'aspetto, poi le impostazioni */
+  CHECK_EQ(shim_ui_layout_calls(), 0);
+  CHECK_EQ(shim_ui_style_calls(), 1);        /* il colore e' ancora generale */
+  CHECK_EQ(shim_ui_photo_changed(), 0);
+  storage_flush();
+
+  /* in SYNCING la copia della foto a video e' ancora quella vecchia: conta LEI, non il manifest gia' cambiato (D211);
+   * al rilascio arriva l'aspetto nuovo. (Lo shim ha un timer solo: qui il debounce delle impostazioni e il timer di
+   * silenzio convivono, quindi nessun controllo sui timer.) */
+  start_two(0, 0);
+  sync_request(1);
+  ack_all();
+  album_looks_ok(t);
+  s = *settings_get();
+  s.layout = GAL_LAYOUT_B;
+  const GalSettings before = *settings_get();
+  CHECK(settings_apply(&s));
+  sync_env_settings_changed(&before);
+  CHECK_EQ(shim_ui_layout_calls(), 1);
+  CHECK_EQ(shim_ui_look_changed(), 0);
+  in_msg(SYNC_MSG_SYNC_DONE);
+  CHECK(deliver());
+  CHECK_EQ(shim_ui_look_changed(), 1);
+  CHECK_EQ(shim_ui_look_order(), 2);
+  CHECK_EQ(shim_ui_look_seen(), gal_look_pack(GAL_LAYOUT_A_BOTTOM, -1, -1, -1));
+  storage_flush();
+}
+
 /* ================================ main ================================ */
 
 static void run(const char *name, void (*fn)(void)) {
@@ -2246,6 +2655,11 @@ int main(void) {
   run("gap_once",            test_gap_once);
 #endif
   run("crc_error",           test_crc_error);
+  run("looks_message",       test_looks_message);
+  run("looks_photo_begin",   test_looks_photo_begin);
+  run("looks_begin_int32",   test_looks_begin_int32);
+  run("env_settings_looks",  test_env_settings_looks);
+  run("looks_then_settings", test_looks_then_settings);
   printf("sync: %d ok, %d falliti\n", g_ok, g_fail);
   return g_fail ? 1 : 0;
 }

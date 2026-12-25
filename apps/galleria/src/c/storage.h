@@ -9,7 +9,10 @@
  * storage_write_rotstate resta per i test e per completezza dell'API (stesso debounce). Sostituire una foto = riscrivere le
  * stesse chiavi (mai persist_delete sui chunk). Validazione: persist_exists + persist_get_size ==
  * sizeof + magic/schema + CRC16, altrimenti default (mai crash); schema futuro → reset delle chiavi
- * 0/1/2/10. Album abilitato solo se persist_get_max_size() ≥ 1 MiB (altrimenti solo demo; le
+ * 0/1/2/10. AF (D207): la chiave 0 resta SEMPRE 2; il campo `schema` DENTRO il record vale 3
+ * (GAL_SCHEMA_LOOKS) solo finché almeno una foto ha un aspetto suo (GalSlotMeta.look ≠ 0), ricalcolato
+ * dal contenuto a ogni scrittura: così la 1.2.0 ignora quel record senza cancellarlo, e un record
+ * senza aspetti resta leggibile da lei byte per byte. Album abilitato solo se persist_get_max_size() ≥ 1 MiB (altrimenti solo demo; le
  * impostazioni si salvano comunque). Superficie SDK usata (per lo shim dei test host):
  * persist_*, APP_LOG, app_timer_register/reschedule/cancel. */
 #ifndef GALLERIA_STORAGE_H
@@ -69,11 +72,21 @@ int storage_read_chunk(uint8_t slot, uint16_t i, uint8_t *buf, uint16_t cap);
  * aggiorna slots[slot] (state VALID, generation + 1) e order[] (aggiunto in coda se assente) e
  * scrive il manifest. n ≤ GAL_CHUNK_BYTES. */
 StorageResult storage_write_chunk(uint8_t slot, uint16_t i, const uint8_t *data, uint16_t n);
-StorageResult storage_commit_slot(uint8_t slot, uint8_t format, uint32_t length, uint32_t crc32, uint32_t photo_id);
+/* AF (D207/D208): length ≤ 65.535 (di più → STORAGE_ERR); look = aspetto dell'ora della foto (parola di look.h,
+ * arrivata con il PHOTO_BEGIN; 0 = come le altre), scritto nello stesso record della foto: mai quello della foto che
+ * stava prima nello slot. Non valida la parola (lo fa il chiamante). */
+StorageResult storage_commit_slot(uint8_t slot, uint8_t format, uint32_t length, uint32_t crc32, uint32_t photo_id,
+                                  uint16_t look);
 /* S5a: nuovo ordine (12 B, GAL_SLOT_NONE = fine) / slot svuotato (state EMPTY, chunk lasciati).
  * set_order è idempotente (S7, F9(4)): ordine identico a quello in RAM → STORAGE_OK senza scrivere
  * il manifest (con album disabilitato resta STORAGE_DISABLED). */
 StorageResult storage_set_order(const uint8_t *order);
-StorageResult storage_clear_slot(uint8_t slot);
+StorageResult storage_clear_slot(uint8_t slot);   /* AF: azzera anche l'aspetto dello slot */
+/* AF (D208): aspetto dell'ora foto per foto. looks_le = GAL_LOOKS_BYTES (12 parole look little endian, una per slot;
+ * formato in look.h). Gli slot VALID prendono la loro parola, gli altri 0. Tabella uguale a quella in RAM →
+ * STORAGE_OK senza scrivere; altrimenti UNA scrittura del manifest (ripristino se fallisce). *changed (se non NULL)
+ * dice se la tabella è cambiata. NON valida le parole (gal_look_valid: lo fa il chiamante). Con almeno una parola
+ * ≠ 0 il record si scrive con lo schema 3, altrimenti con il 2 (D207). Album disabilitato → STORAGE_DISABLED. */
+StorageResult storage_set_looks(const uint8_t *looks_le, bool *changed);
 
 #endif /* GALLERIA_STORAGE_H */

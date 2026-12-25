@@ -9,7 +9,7 @@
 #include "settings.h"     /* GalSettings vive nel manifest (schema 2, revisione perf 04/09/2026) */
 
 #define GAL_MAX_SLOTS       12
-#define GAL_KEYS_PER_SLOT   256          /* chiavi riservate per slot (64 KiB max per foto) */
+#define GAL_KEYS_PER_SLOT   256          /* chiavi riservate per slot (64 KiB − 1 max per foto: length è un uint16, AF) */
 #define GAL_CHUNK_BYTES     256          /* PERSIST_DATA_MAX_LENGTH: 1 chunk = 1 chiave */
 #define GAL_KEY_SCHEMA      0            /* int32: GAL_SCHEMA */
 #define GAL_KEY_MANIFEST    1            /* GalManifest, scritto PER ULTIMO dopo i chunk */
@@ -18,8 +18,12 @@
 #define GAL_KEY_CHUNK(k, i) (1000u + (uint32_t)(k) * GAL_KEYS_PER_SLOT + (uint32_t)(i))
 #define GAL_MAGIC           0x314C4147u  /* "GAL1" letto little-endian */
 #define GAL_SCHEMA          2            /* 2: impostazioni e shake dentro il manifest (un solo record) */
+#define GAL_SCHEMA_LOOKS    3            /* AF (D207): lo STESSO record del 2, ma almeno una foto ha un aspetto suo
+                                            (GalSlotMeta.look ≠ 0). Vale solo per manifest.schema, ricalcolato a ogni
+                                            scrittura dal contenuto; la chiave 0 resta GAL_SCHEMA */
 #define GAL_SLOT_NONE       0xFFu        /* nessuno slot / fine di order[] */
 #define GAL_MIN_QUOTA       1048576u     /* persist_get_max_size() minima per l'album (1 MiB) */
+#define GAL_LOOKS_BYTES     (GAL_MAX_SLOTS * 2)   /* AF: 12 parole look little endian (tuple LOOKS, storage_set_looks) */
 
 enum { GAL_SLOT_EMPTY = 0, GAL_SLOT_VALID = 1 };
 
@@ -27,7 +31,9 @@ typedef struct __attribute__((packed)) {
   uint8_t  state;        /* GAL_SLOT_EMPTY / GAL_SLOT_VALID */
   uint8_t  format;       /* PHOTO_FMT_* (photo_codec.h) */
   uint16_t generation;   /* +1 a ogni sostituzione */
-  uint32_t length;       /* byte del payload (34.200 raw6 / 3.024 raw1) */
+  uint16_t length;       /* byte del payload (34.200 raw6 / 3.024 raw1; ≤ 65.535). Fino alla 1.2.0 era uint32: i 16 bit
+                            alti, sempre 0 nei record esistenti, sono diventati `look` (stessi byte, nessuna conversione) */
+  uint16_t look;         /* AF (D206): aspetto dell'ora di QUESTA foto, parola di look.h; 0 = come le altre */
   uint32_t crc32;        /* CRC-32 zlib del payload */
   uint32_t photo_id;     /* assegnato dal telefono (≠ 0) */
 } GalSlotMeta;           /* 16 B */
@@ -38,7 +44,7 @@ typedef struct __attribute__((packed)) {
  * invece di tre (di cui una a vuoto se la chiave 10 non esisteva) e nessuna scrittura in deinit. */
 typedef struct __attribute__((packed)) {
   uint32_t    magic;                 /* GAL_MAGIC */
-  uint8_t     schema;                /* GAL_SCHEMA */
+  uint8_t     schema;                /* GAL_SCHEMA, oppure GAL_SCHEMA_LOOKS se una foto ha un aspetto suo (D207) */
   uint8_t     slot_count;            /* GAL_MAX_SLOTS */
   uint8_t     order[GAL_MAX_SLOTS];  /* indici slot in ordine di rotazione, GAL_SLOT_NONE = fine */
   uint16_t    shake_offset;          /* riservato: l'app non lo legge né lo aggiorna (D19); 0 su file nuovo, sul file

@@ -22,7 +22,7 @@ var devLang = null;                   /* solo dev: lingua automatica forzata (st
  * Tre classi di esito (retryClass):
  *  - 'link' — summary.error in TRANSIENT (telefono scollegato a metà, orologio muto, watchdog):
  *    retry SENZA tetto = ripresa alla riconnessione, voluta (un JS_READY per tentativo);
- *  - 'photo' — esiti per foto / impostazioni / ordine / eliminazione con un codice non in PERMANENT
+ *  - 'photo' — esiti per foto / impostazioni / ordine / aspetti (AF: summary.looks) / eliminazione con un codice non in PERMANENT
  *    (STORAGE_ERR, CRC_ERR, BUSY, 'load: …', …; SEQ_ERR non è mai un esito: il motore riprende da
  *    solo): al più RETRY_PHOTO_MAX retry consecutivi di questa classe (photoRetries), poi si rinuncia
  *    fino al prossimo HELLO spontaneo (ready, riconnessione, Save della pagina);
@@ -61,7 +61,7 @@ function isFailCode(c) { return typeof c === 'string' && c !== 'OK' && c !== 'se
 function codeOf(item) { var s = String(item), i = s.indexOf(':'); return (i < 0) ? s : s.slice(i + 1); }
 
 /* Esiti falliti di una sync: [{label, code}] con label '<slot>:<code>' per le foto
- * (summary.photoCodes), 'settings:<code>', 'order:<code>', 'delete:<slot>:<code>'. */
+ * (summary.photoCodes), 'settings:<code>', 'order:<code>', 'looks:<code>' (AF), 'delete:<slot>:<code>'. */
 function failedOutcomes(summary) {
   var out = [], codes = summary.photoCodes || [], dels = summary.deletes || [], i, c;
   for (i = 0; i < codes.length; i++) {
@@ -70,6 +70,7 @@ function failedOutcomes(summary) {
   }
   if (isFailCode(summary.settings)) { out.push({ label: 'settings:' + summary.settings, code: summary.settings }); }
   if (isFailCode(summary.order)) { out.push({ label: 'order:' + summary.order, code: summary.order }); }
+  if (isFailCode(summary.looks)) { out.push({ label: 'looks:' + summary.looks, code: summary.looks }); }
   for (i = 0; i < dels.length; i++) {
     c = codeOf(dels[i]);
     if (isFailCode(c)) { out.push({ label: 'delete:' + dels[i], code: c }); }
@@ -535,6 +536,15 @@ function pageFmt(platform, watch) {
   return (watch && (watch.format === 1 || watch.format === 2)) ? watch.format : 1;
 }
 
+/* Snapshot dell'HELLO per la pagina, senza `looks` (AF/D209): l'aspetto di ogni foto e' gia' deciso in
+ * photos[k].look (album.pagePhotos) e la pagina non deve rifare il conto. Copia: lo snapshot vero non cambia. */
+function pageWatch(watch) {
+  var out = {}, k;
+  if (!watch) { return null; }
+  for (k in watch) { if (Object.prototype.hasOwnProperty.call(watch, k) && k !== 'looks') { out[k] = watch[k]; } }
+  return out;
+}
+
 function configState() {
   var st, platform = watchPlatform(), fmt, mirrored;
   ensureAlbum();
@@ -552,8 +562,8 @@ function configState() {
   mirrored = !!st.watch && typeof st.watch.settingsCrc === 'number' &&
              Album.settingsCrc(st.settings) === (st.watch.settingsCrc & 0xFFFF);
   return { v: 1, platform: platform, fmt: fmt, cap_kb: 900, dev: DEV, lang_auto: langAuto(),
-           settings: st.settings, settingsSet: st.settingsSet || mirrored, photos: st.photos, order: st.order,
-           deleted: st.deleted, watch: st.watch || null, preview_time: PREVIEW_TIME,
+           settings: st.settings, settingsSet: st.settingsSet || mirrored, photos: album.pagePhotos(), order: st.order,
+           deleted: st.deleted, watch: pageWatch(st.watch), preview_time: PREVIEW_TIME,
            masks: previewMasks(fmt), i18n: i18nDicts() };
 }
 

@@ -12,12 +12,15 @@
  * stati corretti in storage.c (revisione 05/09) e qui sono CHECK normali. open_ms usa l'orologio
  * finto dello shim (shim_set_time_ms/shim_set_time_step_ms, F48): la variante --wrap=time_ms non
  * serve piu'. Con -DGALLERIA_DEBUG_TIMING=1 (build M) il file compila e passa lo stesso
- * (storage_debug_ms e le 4 letture di time_ms per init). */
+ * (storage_debug_ms e le 4 letture di time_ms per init).
+ * AF (25/12/2026): schema futuro = 4 (il 3 e' il record con almeno un aspetto per foto); aspetti conservati nel record con
+ * l'album disabilitato, scritture fallite a meta' con una parola look di mezzo. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <pebble.h>          /* shim host: test/shim/pebble.h (-Ishim davanti a -I../src/c) */
 #include "storage.h"
+#include "look.h"            /* AF: GAL_LOOK_NONE, gal_look_pack */
 #include "crc.h"
 
 static int g_ok, g_fail;
@@ -92,7 +95,7 @@ static void put_photo(uint8_t slot, uint8_t fill) {
 static void build_valid_state(void) {
   fresh(QUOTA_OK);
   put_photo(3, 0x33);
-  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 0xABCD1234u, 42u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 0xABCD1234u, 42u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
 }
@@ -443,7 +446,7 @@ static void test_reset_then_write(void) {
   build_valid_state();
   storage_settings_changed(&s);
   CHECK(shim_timer_fire());
-  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA + 1), 4);
+  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA_LOOKS + 1), 4);   /* AF: 4, il 3 si legge */
   const int del0 = shim_delete_count();
   shim_reset_write_count();
   CHECK(storage_init());
@@ -673,7 +676,7 @@ static void test_commit_vs_pending_settings(void) {
   put_photo(4, 0x44);
   const int w = shim_write_count();
   shim_fail_writes_after(0);
-  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, SMALL_LEN, 0x99u, 11u), STORAGE_NO_SPACE);
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, SMALL_LEN, 0x99u, 11u, GAL_LOOK_NONE), STORAGE_NO_SPACE);
   CHECK_EQ(storage_manifest()->slots[4].state, GAL_SLOT_EMPTY);
   CHECK_EQ(storage_manifest()->slots[4].generation, 0);
   CHECK_EQ(storage_manifest()->order[1], GAL_SLOT_NONE);
@@ -696,7 +699,7 @@ static void test_commit_vs_pending_settings(void) {
    * dirty azzerato, il timer (ancora pendente) poi non scrive nulla */
   storage_settings_changed(&s2);
   CHECK(shim_timer_pending());
-  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, SMALL_LEN, 0x99u, 11u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(4, FMT_RAW6, SMALL_LEN, 0x99u, 11u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(shim_write_count(), w + 2);
   memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
   CHECK(settings_eq_payload(&rec.settings, &s2));
@@ -733,7 +736,7 @@ static void test_commit_vs_pending_settings(void) {
   {
     GalRotState st = { .shake_offset = 21, .crc16 = 0 };
     CHECK(storage_write_rotstate(&st));
-    CHECK_EQ(storage_commit_slot(4, FMT_RAW6, SMALL_LEN, 0x98u, 12u), STORAGE_OK);
+    CHECK_EQ(storage_commit_slot(4, FMT_RAW6, SMALL_LEN, 0x98u, 12u, GAL_LOOK_NONE), STORAGE_OK);
     memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
     CHECK_EQ(rec.shake_offset, 21);
     CHECK_EQ(rec.slots[4].generation, 2);
@@ -756,9 +759,9 @@ static void test_set_order_after_commit(void) {
   uint8_t ord[GAL_MAX_SLOTS];
   fresh(QUOTA_OK);
   put_photo(3, 0x33);
-  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 1u, 1u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 1u, 1u, GAL_LOOK_NONE), STORAGE_OK);
   put_photo(7, 0x77);
-  CHECK_EQ(storage_commit_slot(7, FMT_RAW6, SMALL_LEN, 2u, 2u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(7, FMT_RAW6, SMALL_LEN, 2u, 2u, GAL_LOOK_NONE), STORAGE_OK);
   memset(ord, GAL_SLOT_NONE, sizeof(ord));
   ord[0] = 3;
   ord[1] = 7;
@@ -770,7 +773,7 @@ static void test_set_order_after_commit(void) {
   CHECK_EQ(shim_write_count(), w + 1);
   CHECK_EQ(storage_set_order(ord), STORAGE_OK);
   CHECK_EQ(shim_write_count(), w + 1);
-  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 3u, 3u), STORAGE_OK);   /* gia' in order */
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 3u, 3u, GAL_LOOK_NONE), STORAGE_OK);   /* gia' in order */
   CHECK_EQ(shim_write_count(), w + 2);
   CHECK(memcmp(storage_manifest()->order, ord, sizeof(ord)) == 0);
   CHECK_EQ(storage_set_order(ord), STORAGE_OK);
@@ -789,7 +792,7 @@ static void test_set_order_after_commit(void) {
   CHECK_EQ(storage_set_order(ord), STORAGE_OK);
   w = shim_write_count();
   for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
-    CHECK_EQ(storage_commit_slot(k, FMT_RAW6, SMALL_LEN, 10u + k, 20u + k), STORAGE_OK);
+    CHECK_EQ(storage_commit_slot(k, FMT_RAW6, SMALL_LEN, 10u + k, 20u + k, GAL_LOOK_NONE), STORAGE_OK);
   }
   CHECK_EQ(shim_write_count(), w + GAL_MAX_SLOTS);
   CHECK(memcmp(storage_manifest()->order, ord, sizeof(ord)) == 0);
@@ -806,7 +809,7 @@ static void test_set_order_after_commit(void) {
 static void test_clear_slot_idempotent(void) {
   fresh(QUOTA_OK);
   put_photo(3, 0x33);
-  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 1u, 1u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 1u, 1u, GAL_LOOK_NONE), STORAGE_OK);
   int w = shim_write_count();
   CHECK_EQ(storage_clear_slot(3), STORAGE_OK);
   CHECK_EQ(shim_write_count(), w + 1);                 /* prima cancellazione: una scrittura */
@@ -891,7 +894,7 @@ static void test_open_ms(void) {
   CHECK_EQ(open_ms_for(7, 100, 90), 90);               /* album disabilitato: misurato lo stesso */
   CHECK(!storage_album_enabled());
   shim_set_quota(QUOTA_OK);
-  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA + 1), 4);
+  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA_LOOKS + 1), 4);   /* AF: 4, il 3 si legge */
   CHECK_EQ(open_ms_for(7, 100, 650), 650);             /* schema futuro: misurato PRIMA del reset */
   CHECK(!shim_key_exists(GAL_KEY_SCHEMA));
 }
@@ -1016,7 +1019,7 @@ static void test_migrate_then_ops_before_timer(void) {
   CHECK(shim_timer_pending());
   put_photo(5, 0x55);
   CHECK_EQ(shim_write_count(), 2);                     /* i 2 chunk */
-  CHECK_EQ(storage_commit_slot(5, FMT_RAW6, SMALL_LEN, 0x5555u, 500u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(5, FMT_RAW6, SMALL_LEN, 0x5555u, 500u, GAL_LOOK_NONE), STORAGE_OK);
   CHECK_EQ(shim_write_count(), 4);                     /* chiave 0 (1 → 2) + manifest */
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
   CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
@@ -1251,6 +1254,187 @@ static void test_s14_layout2_paths(void) {
   storage_flush();
 }
 
+/* ---- 16. AF (D207/D208): aspetti per foto con l'album disabilitato e con le scritture intrecciate ---- */
+
+static uint16_t rec_look(uint8_t k) {
+  const uint8_t *s = key_bytes(GAL_KEY_MANIFEST) + 20 + 16u * k;   /* byte 6-7 dello slot: look LE */
+  return (uint16_t)(s[6] | (s[7] << 8));
+}
+
+static void test_looks_album_disabled(void) {
+  uint8_t t[GAL_LOOKS_BYTES];
+  bool changed = true;
+  GalSettings s, out;
+  GalManifest rec;
+
+  /* record schema 3 con 2 aspetti, poi quota crollata: in RAM niente slot ne' aspetti */
+  build_valid_state();
+  CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 0xABCD1234u, 42u, 0x0076u), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(8, FMT_RAW6, SMALL_LEN, 0x8888u, 43u, 0x0400u), STORAGE_OK);
+  CHECK_EQ(key_bytes(GAL_KEY_MANIFEST)[4], GAL_SCHEMA_LOOKS);
+  memcpy(g_saved, key_bytes(GAL_KEY_MANIFEST), sizeof(g_saved));
+  shim_set_quota(QUOTA_BAD);
+  CHECK(!storage_init());
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    CHECK_EQ(storage_manifest()->slots[k].look, 0);
+  }
+  /* set_looks: DISABLED (anche con argomento NULL), changed azzerato, file intatto */
+  memset(t, 0, sizeof(t));
+  shim_reset_write_count();
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_DISABLED);
+  CHECK(!changed);
+  CHECK_EQ(storage_set_looks(NULL, NULL), STORAGE_DISABLED);
+  CHECK_EQ(shim_write_count(), 0);
+  CHECK(memcmp(g_saved, key_bytes(GAL_KEY_MANIFEST), sizeof(g_saved)) == 0);
+  /* le impostazioni si salvano: il record tiene slot, ordine, aspetti E lo schema 3 (ricalcolato dopo la copia) */
+  for (int i = 0; i < 2; i++) {                        /* due volte: la seconda parte dalla RAM di nuovo azzerata */
+    mk_settings(&s, (uint8_t)(6 + i));
+    storage_settings_changed(&s);
+    CHECK(shim_timer_fire());
+    memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
+    CHECK_EQ(rec.schema, GAL_SCHEMA_LOOKS);
+    CHECK_EQ(rec.crc16, crc16_ccitt((const uint8_t *)&rec, (uint32_t)sizeof(rec) - 2u));
+    CHECK(settings_eq_payload(&rec.settings, &s));
+    CHECK_EQ(rec_look(3), 0x0076);
+    CHECK_EQ(rec_look(8), 0x0400);
+    CHECK_EQ(rec.slots[3].length, SMALL_LEN);
+    CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
+    CHECK_EQ(storage_manifest()->slots[3].look, 0);
+    CHECK_EQ(storage_valid_slots(), 0);
+  }
+  /* quota di nuovo buona: foto e aspetti ci sono ancora */
+  shim_set_quota(QUOTA_OK);
+  CHECK(storage_init());
+  CHECK_EQ(storage_valid_slots(), 2);
+  CHECK_EQ(storage_manifest()->slots[3].look, 0x0076);
+  CHECK_EQ(storage_manifest()->slots[8].look, 0x0400);
+  CHECK(storage_read_settings(&out));
+  CHECK(settings_eq_payload(&out, &s));
+
+  /* AF-rev: parola NON valida nel file e album disabilitato. La pulizia di storage_init deve arrivare anche a s_backup,
+   * da cui il record riprende gli slot: il Salva scrive 0 al posto della parola rovinata (la valida resta), e se era
+   * l'unica il record torna schema 2 */
+  for (int only = 0; only < 2; only++) {
+    build_valid_state();
+    CHECK_EQ(storage_commit_slot(3, FMT_RAW6, SMALL_LEN, 0xABCD1234u, 42u, only ? GAL_LOOK_NONE : 0x0076u), STORAGE_OK);
+    CHECK_EQ(storage_commit_slot(8, FMT_RAW6, SMALL_LEN, 0x8888u, 43u, 0x8001u), STORAGE_OK);   /* storage non valida */
+    CHECK_EQ(rec_look(8), 0x8001);
+    shim_set_quota(QUOTA_BAD);
+    CHECK(!storage_init());
+    storage_settings_changed(&s);
+    CHECK(shim_timer_fire());
+    CHECK_EQ(rec_look(8), 0);
+    CHECK_EQ(rec_look(3), only ? 0 : 0x0076);
+    CHECK_EQ(key_bytes(GAL_KEY_MANIFEST)[4], only ? GAL_SCHEMA : GAL_SCHEMA_LOOKS);
+    shim_set_quota(QUOTA_OK);
+    CHECK(storage_init());
+    CHECK_EQ(storage_valid_slots(), 2);      /* le foto non si perdono */
+  }
+
+  /* senza aspetti nel file: il record scritto con l'album disabilitato resta schema 2 */
+  build_valid_state();
+  shim_set_quota(QUOTA_BAD);
+  CHECK(!storage_init());
+  storage_settings_changed(&s);
+  CHECK(shim_timer_fire());
+  CHECK_EQ(key_bytes(GAL_KEY_MANIFEST)[4], GAL_SCHEMA);
+  shim_set_quota(QUOTA_OK);
+}
+
+/* D219 (A-R4): record schema 3 scritto a mano, slot 5 SENZA foto con una parola VALIDA ≠ 0 e nessun'altra parola (nessuna
+ * versione lo scrive: file rovinato). Uno slot senza foto non ha un aspetto: storage_init la azzera senza scrivere, e
+ * alla prima scrittura il record torna schema 2. Con l'album disabilitato la pulizia deve arrivare anche a s_backup,
+ * da cui il record riprende gli slot. (HELLO.LOOKS = 0: test_sync_proto.c, test_hello_looks.) */
+static void test_looks_empty_slot(void) {
+  static const uint8_t STATES[] = { GAL_SLOT_EMPTY, 7 };   /* vuoto, e uno stato che non esiste */
+  GalSettings s;
+  GalManifest rec;
+  mk_settings(&s, 5);
+  for (unsigned i = 0; i < sizeof(STATES); i++) {
+    for (int disabled = 0; disabled < 2; disabled++) {
+      build_valid_state();                               /* foto nello slot 3, «come le altre» */
+      memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
+      rec.schema = GAL_SCHEMA_LOOKS;
+      rec.slots[5].state = STATES[i];
+      rec.slots[5].look = 0x0006;
+      CHECK(gal_look_valid(rec.slots[5].look));
+      rec.crc16 = crc16_ccitt((const uint8_t *)&rec, (uint32_t)sizeof(rec) - 2u);
+      CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, &rec, sizeof(rec)), (int)sizeof(rec));
+      CHECK_EQ(rec_look(5), 0x0006);
+
+      shim_set_quota(disabled ? QUOTA_BAD : QUOTA_OK);
+      shim_reset_write_count();
+      CHECK_EQ(storage_init(), !disabled);
+      CHECK_EQ(shim_write_count(), 0);                   /* la pulizia e' in RAM: nessuna scrittura all'avvio */
+      CHECK_EQ(storage_manifest()->slots[5].look, 0);
+      CHECK_EQ(storage_valid_slots(), disabled ? 0 : 1);
+      CHECK_EQ(key_bytes(GAL_KEY_MANIFEST)[4], GAL_SCHEMA_LOOKS);
+
+      storage_settings_changed(&s);                      /* prima scrittura: un Salva */
+      CHECK(shim_timer_fire());
+      CHECK_EQ(shim_write_count(), 1);
+      CHECK_EQ(rec_look(5), 0);
+      CHECK_EQ(key_bytes(GAL_KEY_MANIFEST)[4], GAL_SCHEMA);
+      CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
+
+      shim_set_quota(QUOTA_OK);                          /* riletto: record buono, foto e impostazioni al loro posto */
+      CHECK(storage_init());
+      CHECK_EQ(storage_valid_slots(), 1);
+      CHECK_EQ(storage_manifest()->slots[3].crc32, 0xABCD1234u);
+      CHECK_EQ(storage_manifest()->schema, GAL_SCHEMA);
+      CHECK(settings_eq_payload(&storage_manifest()->settings, &s));
+    }
+  }
+}
+
+/* Persist nuovo e scritture che falliscono a meta': chiave 0 si', manifest no; poi il ritentativo del timer. */
+static void test_looks_half_failures(void) {
+  uint8_t t[GAL_LOOKS_BYTES];
+  bool changed = true;
+  GalSettings s;
+  /* primo commit in assoluto, con aspetto: la chiave 0 passa (2), il manifest no */
+  fresh(QUOTA_OK);
+  put_photo(1, 0x11);
+  shim_reset_write_count();                            /* il contatore dell'iniezione e' quello delle scritture */
+  shim_fail_writes_after(1);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, SMALL_LEN, 1u, 1u, 0x0006u), STORAGE_NO_SPACE);
+  shim_fail_writes_after(-1);
+  CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);   /* mai 3 nella chiave 0 */
+  CHECK(!shim_key_exists(GAL_KEY_MANIFEST));
+  CHECK_EQ(storage_manifest()->slots[1].look, 0);
+  CHECK_EQ(storage_manifest()->schema, GAL_SCHEMA);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, SMALL_LEN, 1u, 1u, 0x0006u), STORAGE_OK);
+  CHECK_EQ(rec_look(1), 0x0006);
+
+  /* set_looks fallita con impostazioni pendenti: il timer scrive le impostazioni con gli aspetti VECCHI */
+  mk_settings(&s, 4);
+  storage_settings_changed(&s);
+  memset(t, 0, sizeof(t));
+  t[2] = 0x13;
+  shim_fail_writes_after(0);
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_NO_SPACE);
+  CHECK(!changed);
+  shim_fail_writes_after(-1);
+  CHECK(shim_timer_pending());                         /* le impostazioni restano da scrivere */
+  CHECK(shim_timer_fire());
+  CHECK_EQ(rec_look(1), 0x0006);
+  CHECK_EQ(key_bytes(GAL_KEY_MANIFEST)[4], GAL_SCHEMA_LOOKS);
+  CHECK(storage_init());
+  CHECK_EQ(storage_manifest()->slots[1].look, 0x0006);
+  CHECK(settings_eq_payload(&storage_manifest()->settings, &s));
+
+  /* tolto l'unico aspetto e scrittura fallita: resta schema 3 in RAM e nel file, poi 2 al ritentativo */
+  memset(t, 0, sizeof(t));
+  shim_fail_writes_after(0);
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_NO_SPACE);
+  shim_fail_writes_after(-1);
+  CHECK_EQ(storage_manifest()->schema, GAL_SCHEMA_LOOKS);
+  CHECK_EQ(storage_set_looks(t, &changed), STORAGE_OK);
+  CHECK(changed);
+  CHECK_EQ(key_bytes(GAL_KEY_MANIFEST)[4], GAL_SCHEMA);
+  storage_flush();
+}
+
 int main(void) {
   shim_set_log(getenv("GALLERIA_TEST_VERBOSE") != NULL);
   test_migrate_half_failed();
@@ -1268,6 +1452,9 @@ int main(void) {
   test_migrate_then_ops_before_timer();
   test_read_without_record();
   test_s14_layout2_paths();
+  test_looks_album_disabled();
+  test_looks_empty_slot();
+  test_looks_half_failures();
   printf("test_storage_adv: %d ok, %d falliti\n", g_ok, g_fail);
   return g_fail ? 1 : 0;
 }

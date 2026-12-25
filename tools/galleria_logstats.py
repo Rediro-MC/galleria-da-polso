@@ -54,6 +54,10 @@ Note di lettura:
     da dove viene il mese della data: f lingua forzata, t tabella di datefmt.c, p language pack;
     assente nei log precedenti) sta nella sezione 2; le righe `[album]` sulle impostazioni prese
     dall'orologio e sugli slot alti stanno nella sezione 11, e il blob rifiutato anche nella 12;
+  * AF (aspetto dell'ora per foto): `look: slot=… raw=…` esce solo quando l'aspetto effettivo cambia e
+    c'entra una foto con scelte sue; `raw` e' la parola di 16 bit di `src/c/look.h`, tradotta nella
+    colonna `scelte` (`-` = come le altre). `storage: record schema 3 (looks)` (un aspetto per foto nel
+    file) e `looks: debug -> …` (build di prova) sono informative. MSG 13 = ALBUM_LOOKS, outbox 177 B;
   * `digits: font=… size=… WxH fill=…` è la riga informativa (LOGV) di `ui_digits.c`: le altre
     righe `digits:` sono ERROR e finiscono nelle anomalie;
   * la sezione 13 legge le due righe della build M (`GALLERIA_DEBUG_TIMING`) `init: open=… tot=… ms`
@@ -128,6 +132,10 @@ RE_UITIME = _rx(r'^ui_time: cs=(-?\d+) bt=(-?\d+) loc=(\S+) (\d+)x(\d+) unob=(-?
                 r' lay=(\d+) font=(\d+)(?: sty=(\d+))? mode=(\d+) band=(-?\d+)')
 # ui_time_lang_changed(): `mon=` (S18/D173) e' facoltativo, prima la riga finiva a `sep=`.
 RE_UILANG = _rx(r'^ui_time: lang=(\d+) sep=(-?\d+)(?: mon=(\S))?')
+# AF: aspetto dell'ora per foto (ui_time.c, storage.c, hook GALLERIA_DEBUG_LOOK0/1 di model.c).
+RE_LOOK = _rx(r'^look: slot=(\d+) raw=([0-9a-fA-F]{4}) lay=(\d+) font=(\d+) sty=(\d+) col=(\d+)')
+RE_RECORD = _rx(r'^storage: record schema (\d+) \(looks\)')
+RE_LOOKS_DEBUG = _rx(r'^looks: debug -> (-?\d+) changed=(\d+) slot0=([0-9a-fA-F]{4}) slot1=([0-9a-fA-F]{4})')
 RE_PHOTO_INFO = _rx(r'^photo: (?:bitmap \d|resource \d+ loaded=)')
 RE_PHOTO_READ = _rx(r'^photo: slot \d+ chunk \d+ read')
 RE_DIGITS_INFO = _rx(r'^digits: font=\d+ size=\d+ \d+x\d+ fill=')
@@ -161,6 +169,7 @@ RE_JS_FOTO_KO = _rx(r'^\[sync\] foto slot (\d+) FALLITA \(([^)]*)\) dopo (\d+) m
 RE_JS_FINE = _rx(r'^\[sync\] fine: (.*)$')
 RE_JS_RETRY = _rx(r'nuovo tentativo fra ([0-9.]+) s \((\d+)\)')
 RE_JS_CHUNK = _rx(r'^\[sync\] chunk off=(\d+) n=(\d+) ack (\d+) ms')
+RE_JS_LOOKS = _rx(r'^\[sync\] ALBUM_LOOKS -> (.+)$')      # AF: esito della tabella degli aspetti
 RE_CFG_APRO = _rx(r'^\[config\] apro la pagina \(URL (\d+) car\., stato (\d+)\)')
 RE_CFG_CHIUSA = _rx(r'^\[config\] pagina chiusa: risposta di (\d+) car\.(?: dopo (\d+) ms)?')
 RE_CFG_APPLICATO = _rx(r'^\[config\] payload applicato in (\d+) ms')
@@ -178,6 +187,7 @@ ANOMALIE_OROLOGIO = [
     (_rx(r'^photo: .*(failed|unusable|MISMATCH)'), 'foto'),
     (_rx(r'^settings: .*(rejected|invalid)'), 'impostazioni'),
     (_rx(r'^seed: .*(disabled|!=)'), 'seed'),
+    (_rx(r'^looks: debug slot \d+ '), 'looks'),
 ]
 PAROLE_ANOMALIA = ('failed', 'unusable', 'unreadable', 'invalid', 'dropped', 'incompleto',
                    'not loaded', 'out of range', 'rejected', 'MISMATCH')
@@ -187,7 +197,7 @@ PAROLE_ANOMALIA_JS = ('ERRORE', 'FALLITA', 'fallito', 'fallita', 'abbandonata', 
 
 MSG_NOMI = {1: 'JS_READY', 2: 'HELLO', 3: 'SYNC_REQUEST', 4: 'SYNC_READY', 5: 'PHOTO_BEGIN',
             6: 'PHOTO_DATA', 7: 'PHOTO_END', 8: 'STATUS', 9: 'SYNC_DONE', 10: 'SETTINGS',
-            11: 'ALBUM_ORDER', 12: 'ALBUM_DELETE'}
+            11: 'ALBUM_ORDER', 12: 'ALBUM_DELETE', 13: 'ALBUM_LOOKS'}
 CODE_NOMI = {0: 'OK', 1: 'CRC_ERR', 2: 'NO_SPACE', 3: 'BAD_FORMAT', 4: 'BUSY', 5: 'SEQ_ERR',
              6: 'NOT_SUPPORTED', 7: 'STORAGE_ERR'}
 FASI_ORDINE = ['main', 'init', 'window_load', 'after first render', 'services', 'unsub',
@@ -232,6 +242,12 @@ def fmt_stat(st):
     if not st or not st.get('n'):
         return '-'
     return 'n=%d min %s media %s max %s p95 %s' % (st['n'], st['min'], st['media'], st['max'], st['p95'])
+
+
+def scelte_look(raw):
+    """Parola `look` (src/c/look.h) -> 'layout/font/stile/colore', `-` = come le altre."""
+    campi = (raw & 3, (raw >> 2) & 7, (raw >> 5) & 7, (raw >> 8) & 7)
+    return '/'.join('-' if c == 0 else str(c - 1) for c in campi)
 
 
 def pendenza(punti):
@@ -289,6 +305,9 @@ class Raccolta(object):
         self.tick = []
         self.rot = []
         self.luma = []
+        self.look = []                 # AF, righe `look:`: {ora, slot, raw, scelte, lay, font, sty, col}
+        self.record_look = []          # AF, orari di `storage: record schema 3 (looks)`
+        self.look_debug = []           # AF, righe `looks: debug -> …` (build di prova)
         self.bt = []                   # {ora, connected, iniziale}: transizioni + stato/avvio
         self.batt = []                 # {ora, t, pct, chg, plug, up_min, file, seg}
         self.pkjs_tag = {}
@@ -480,6 +499,10 @@ class Raccolta(object):
                                     'da': int(m.group(1)), 'a': int(m.group(2)),
                                     'settings': int(m.group(3)), 'shake': int(m.group(4))})
             return True
+        m = RE_RECORD.match(msg)
+        if m:
+            self.record_look.append({'ora': ora, 'file': base, 'schema': int(m.group(1))})
+            return True
         m = RE_STORAGE.match(msg)
         if m:
             self.storage.append({'ora': ora, 'quota': int(m.group(1)), 'album': int(m.group(2)),
@@ -582,6 +605,19 @@ class Raccolta(object):
                               'mean': int(m.group(11)), 'fg': m.group(12).lower(),
                               'halo': int(m.group(13))})
             return True
+        m = RE_LOOK.match(msg)
+        if m:
+            raw = int(m.group(2), 16)
+            self.look.append({'ora': ora, 'slot': int(m.group(1)), 'raw': m.group(2).lower(),
+                              'scelte': scelte_look(raw), 'lay': int(m.group(3)),
+                              'font': int(m.group(4)), 'sty': int(m.group(5)),
+                              'col': int(m.group(6))})
+            return True
+        m = RE_LOOKS_DEBUG.match(msg)
+        if m:
+            self.look_debug.append({'ora': ora, 'esito': int(m.group(1)), 'changed': int(m.group(2)),
+                                    'slot0': m.group(3).lower(), 'slot1': m.group(4).lower()})
+            return True
         m = RE_UITIME.match(msg)
         if m:
             self.ui_time.append({'ora': ora, 'cs': int(m.group(1)), 'bt': int(m.group(2)),
@@ -608,7 +644,8 @@ class Raccolta(object):
                 etichetta = nome
                 break
         if etichetta is None:
-            if RE_DIGITS_INFO.match(msg) or RE_MIGRAZIONE.match(msg):
+            if RE_DIGITS_INFO.match(msg) or RE_MIGRAZIONE.match(msg) or RE_RECORD.match(msg):
+                # `storage: record schema 3 (looks)` (AF) e' informativa e sta nella sezione 9;
                 # `storage: manifest schema 1 -> 2 migrated (...)` e' informativa (una volta sola,
                 # al primo avvio dopo l'aggiornamento): sta nella sezione 13, non fra le anomalie.
                 return
@@ -642,7 +679,9 @@ class Raccolta(object):
             return True
         if tag:
             self.pkjs_tag[tag] = self.pkjs_tag.get(tag, 0) + 1
-        if any(p in msg for p in PAROLE_ANOMALIA_JS) or RE_JS_IMP_KO.match(msg):
+        esito = RE_JS_LOOKS.match(msg)
+        if any(p in msg for p in PAROLE_ANOMALIA_JS) or RE_JS_IMP_KO.match(msg) \
+                or (esito and esito.group(1).strip() != 'OK'):
             self._registra_anomalia('pkjs', tag or 'pkjs', base, ora, msg)
         m = RE_JS_CHUNK.match(msg)
         if m:
@@ -652,6 +691,7 @@ class Raccolta(object):
                             ('JS_READY', RE_JS_READY), ('HELLO', RE_JS_HELLO),
                             ('SYNC_READY', RE_JS_SYNC_READY), ('foto k/n', RE_JS_FOTO_N),
                             ('foto OK', RE_JS_FOTO_OK), ('foto FALLITA', RE_JS_FOTO_KO),
+                            ('ALBUM_LOOKS', RE_JS_LOOKS),
                             ('fine', RE_JS_FINE), ('config apro', RE_CFG_APRO),
                             ('config chiusa', RE_CFG_CHIUSA),
                             ('config applicato', RE_CFG_APPLICATO),
@@ -838,6 +878,12 @@ class Raccolta(object):
         return {'allineate': len(self._eventi('impostazioni allineate')),
                 'rifiutate': [{'ora': e['ora'], 'motivo': e['dati'][0]}
                               for e in self._eventi('impostazioni RIFIUTATE')]}
+
+    def aspetti(self):
+        """AF: tutto cio' che riguarda gli aspetti per foto, orologio e telefono."""
+        return {'look': self.look, 'record': self.record_look, 'debug': self.look_debug,
+                'telefono': [{'ora': e['ora'], 'esito': e['dati'][0].strip()}
+                             for e in self._eventi('ALBUM_LOOKS')]}
 
     def slot_alti(self):
         """S18/D179: foto aggiunte da una pagina aperta senza conoscere l'orologio."""
@@ -1157,6 +1203,21 @@ def _sez9_colore(d, r):
     per_fg = d.luma_per_fg()
     r.riga('decisioni per fg: ' + (', '.join('%s=%d' % (k, per_fg[k]) for k in sorted(per_fg))
                                    or '(nessuna)'))
+    a = d.aspetti()
+    if a['look']:
+        r.tabella(['ora', 'slot', 'raw', 'scelte', 'lay', 'font', 'sty', 'col'],
+                  [[l['ora'], l['slot'], l['raw'], l['scelte'], l['lay'], l['font'], l['sty'], l['col']]
+                   for l in a['look']], max_righe=MAX_RIGHE_TABELLA)
+        r.riga('scelte = layout/font/stile/colore di quella foto (`-` = come le altre); lay font sty col'
+               ' = aspetto effettivo')
+    if a['record']:
+        r.riga('aspetti per foto nel file persist (record schema 3): %d avvii' % len(a['record']))
+    for g in a['debug']:
+        r.riga('looks: debug alle %s -> esito %d, changed=%d, slot0=%s slot1=%s'
+               % (g['ora'], g['esito'], g['changed'], g['slot0'], g['slot1']))
+    if a['telefono']:
+        r.riga('ALBUM_LOOKS dal telefono: %s'
+               % ', '.join('%s %s' % (t['ora'], t['esito']) for t in a['telefono']))
 
 
 def _sez10_bt_batteria(d, r):
@@ -1328,6 +1389,7 @@ def riepilogo_json(d):
         },
         'rotazione': d.rot_motivi(),
         'colore': {'righe': d.luma, 'per_fg': d.luma_per_fg()},
+        'aspetti': d.aspetti(),
         'bt_batteria': {'bt': d.bt, 'batt': d.batt, 'pendenza_pct_ora': d.pendenza_batteria(),
                         'pendenza_segmenti': d.batteria_segmenti(),
                         'batt_in_carica': d.batt_scartati()},
@@ -1533,6 +1595,24 @@ CAMPIONE_S18 = """[08:00:00] main.c:15> heap main: used=24 free=103288
 [08:00:06] pkjs> Galleria:193:28) [album] pagina aperta prima dell'HELLO: slot alti insufficienti, foto nuove dove le ha messe la pagina
 [08:01:00] ui_time.c:1163> ui_time: lang=2 sep=46
 [18:00:00] main.c:27> batt: 70% chg=0 plug=0 up 600 min
+"""
+
+
+# AF (aspetto dell'ora per foto): righe nuove dell'orologio e del telefono, outbox da 177 B, MSG 13
+# riuscito e rifiutato, hook di prova con una parola scartata.
+CAMPIONE_AF = """[08:00:00] main.c:15> heap main: used=24 free=103288
+[08:00:00] storage.c:342> storage: record schema 3 (looks)
+[08:00:00] storage.c:350> storage: quota=1048576 album=1 schema=2 manifest=persist valid=2
+[08:00:00] model.c:231> looks: debug slot 1 word ffff not valid, skipped
+[08:00:00] model.c:256> looks: debug -> 0 changed=1 slot0=0013 slot1=0000
+[08:00:00] sync.c:504> sync: open(4153/177) -> 0 chunk=4096 heap 58992/42800 (cost 4431)
+[08:00:01] sync.c:396> sync: msg=13 f=400 -> act=1 out=8 code=0 off=0 st=0 heap 42880
+[08:00:01] pkjs> [sync] ALBUM_LOOKS -> OK
+[08:00:01] ui_time.c:203> look: slot=1 raw=0076 lay=1 font=4 sty=2 col=0
+[08:00:01] ui_time.c:990> luma(look): m=2 b=118+110 h=228 ph=1 w=0 bad=6(84/6) mean=133 fg=c0 halo=0
+[08:00:09] sync.c:396> sync: msg=13 f=400 -> act=1 out=8 code=3 off=0 st=0 heap 42880
+[08:00:09] pkjs> Galleria:193:28) [sync] ALBUM_LOOKS -> BAD_FORMAT
+[08:00:20] ui_time.c:203> look: slot=0 raw=0000 lay=0 font=0 sty=0 col=0
 """
 
 
@@ -1783,6 +1863,32 @@ def selftest():
       and 'origine del mese' in t8, 'righe S18 nella resa testuale')
     c(esiti, 'origine del mese' not in t7 and 'slot alti' not in t7 and 'allineate' not in t7,
       'log senza righe S18: nessuna sezione in piu')
+    # --- AF (aspetto per foto) ---
+    d9 = Raccolta()
+    d9.aggiungi_file('af.log', CAMPIONE_AF)
+    j9 = riepilogo_json(d9)
+    c(esiti, j9['righe']['ignorate'] == 0, 'campione AF: nessuna riga di formato ignoto')
+    c(esiti, [(l['slot'], l['raw'], l['scelte'], l['lay'], l['font'], l['sty'], l['col'])
+              for l in j9['aspetti']['look']]
+      == [(1, '0076', '1/4/2/-', 1, 4, 2, 0), (0, '0000', '-/-/-/-', 0, 0, 0, 0)], 'AF: righe look:')
+    c(esiti, len(j9['aspetti']['record']) == 1 and j9['init']['storage'][0]['schema'] == 2,
+      'AF: record schema 3 a parte, la chiave 0 resta 2')
+    c(esiti, j9['aspetti']['debug'] == [{'ora': '08:00:00', 'esito': 0, 'changed': 1,
+                                         'slot0': '0013', 'slot1': '0000'}], 'AF: riga looks: debug')
+    c(esiti, [t['esito'] for t in j9['aspetti']['telefono']] == ['OK', 'BAD_FORMAT'],
+      'AF: esiti di ALBUM_LOOKS dal telefono')
+    c(esiti, j9['init']['sync_open'][0]['outbox'] == 177, 'AF: outbox da 177 B')
+    c(esiti, j9['sync']['msg']['13']['n'] == 2 and j9['sync']['msg']['13']['code_non_zero'] == 1,
+      'AF: MSG 13 contato, uno rifiutato')
+    c(esiti, [l['motivo'] for l in j9['colore']['righe']] == ['look'], 'AF: luma(look)')
+    c(esiti, sorted((x['dove'], x['classe']) for x in j9['anomalie'])
+      == [('orologio', 'looks'), ('pkjs', '[sync]')],
+      'AF: anomalie solo la parola scartata e la tabella rifiutata')
+    t9 = riepilogo_testo(d9)
+    c(esiti, 'ALBUM_LOOKS' in t9 and '1/4/2/-' in t9 and '13 (ALBUM_LOOKS) alle 08:00:09' in t9
+      and 'record schema 3' in t9, 'AF: resa testuale')
+    c(esiti, 'record schema 3' not in t8 and 'come le altre' not in t8 and j8['aspetti']
+      == {'look': [], 'record': [], 'debug': [], 'telefono': []}, 'log senza aspetti: niente in piu')
     # resa testuale e markdown
     testo = riepilogo_testo(d)
     md = riepilogo_testo(d, md=True)

@@ -16,6 +16,8 @@
 #include "ui_digits.h"
 #include "luma.h"
 #include "settings.h"
+#include "look.h"
+#include "model.h"
 #include "timefmt.h"
 #include "datefmt.h"
 #include "gal_log.h"
@@ -72,6 +74,12 @@ static GPath   *s_bolt_path;
 static bool     s_full_redraw = true;
 static bool     s_first_render_logged;
 static int16_t  s_unob_h;        /* altezza dell'area non ostruita (aggiornata da unobstructed_changed) */
+/* AF (D211): aspetto EFFETTIVO della foto a video = impostazioni generali + voci scelte dalla foto. Lo aggiorna
+ * solo prv_sync_look (init, cambio foto, cambio di impostazioni o di aspetto): strip, modalità e palette leggono
+ * QUESTO, non settings_get(), per disposizione, font, stile cifre e colore dell'ora. */
+static GalLook  s_look;
+enum { LOOK_CH_LAYOUT = 1, LOOK_CH_FONT = 2, LOOK_CH_STYLE = 4, LOOK_CH_COLOR = 8,
+       LOOK_CH_GEOM = LOOK_CH_LAYOUT | LOOK_CH_FONT };
 
 /* Stato mostrato (aggiornato al tick / su evento, mai in update_proc). */
 static char  s_time_buf[TIMEFMT_HHMM_BUFSZ];
@@ -170,9 +178,32 @@ static int8_t prv_strip_index(uint8_t font) {
   return (idx >= 0 && idx < (int8_t)DIGITS_STRIPS) ? idx : -1;
 }
 
-/* Il font delle impostazioni è un font sprite? LECO e valori fuori intervallo no. */
+/* Il font in uso (aspetto effettivo) è un font sprite? LECO e valori fuori intervallo no. */
 static bool prv_sprite_font(void) {
-  return prv_strip_index(settings_get()->font) >= 0;
+  return prv_strip_index(s_look.font) >= 0;
+}
+
+/* AF (D211): ricalcola l'aspetto effettivo dalla foto a video (model_current_look) e dalle impostazioni generali.
+ * Ritorna i LOOK_CH_* delle voci cambiate rispetto a quello in uso (0 = uguale). Una riga di log solo se log è
+ * vero (all'avvio no: disposizione, font e stile effettivi sono già nella riga `ui_time: cs=…`) e solo se c'entra
+ * un aspetto per foto (parola ≠ 0 adesso o prima): senza aspetti per foto i log restano quelli della 1.2.0 (D216). */
+static uint8_t prv_sync_look(bool log) {
+  static uint16_t s_raw_prev;
+  const uint16_t raw = model_current_look();
+  const GalLook n = gal_look_resolve(settings_get(), raw);
+  const uint8_t ch = (uint8_t)((n.layout != s_look.layout ? LOOK_CH_LAYOUT : 0) | (n.font != s_look.font ? LOOK_CH_FONT : 0)
+                             | (n.digit_style != s_look.digit_style ? LOOK_CH_STYLE : 0)
+                             | (n.text_color != s_look.text_color ? LOOK_CH_COLOR : 0));
+  if (ch) {
+    s_look = n;
+  }
+  const bool own = raw != GAL_LOOK_NONE || s_raw_prev != GAL_LOOK_NONE;
+  s_raw_prev = raw;
+  if (ch && log && own) {
+    APP_LOG(APP_LOG_LEVEL_INFO, "look: slot=%u raw=%04x lay=%u font=%u sty=%u col=%u", (unsigned)model_current_slot(),
+            (unsigned)raw, (unsigned)n.layout, (unsigned)n.font, (unsigned)n.digit_style, (unsigned)n.text_color);
+  }
+  return ch;
 }
 
 /* Riga 0 della strip (PNG) per la taglia caricata, dato il riempimento che parte a fill_y: l'anello
@@ -217,26 +248,32 @@ static bool prv_load_checked(uint8_t size, uint8_t strip) {
 
 /* Carica/scarica le strip secondo impostazioni e area non ostruita (D16, S7); no-op se già nello
  * stato giusto (ui_digits_load ritorna subito con lo stesso font).
- *   need_b = layout B (font = st->font se sprite, altrimenti Anton);
+ *   need_b = layout B (font = quello dell'aspetto effettivo se sprite, altrimenti Anton);
  *   need_a = (layout A e font sprite) oppure (layout B, B caricata e Quick View attiva): in B la A
  *            serve solo alla riga singola sotto il peek, con lo stesso font della B, e viene
  *            scaricata al did_change che chiude la Quick View (−7.932 B di heap a regime, misurato
  *            nel gate S7); se la B non è caricabile (heap) si ripiega sul layout A con sprite (revisione S7).
  * Chiamata da prv_refresh_mode (window_load, ui_time_layout_changed, did_change dell'area non
- * ostruita): MAI da update_proc (regola 3). Ordine: prima la B, poi la A, così il blocco A vive in
+ * ostruita e, con l'aspetto per foto, ui_time_photo_changed e ui_time_look_changed quando cambiano
+ * disposizione o font): MAI da update_proc (regola 3). Ordine: prima la B, poi la A, così il blocco A vive in
  * cima all'heap sopra foto e strip B e il suo alloc/free non lascia buchi. Ogni fallimento lascia la
  * taglia scarica (prv_pick_mode ripiega: senza A sotto Quick View → MODE_A_LECO). */
 static void prv_load_strips(void) {
-  const GalSettings *st = settings_get();
-  const int8_t strip = prv_strip_index(st->font);
+  const int8_t strip = prv_strip_index(s_look.font);
   const bool sprite = strip >= 0;
-  const bool layout_b = st->layout == GAL_LAYOUT_B;
+  const bool layout_b = s_look.layout == GAL_LAYOUT_B;
   const bool obstructed = s_unob_h < s_lay.full.size.h;
   const uint8_t strip_b = sprite ? (uint8_t)strip : 0;   /* LECO in B → strip 0 (Anton) */
   bool need_a;
   uint8_t strip_a;
 
   if (layout_b) {
+    if (!obstructed) {
+      /* AF (D211): con l'aspetto per foto si passa da un layout A a «Ora grande» anche a ogni cambio foto. Senza
+       * Quick View la strip A non serve più: via PRIMA di caricare la B, così non ci sono mai due strip insieme
+       * (se la B non entra, il ripiego qui sotto ricarica la A). */
+      ui_digits_unload(DIGITS_SIZE_A);
+    }
     prv_load_checked(DIGITS_SIZE_B, strip_b);
     if (ui_digits_is_loaded(DIGITS_SIZE_B)) {
       need_a = obstructed;               /* D16: la A solo sotto Quick View, con il font della B */
@@ -259,10 +296,9 @@ static void prv_load_strips(void) {
 
 /* Modalità e fascia dinamica da impostazioni, strip disponibili e area non ostruita. */
 static void prv_pick_mode(void) {
-  const GalSettings *st = settings_get();
   const bool obstructed = s_unob_h < s_lay.full.size.h;
   uint8_t mode = MODE_A_LECO;
-  if (st->layout == GAL_LAYOUT_B && ui_digits_is_loaded(DIGITS_SIZE_B)) {
+  if (s_look.layout == GAL_LAYOUT_B && ui_digits_is_loaded(DIGITS_SIZE_B)) {
     if (!obstructed) {
       mode = MODE_B_SPRITE;
     } else if (ui_digits_is_loaded(DIGITS_SIZE_A)) {
@@ -296,7 +332,7 @@ static void prv_pick_mode(void) {
       /* S14 (D136): «Ora in basso» = la STESSA fascia ancorata al fondo dell'area non ostruita (emery [122,228),
        * flint [92,168); con la Quick View sale: [63,169) / [41,117)); ostruzione più alta della fascia → band_y 0 e
        * percorso compact di update_proc. Solo con layout 2: con layout B ripiegato in A il flag resta falso. */
-      s_lay.bottom = (st->layout == GAL_LAYOUT_A_BOTTOM);
+      s_lay.bottom = (s_look.layout == GAL_LAYOUT_A_BOTTOM);
       if (s_lay.bottom) {
         const int16_t by = (int16_t)(s_unob_h - s_lay.band_h);
         s_lay.band_y = by < 0 ? 0 : by;
@@ -739,9 +775,9 @@ static void prv_draw_text(GContext *ctx, const char *text, GFont font, GRect box
 /* Colore e alone effettivi da impostazioni + risultato di luma (chiamata fuori dal tick);
  * aggiorna anche le palette delle strip caricate secondo lo stile delle cifre (D21). */
 static void prv_apply_text_style(void) {
-  const GalSettings *st = settings_get();
+  const GalSettings *st = settings_get();       /* solo per il Bordo di contrasto, che resta generale (AF, D205) */
   bool light;                                   /* testo chiaro (alone scuro) o viceversa */
-  switch (st->text_color) {
+  switch (s_look.text_color) {
     case GAL_TEXT_WHITE:  s_fg = GColorWhite; light = true;  break;
     case GAL_TEXT_BLACK:  s_fg = GColorBlack; light = false; break;
     case GAL_TEXT_YELLOW: s_fg = PBL_IF_COLOR_ELSE(GColorPastelYellow, GColorWhite); light = true;  break; /* 19:1 su nero (display.md §4.3) */
@@ -767,7 +803,7 @@ static void prv_apply_text_style(void) {
    * tre voci di palette. Pieno: riempimento = testo, anello = alone (se acceso), ombra spenta.
    * Trasparente: riempimento GColorClear (la foto si vede dentro), anello = colore del testo, sempre.
    * 3D: in più l'ombra nel colore opposto. Il testo di sistema (LECO, riga info, AM/PM) non cambia. */
-  const uint8_t style = st->digit_style;
+  const uint8_t style = s_look.digit_style;
   const bool transparent = gal_style_transparent(style);
   const GColor fill   = transparent ? GColorClear : s_fg;
   const GColor ring   = transparent ? s_fg : (s_halo ? s_bg : GColorClear);
@@ -963,7 +999,9 @@ static void prv_log_style(const char *why) {
  * posizioni. Ritorna true se la fascia è cambiata. Unico punto (oltre a ui_time_init) che alloca
  * le strip: mai chiamato da update_proc. S14 (D136): le posizioni si rifanno anche quando cambia SOLO la
  * fascia (in «Ora in basso» la Quick View la sposta senza cambiare modalità: le y assolute vanno ricalcolate
- * prima del redraw); la palette solo al cambio di modalità. */
+ * prima del redraw). AF (CUI-1): la palette si rimette SEMPRE, perché prv_load_strips può ricreare una
+ * strip senza che cambino modalità o fascia («Ora grande» ripiegata sulla A perché la B non si carica:
+ * alla chiusura della Quick View la A viene scaricata e ricaricata, con la palette del PNG). */
 static bool prv_refresh_mode(void) {
   const int16_t old_band_y = s_lay.band_y, old_band_h = s_lay.band_h;
   const uint8_t old_mode = s_lay.mode;
@@ -974,9 +1012,7 @@ static bool prv_refresh_mode(void) {
   if (band_changed) {
     ui_photo_set_band(s_lay.band_y, s_lay.band_h);
   }
-  if (mode_changed) {
-    prv_apply_text_style();            /* una strip appena caricata ha ancora la palette del PNG */
-  }
+  prv_apply_text_style();              /* una strip appena caricata ha ancora la palette del PNG */
   if (mode_changed || band_changed) {
     prv_layout_time();
     if (prv_mode_is_a()) {             /* la riga info torna visibile o si sposta: dati e posizioni aggiornati */
@@ -1004,15 +1040,16 @@ void ui_time_init(Window *window) {
   s_connected = false;   /* l'emulatore non consegna l'evento di disconnessione: hook di test */
 #endif
 
+  prv_sync_look(false);              /* AF: la foto è già scelta (model_init): si carica subito la strip del SUO aspetto */
   prv_load_strips();                 /* strip sprite in heap (window_load; poi solo prv_refresh_mode) */
   prv_pick_mode();
-  /* Una riga all'init: cs=content size, loc=locale, unob=altezza non ostruita, lay/font=impostazioni */
+  /* Una riga all'init: cs=content size, loc=locale, unob=altezza non ostruita, lay/font/sty=aspetto effettivo (AF) */
   /* Formato di 80 caratteri: il firmware tronca il CORPO di APP_LOG a 87 (197 righe mozze nei log reali, revisione S10);
    * la lingua sta nella riga corta `ui_time: lang= sep= mon=` di ui_time_lang_changed(). */
   APP_LOG(APP_LOG_LEVEL_INFO, "ui_time: cs=%d bt=%d loc=%s %dx%d unob=%d lay=%u font=%u sty=%u mode=%u band=%d",
           (int)s_lay.content_size, (int)s_connected, loc ? loc : "?",
           (int)s_lay.full.size.w, (int)s_lay.full.size.h, (int)s_unob_h,
-          (unsigned)settings_get()->layout, (unsigned)settings_get()->font, (unsigned)settings_get()->digit_style,
+          (unsigned)s_look.layout, (unsigned)s_look.font, (unsigned)s_look.digit_style,
           (unsigned)s_lay.mode, (int)s_lay.band_h);
 
   s_bolt_path = gpath_create(&s_bolt_info);
@@ -1118,12 +1155,33 @@ void ui_time_request_full_redraw(void) {
   }
 }
 
-void ui_time_photo_changed(void) {
-  luma_reset(&s_luma);                 /* foto nuova: decisione a freddo (come photo_prep --stats) */
+/* Colore deciso A FREDDO sulla fascia in vigore (come photo_prep --stats e come l'anteprima della pagina), palette
+ * (una strip appena caricata ha ancora quella del PNG) e un solo ridisegno completo. */
+static void prv_cold_style(const char *why) {
+  luma_reset(&s_luma);
   prv_compute_luma();
   prv_apply_text_style();
-  prv_log_style("photo");
+  prv_log_style(why);
   ui_time_request_full_redraw();
+}
+
+/* AF (D211): rifà strip, modalità, fascia e posizioni se disposizione o font effettivi sono cambiati. La scossa non
+ * è seguita da un tick: le posizioni si rifanno qui, con l'ora già in s_time_buf. Mai da update_proc. */
+static void prv_look_geometry(uint8_t ch) {
+  if (ch & LOOK_CH_GEOM) {
+    prv_refresh_mode();
+    prv_layout_time();
+  }
+}
+
+void ui_time_photo_changed(void) {
+  /* AF (D211): la foto nuova può avere un aspetto suo. Ordine obbligato: aspetto effettivo → strip, modalità e
+   * fascia → posizioni → luma a freddo sulla fascia NUOVA → palette → un solo ridisegno. Con lo stesso font e la
+   * stessa disposizione non si tocca niente, come prima. */
+  if (s_layer) {
+    prv_look_geometry(prv_sync_look(true));
+  }
+  prv_cold_style("photo");               /* foto nuova: decisione a freddo */
 }
 
 void ui_time_band_changed(void) {
@@ -1134,6 +1192,7 @@ void ui_time_band_changed(void) {
 }
 
 void ui_time_style_changed(void) {
+  prv_sync_look(true);                 /* AF: stile e colore sono quelli effettivi della foto a video */
   prv_apply_text_style();              /* solo impostazioni: nessun ricalcolo di luma */
   prv_log_style("style");
   ui_time_request_full_redraw();
@@ -1156,9 +1215,25 @@ void ui_time_layout_changed(void) {
   if (!s_layer) {
     return;
   }
+  prv_sync_look(true);                 /* AF: disposizione e font sono quelli effettivi della foto a video */
   prv_refresh_mode();                  /* ricarica le strip (D16) e rifà modalità e fascia */
   prv_layout_time();
   ui_time_band_changed();
+}
+
+void ui_time_look_changed(void) {
+  if (!s_layer) {
+    return;
+  }
+  const uint8_t ch = prv_sync_look(true);   /* stessa foto: che cosa è cambiato davvero nel suo aspetto */
+  if (ch & LOOK_CH_GEOM) {
+    /* Fascia nuova per una scelta dell'utente su QUESTA foto: colore a freddo, cioè quello che mostra l'anteprima
+     * della pagina e che la foto avrà al prossimo giro (l'isteresi resta per Quick View e impostazioni generali). */
+    prv_look_geometry(ch);
+    prv_cold_style("look");
+  } else if (ch) {
+    ui_time_style_changed();           /* solo palette e colori: la luma della fascia è ancora valida */
+  }
 }
 
 void ui_time_lang_changed(void) {
