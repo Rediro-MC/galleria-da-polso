@@ -51,7 +51,7 @@
 >
 > **Stato al 25/12/2026 (S20)**: **prova con l'app dello store** fatta su Android e Pebble Time 2, superata per ciò che è stato visto; esito
 > e limiti nel record in testa a `PUBLISH.md`. Testi online invariati. Record e documenti committati e pushati il 25/12/2026, su
-> richiesta dell'utente; il tag `v1.2.0` non è stato messo (su richiesta, sul commit `7b88741`).
+> richiesta dell'utente (`16dfa97`, CI verde); lo stesso giorno, sempre su richiesta, il tag `v1.2.0` messo su `7b88741`.
 
 ## 1. Identità dell'app
 
@@ -766,8 +766,9 @@ Da sapere prima di premere invio (tutto da `PUBLISH.md`):
 > **Stato al 25/12/2026 (S20)**: **prova con l'app dello store** superata, su Android e Pebble Time 2, per ciò che è stato visto:
 > installazione dallo store, avvio, passi, data, pagina delle impostazioni, una foto, impostazioni applicate. **Non visti**:
 > l'aggiornamento sopra un'installazione esistente (l'utente ha disinstallato e reinstallato), il permesso negato e ridato, più di una
-> foto, Quick View, «Ora grande», Pebble 2 Duo, iPhone. Record e documenti committati e pushati il 25/12/2026, su richiesta dell'utente.
-> Restano: `battery_impact`, da rileggere l'11/01/2027; su richiesta dell'utente, il tag `v1.2.0` (sul commit `7b88741`) e la frase
+> foto, Quick View, «Ora grande», Pebble 2 Duo, iPhone. Record e documenti committati e pushati il 25/12/2026, su richiesta dell'utente
+> (`16dfa97`, CI verde); tag `v1.2.0` messo su `7b88741` lo stesso giorno, su richiesta dell'utente.
+> Restano: `battery_impact`, da rileggere l'11/01/2027; su richiesta dell'utente, la frase
 > «Photo upload tested on Android.» nella descrizione (§2.2).
 
 | # | Decisione | Risposta dell'utente | Applicata in |

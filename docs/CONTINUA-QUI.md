@@ -1,6 +1,6 @@
 # CONTINUA QUI — stato lavori progetto Pebble
 
-> **Aggiornato: 25/12/2026, notte (S20, blocco 1: Galleria **1.2.0 pubblicata nello store il 24/12 alle 23:36** su richiesta dell'utente (D204), dal commit `7b88741`, e **provata subito dopo, con l'app dello store, sul Pebble Time 2 dell'utente** con un telefono Android: nessun difetto in ciò che si è visto; ciò che non si è visto è in «Cose NON fatte». Record della release e documenti committati e pushati il 25/12/2026, su richiesta dell'utente. Il tag `v1.2.0` non è stato messo: su richiesta. Prima, la sera del 24/12: S19-piano, piano dei prossimi cinque blocchi, nessun codice; S18 del 22/11 e 24/12/2026: Galleria **1.1.0 PUBBLICATA nello store il 24/12 alle 14:17** su richiesta dell'utente, senza prova su hardware; codice in `27fbced`, CI a due SDK verde al primo giro; dalla 1.1.0 le release si compilano con l'SDK 4.44 e partono solo su PebbleOS ≥ 4.44.3, D168; il 24/12, su richiesta dell'utente, record della release committato e pushato e tag `v1.1.0` messo su `1885716`. Prima: 21–22/11 S17, toolchain migrata a pebble-tool 5.2.0 + SDK 4.44, decisioni D162–D167, committata nello stesso `27fbced`; 21/11 S16-analisi, la fix della issue #2106 verificata su codice, emulatore e PT2 reale con PebbleOS 4.47.2, changelog 4.42 → 4.47.2 letti per Galleria, proposte D155–D161; 18/10 S15-analisi, firmware 4.37 → 4.41.2, fix #2106 in 4.40.0+, proposte D142–D154; 20/09 tre screenshot flint dello store rifatti con foto CC0/PD scelte dall'utente, da caricare dalla dashboard; 1.0.0 pubblicata; F28 = issue #2106).** Questo file dice **dove siamo** e **qual è il passo successivo**, e si legge in un
+> **Aggiornato: 25/12/2026, notte (S20, blocco 1: Galleria **1.2.0 pubblicata nello store il 24/12 alle 23:36** su richiesta dell'utente (D204), dal commit `7b88741`, e **provata subito dopo, con l'app dello store, sul Pebble Time 2 dell'utente** con un telefono Android: nessun difetto in ciò che si è visto; ciò che non si è visto è in «Cose NON fatte». Record della release e documenti committati e pushati il 25/12/2026, su richiesta dell'utente (`16dfa97`, CI verde); lo stesso giorno, su richiesta dell'utente, tag `v1.2.0` messo su `7b88741`. Prima, la sera del 24/12: S19-piano, piano dei prossimi cinque blocchi, nessun codice; S18 del 22/11 e 24/12/2026: Galleria **1.1.0 PUBBLICATA nello store il 24/12 alle 14:17** su richiesta dell'utente, senza prova su hardware; codice in `27fbced`, CI a due SDK verde al primo giro; dalla 1.1.0 le release si compilano con l'SDK 4.44 e partono solo su PebbleOS ≥ 4.44.3, D168; il 24/12, su richiesta dell'utente, record della release committato e pushato e tag `v1.1.0` messo su `1885716`. Prima: 21–22/11 S17, toolchain migrata a pebble-tool 5.2.0 + SDK 4.44, decisioni D162–D167, committata nello stesso `27fbced`; 21/11 S16-analisi, la fix della issue #2106 verificata su codice, emulatore e PT2 reale con PebbleOS 4.47.2, changelog 4.42 → 4.47.2 letti per Galleria, proposte D155–D161; 18/10 S15-analisi, firmware 4.37 → 4.41.2, fix #2106 in 4.40.0+, proposte D142–D154; 20/09 tre screenshot flint dello store rifatti con foto CC0/PD scelte dall'utente, da caricare dalla dashboard; 1.0.0 pubblicata; F28 = issue #2106).** Questo file dice **dove siamo** e **qual è il passo successivo**, e si legge in un
 > minuto. Il dettaglio di ogni sessione (compiti per importanza, numeri, decisioni) sta in
 > `apps/galleria/PIANO.md` §8 (stato ed esiti) e §4 (sessione per sessione): qui resta una riga per sessione.
 
@@ -19,7 +19,8 @@
   - **Non visto**: l'aggiornamento sopra un'installazione esistente (l'utente ha reinstallato), il permesso negato e ridato, più di una
     foto, Quick View, «Ora grande», Pebble 2 Duo, iPhone. La versione dell'app Pebble non è stata letta.
   - **Commit**: record della release e questi esiti committati e pushati il 25/12/2026, su richiesta dell'utente («committa e pusha su
-    github»). Il tag `v1.2.0` non è stato messo. La descrizione dello store resta la variante B.
+    github»): `16dfa97`, CI verde (run 51685578438, 4 job su 4). Lo stesso giorno, su richiesta dell'utente («metti tag»), il tag
+    annotato `v1.2.0` messo su `7b88741` e inviato a GitHub. La descrizione dello store resta la variante B.
 - **24/12/2026, 23:36 — 1.2.0 PUBBLICATA** su richiesta dell'utente («publish direttamente su pebble store, facciamo la prova
   direttamente con app installata da store»): è la **D204**, esce senza la prova su Android con «Galleria Test», come permette D197.
   Dal commit `7b88741`, albero pulito e CI verde: `pebble publish --pbw` del **file congelato**, prima volta con il tool 5.5.1, uscita 0,
@@ -27,7 +28,7 @@
   `pebble app-update`, anche lui alla prima esecuzione. **Verifiche**: 24 voci su 24 sull'API pubblica; il file che lo store serve è
   identico al byte a quello congelato; sulla pagina web solo il permesso `Health`; immagini invariate. **Record completo:
   `apps/galleria/store/PUBLISH.md` in testa.** La prova sull'orologio vero è venuta
-  dopo il publish (voce sopra). **Non fatti**: iPhone; tag `v1.2.0`, su richiesta dell'utente (va sul commit `7b88741`).
+  dopo il publish (voce sopra). **Non fatto**: iPhone. Tag `v1.2.0` messo il 25/12/2026 (voce sopra).
 - **24/12/2026 notte — S20, blocco 1: base nuova, fatto al banco, committato e pushato (`7b88741`); 1.2.0 pubblicata (voce sopra)**. Commit unico su `main`, con il
   piano S19, la notte stessa e su richiesta dell'utente: «Galleria 1.2.0 (S20, blocco 1) pronta al banco, non pubblicata…». La CI con la
   matrice nuova è **verde** al primo giro (run 51678281136, 4 job su 4). Risposte dell'utente alle
@@ -274,8 +275,8 @@
   banco, non pubblicata…»; l'hash si legge con `git log`). Nessun tag: `v1.2.0` si mette dopo il publish.
   → 24/12/2026 notte (S20): quel commit è `7b88741`, da cui è uscita la 1.2.0 (23:36). Tag `v1.2.0` e commit del record: su richiesta
   dell'utente (il tag va sul commit `7b88741`).
-  → 25/12/2026 (S20): record della release ed esiti della prova committati e pushati su `main`, su richiesta dell'utente; il tag
-  `v1.2.0` non è stato messo.
+  → 25/12/2026 (S20): record della release ed esiti della prova committati e pushati su `main`, su richiesta dell'utente
+  (`16dfa97`); poi, sempre su sua richiesta, il tag `v1.2.0` messo su `7b88741` e inviato a GitHub.
 - **CI**: 10 esecuzioni verdi fra il 30/08 e il 05/09/2026; il push del 18/09 era il primo passaggio in CI del
   lavoro da S11 in poi — **verde** (verificato il 19/09/2026: 3 run `success`, due su `6e79f6f` e uno su `79abb57`).
   → 22/11/2026 (S17): `.github/workflows/build.yml` riscritto (tool 5.2.0 + vincoli, matrice SDK 4.44 × 4.33.1 × 3 app,
@@ -288,14 +289,14 @@
   piattaforme e, per Galleria, l'UUID; passo nuovo sul permesso `Health`. Provata in locale con build vere (16 casi su 16 come
   attesi); **su GitHub mai girata con questa matrice**: parte al primo push.
   → 24/12/2026 notte: committata e pushata con `7b88741`; **primo giro verde**, run 51678281136, 4 job su 4.
-  → 25/12/2026: la CI riparte con il push dei documenti; l'esito si legge con `gh run list --branch main`.
+  → 25/12/2026: **verde** anche sul commit dei documenti `16dfa97`, run 51685578438, 4 job su 4.
 
 ## Prossimo passo — le risposte per il blocco 2
 
 **25/12/2026 notte (S20).** La 1.2.0 è nello store e la prova con l'app dello store è fatta, con i limiti scritti in «Stato
-corrente». Record e documenti sono committati e pushati. Restano:
+corrente». Record e documenti sono committati e pushati, il tag `v1.2.0` è messo. Restano:
 
-1. **Su richiesta dell'utente**: il **tag `v1.2.0`** (va sul commit `7b88741`) e, se la vuole, la frase «Photo upload tested on
+1. **Su richiesta dell'utente**, se la vuole: la frase «Photo upload tested on
    Android.» nella descrizione dello store. Ora sarebbe vera, ma online c'è la variante B e rimetterla è una modifica pubblica.
 2. **Le prove non fatte, quando capita**: l'aggiornamento sopra un'installazione esistente, con foto e impostazioni che restano (in
    emulatore restano, su un telefono vero non è mai stato visto: si guarda alla prossima release); il permesso negato e ridato; il
@@ -508,7 +509,7 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
   `apps/galleria/store/PUBLISH.md`, in testa); tag e commit del record solo su richiesta dell'utente → 24/12/2026: fatti, tag `v1.1.0`
   su `1885716`.
 - **24/12/2026 sera — S19-piano**: piano in cinque blocchi (S20–S24) e due release, 1.2.0 e release Round 2; D181–D184 dell'utente, 16 domande aperte, nessun codice; ricerca, verifica e rilettura con 19 agenti Opus, orchestratore Fable (`docs/design/galleria-s19-piano-blocchi.md`).
-- **24/12/2026 notte — S20, blocco 1, base nuova**: solo SDK 4.44, pebble-tool 5.5.1, manifest 2 con `Health`, gate e controlli nel repo, runbook Android; 1.2.0 come file congelato, numeri uguali alla 1.1.0, banco verde (72 scatti, 12 flussi); D185–D191 dell'utente, D192–D203 dell'orchestratore; committata e pushata la notte stessa su richiesta dell'utente, insieme al piano S19 (`7b88741`, CI verde); **1.2.0 pubblicata alle 23:36** su richiesta dell'utente, senza la prova sul telefono (D204); **provata nella notte sul 25/12 con l'app dello store** su Pebble Time 2 (PebbleOS 4.48.3) e Android, nessun difetto, aggiornamento sopra un'installazione esistente non visto; record in `apps/galleria/store/PUBLISH.md`, committato e pushato il 25/12/2026 su richiesta dell'utente, tag non messo (`docs/design/galleria-s20-base-nuova-120.md`). (§8)
+- **24/12/2026 notte — S20, blocco 1, base nuova**: solo SDK 4.44, pebble-tool 5.5.1, manifest 2 con `Health`, gate e controlli nel repo, runbook Android; 1.2.0 come file congelato, numeri uguali alla 1.1.0, banco verde (72 scatti, 12 flussi); D185–D191 dell'utente, D192–D203 dell'orchestratore; committata e pushata la notte stessa su richiesta dell'utente, insieme al piano S19 (`7b88741`, CI verde); **1.2.0 pubblicata alle 23:36** su richiesta dell'utente, senza la prova sul telefono (D204); **provata nella notte sul 25/12 con l'app dello store** su Pebble Time 2 (PebbleOS 4.48.3) e Android, nessun difetto, aggiornamento sopra un'installazione esistente non visto; record in `apps/galleria/store/PUBLISH.md`, committato e pushato il 25/12/2026 su richiesta dell'utente (`16dfa97`), tag `v1.2.0` messo su `7b88741` lo stesso giorno (`docs/design/galleria-s20-base-nuova-120.md`). (§8)
 
 ## Fase 0, ambiente, verifiche in emulatore
 
@@ -543,7 +544,6 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
     ridato**; più di una foto e l'album da 12; Quick View; «Ora grande»; Pebble 2 Duo. Non lette: la versione dell'app Pebble e
     l'eventuale scritta «(installata manualmente)»;
   - **sonda `drawprobe`** sul Pebble Time 2 vero: parte D di `docs/design/galleria-s20-prova-android.md`;
-  - **tag `v1.2.0`**: non messo, su richiesta dell'utente (va sul commit `7b88741`);
   - **`battery_impact`** da rileggere lunedì 11/01/2027 (D190);
   - **iPhone non provato** (D188): la pagina con molte foto resta un'incognita, e la descrizione dello store non lo nomina;
   - **aggiornamento con `tools/setup-env.sh`** su una macchina che ha già il tool 5.2.0: prova non eseguita, serve il consenso

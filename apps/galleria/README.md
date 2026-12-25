@@ -599,7 +599,7 @@ uscita **senza prova su telefoni o orologi veri**; la prova si è fatta subito d
 dello store su un Pebble Time 2 (PebbleOS 4.48.3) e un telefono Android: installazione, passi, data in italiano,
 pagina delle impostazioni, una foto e «Ora in basso», nessun difetto trovato. Non provati: l'aggiornamento
 sopra un'installazione esistente, il permesso negato, più di una foto, l'iPhone, il Pebble 2 Duo. Il tag
-`v1.2.0` non è stato messo: va su quel commit, su richiesta dell'utente. Note in
+git `v1.2.0` è su quel commit, messo il 25/12/2026. Note in
 `store/release_notes_1.2.0.txt` (solo in inglese), record completo in `store/PUBLISH.md`.
 
 Con la 1.0.0 sono cambiati anche **nome e descrizione**, ma non insieme. Il **nome è fatto**: l'app nello store si

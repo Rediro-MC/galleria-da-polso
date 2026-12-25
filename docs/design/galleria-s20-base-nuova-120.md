@@ -319,14 +319,15 @@ in 21 s e tag `v1.1.0` compilato con `pebble build --sdk 4.33.1` (29.844 / 29.73
   commit. La prova su Android non è stata fatta prima della release: l'utente l'ha spostata a dopo, con l'app dello store (D204).
 - **Prova con l'app dello store**: **fatta** nella notte fra il 24 e il 25/12/2026, superata per ciò che è stato visto (§5.9).
 - **Record della release e documenti**: committati e pushati il 25/12/2026, su richiesta dell'utente («committa e pusha su
-  github»). La CI riparte con quel push: l'esito si legge con `gh run list --branch main`.
+  github»): `16dfa97`, CI **verde** (run 51685578438, 4 job su 4). Lo stesso giorno, su richiesta dell'utente («metti tag»), il tag
+  annotato `v1.2.0` messo su `7b88741` e inviato a GitHub.
 
 ### 5.7 Che cosa resta aperto
 
 La prova con l'app dello store (D204) è fatta; restano le cose **non viste** elencate in §5.9, da provare quando capita: prima di tutto
-l'aggiornamento sopra un'installazione esistente, alla prossima release, e il permesso negato e ridato. Il tag `v1.2.0` non è stato
-messo: su richiesta dell'utente, sul commit `7b88741`. La descrizione dello store resta la variante B: la frase «Photo upload tested
-on Android.» si aggiunge solo su richiesta dell'utente (§5.9). Prima del blocco 2 servono le risposte alle domande 8–11 del piano.
+l'aggiornamento sopra un'installazione esistente, alla prossima release, e il permesso negato e ridato. La descrizione dello store
+resta la variante B: la frase «Photo upload tested on Android.» si aggiunge solo su richiesta dell'utente (§5.9).
+Prima del blocco 2 servono le risposte alle domande 8–11 del piano.
 Restano anche: iPhone (D188); la corsa di pypkjs
 3.1.0 mai segnalata a monte; lo sfasamento di `time_ms` e `OPEN_MS`; il «Ritorno indietro» mai eseguito per intero; le
 soglie di D200, scelte dall'orchestratore, che l'utente può cambiare. Inoltre: la sonda mai provata sul Time 2 vero;

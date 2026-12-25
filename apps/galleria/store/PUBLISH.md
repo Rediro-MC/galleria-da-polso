@@ -53,8 +53,8 @@ Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò ch
 >     negato e poi ridato; più di una foto e l'album da 12; Quick View; «Ora grande»; Pebble 2 Duo; iPhone. Non annotata la versione
 >     dell'app Pebble.
 > - **Tag e record su GitHub**: record e documenti committati e pushati il 25/12/2026, su richiesta dell'utente («committa e pusha su
->   github»). La CI riparte con quel push: esito con `gh run list --branch main`. Il tag `v1.2.0` **non è stato messo**: si mette su
->   richiesta dell'utente, sul commit `7b88741`.
+>   github»): commit `16dfa97`, CI **verde** (run 51685578438, 4 job su 4). Lo stesso giorno, su richiesta dell'utente («metti tag»), il
+>   tag annotato `v1.2.0` è stato messo sul commit `7b88741`, quello dei sorgenti da cui viene il file pubblicato, e inviato a GitHub.
 > - **NON fatto**: nessuna prova della 1.2.0 su telefoni o orologi veri **prima** del publish; dopo, restano le cose «NON visto» qui sopra.
 >   iPhone non provato (D188). La descrizione online resta la **variante B**: la frase «Photo upload tested on Android.» della A ora
 >   sarebbe vera, ma rimetterla è una modifica pubblica e si fa solo su richiesta dell'utente.
@@ -168,7 +168,7 @@ Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò ch
 **Condizioni**: prova su Android superata con «Galleria Test»; richiesta esplicita dell'utente. Se dopo la prova cambia un sorgente,
 si rifanno file congelato e prova. Prima del publish, su richiesta dell'utente (**D203**): tutto committato e pushato, **CI verde** (4 job,
 solo SDK 4.44) e nessuna differenza in `src/`, `resources/`, `package.json` e `wscript` fra quel commit e i sorgenti da cui è stato
-costruito il file congelato: è il commit su cui va il tag `v1.2.0`.
+costruito il file congelato: è il commit su cui va il tag `v1.2.0` (→ messo il 25/12/2026).
 
 → **24/12/2026 notte (S20)**: la prova su Android con «Galleria Test» **non è stata fatta**, per decisione dell'utente (**D204**, deroga
 prevista da D197): si prova dopo, con l'app installata dallo store. Le altre condizioni c'erano tutte: richiesta esplicita, commit e push
@@ -282,7 +282,7 @@ Se la lettura dà **401**, vale il **`PATCH` di §0.1**, che ha già funzionato 
 > → **24/12/2026 notte (S20)**: fatti i punti 1 (24 voci su 24 OK), 2 e 5; il punto 4 ha la data: **lunedì 11/01/2027**.
 > → **25/12/2026 (S20)**: fatto il punto 3, con un limite: l'utente ha disinstallato e reinstallato l'app, quindi si è vista
 > un'**installazione da zero**, non l'aggiornamento; che foto e impostazioni restino non è stato visto. Del punto 5 è fatto anche il
-> commit, con il push; il tag `v1.2.0` no (su richiesta dell'utente).
+> commit (`16dfa97`), con il push, e il tag `v1.2.0` (su `7b88741`), su richiesta dell'utente.
 >
 > **Cache dell'API**: per alcuni minuti dopo il publish l'indirizzo senza parametri può dare ancora la release di prima (`s-maxage=300`).
 > Per le release future il `curl` di `dopo.json` va fatto con un parametro in coda (`?nc=<numero>`, aggiunto al comando qui sotto dopo
@@ -1119,9 +1119,10 @@ Fonti web (**[F]** = citazione dalla pagina, **[I]** = interpretazione):
 10. **Pubblicazione della 1.2.0 [chiuso 24/12/2026]**: pubblicata alle 23:36 su richiesta esplicita dell'utente (record in testa al
     file), dal commit `7b88741` con la CI verde, senza la prova su Android con «Galleria Test» (D204) e quindi con la variante B della
     descrizione (D197). Prova con l'app dello store: fatta la notte fra il 24 e il 25/12/2026 su Android e Pebble Time 2, superata per ciò
-    che è stato visto. Commit e push del record: fatti il 25/12/2026, su richiesta dell'utente. Restano: l'aggiornamento sopra
-    un'installazione esistente e le altre cose «NON visto» del record; l'iPhone, non provato; su richiesta dell'utente, il tag `v1.2.0`
-    (sul commit `7b88741`) e la frase su Android nella descrizione; `battery_impact`, da rileggere l'11/01/2027.
+    che è stato visto. Commit e push del record (`16dfa97`) e tag `v1.2.0` (su
+    `7b88741`): fatti il 25/12/2026, su richiesta dell'utente. Restano: l'aggiornamento sopra
+    un'installazione esistente e le altre cose «NON visto» del record; l'iPhone, non provato; su richiesta dell'utente, la frase
+    su Android nella descrizione; `battery_impact`, da rileggere l'11/01/2027.
 
 ---
 
