@@ -2,7 +2,7 @@
  * Chiavi (schema 2, revisione perf 04/09/2026): 0 schema (int), 1 GalManifest 234 B = slot +
  * ordine + impostazioni + offset shake (UN solo record di metadati: sul PT2 ogni ricerca di chiave
  * costa una scansione del file, ~0,4 s con 12 foto; scritto PER ULTIMO nella sync: manifest valido
- * ⇒ foto complete), 1000 + slot·256 + i chunk da 256 B (raw6 134 chunk, raw1 12). Le chiavi 2
+ * ⇒ foto complete), 1000 + slot·256 + i chunk da 256 B (raw6 134 chunk, raw1 12, raw6r 159). Le chiavi 2
  * (GalRotState) e 10 (GalSettings) dello schema 1 vengono lette una volta dalla migrazione e mai
  * più. Le impostazioni si scrivono con debounce 10 s (flush in deinit); lo shake NON viene
  * persistito (model.c lo tiene in RAM: D10 rivista, ogni record in più rallenta ogni avvio);

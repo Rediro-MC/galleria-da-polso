@@ -108,3 +108,55 @@ void luma_compute_1bit(const uint8_t *data, uint16_t stride, LumaRect band, Luma
   prv_decide(r, n, n_white * 255u, n_white, n - n_white);
   r->halo = true;
 }
+
+#if defined(PBL_ROUND)
+#include "round_geom.h"
+
+void luma_compute_raw6r(const uint8_t *photo, LumaRect band, LumaResult *r) {
+  if (!r) {
+    return;
+  }
+  uint32_t n = 0, sum = 0, n_bright = 0, n_dark = 0;
+  if (!prv_band_empty(photo, band) && band.x < ROUND_SIDE && band.y < ROUND_SIDE) {
+    const int32_t x_end = (int32_t)band.x + band.w;
+    int32_t y_end = (int32_t)band.y + band.h;
+    if (y_end > ROUND_SIDE) {
+      y_end = ROUND_SIDE;
+    }
+    const uint8_t *row = photo + round_row_offset((uint16_t)band.y);
+    for (int32_t y = band.y; y < y_end; y++) {
+      const uint16_t yy = (uint16_t)y;
+      if (((y - band.y) & 1) == 0) {                           /* 1 riga su 2 */
+        const int32_t min_x = round_row_min_x(yy);
+        const int32_t x0 = round_row_x0(yy);
+        int32_t last = ROUND_SIDE - 1 - min_x;                 /* ultima colonna visibile */
+        if (last > x_end - 1) {
+          last = x_end - 1;
+        }
+        int32_t x = band.x;
+        if (x < min_x) {
+          x += (min_x - x + 1) & ~1;                           /* prima colonna visibile con la parità di band.x */
+        }
+        for (; x <= last; x += 2) {                            /* 1 colonna su 2 */
+          const uint8_t l = LUMA_SUN[round_stored_px(row, (uint16_t)(x - x0))];
+          sum += l;
+          n++;
+          if (l > LUMA_Y_WHITE_BAD) {
+            n_bright++;
+          } else if (l < LUMA_Y_BLACK_BAD) {
+            n_dark++;
+          }
+        }
+      }
+      row += round_row_bytes(yy);
+    }
+  }
+  if (n == 0) {                                                /* fascia vuota o tutta fuori dal cerchio */
+    r->bad_pct = 0;
+    r->halo = false;
+    return;
+  }
+  prv_decide(r, n, sum, n_bright, n_dark);
+  r->halo = r->bad_pct >= LUMA_HALO_PCT;                      /* la stessa regola di luma_compute_8bit (D140) */
+}
+#endif /* PBL_ROUND */

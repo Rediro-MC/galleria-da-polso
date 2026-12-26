@@ -359,6 +359,54 @@ steps.push(function (next) {
   });
 });
 
+/* ---- 6-7. S21/D231: sequenza delle scritture con un raw6r (formato 3), in emulatore e sul telefono. I passi 1 e 2 dicono gia'
+ * l'altra meta': con un raw6 su Time 2 nessuna chiamata tocca p<slot>.3. ---- */
+var P02 = Album.payloadKey(0, 2), P03 = Album.payloadKey(0, 3), R = fixture.raw6r;
+function rawR(id, over) {
+  var p = { slot: 0, photo_id: id, fmt: 3, len: 40680, crc: R.crc, data: R.b64, name: 'tonda' }, k;
+  for (k in (over || {})) { p[k] = over[k]; }
+  return p;
+}
+function step3(platform) {
+  return function (next) {
+    var st = loggedStorage(), en = boot(platform, st), dev = platform === 'pypkjs', n;
+    en.watch.format = 3;                                           /* prima dell'HELLO: il JS_READY e' ancora in viaggio */
+    function save(payload, cb) {
+      var l = countLog(FINE, en.logStart);
+      n = st.calls.length;
+      en.pebble.fire('webviewclosed', { response: JSON.stringify(payload) });
+      waitFor(function () { return countLog(FINE, en.logStart) > l; }, function (err) { check(!err, platform + ' fmt 3: sync conclusa'); cb(st.calls.slice(n)); });
+    }
+    waitFor(function () { return countLog(FINE, en.logStart) >= 1; }, function (err) {
+      check(!err, platform + ' fmt 3: prima sync conclusa');
+      save({ v: 1, photos: [rawR(0x5555)], order: [0] }, function (calls) {
+        check(en.watch.slots[0].state === 1 && (en.watch.slots[0].crc >>> 0) === (R.crc >>> 0), platform + ' fmt 3: foto sull\'orologio');
+        check(lastSet(calls, P03) === R.b64 && R.b64.length === 54240 && countOp(calls, 'set', P03) === 1, platform + ' fmt 3: p0.3 scritto una volta, 54.240 caratteri');
+        check(setsPrecededByDel(calls) === (dev ? countOp(calls, 'set') : 0), platform + ' fmt 3: removeItem prima di setItem ' + (dev ? 'sempre' : 'mai') + ', got ' + setsPrecededByDel(calls));
+        check(standaloneDels(calls).join() === [CFG, P01, P02].join(), platform + ' fmt 3: removeItem "da soli", got ' + standaloneDels(calls).join());
+        save({ v: 1, deleted: [0], order: [] }, function (calls2) {
+          check(standaloneDels(calls2).join() === [CFG, P01, P02, P03].join(), platform + ' fmt 3, eliminata: tolto anche p0.3, got ' + standaloneDels(calls2).join());
+          check(en.watch.slots[0].state === 0 && st.keys().sort().join() === [KEY, WKEY].sort().join(), platform + ' fmt 3, eliminata: storage pulito, got ' + st.keys().join());
+          /* quota sul JSON con un album gia' su disco: il raw6r di prima torna, byte per byte */
+          save({ v: 1, photos: [rawR(0x5556)], order: [0] }, function () {
+            var raw = b64.decode(R.b64), before = st.getItem(KEY), l = logs.length;
+            raw[1] ^= 1;
+            st.failSet = function (key, v) { return key === KEY && v !== before; };
+            en.pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, photos: [rawR(0x5557, { crc: crc.crc32(raw), data: b64.encode(raw) })] }) });
+            waitFor(function () { return hasLog('[config] modifiche annullate: nessuna sync', l); }, function (err2) {
+              check(!err2, platform + ' fmt 3, quota: modifiche annullate');
+              check(st.getItem(P03) === R.b64 && st.getItem(KEY) === before, platform + ' fmt 3, quota: payload e album di prima');
+              next();
+            });
+          });
+        });
+      });
+    });
+  };
+}
+steps.push(step3('pypkjs'));
+steps.push(step3('android'));
+
 (function run() {
   var f = steps.shift();
   if (!f) {

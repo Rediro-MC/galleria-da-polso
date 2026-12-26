@@ -238,18 +238,38 @@ void accel_tap_service_unsubscribe(void) {
   s_tap_unsubscribes++;
 }
 
-/* ---- risorse (model.c solo con GALLERIA_DEBUG_SEED): nessuna risorsa sull'host ---- */
+/* ---- risorse (model.c solo con GALLERIA_DEBUG_SEED; S21: ui_photo_rnd.c): nessuna, finché il test non ne dà una ---- */
+
+static uint32_t       s_res_id;
+static const uint8_t *s_res_data;
+static size_t         s_res_len, s_res_short;
+
+void shim_set_resource(uint32_t id, const uint8_t *data, size_t len, size_t short_by) {
+  s_res_id = id;
+  s_res_data = data;
+  s_res_len = len;
+  s_res_short = short_by;
+}
 
 ResHandle resource_get_handle(uint32_t resource_id) {
-  return NULL;
+  return (s_res_data && resource_id == s_res_id) ? (ResHandle)&s_res_data : NULL;
 }
 
 size_t resource_size(ResHandle h) {
-  return 0;
+  return h ? s_res_len : 0;
 }
 
 size_t resource_load_byte_range(ResHandle h, uint32_t start_offset, uint8_t *buffer, size_t num_bytes) {
-  return 0;
+  if (!h || start_offset >= s_res_len) {
+    return 0;
+  }
+  size_t n = s_res_len - start_offset;
+  if (n > num_bytes) {
+    n = num_bytes;
+  }
+  n = (n > s_res_short) ? n - s_res_short : 0;
+  memcpy(buffer, s_res_data + start_offset, n);
+  return n;
 }
 
 /* ---- ora di sistema ---- */

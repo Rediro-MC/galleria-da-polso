@@ -70,8 +70,8 @@ static int32_t prv_elapsed_ms(time_t s0, uint16_t ms0) {
 
 /* ---- negoziazione del chunk ---- */
 
-/* Chunk massimo della piattaforma: min(SYNC_MAX_CHUNK_BYTES, ceil(foto / 256) × 256):
- * 4.096 B su emery (raw6 34.200 B → 9 messaggi), 3.072 B su flint (raw1 3.024 B → 1 messaggio). */
+/* Chunk massimo della piattaforma: min(SYNC_MAX_CHUNK_BYTES, ceil(foto / 256) × 256): 4.096 B su emery (raw6 34.200 B → 9 messaggi)
+ * e sul Round 2 (raw6r 40.680 B → 10 messaggi, S21), 3.072 B su flint (raw1 3.024 B → 1 messaggio). */
 static uint32_t prv_platform_chunk(void) {
   const uint32_t len = photo_format_length(ui_photo_native_format());
   uint32_t plat = ((len + GAL_CHUNK_BYTES - 1) / GAL_CHUNK_BYTES) * GAL_CHUNK_BYTES;

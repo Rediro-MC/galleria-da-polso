@@ -22,8 +22,8 @@ import os
 import re
 import sys
 
-from PIL import Image, ImageChops
-
+# Pillow si importa in main() e in img_diff(), non qui: da questo modulo leggono BAD e poco altro looks_parse.py,
+# flows_parse.py e round_parse.py, che devono girare con la sola libreria standard
 G = os.path.abspath(os.path.expanduser(os.environ.get('GATE_ROOT') or '~/galleria-gate/gate'))
 
 
@@ -211,14 +211,19 @@ def build_warnings(txt):
                       and 'new SDK' not in l and 'pebble-tool is available' not in l))
 
 
+def forma(w):
+    """avviso di build senza cio' che non dice niente di nuovo: il nome dell'app nel percorso e, nel SOLO avviso RWX del
+    linker, anche la piattaforma. Con una piattaforma in piu' in package.json quell'avviso compare in ogni build (S21,
+    build/gabbro/); tutti gli altri restano distinti per piattaforma"""
+    w = re.sub(r'\b(galleria|heapprobe|hello-emery)/build/', 'APP/build/', w)
+    return re.sub(r'\bAPP/build/\w+/', 'APP/build/PIATT/', w) if 'LOAD segment with RWX permissions' in w else w
+
+
 def new_warnings(da, db):
     """[(log, c'e' anche in A, avvisi, avvisi mai visti in NESSUNA build di A)] per i log di build di B che hanno avvisi.
-    Il nome dell'app nel percorso non conta: l'avviso del linker e' lo stesso per le tre app"""
+    Gli avvisi si confrontano per forma()"""
     def logs(d):
         return sorted(n for n in os.listdir(os.path.join(d, 'build')) if n.endswith('.log'))
-
-    def forma(w):
-        return re.sub(r'\b(galleria|heapprobe|hello-emery)/build/', 'APP/build/', w)
     la = logs(da)
     known = set(forma(w) for n in la for w in build_warnings(rd(os.path.join(da, 'build', n)) or ''))
     out = []
@@ -240,6 +245,7 @@ GATE_SHOT = re.compile(r'^(default|v|d1|b_anton|l2_anton)_')
 
 
 def img_diff(pa, pb, outpng):
+    from PIL import Image, ImageChops
     a, b = Image.open(pa).convert('RGB'), Image.open(pb).convert('RGB')
     if a.size != b.size:
         return {'size': '%s vs %s' % (a.size, b.size)}
@@ -271,6 +277,7 @@ def img_diff(pa, pb, outpng):
 def main():
     if len(sys.argv) not in (3, 4):
         print(__doc__); sys.exit(2)
+    import PIL.Image        # noqa: F401  (se manca lo si sa subito, non a meta' del rapporto)
     da, db = resolve(sys.argv[1]), resolve(sys.argv[2])
     A, B = os.path.basename(da), os.path.basename(db)
     if A == B:      # due cartelle con lo stesso nome: si distinguono con quella che le contiene
@@ -346,7 +353,7 @@ def main():
         if recompiled(ta) != recompiled(tb):
             # succede a galleria_clean.log: dopo il passo builds, default lo riscrive con una build che non ricompila
             R.append('- %s: non confrontabile, in %s la build non ha ricompilato (avvisi in %s: %s; in %s: %s)' % (n, B if recompiled(ta) else A, A, wa[:6], B, wb[:6]))
-        elif wa != wb:
+        elif set(map(forma, wa)) != set(map(forma, wb)):
             R.append('- **%s**: solo %s: %s | solo %s: %s' % (n, A, [w for w in wa if w not in wb][:6], B, [w for w in wb if w not in wa][:6]))
     # tutte le build di B, anche quelle che A non ha (lk_*), contro gli avvisi di TUTTE le build di A
     nw = 0

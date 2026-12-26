@@ -5,6 +5,14 @@
 > È la prima corsa vera di scatti «dal vivo», F9.5–F9.8, scosse dispari, prova `qv5` con la Quick View e soglie di D220. La corsa prima
 > di queste aggiunte: `af1a` 3.458 s (`looks` 823 s), `af1f` 754 s.
 
+> **S21, 26/12/2026** (Pebble Round 2, blocco 2). In più `gate_round.sh` con `round_parse.py`, il collaudo di `gabbro`, ed `elf_equiv.py`:
+> §§ «Pebble Round 2» e «Codice macchina invariato». Il gate di sempre resta su `emery` e `flint` e non cambia: con tre piattaforme in
+> `package.json` `GATE_PLATS` di serie è la stessa, e i ritocchi a `compare.py`, `looks_parse.py`, `gate_flows.sh` e `gen_flow_photos.py`
+> danno le stesse uscite di prima (provato sulle corse `s20b`, `af1a`, `af2a`, `af3a`). Prima corsa vera di `gate_round.sh`, `s21r`: tutti i
+> passi, `R6` compreso, `ESITO: 0 problemi` in **1.244 s** (20 min 44 s).
+> Poi il gate di sempre sugli stessi sorgenti, script non cambiati: `s21a` (`all`) 0 problemi in **3.627 s** (60 min 27 s), `s21f` 0 passi falliti in **864 s**;
+> contro `af2a` 119 scatti su 119 identici, heap diverso solo in `lk_p2_emery` e `lk_p3_flint` (mezz'ora del PC; contro `af1a`: 0), nei flussi cambia solo `js=`.
+
 Rifà gli **stessi passi** prima e dopo un cambio (pebble-tool, SDK, firmware dell'emulatore, sorgenti) e confronta numeri,
 log e screenshot. Nato in S17 (21/11/2026), usato in S18, portato nel repo in S20 (24/12/2026). Vuole un pebble-tool ≥ 5.1
 (i rami per il 5.0.40 sono stati tolti). Lavora su una **copia** delle app: nel repo non costruisce niente; solo il passo
@@ -18,7 +26,10 @@ su 12 in 364 s.
 | `gate_flows.sh` | flussi del «telefono finto»: sync, guasti, impostazioni, config page vera (Firefox headless), `localStorage` |
 | `compare.py` | confronto fra due corse di `gate_core.sh` (Pillow) |
 | `looks_parse.py` | criteri sui log del passo `looks` di `gate_core.sh`, numeri dell'heap e soglie di D220; ha un `--selftest` |
-| `flows_parse.py`, `sigdfl.py`, `gen_flow_photos.py` | aiuti di `gate_flows.sh`: lettura dei log, Ctrl-C ai processi in background, quattro foto sintetiche (la quarta solo per F10) |
+| `gate_round.sh` | collaudo del Pebble Round 2 (`gabbro`): demo, pixel del framebuffer, 12 foto, compattazione, riavvio, firmware più nuovo (S21) |
+| `round_parse.py` | criteri di `gate_round.sh`: calcola dal file raw6r che cosa deve dire la build di prova e giudica log e scatti; ha un `--selftest` |
+| `elf_equiv.py` | prova che un cambio non tocca il codice macchina di una piattaforma; ha un `--selftest` |
+| `flows_parse.py`, `sigdfl.py`, `gen_flow_photos.py` | aiuti di `gate_flows.sh`: lettura dei log, Ctrl-C ai processi in background, quattro foto sintetiche (la quarta solo per F10). `--serie N` dà le foto di `gate_round.sh` |
 | `fw_release.sh` | avvia e chiude il QEMU dell'SDK con il firmware di una release di PebbleOS più nuova di quella dell'SDK |
 | `ritardo.py` | aiuto di `fw_release.sh`: proxy della console che aggira una corsa di pypkjs 3.1.0, per la sync delle foto |
 
@@ -42,11 +53,12 @@ processi, che è quello che manda Ctrl-C (`s20j`, `s20k`); il tasto premuto in u
 
 ```bash
 cd ~/ProgettiClaude/Pebble
-tools/gate/gate_core.sh  s21a env builds default variants seed   # ~40 min: gli stessi passi di s18c
-tools/gate/gate_core.sh  s21a all                                # ~60 min; in più: tests, small, btoff, looks
-tools/gate/gate_core.sh  s21a looks                              # ~16 min (957 s in `af2a`): solo l'aspetto per foto (kill + wipe da sé)
-GATE_REDO="d1:emery l2_anton:flint" tools/gate/gate_core.sh s21a redo   # rifà solo queste varianti
-tools/gate/gate_flows.sh s21f                                    # ~15 min: tutti i flussi; oppure F1 F2 … F11
+tools/gate/gate_core.sh  s22a env builds default variants seed   # ~40 min: gli stessi passi di s18c
+tools/gate/gate_core.sh  s22a all                                # ~60 min; in più: tests, small, btoff, looks
+tools/gate/gate_core.sh  s22a looks                              # ~16 min (957 s in `af2a`): solo l'aspetto per foto (kill + wipe da sé)
+GATE_REDO="d1:emery l2_anton:flint" tools/gate/gate_core.sh s22a redo   # rifà solo queste varianti
+tools/gate/gate_flows.sh s22f                                    # ~15 min: tutti i flussi; oppure F1 F2 … F11
+tools/gate/gate_round.sh s22r                                    # ~21 min (1.244 s in `s21r`): Pebble Round 2, sotto; oppure R1 RL R2 … R6
 ```
 
 L'**etichetta** è il nome della corsa. La copia dei sorgenti si fa una volta per etichetta e poi si riusa: dopo un cambio
@@ -57,7 +69,7 @@ come nuovo (`gate_core.sh` avverte con `ATTENZIONE`). `SUMMARY.txt` invece ripor
 | Variabile | Di serie | Effetto |
 |---|---|---|
 | `GATE_ROOT` | `~/galleria-gate/gate` | cartella delle uscite |
-| `GATE_PLATS` | `"emery flint"` | piattaforme, separate da **spazi**, fra le `targetPlatforms` di Galleria: se è vuota o sbagliata gli script escono subito con 2. Le parti legate a una sola (molte varianti, `btoff`, F1–F4, F6, F7 e F9–F11 sono di `emery`) si saltano se manca, con una riga nel log; F5 gira su tutte le altre (`flint` = riga `F5`, un'altra `<p>` = `F5.<p>`) |
+| `GATE_PLATS` | `"emery flint"` | piattaforme, separate da **spazi**, fra le `targetPlatforms` di Galleria: se è vuota o sbagliata gli script escono subito con 2. Le parti legate a una sola (molte varianti, `btoff`, F1–F4, F6, F7 e F9–F11 sono di `emery`) si saltano se manca, con una riga nel log; F5 gira su tutte le altre (`flint` = riga `F5`, un'altra `<p>` = `F5.<p>`). Con `gabbro` niente `small`, e quindi niente `all`: hello-emery e heapprobe non lo dichiarano; e niente `gate_flows.sh`, che avvia il dev server senza `--formats`: il raw6r non viene servito e `F5.gabbro` non può riuscire. Per il rotondo c'è `gate_round.sh`, che ignora questa variabile |
 | `GATE_EPOCH`, `GATE_EPOCH_PM` | 21/11/2026 10:08 e 22:08 (ora italiana) | ora fissa degli scatti: non cambiarla se si confronta con un riferimento |
 | `GATE_REF` | `~/galleria-gate/s20-2026-12-24/banco/s20b` | riferimento del passo `looks`; un file che lì manca si cerca fra gli scatti e i log della **stessa** etichetta (`default` e `variants`), poi è un problema |
 | `GATE_OLD_PBW` | `~/galleria-gate/s20-2026-12-24/release/galleria_1.2.0_candidato.pbw` | il `.pbw` vecchio di F11; di quello di serie si controlla lo SHA-256 |
@@ -194,13 +206,136 @@ del file, che deve restare 2 dal secondo avvio in poi: con un altro valore la 1.
 record. In F9.0, F10.0 e F11.0 il file è nuovo (0). A emulatore freddo la foto a video dipende dall'ora del PC: lì le chiavi `w_look*`
 e `w_luma_*` stanno solo nei `.parsed.json`.
 
+## Pebble Round 2 (`gate_round.sh`, S21)
+
+Specifica: `docs/design/galleria-s21-round2.md` §8.2. Emulatore in esclusiva, `pebble wipe` compreso; stessi requisiti degli altri due
+(`DISPLAY`, `TMPDIR`, porta 8765 libera). `gabbro` dev'essere fra le `targetPlatforms` di Galleria. Usare un'**etichetta sua**, diversa da
+quella di emery e flint: i confronti di `compare.py` restano puliti e il blocco dopo ha un riferimento per il rotondo.
+
+```bash
+tools/gate/gate_round.sh s22r > ~/galleria-gate/gate/s22r.stdout 2>&1     # in background, tutti i passi
+tools/gate/gate_round.sh s22p R2                                          # un passo solo (~2 min)
+tail -1 ~/galleria-gate/gate/s22r/round/round.log                         # ESITO: 0 problemi (passi: R1 RL R2 R3 R4 R5 R6)
+```
+
+`pebble kill` chiude **tutti** gli emulatori del tool, di chiunque siano: perciò se all'avvio ce n'è uno acceso lo script esce subito con 2 e non
+tocca niente. Esce con 2 anche senza display, con la porta 8765 occupata, con un autotest rosso o, se fra i passi c'è `R6`, con un `gabbro-13120` di
+`fw_release.sh` già in elenco (`fw_release.sh stato`, poi `stop gabbro-13120`: `pebble kill` non lo conosce). Uscita 0 = nessun problema, 1 = problemi,
+130 = interrotto (`kill <PID>`: può volerci più di un minuto, perché `gate_core.sh` finisce il comando in corso).
+
+| Passo | Che cosa fa | Verde se | Tempo (`s21r`) |
+|---|---|---|---:|
+| `R1` | `gate_core.sh` con `builds default redo` su cinque varianti: disposizioni 0, 1 e 2, demo 1 e 2, 12/24 ore, Quick View | `gate_core.sh` a 0 problemi; soglie `statico` e `primo` di `gabbro`; a Quick View chiusa scatto uguale al pixel; con la Quick View aperta nelle righe 220–259 si vede la foto, confrontata con il file. I tre scatti a 12 ore **non** li giudica nessun criterio: sotto | 509 s |
+| `RL` | il passo `looks` di `gate_core.sh` su `gabbro` (coppie `p3`, `p1` e build pulita). In più rispetto alla specifica: le soglie «Ora grande» dopo un'altra disposizione si misurano solo lì | 0 problemi; il riferimento è R1 della stessa etichetta (`ATTENZIONE` in `gate.log`: atteso) | 289 s |
+| `R2` | build di prova `GALLERIA_DEBUG_ROUND=1`, tre disposizioni, due demo, fascia, Quick View; poi `=2`, il guasto voluto | ogni riga `rnd:` uguale agli attesi, e così ogni riga `luma(` (colore dell'ora); ogni foto caricata disegnata per intero; viste proprio le fasce della disposizione (0: `0+106`; 1: `118+142` e `0+81`; 2: `154+106` e `55+106`; le seconde con la Quick View) e nessun'altra; la Quick View ha avuto effetto (`heap qv:`); con `=2` l'allarme suona nei due punti alterati | 102 s |
+| `R3` | sync a freddo di 12 foto (`serie_00…11.png`) dal dev server con `--formats` | 12 foto da 40.680 B in 10 messaggi, CRC mandati dal telefono = CRC dei file, nessun errore | 58 s |
+| `R4` | le prime quattro foto cambiano (`serie_12…15`) | ripartono solo gli slot 0–3; la compattazione si vede nei tempi | 33 s |
+| `R5` | `pebble kill` senza wipe, dev server spento, build pulita; poi build di prova con `GALLERIA_DEBUG_HEAP=1` e 12 scosse | `manifest=persist valid=12`, niente ritrasmesso, scatto uguale a prima; 12 foto con CRC e disegno giusti contro i file del dev server; `heap shake` costante | 72 s |
+| `R6` | `R2` sul PebbleOS di una release (`fw_release.sh`, 4.48.3) | come `R2`, con `watch: fw` della versione giusta | 178 s |
+
+`R4` e `R5` lanciati da soli rifanno prima la sync delle 12 foto. Gli scatti di `R3`, `R4` e `R5` sono uguali fra loro: alle 10:08 si vede lo slot 8, che `R4` non
+cambia; che si vedano anche le quattro foto nuove lo provano le 12 scosse di `R5`. Se le immagini di `R6` non ci sono (cartelle provate:
+`~/galleria-gate/s19-2026-12-24/verifica/fw-4483/img`, poi `~/galleria-gate/fw-img/v4.48.3`; un'altra con `GATE_FW_IMG=<cartella>`) nella corsa completa il passo si salta senza fallire,
+e l'ultima riga lo dice: `SALTATI: R6`. Se invece `R6` è fra i passi scritti nel comando, o c'è `GATE_FW_IMG`, è un problema. `GATE_FORMATS` cambia i formati del dev server (di serie `raw6,raw1,raw6r`: 36 voci, album con tre
+formati per foto).
+
+**Uscite**: `<etichetta>/round/` con `round.log` (ogni comando, ogni criterio `ok`/`KO`, `PROBLEMA …`, `ESITO`), `SUMMARY.txt` (una riga per
+passo), `logs/`, `shots/`, `pbw/` (le build del passo) e `devwork/` (i raw6r serviti: sono gli attesi). `R1` e `RL` scrivono in `<etichetta>/` come
+`gate_core.sh`; il loro `gate.log` ha un `ESITO` suo per ogni chiamata, che in `round.log` conta come un problema solo.
+
+**Da guardare a occhio** in `<etichetta>/shots/`: `d1_gabbro_12h.png`, `b_anton_gabbro_12h.png` e `l2_anton_gabbro_12h.png` (12 ore, 22:08: si deve
+leggere 10:08 e non 22:08; con la geometria del Time 2 il bordo del cerchio taglia l'ora fino al blocco 3). `gate_round.sh` li fa e basta, e per `gabbro` non c'è ancora un riferimento per `compare.py`.
+
+**Le righe `rnd:` e l'oracolo.** La build di prova rilegge il framebuffer dopo il disegno della foto e prima dell'ora. `bad=0` da solo confronta
+il C con sé stesso; la prova sono i **CRC**, che `round_parse.py` ricalcola in Python dal file `.raw6r` e dalla tabella di `tools/round_geom.py`:
+
+| Riga | Quando | Deve dire |
+|---|---|---|
+| `rnd: tab` | una volta per avvio | `fmt=5 vis=53560 sum=e9bcc000 len=40680 at=-1 bad=0`: la maschera del firmware è la nostra |
+| `rnd: res` | a ogni foto caricata | CRC-32 del file; `src=r slot=255` una demo, `src=p` la foto di quello slot |
+| `rnd: fb F` | primo disegno intero dopo un caricamento o un cambio di fascia | CRC-32 dei 6 bit di colore dei 53.560 pixel visibili, riga per riga |
+| `rnd: fb B` | prima fascia dopo un caricamento o un cambio di fascia | lo stesso sulle righe `y=<prima>+<quante>` |
+
+- `round_parse.py` giudica allo stesso modo le righe `luma(…)` (il colore dell'ora): percentuali, media, bianco o nero, isteresi e alone rifatti dal file, una riga su
+  due, colonne pari, solo pixel visibili, con la luminosità dei colori calcolata da `photo_prep.py`. Vale con le impostazioni di serie (colore e bordo automatici).
+- Cercare `rnd:` e `photo:`, mai il nome del file: il firmware ne tiene solo gli ultimi 15 caratteri (`ui_photo_rnd.c` ci sta, un nome più lungo esce tagliato).
+- La fascia si ridisegna solo a un cambio di minuto **dentro la stessa ora**: in «Ora grande» un'ora nuova ridisegna tutto. A Quick View aperta
+  lo script dà una scossa, così si controlla anche una foto **caricata** in quel momento.
+- Nelle disposizioni 1 e 2 aprire o chiudere la Quick View cambia la fascia: esce una riga `fb F` in più, senza `rnd: res` davanti. È giusto così. `--vuole` conta
+  foto diverse, non righe.
+- Gli scatti non bastano: il tool li ritaglia con una maschera più stretta (53.096 pixel su 53.560). Sul bordo rispondono solo le righe `fb`.
+- `GALLERIA_DEBUG_ROUND` mai insieme a `GALLERIA_DEBUG_TIMING`: il controllo sta dentro il disegno.
+
+`round_parse.py` da solo:
+
+```bash
+P=apps/galleria/resources/photos
+python3 tools/gate/round_parse.py attesi $P/demo_1.raw6r $P/demo_2.raw6r                            # le righe rnd: attese; --fascia Y+H per una fascia
+python3 tools/gate/round_parse.py log LOG --demo $P/demo_1.raw6r $P/demo_2.raw6r --vuole tab=1,res=2,F=2,B=2,luma=2 --fasce 118+142,0+81   # 1 se una riga non torna o manca
+python3 tools/gate/round_parse.py log LOG --demo … --guasto                                         # build con =2: 1 se l'allarme NON suona
+python3 tools/gate/round_parse.py scatto $P/demo_2.raw6r SCATTO.png 220 259                         # in quelle righe c'è quella foto
+python3 tools/gate/round_parse.py compatta LOG                                                      # tempi delle conferme, foto per foto
+```
+
+**Compattazione** (`compatta`). Il firmware non la scrive nei log: si vede da una conferma (`[sync] chunk off=… ack N ms`, orologio del PC) che
+supera la mediana di quella foto di almeno 150 ms e ne è almeno 2,5 volte. Taratura (26/12/2026) sui log dell'emulatore `emery` di novembre e dicembre: le pause
+sono almeno 160 ms sopra la mediana e almeno 2,7 volte (le più brevi, 160–172 ms, sono in `f11_4_emery.log` di `af1f` e `af2f`: 3,0–3,3 volte, e la prima soglia,
+4 volte, non le vedeva); le altre foto arrivano a 2,1 volte (84 ms sopra) o, sulla 4.48.3, a 112 ms sopra (1,3 volte). Che siano compattazioni o crescite del file è
+dedotto dalla ripetibilità. **Su `gabbro`** (`s21r`): in `R4` la pausa è alla terza foto, `off=28672`, come diceva il simulatore: 917 ms contro una mediana di 131 (7,0 volte); le altre tre foto
+arrivano a 1,3 volte. In `R3` salti uguali sono crescite del file e non contano: foto 2 (`off=32768`, 331 ms), 4 (`off=28672`, 588 ms) e 8 (`off=16384`, 1.134 ms); le altre
+al più 2,4 volte, ma solo 88 ms sopra. In `R4`, su un file appena riempito, una pausa ci dev'essere. Se `R4` dice `NON VISTA`, guardare i tempi stampati sopra prima di dare la colpa al C.
+
+**Soglie di heap** (D235): riga `gabbro` della tabella `SOGLIE` di `looks_parse.py`, le stesse grandezze di D220; si cambiano solo lì. Le misure sono
+della prova a mano del 26/12/2026 (specifica §8.3); `s21r` ha dato gli stessi numeri, salvo «Ora grande» al primo disegno, 37.460 B: le varianti del gate hanno
+`GALLERIA_DEMO_INDEX`, che toglie un po' di codice (48 B in meno di statico). Sono nelle righe `soglia gabbro …` di `round.log`.
+Da sole: `python3 tools/gate/looks_parse.py soglie ~/galleria-gate/gate/<etichetta> gabbro`.
+
+| Byte | gabbro | misurato |
+|---|---:|---:|
+| «Total footprint in RAM» della build pulita, al massimo | 40.000 | 31.092 |
+| heap al primo disegno, «Ora in alto» e «Ora in basso», almeno | 41.500 | 42.996 |
+| heap al primo disegno, «Ora grande», almeno | 36.500 | 37.412 |
+| heap di «Ora grande» dopo una foto con un'altra disposizione, almeno | 34.500 | 35.452 |
+| lo stesso con la Quick View aperta, almeno | 27.000 | 27.872 |
+
+Gli ultimi due valori misurati sono riportati alla build pulita: si leggono su una build con i define di prova e al numero letto
+si aggiunge il loro costo in memoria (lo fa `looks_parse.py`).
+
+**Collaudo del 26/12/2026, senza emulatore**: tutti i passi con un `pebble` finto (e `R3`–`R5` anche con il dev server e le conversioni
+veri); otto tipi di guasto messi apposta, tutti riconosciuti (pixel sbagliati con `bad=0`, allarme muto, build fallita, scosse senza effetto,
+`App fault`, niente compattazione, heap che cala, foto sbagliata sotto la Quick View); interruzione in R1, R2 e R6. `round_parse.py` è
+provato anche su log e scatti **veri** di `gabbro`, presi a mano nella prova anticipata: 25 righe `rnd:` su 25 giuste dalle demo e 7 su 7 dal
+persist con la 4.44.3, 7 su 7 con la 4.48.3; guasto voluto e slot corrotto riconosciuti. Dopo la revisione dello stesso giorno danno `KO` anche: disposizione o Quick View senza effetto, comando della Quick View o scatto fallito, `R6`
+chiesto e senza immagini; un `kill` durante l'avvio del QEMU di `R6` lo chiude.
+
+**Corse vere del 26/12/2026** (tool 5.5.1, pypkjs 3.1.0, fw 4.44.3; `R6` con 4.48.3), nessun difetto né dello script né del C:
+
+- `s21r`, tutti i passi, `R6` compreso: `ESITO: 0 problemi` in 1.244 s; 135 righe `rnd:` (53 in `R2`, 53 in `R6`, 29 in `R5`; 83 sono `fb`), tutte uguali agli attesi. Prima, `s21p` (solo `R2`): 107 s;
+- poi il controllo delle righe `luma(` in `round_parse.py` (autotest: 152 prove) e di nuovo i passi che lo usano: `s21r2` (`R2`, 110 s) e `s21r3` (`R5 R6`, 320 s), 0 problemi;
+  51 righe `luma(` su 51 giuste;
+- `kill` durante la sync di `R3` e durante la build di prova di `R6`: uscita 130 dopo 3 s, nessun emulatore, dev server o porta rimasti.
+
+Insidie viste: `processi residui dopo pebble kill` può nominare un `galleria_devserver.py --selftest` lanciato da un `make -C test` di un altro, che non dà
+fastidio (usa una porta libera, non la 8765); gli stessi salti di `R3` tornano alle stesse foto e agli stessi blocchi in ogni corsa (`s21r`, `s21r3`).
+
+## Codice macchina invariato (`elf_equiv.py`, S21)
+
+Per un cambio che riguarda una piattaforma sola (il Round 2, sotto `#if defined(PBL_ROUND)`): dimostra che le altre sono rimaste
+com'erano, senza emulatore. `equivalenza git:0ec5ac3 apps/galleria --lavoro <cartella fuori dal repo>` compila due copie in cui
+`APP_LOG` riceve 0 al posto di `__LINE__` e confronta `.text`, `.data`, `.got` e la dimensione di `.bss` (~8 s; uscita 0 =
+equivalenti, 1 = diversi con le funzioni cambiate, 2 = errore). `confronta <build A> <build B> --simboli` è l'identità stretta di
+due build già fatte: una riga aggiunta sopra un `APP_LOG` la fa fallire anche se la logica è la stessa. `sezioni <build>` stampa
+dimensioni e SHA-256. Non guarda PKJS, risorse e header (la versione dell'app è lì: `pebble-app.bin` cambia comunque). Non
+sostituisce gli scatti. Riferimento della 1.3.0, fuori dal repo: `~/galleria-gate/s21-2026-12-26/rif-130/`.
+
 ## Confronto con un riferimento
 
-I riferimenti del 24/12/2026 (SDK 4.44, firmware 4.44.3, footprint 29.952 / 29.840 B) **stanno fuori dal repo**, sotto
-`~/galleria-gate/`:
+I riferimenti (SDK 4.44, firmware 4.44.3) **stanno fuori dal repo**, sotto `~/galleria-gate/`. Footprint: 31.512 / 31.400 B la 1.3.0,
+29.952 / 29.840 B le altre.
 
 | Cartella | Che cosa | Con |
 |---|---|---|
+| `gate/af2a` e `gate/af2f` | core `all` (119 scatti, `looks` compreso) e flussi F1–F11: **i riferimenti per la 1.3.0** (25/12/2026) | tool 5.5.1; il numero di versione era ancora 1.2.0 |
 | `s20-2026-12-24/banco/s20b` e `…/s20f` | core `all` (85 scatti) e flussi: **i riferimenti per la 1.2.0** | tool 5.5.1, `manifestVersion` 2 + Health |
 | `sdk-2026-11-21/s20t` | core `all` (85 scatti) e flussi | tool 5.5.1, `manifestVersion` 1 |
 | `sdk-2026-11-21/s18c` e `…/s18f` | core senza `tests`, `small`, `btoff` (78 scatti) e flussi: la 1.1.0 | tool 5.2.0, `manifestVersion` 1 |
@@ -212,9 +347,9 @@ un'etichetta nuova e il confronto fra le due. Di un riferimento servono `env.txt
 
 ```bash
 O=~/galleria-gate/s20-2026-12-24/banco; N=~/galleria-gate/gate
-python3 tools/gate/compare.py $O/s20b $N/s21a > $N/cmp.txt   # percorsi, o etichette sotto GATE_ROOT; terzo argomento = cartella d'uscita
+python3 tools/gate/compare.py $O/s20b $N/s22a > $N/cmp.txt   # percorsi, o etichette sotto GATE_ROOT; terzo argomento = cartella d'uscita
 grep -E '^(Identici|Del gate|Foto lette|- log confrontati|- righe)|\*\*tutte\*\*' $N/cmp.txt
-diff <(grep -vE '^(#|F8)' $O/s20f/flows/SUMMARY.txt) <(grep -vE '^(#|F8|F9|F1[01]|AF0)' $N/s21f/flows/SUMMARY.txt)
+diff <(grep -vE '^(#|F8)' $O/s20f/flows/SUMMARY.txt) <(grep -vE '^(#|F8|F9|F1[01]|AF0)' $N/s22f/flows/SUMMARY.txt)
 ```
 
 `compare.py` scrive `REPORT.md` e un `diff_<nome>.png` per ogni scatto diverso in `$GATE_ROOT/cmp_<A>_<B>/`; esce con 0 anche
@@ -233,9 +368,11 @@ confrontati con le righe «tutte», errori nuovi (**0**), righe `look:` fuori po
   «+256» è la costante del vecchio 4.33.1, tenuta per i riferimenti: il «Total footprint in RAM» vero è in
   `memory_usage.txt` e nelle chiavi `ram_*` di F0.
   «Avvisi nei log di build»: le build che il riferimento non ha (`lk_*`) hanno una riga ciascuna, con 2 avvisi noti del linker («LOAD
-  segment with RWX permissions», uguali nella 1.2.0), e la riga «righe d'avviso mai viste…», che conta **tutte** le build della corsa nuova, deve dire **0**: se no, i log e gli avvisi sono elencati sopra. Il resto dev'essere vuoto (il percorso della copia è già tolto dal confronto), salvo la riga «non
+  segment with RWX permissions», uguali nella 1.2.0), e la riga «righe d'avviso mai viste…», che conta **tutte** le build della corsa nuova, deve dire **0**: se no, i log e gli avvisi sono elencati sopra. L'avviso RWX vale come noto anche per una piattaforma che il riferimento non ha (S21: `build/gabbro/`, una riga per build); ogni altro avviso no. Il resto dev'essere vuoto (il percorso della copia è già tolto dal confronto), salvo la riga «non
   confrontabile» per `galleria_clean.log` (una delle due corse non ha ricompilato: vedi §Uscite) e le righe «manca in …» se una
   corsa ha fatto meno passi dell'altra.
+  Con tre piattaforme in `package.json` (S21), contro un riferimento che ne ha due, sono **attese** per le build di Galleria tre note: `appinfo.json` (`targetPlatforms`, le risorse demo di `gabbro` in `resources.media`, `versionLabel`), i
+  file `gabbro/…` in più nel `.pbw`, il blocco MEMORY USAGE con `GABBRO` in più. I numeri di emery e flint lì dentro devono restare uguali.
 - **Heap**: «Heap libero dopo il primo render» deve dire «con heap diverso: **0**» se i sorgenti C non
   cambiano. Con `all` e le due piattaforme, contro `s20b`, i log confrontati devono essere **37** (25 emery, 12 flint): se sono meno
   un log è sparito. Se il C cambia, il verde è la tabella sotto: differenza quasi uguale per ogni piattaforma e disposizione, con
@@ -257,6 +394,8 @@ confrontati con le righe «tutte», errori nuovi (**0**), righe `look:` fuori po
 - **Log**: ancora spesso «DIVERSO», per la foto demo dell'ora del PC e il numero di tick; numeri di riga dei sorgenti, heap, ms,
   outbox e minuto di `rot(` sono tolti o coperti da `N`. I diff sono tagliati a 60 righe: per gli errori c'è la sezione sopra. Con `manifestVersion` 2 e pypkjs ≥ 3.1.0 è atteso l'avviso di `localhost` descritto sotto,
   **una volta per ogni avvio del PKJS** (42 righe in `s20b`): contro `s18c` e `s20t` compare come riga nuova.
+- **Contro la 1.3.0** (`af2a`, `af2f`), se il C di emery e flint non cambia: 72 su 72, 2 su 2, **45** log dell'heap con heap diverso **0** (tollerati solo `lk_p2_emery` e
+  `lk_p3_flint`, qui sopra), 0 avvisi, errori e righe `look:` nuovi; `sync: open` uguale. Per i flussi, `diff` dei due `SUMMARY.txt` interi senza `#` e F8: atteso diverso solo `js=` in F0.
 - **Flussi**: F8 sono tempi. In F0 `mver`, `perm` e `js` cambiano con il manifest e con il JavaScript; con AF anche `appkeys` (17 → 18),
   `bin_*` e `ram_*`, mentre `res_*` resta uguale; in F6 cambiano `page_px` e `cfg_open`. I `px` di F1, F2, F4–F7 devono restare uguali.
   `page_px` di F6 dipende anche dalla versione di Firefox (`f44d9233fb88` con lo snap 9229, `a9ae3d9f1a52` con il 9387): se cambia

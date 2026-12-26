@@ -12,8 +12,13 @@ solo** (bianco o nero, in base alla foto).
 > un'installazione esistente, l'iPhone e il Pebble 2 Duo. Le novità della 1.1.0 sono qui sotto; serve
 > **PebbleOS 4.44.3 o più recente** («Requisiti»).
 >
-> I sorgenti di questo repository sono quelli della **1.3.0**, **non ancora pubblicata** nello store: ha una
+> Sul ramo git `main` i sorgenti sono quelli della **1.3.0**, **non ancora pubblicata** nello store: ha una
 > funzione in più, l'**aspetto dell'ora foto per foto** (25/12/2026). Qui sotto è segnata «dalla 1.3.0».
+>
+> Sul ramo `round2`, cioè questo, i sorgenti sono quelli della **1.4.0**, **in lavorazione e non pubblicata**
+> (26/12/2026): la 1.3.0 più il primo pezzo per il **Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori).
+> Per ora c'è **solo la foto**, vista **solo in emulatore**: l'ora è ancora fuori posto e la pagina delle
+> impostazioni non conosce quell'orologio («Limiti noti»). Su Pebble Time 2 e Pebble 2 Duo non cambia nulla.
 
 |  |  |
 |---|---|
@@ -68,8 +73,10 @@ rifacimento (`s10_page_*.png`, `s11_page_es_settings.png`, `s11_page_pt_settings
 
 ## Requisiti
 
-- **Orologio**: Pebble Time 2 (`emery`) oppure Pebble 2 Duo (`flint`). Nessun'altra piattaforma è
-  compilata (`targetPlatforms` in `package.json`).
+- **Orologio**: Pebble Time 2 (`emery`) oppure Pebble 2 Duo (`flint`), gli unici due della versione nello
+  store. Le piattaforme compilate sono in `targetPlatforms` di `package.json`: ramo `round2` = emery, flint,
+  gabbro; `main` e la procedura di release = emery, flint, finché il Round 2 non esce. La build per `gabbro`
+  serve allo sviluppo, non è pronta all'uso.
 - **Firmware minimo**: dalla **1.1.0** serve **PebbleOS 4.44.3 o più recente**, perché da quella
   versione le release si compilano con l'SDK **4.44** (decisione **D168**). La **1.0.0**, la
   release precedente, gira da PebbleOS **4.32.0** in su: era compilata, come tutte le precedenti, con
@@ -371,7 +378,8 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
 ## Limiti noti
 
 - **12 foto** al massimo.
-- **Un solo formato per orologio**: `raw6` per emery, `raw1` per flint. La pagina invia solo il
+- **Un solo formato per orologio**: `raw6` per emery, `raw1` per flint, `raw6r` per gabbro (ramo `round2`; la
+  pagina non lo produce ancora). La pagina invia solo il
   formato dell'orologio collegato: una foto caricata da un Pebble Time 2 non è pronta per un Pebble
   2 Duo (la tessera lo segnala con «da togliere e riaggiungere»).
 - **iOS provato solo in parte** (06/09/2026, `../../docs/design/galleria-s8-risultati.md` §S8b): la
@@ -410,6 +418,10 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
 - L'**aspetto foto per foto** (1.3.0) è provato solo in emulatore, sul PC e in Firefox: su
   un orologio o un telefono veri non è mai girato. Se la stessa foto ha aspetti diversi su due telefoni,
   vince l'ultimo che si collega.
+- Il **Pebble Round 2** (ramo `round2`, 1.4.0 in lavorazione) è a metà strada: nell'emulatore la foto riempie
+  il cerchio, arriva dal dev server e sopravvive al riavvio, ma le cifre e la riga delle info stanno dove
+  stanno sul Time 2 e il bordo le taglia (blocco 3 del piano). La pagina si apre con il ritaglio del Time 2 e
+  le foto aggiunte da lì **non arrivano all'orologio** (blocco 4). Nessun Round 2 vero è mai stato provato.
 - La pagina delle impostazioni è in **sei lingue** (en/it/de/fr/es/pt), ma il **listing dello store**
   resta in inglese: lo store Pebble non è localizzato e, dal **18/09/2026**, anche le note di rilascio
   si scrivono solo in inglese (quelle della 0.2.0 e della 0.4.0, con una riga per lingua, restano come
@@ -421,12 +433,16 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
 
 ```
 src/c/         main.c, ui_time.c, ui_photo.c, ui_digits.c, model.c, storage.c, sync.c, settings.c
+               ui_photo_rnd.c: la foto sullo schermo rotondo, al posto di ui_photo.c (S21)
                logica pura senza pebble.h (testabile su host): timefmt.c, luma.c, crc.c,
-               photo_codec.c, rotation.c, sync_proto.c, datefmt.c (data per lingua, S10+S11)
+               photo_codec.c, rotation.c, sync_proto.c, datefmt.c (data per lingua, S10+S11),
+               round_geom.c (righe del cerchio e formato raw6r, S21; la tabella è in round_table.h,
+               generato: mai a mano)
                + gal_types.h, settings.h, digit_metrics.h, look.h (aspetto per foto: una parola di
                16 bit per slot)
 src/pkjs/      index.js (eventi Pebble, modalità dev, retry), album.js (album in localStorage e
-               diff), sync.js (motore), devserver.js, crc.js, b64.js, config_page.js (generato),
+               diff), sync.js (motore), devserver.js, crc.js, b64.js, formats.js (elenco unico
+               dei formati delle foto, S21), config_page.js (generato),
                i18n.js (dizionari della pagina, generato), digit_masks.js (maschere delle cifre
                per l'anteprima, generato)
 i18n/          messages.json: i testi della config page in it/en/de/fr/es/pt (sorgente unica,
@@ -434,7 +450,7 @@ i18n/          messages.json: i testi della config page in it/en/de/fr/es/pt (so
 src/pkjs/config/  sorgenti ES5 della config page: page.html, page.css, page_core.js, page.js,
                pipeline.js (porting byte-esatto di tools/photo_prep.py),
                preview.js (motore dell'anteprima: porting di ui_time.c/ui_digits.c/luma.c)
-resources/     photos/ (2 demo raw6+raw1), digits/ (strip PNG delle cifre), fonts/ (TTF sorgente,
+resources/     photos/ (2 demo raw6+raw1+raw6r), digits/ (strip PNG delle cifre), fonts/ (TTF sorgente,
                NON entrano nel .pbw)
 store/         quello che serve per pubblicare: icone 48/80/144 e screenshot emery/flint (generati
                da make_assets.py), description.txt, release_notes_*.txt, LISTING.md (il listing,
@@ -442,8 +458,9 @@ store/         quello che serve per pubblicare: icone 48/80/144 e screenshot eme
 test/          test host in C (gcc) + test node + selftest Python; fixtures/ con i dati dei test,
                fra cui logs/ (14 log veri di emulatore e orologio più due sintetici, per
                galleria_logstats.py)
-../../tools/   photo_prep.py (foto → raw6/raw1), gen_digits.py (TTF → strip + digit_metrics.h +
-               digit_masks.js), build_config_page.py (inlina la config page), build_i18n.py
+../../tools/   photo_prep.py (foto → raw6/raw1/raw6r), gen_round_table.py e round_geom.py (righe del
+               cerchio → round_table.h), gen_digits.py (TTF → strip + digit_metrics.h + digit_masks.js),
+               build_config_page.py (inlina la config page), build_i18n.py
                (messages.json → i18n.js + fixture), galleria_gloss_check.py (glossario ↔ dizionario),
                galleria_devserver.py (config page dell'emulatore), galleria_browser.py,
                galleria_logstats.py (riepilogo dei log dell'orologio), gen_test_cards.py (test card per
@@ -460,6 +477,7 @@ Documenti: `PIANO.md` (piano a sessioni, memoria in §5, problemi aperti in §7)
 `../../docs/design/galleria-s18-release-110.md` (la 1.1.0),
 `../../docs/design/galleria-s20-base-nuova-120.md` (la 1.2.0),
 `../../docs/design/galleria-af-aspetto-per-foto.md` (la 1.3.0, l'aspetto foto per foto, D205–D222),
+`../../docs/design/galleria-s21-round2.md` (la 1.4.0, la foto sul Pebble Round 2, D223–D237),
 `i18n/README.md`, `CLAUDE.md` (regole di lavoro sull'app).
 
 ### Dettagli tecnici
@@ -520,35 +538,67 @@ Dietro l'**aspetto foto per foto** (1.3.0, 25/12/2026, non ancora pubblicata; sp
 - **Tornando alla 1.2.0** con almeno una foto con aspetto proprio l'album resta vuoto finché il telefono
   non rimanda le sue foto, e gli aspetti si perdono: `store/PUBLISH.md`, «Ritorno indietro».
 
+Dietro la foto sul **Pebble Round 2** (1.4.0, 26/12/2026, in lavorazione sul ramo `round2`, provata solo in
+emulatore; spec `../../docs/design/galleria-s21-round2.md`):
+
+- **Formato `raw6r`** (**D226**): di ogni riga dello schermo si memorizzano solo le colonne dentro il cerchio,
+  6 bit per pixel, **40.680 B** a foto contro i 34.200 del Time 2. La tabella delle righe (**D227**) ha una fonte
+  sola, `../../tools/round_geom.py`, e dalla release del Round 2 non si potrà più cambiare.
+- **Sull'orologio** la foto resta a 6 bit anche in RAM e diventa a 8 bit solo mentre si disegna, otto righe per
+  volta (**D228**): una bitmap intera a 8 bit non lascerebbe memoria. Il codice nuovo non entra
+  nella build per emery e flint, il cui codice macchina è identico a quello della 1.3.0 (**D229**).
+- **I tempi di disegno non sono mai stati misurati** su un orologio. Una prima misura si può fare già adesso sul
+  Pebble Time 2 con la sonda `drawprobe` (passo D di `../../docs/design/galleria-s20-prova-android.md`); un hook
+  dentro Galleria servirà per misurare il codice vero su un Round 2.
+
 ## Build, test, emulatore
 
 ```bash
 . ~/ProgettiClaude/Pebble/tools/pebble-env.sh
 cd ~/ProgettiClaude/Pebble/apps/galleria
 
-make -C test pagecheck        # dizionari + config page inlinata aggiornati: PRIMA di ogni build
+make -C test pagecheck        # dizionari, config page inlinata e tabella del cerchio aggiornati: PRIMA di ogni build
 python3 ../../tools/build_i18n.py   # solo i dizionari (i18n/messages.json → src/pkjs/i18n.js)
 pebble clean && pebble build 2>&1 | grep -A4 "MEMORY USAGE"   # SDK 4.44: sviluppo e release (PebbleOS >= 4.44.3)
 python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health \
-  --expect-platforms emery,flint --max-fw-min 4.44.3 \
-  --expect-version 1.3.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 \
-  build/galleria.pbw                                         # controllo di release: uscita 0
+  --expect-platforms emery,flint,gabbro --max-fw-min 4.44.3 \
+  --expect-version 1.4.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 \
+  build/galleria.pbw                                         # controllo di SVILUPPO sul ramo round2: uscita 0
+# Il controllo di RELEASE è un altro (qui sotto): si fa da main, sul file congelato, con DUE piattaforme
 
 pebble install --emulator emery --logs
 pebble screenshot --emulator emery --no-open shot_emery.png
 pebble install --emulator flint && pebble screenshot --emulator flint --no-open shot_flint.png
+pebble install --emulator gabbro && pebble screenshot --emulator gabbro --no-open shot_gabbro.png   # solo sul ramo round2: la foto riempie il cerchio, l'ora è ancora fuori posto
 
-make -C test                  # tutti i test host: C (gcc), node, selftest Python
+make -C test                  # tutti i test host: C (gcc), node, selftest Python (104 s a macchina scarica il 26/12/2026)
+make -C test ctest            # i soli test C, anche con -j8
 make -C test csptest          # config page con e senza la CSP dell'app Android, in Firefox headless (~15 s; la prima volta serve la rete; fuori da `make -C test`)
 ../../tools/gate/gate_core.sh prova1 all   # gate ripetibile: ~1 ora (3.586 s nella corsa af2a del 25/12/2026), emulatore in esclusiva, fa `pebble wipe`; prima leggere ../../tools/gate/README.md
+../../tools/gate/gate_round.sh prova2      # lo stesso per gabbro (gate_core.sh di serie prova emery e flint); stesse avvertenze
 
 # config page in emulatore (dev server al posto della pagina data:)
 python3 ../../tools/galleria_devserver.py --page-dir src/pkjs/config
 BROWSER=true pebble emu-app-config --emulator emery &
 python3 ../../tools/galleria_browser.py open-emu     # Firefox headless via geckodriver
 
+# foto su gabbro in emulatore: solo dal dev server, e con --formats (la pagina non fa ancora il raw6r)
+python3 ../../tools/galleria_devserver.py --formats raw6,raw1,raw6r --album a.jpg b.jpg
+
 # preparare una foto a mano, senza telefono
 python3 ../../tools/photo_prep.py --out resources/photos --name demo_1 --stats foto.jpg
+python3 ../../tools/photo_prep.py --formats raw6r --out /tmp/prep --name prova --stats --preview foto.jpg   # schermo rotondo
+```
+
+**Controllo di release.** La release si fa **da `main`**, mai dal ramo `round2`, e sul file congelato fuori dal
+repo (`store/PUBLISH.md`), con le **due** piattaforme di oggi. Un pacchetto fatto dal ramo `round2` qui viene
+rifiutato, ed è voluto: non aggiungere `gabbro` a questo comando finché il Round 2 non esce.
+
+```bash
+python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health \
+  --expect-platforms emery,flint --max-fw-min 4.44.3 \
+  --expect-version 1.3.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 \
+  <file congelato>.pbw                                       # uscita 0
 ```
 
 ### Sull'orologio reale (S8)
@@ -607,8 +657,9 @@ che invecchiano.
 - **Codice dell'app**: **MIT** — decisione **U1** presa dall'autore il **05/09/2026**. Il testo integrale è in
   **`LICENSE`** nella radice del repository («Copyright (c) 2026 **Rediro**»); il repository
   (`https://github.com/Rediro-MC/galleria-da-polso`) è pubblico (decisione **U4**).
-- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.3.0** nel
-  repository (aspetto foto per foto, non ancora pubblicata) e **1.2.0** nello store, pubblicata il **24/12/2026**
+- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.4.0** sul
+  ramo `round2` (foto sul Pebble Round 2, in lavorazione, non pubblicata), **1.3.0** su `main` (aspetto foto
+  per foto, non ancora pubblicata) e **1.2.0** nello store, pubblicata il **24/12/2026**
   (stesso programma della 1.1.0, permessi nuovi); prima della 1.2.0 la **1.1.0**, dello stesso giorno (novità in «Che cosa cambia nella 1.1.0»), la **1.0.0** del
   **20/09/2026** (le cinque novità di **S14**: vedi «Dettagli tecnici») e la **0.4.0** del
   **18/09/2026** (spagnolo e portoghese più la pagina delle impostazioni rifatta;

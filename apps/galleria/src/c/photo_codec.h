@@ -7,6 +7,10 @@
  *        GColor8 opaco 0xC0|idx nel GBitmap 8Bit (stride = 200 B/riga).
  *  raw1 (flint, 144×168): GBitmapFormat1BitPalette MSB-first (pixel 0 nel bit 0x80), bit 1 =
  *        palette[1] = bianco, riga 18 B, totale 3.024 B, copiato tal quale nel bitmap.
+ *  raw6r (Round 2, 260×260 rotondo; S21): gli stessi gruppi del raw6, ma di ogni riga solo le colonne
+ *        dentro il cerchio (round_geom.h), 40.680 B. NON passa dal decoder: sull'orologio resta
+ *        impacchettato anche in RAM (ui_photo_rnd.c). Questo modulo ne conosce solo la lunghezza, e
+ *        solo dove serve (PBL_ROUND): sugli schermi rettangolari il formato 3 resta ignoto, come prima.
  *
  * Il decoder è a streaming: accetta blocchi di input di QUALSIASI lunghezza (i chunk persist da
  * 256 B non sono multipli di 3) con carry di 0–2 byte fra una chiamata e l'altra, e scrive
@@ -26,7 +30,7 @@
 #include <stdint.h>
 
 /* Valori di GalSlotMeta.format (design §4.1): stabili, vanno in persist. */
-enum { PHOTO_FMT_NONE = 0, PHOTO_FMT_RAW6_200x228 = 1, PHOTO_FMT_RAW1_144x168 = 2 };
+enum { PHOTO_FMT_NONE = 0, PHOTO_FMT_RAW6_200x228 = 1, PHOTO_FMT_RAW1_144x168 = 2, PHOTO_FMT_RAW6_ROUND_260 = 3 };
 
 #define RAW6_W              200
 #define RAW6_H              228
@@ -75,14 +79,14 @@ typedef struct {
   uint32_t  out_pos;                   /* byte di output prodotti, riga-maggiore SENZA stride */
 } PhotoDecoder;
 
-/* Lunghezza in byte del payload per formato (0 se ignoto). */
+/* Lunghezza in byte del payload per formato (0 se ignoto). Con PBL_ROUND anche raw6r: 40.680. */
 uint32_t photo_format_length(uint8_t format);
-/* Byte di output per riga (200 / 18) e righe (228 / 168); 0 se ignoto. */
+/* Byte di output per riga (200 / 18) e righe (228 / 168); 0 se ignoto, e 0 per raw6r (righe di lunghezza diversa). */
 uint16_t photo_format_row_bytes(uint8_t format);
 uint16_t photo_format_rows(uint8_t format);
 
 /* Prepara il decoder su dst (riga 0 del bitmap) con lo stride dato. false se il formato è ignoto,
- * dst è NULL o dst_stride < row_bytes. */
+ * dst è NULL o dst_stride < row_bytes; false anche per raw6r, che non si decodifica. */
 bool photo_decoder_init(PhotoDecoder *d, uint8_t format, uint8_t *dst, uint16_t dst_stride);
 /* Consuma n byte di input (quelli oltre in_len vengono ignorati e NON contati). Ritorna i byte di
  * output prodotti da questa chiamata. Mai più di row_bytes × rows byte scritti in totale. */

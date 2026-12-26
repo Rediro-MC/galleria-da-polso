@@ -233,7 +233,7 @@ function parseHello(p) {
   var c = gv(p, 'CRC'), om = gv(p, 'OPEN_MS');
   return {
     proto: gv(p, 'PROTO') | 0,
-    format: gv(p, 'FORMAT') | 0,           // PHOTO_FMT_* nativo dell'orologio (1 raw6, 2 raw1)
+    format: gv(p, 'FORMAT') | 0,           // PHOTO_FMT_* nativo dell'orologio (formats.js: 1 raw6, 2 raw1, 3 raw6r)
     maxChunk: gv(p, 'MAX_CHUNK') | 0,
     settingsCrc: (c === undefined || c === null) ? null : (c & 0xFFFF),   // S5b: CRC-16 delle impostazioni
     /* v1.9 (perf 04/09): ms impiegati dal firmware ad aprire il file persist. Un orologio vecchio non

@@ -174,8 +174,10 @@ scattata in verticale** con la fotocamera (EXIF orientation 6/8, non un file gi�
 HEIC** (Impostazioni → Fotocamera → Formati → «Alta efficienza»). Le foto del banco sono in
 `~/galleria-gate/photos/`: **sei JPEG** (`dark_portrait.jpg` serve a P09, `light_landscape.jpg`, `mid_landscape.jpg`,
 `red_exif6.jpg` ha già orientation 6, `tiny.jpg`, `big_12mp.jpg`) **più `alpha.png`** (PNG con trasparenza, 1.541 B).
-Le due demo CC0 sono i JPEG sorgente `~/galleria-gate/s9/src/d10_lauklines.jpg` e `b06_bryce.jpg` (nel repo ci sono
-solo i `.raw6`/`.raw1`: `apps/galleria/resources/photos/README.md`). Vanno copiate sul telefono prima di cominciare
+Le due demo CC0 sono i JPEG sorgente `~/galleria-gate/s9/src/d10_lauklines.jpg` e `b06_bryce.jpg`
+(→ 26/12/2026 (S21): quella cartella non c'è più; le copie degli originali sono in
+`~/galleria-gate/s21-2026-12-26/demo/originali/`, fuori dal repo). Nel repo ci sono
+solo i file già convertiti: `apps/galleria/resources/photos/README.md`. Vanno copiate sul telefono prima di cominciare
 **come nel §0 punto 5 di `galleria-s8-runbook-android.md`**: cavo dal PC Windows, cloud/e-mail, oppure
 `adb push ~/galleria-gate/photos/ /sdcard/Download/GalleriaGate/` se si usa la via B.
 **Nessuna foto personale entra nel repo**, né come file né dentro uno screenshot.

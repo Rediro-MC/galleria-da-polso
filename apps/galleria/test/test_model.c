@@ -48,10 +48,21 @@ static int g_ok, g_fail;
 #define CHECK_EQ(a, b) do { long long _a = (long long)(a), _b = (long long)(b); if (_a == _b) { g_ok++; } else { g_fail++; printf("FAIL %s:%d: %s = %lld, atteso %s = %lld\n", __FILE__, __LINE__, #a, _a, #b, _b); } } while (0)
 
 #define QUOTA_OK      (1024u * 1024u)        /* 1 MiB: album abilitato */
+#if defined(PBL_ROUND)                       /* S21: la stessa suite con il formato nativo del Round 2, raw6r (test_model_round) */
+#define FMT_RAW6      PHOTO_FMT_RAW6_ROUND_260   /* «nativo», qui e sotto */
+#define PHOTO_LEN     40680u
+#define PHOTO_CHUNKS  159                    /* 158 x 256 + 232 */
+#define LAST_CHUNK_N  232
+#define DEMO_1        RESOURCE_ID_DEMO_1_RAW6R
+#define DEMO_2        RESOURCE_ID_DEMO_2_RAW6R
+#else
 #define FMT_RAW6      PHOTO_FMT_RAW6_200x228 /* formato nativo dell'host (ui_fake: emery) */
 #define PHOTO_LEN     ((uint32_t)RAW6_BYTES) /* 34.200 */
 #define PHOTO_CHUNKS  134                    /* 133 x 256 + 152 */
 #define LAST_CHUNK_N  152
+#define DEMO_1        RESOURCE_ID_DEMO_1_RAW6
+#define DEMO_2        RESOURCE_ID_DEMO_2_RAW6
+#endif
 #define INTERVAL      5                      /* il piu' piccolo ammesso da settings_validate (1 no) */
 
 /* ---- payload deterministico (LCG, come test_storage.c): uguale per tutti gli slot ---- */
@@ -130,7 +141,7 @@ static uint8_t expect_slot(uint32_t now_min, uint16_t interval, uint16_t shake) 
 
 /* Demo attesa (album vuoto): DEMO_COUNT = 2, stessa regola. */
 static uint32_t expect_demo(uint32_t now_min, uint16_t interval, uint16_t shake) {
-  return ((now_min / interval + shake) % 2u) == 0 ? RESOURCE_ID_DEMO_1_RAW6 : RESOURCE_ID_DEMO_2_RAW6;
+  return ((now_min / interval + shake) % 2u) == 0 ? DEMO_1 : DEMO_2;
 }
 
 /* ---- scenario ---- */
@@ -465,7 +476,7 @@ static void test_hold_demo(void) {
   model_album_changed();
   model_tick(at(10, 0));
   CHECK_EQ(shim_ui_last_resource(), expect_demo(lmin(10, 0), INTERVAL, 0));
-  CHECK_EQ(shim_ui_last_resource(), RESOURCE_ID_DEMO_1_RAW6);
+  CHECK_EQ(shim_ui_last_resource(), DEMO_1);
   shim_ui_reset_counters();
 
   model_sync_hold(true);
@@ -476,7 +487,7 @@ static void test_hold_demo(void) {
   model_sync_hold(false);
   CHECK_EQ(shim_ui_resource_calls(), 1);
   CHECK_EQ(shim_ui_persist_calls(), 0);
-  CHECK_EQ(shim_ui_last_resource(), RESOURCE_ID_DEMO_2_RAW6);
+  CHECK_EQ(shim_ui_last_resource(), DEMO_2);
   CHECK_EQ(shim_ui_photo_changed(), 1);
   CHECK(log_is("rot(sync)"));
   CHECK(strstr(shim_log_last(), " slot=255 demo=1 ") != NULL);
@@ -1009,6 +1020,7 @@ static void run(const char *name, void (*fn)(void)) {
 }
 
 int main(void) {
+  setvbuf(stdout, NULL, _IOLBF, 0);          /* anche su una pipe (CI): se il test cade, le righe FAIL sono gia' uscite */
   shim_set_log(getenv("GALLERIA_TEST_VERBOSE") != NULL);
   fill_photo();
   run("baseline",                 test_baseline);

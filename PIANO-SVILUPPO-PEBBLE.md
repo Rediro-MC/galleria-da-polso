@@ -1,6 +1,6 @@
 # Piano di sviluppo — piccole app per Pebble Time 2 (e Pebble 2 Duo)
 
-> **Stato:** v1.11 (26 dicembre 2026) — redatto il 24 agosto 2026 a valle di una ricerca multi-agente (8 report, 3 verificatori adversariali, 3 approfondimenti); **Fase 0 (setup) completata** lo stesso giorno, **Fase 1 chiusa** con la watchface Galleria pubblicata il 05/09/2026 — le modifiche successive sono elencate in §18, lo stato dei lavori in `docs/CONTINUA-QUI.md`.
+> **Stato:** v1.12 (26 dicembre 2026) — redatto il 24 agosto 2026 a valle di una ricerca multi-agente (8 report, 3 verificatori adversariali, 3 approfondimenti); **Fase 0 (setup) completata** lo stesso giorno, **Fase 1 chiusa** con la watchface Galleria pubblicata il 05/09/2026 — le modifiche successive sono elencate in §18, lo stato dei lavori in `docs/CONTINUA-QUI.md`.
 > **Per chi:** l'utente e Claude. Va letto a inizio di ogni sessione di lavoro sul progetto.
 > **Obiettivi dichiarati:** (1) app **performanti**, (2) che **sfruttano al meglio il display del Pebble Time 2**, (3) che **funzionano bene senza connessione continua al telefono**, (4) che **consumano poca memoria**.
 > **Ambiente:** Ubuntu 26.04 x86_64, **senza sudo**, Python 3.14 di sistema (senza pip/ensurepip), Node 22, gcc 15, niente Docker/QEMU/arm-gcc di sistema. 8 core, 5,3 GB RAM, 99 GB liberi su `/home`.
@@ -24,7 +24,7 @@
 | # | Decisione | Motivo (dettagli nelle sezioni indicate) |
 |---|---|---|
 | 1 | **Linguaggio: C nativo** (Pebble C SDK). Niente Alloy/JS per le app "vere"; niente Rocky.js (rimosso dal firmware). | Footprint minimo, controllo totale, unico linguaggio che gira anche su Pebble 2 Duo. Alloy solo per eventuali prototipi grafici rapidi su emery. §4 |
-| 2 | **Target primario `emery`** (Pebble Time 2), secondario **`flint`** (Pebble 2 Duo — **non** `diorite`), opzionale `gabbro` (Round 2). In `package.json`: `"targetPlatforms": ["emery", "flint"]` (+ `"gabbro"` quando si gestisce il round). | Solo la build nativa emery ottiene 200×228, 128 KiB di RAM e le API touch/RGB/speaker. §2.3, §7.6 |
+| 2 | **Target primario `emery`** (Pebble Time 2), secondario **`flint`** (Pebble 2 Duo — **non** `diorite`), opzionale `gabbro` (Round 2). In `package.json`: `"targetPlatforms": ["emery", "flint"]` (+ `"gabbro"` quando si gestisce il round). → 26/12/2026 (S21): Galleria compila anche per `gabbro`, solo sul ramo `round2` e solo in lavorazione (la foto; versione 1.4.0, non pubblicata). | Solo la build nativa emery ottiene 200×228, 128 KiB di RAM e le API touch/RGB/speaker. §2.3, §7.6 |
 | 3 | **Progettare a 200×228 per primo**, poi degradare a 144×168 B/N. Layout derivato da `layer_get_unobstructed_bounds()`, mai coordinate hardcoded. | Un'app "portata" da 144×168 e scalata è visibilmente peggiore. §7 |
 | 4 | **Dark mode di default** (sfondo nero, testo chiaro), max 3–4 colori oltre bianco/nero, scelti dalla tabella "resa reale" (§7.2). | Il pannello MiP ha contrasto ~20:1: i colori saturi su bianco collassano. §7.2 |
 | 5 | **`MINUTE_UNIT` sempre** nelle watchface; nessuna animazione continua; animare solo su evento e solo se `light_is_on()`. | Backlight, watchface animate e health sono i 3 maggiori consumatori dichiarati da Core Devices. §9 |
@@ -121,6 +121,8 @@ Content size default             Large (Small irraggiungibile, ExtraLarge raggiu
 Wakeup                           max 8 per app, non entro 30 s, finestra ±1 min esclusiva
 AppGlance                        max 8 slice, sottotitolo ≤150 char — solo watchapp
 ```
+
+→ 26/12/2026 (S21), **gabbro (Pebble Round 2)**, dal sorgente di PebbleOS e in emulatore, mai su un orologio vero: schermo 260×260 rotondo, 53.560 pixel visibili; budget dell'app 128 KiB come emery; framebuffer `GBitmapFormat8BitCircular`, fuori dall'heap dell'app; una bitmap a 8 bit a tutto schermo costerebbe 67.640 B di heap; Quick View alta 59 px sulle righe 161–219, e sotto la watchface si vede ancora. Dettagli in `docs/design/galleria-s21-round2.md` §2.
 
 Compilazione app (tutte le piattaforme): `-std=c99 -mcpu=cortex-m3 -mthumb -Os -fPIE -ffunction-sections -fdata-sections -Wall -Wextra -Werror`, **niente FPU, niente libm/libgcc** (`sqrt`, `sin`, `%f` non esistono). → 22/11/2026 (S17): stessi flag con l'SDK 4.44, che per emery e flint (piattaforme senza `FROZEN_AT_REVISION`, come già nel 4.33.1: cambia il waf) aggiunge al link `-nostartfiles` e `-lm`: «niente libm» vale per il 4.33.1 (che con il 4.44 `sqrt` linki davvero è dedotto, non provato) e la regola zero float (§17.3 punto 5) resta una scelta di progetto. Il 4.44 aggiunge il proprio avvio (`pbl_process_entry`): +108 B di statico per Galleria, con il `.text` dei sorgenti identico al byte. La formula «`size -A` .text+.data+.bss + 256» vale per Galleria con il 4.33.1 (con il 4.44 è + 248 e cambia da app ad app): il numero giusto è il «Total footprint in RAM» della build.
 
@@ -252,11 +254,13 @@ YAML che divergono sono peggio di nessuno). In sintesi, così da sapere che cosa
   24/12/2026; prima, con D166, anche il 4.33.1): Node 22 + `uv`, librerie QEMU da `apt`, cache di `~/.local/share/pebble-sdk` per SDK,
   pebble-tool **5.5.1** pinnato nelle `env` con `tools/pebble-tool-constraints.txt`, `pebble build` con il
   blocco `MEMORY USAGE` estratto dal log, passo «Timbro» (`tools/pbw_info.py`:
-  timbro 5.110, firmware minimo 4.44.3, manifest 2 e piattaforme `emery,flint` per tutte; per Galleria anche il
+  timbro 5.110, firmware minimo 4.44.3, manifest 2; piattaforme `emery,flint,gabbro` per Galleria sul ramo `round2`,
+  `emery,flint` per Galleria su `main` e sempre per le altre due app; per Galleria anche il
   solo permesso `Health` e l'UUID dello store, `--expect-uuid` (D201); per le altre due nessun permesso), passo
   «Permesso Health» (se `nm` trova nell'ELF dell'app o del worker un simbolo `health_service_*` che legge dati di
   salute, il `.pbw` deve avere manifest 2 e il solo permesso `Health`), screenshot emery headless (`--vnc`,
-  *best effort*), artefatti `.pbw` + `build.log` + `pbw_info.txt` + `emery.png`;
+  *best effort*) e, sul ramo `round2` e solo per Galleria, anche gabbro; artefatti `.pbw` + `build.log` + `pbw_info.txt` +
+  `emery.png` (+ `gabbro.png`);
 - job **`galleria-host-tests`**: `make -C apps/galleria/test` (C con gcc, node, Python), senza SDK.
 
 In tutto 4 job. Un'app o un SDK senza attese scritte nel passo «Timbro» fa fallire la CI: un'app nuova va aggiunta
@@ -476,7 +480,8 @@ Definition of Done per app: gate D–G superati, `docs/design/<app>.md` allineat
 ### 12.1 Matrice emulatore
 ```bash
 pebble build
-for P in emery flint; do pebble install --emulator $P && pebble screenshot --emulator $P --no-open shot_$P.png; done
+for P in emery flint; do   # + gabbro se l'app lo dichiara (Galleria, ramo round2)
+  pebble install --emulator $P && pebble screenshot --emulator $P --no-open shot_$P.png; done
 pebble emu-set-timeline-quick-view on --emulator emery     # e off
 pebble emu-set-content-size medium|large|x-large --emulator emery   # su emery: Medium/Large/ExtraLarge
 pebble emu-bt-connection --connected no --emulator emery   # offline dal primo avvio
@@ -550,7 +555,7 @@ Con `--ritardo 40` la sync di 2 foto riesce su emery e flint; il dev server dell
 | **1 — Watchface pilota** ✅ *(Galleria)* | Archetipo W (§14.2). Esercita: display (LECO 60, dark, quick view, content size), `MINUTE_UNIT`, indicatori BT/batteria con `peek`, persist impostazioni, opzionale Clay+enamel. | **pubblicata il 05/09/2026** (0.1.0 beta e 0.2.0, store Core); restano **48 h di batteria** da misurare e la palette da confrontare con una foto del vetro |
 | **2 — Watchapp offline** | Archetipo U. Esercita: MenuLayer + touch navigation, menu impostazioni on-watch, persist versionato con CRC, wakeup con jitter, AppGlance con `time_since`, ActionBar/ActionMenu, speaker/backlight RGB come feedback. | pubblicata; heap e footprint documentati |
 | **3 — App con sync opportunistica** | Archetipo S. Esercita: PKJS sync worker (XHR, cache telefono, `FetchedAt`), 4 stati UI, backoff, buffer minimi, messaggio binario unico. | pubblicata; test offline completo |
-| **4 — Consolidamento** | Estrarre `common/` (storage/sync/ui helpers) come package locale; aggiungere `gabbro` se ha senso; iterare sulle app in base ai feedback store. | librerie riusabili; app successive in giorni, non settimane |
+| **4 — Consolidamento** | Estrarre `common/` (storage/sync/ui helpers) come package locale; aggiungere `gabbro` se ha senso (→ 26/12/2026, S21: in corso in Galleria, ramo `round2`); iterare sulle app in base ai feedback store. | librerie riusabili; app successive in giorni, non settimane |
 
 ### 14.2 Archetipi di "piccola app" (per scegliere in fretta)
 - **W — Watchface**: nessun pulsante (Up/Down = timeline, Select = launcher), solo tap accel; `MINUTE_UNIT`; niente touch; tutto ciò che mostra deve esistere senza telefono (ora, data, passi, batteria, BT); dati remoti solo come complication opzionale con età.
@@ -571,7 +576,7 @@ Con `--ritardo 40` la sync di 2 foto riesce su emery e flint; il dev server dell
 | 5 | Stabilità touch (firmware) e unità con consumo anomalo | aggiornare sempre il firmware; misurare 48 h |
 | 6 | Sync store Rebble→Core | pubblicare su entrambi |
 | 7 | **Firmware installato sugli orologi degli utenti**: le app SDK 4.33.1 girano solo su fw ≥ 4.32; possibile firmware di fabbrica 4.27.1 su unità nuove; non è noto se l'app mobile forzi gli aggiornamenti. → 22/11/2026 (S17): le app SDK 4.44 girano solo su fw ≥ 4.44.3; le app si aggiornano da sole a ogni sync del locker, mentre l'aggiornamento automatico del firmware è spento di serie (si può accendere): una release compilata con il 4.44 smetterebbe di partire sugli orologi con fw ≤ 4.44.2 | un solo SDK, il 4.44, per tutte le app (D185); scrivere nella descrizione store il firmware minimo e la via d'uscita (altra watchface, poi aggiornare PebbleOS); dal 22/11/2026 l'utente ha scelto il 4.44 per le release (D168): il rischio è accettato; dal 24/12/2026 la riserva 4.33.1 non c'è più (D185) e il rimedio, mai eseguito per intero, è il tag `v1.1.0` compilato con l'SDK 4.33.1 dall'archivio, con un numero di versione mai usato (D194, §2.4); controllo con `tools/pbw_info.py` (D170) |
-| 8 | ~~Emulatore per `flint`/`gabbro`~~ ✅ verificati in Fase 0 (screenshot 144×168 e 260×260); resta la resa round reale | `gabbro` solo se si aggiunge |
+| 8 | ~~Emulatore per `flint`/`gabbro`~~ ✅ verificati in Fase 0 (screenshot 144×168 e 260×260); resta la resa round reale | `gabbro` solo se si aggiunge. → 26/12/2026 (S21): aggiunto a Galleria sul ramo `round2`, solo in emulatore; la resa su un Round 2 vero resta da vedere (l'utente non lo ha, D184) |
 | 9 | Doc ufficiali obsolete in più punti (persist "4 kB", FAQ emulatori, nota Python 3.14, peek 51 px, `targetPlatforms` di default, water resistance "TBD", guida "Conserving Battery" mai aggiornata) | fidarsi del sorgente firmware/SDK; annotare qui le discrepanze trovate |
 | 10 | Cadenza altissima dei firmware (un minor ogni pochi giorni; v4.36.0 uscita il giorno di questa ricerca) | pinnare SDK e pebble-tool (dal 21/11/2026 anche le dipendenze del tool: `tools/pebble-tool-constraints.txt`, D164); aggiornare deliberatamente |
 | 11 | Il binario `qemu-pebble` dell'SDK 4.33.1 (10.1.5-pebble14) è precedente ai tag pebble15–17 di `coredevices/qemu`: touch/decorazioni potrebbero differire. → 22/11/2026 (S17): l'SDK 4.44, attivo, porta il 10.1.5-pebble19, che avvia anche le immagini QEMU delle release provate | verificare touch col mouse in Fase 0 (sul pebble19 non ancora provato) |
@@ -613,14 +618,14 @@ repo e aspetta la prova su Android e la release 1.2.0; si aggiungono la **#15** 
 3. Per dettagli non coperti qui, aprire `docs/ricerca/<tema>.md`; solo se è una novità post-24/08/2026, consultare i changelog SDK (`…/sdk/changelogs/<ver>.md`).
 
 ### 17.2 Modo di lavorare
-- Implementare → `pebble build` (leggere `MEMORY USAGE`) → `pebble install --emulator emery` → screenshot → controllare visivamente (colori con correzione) → ripetere su `flint`. Mai dichiarare "fatto" senza build verde e screenshot.
-- Prima e dopo un cambio di tool, SDK, firmware dell'emulatore o sorgenti di Galleria: il gate ripetibile di `tools/gate/` (24/12/2026, S20). `tools/gate/gate_core.sh <etichetta> all` (build, 119 scatti, heap, test, soglie D220; ~1 ora) e `tools/gate/gate_flows.sh <etichetta>` (flussi telefono-orologio F0–F11; ~15 min), con l'emulatore in esclusiva e un'etichetta mai usata; poi `python3 tools/gate/compare.py <riferimento> <etichetta>`. Verde = `ESITO` a 0 in tutti e due, 72 scatti su 72 identici e «con heap diverso: 0» (se i sorgenti non cambiano). I riferimenti della 1.2.0, `s20b` e `s20f`, stanno fuori dal repo; come leggere le differenze: `tools/gate/README.md`. → 25/12/2026 (AF, la 1.3.0): il gate prova anche l'aspetto dell'ora foto per foto (passo `looks`; flussi F9–F11 e AF0). Durate di oggi (`af2a`/`af2f`): 59 min 46 s gli scatti (119 PNG) e 14 min 23 s i flussi. Con quei sorgenti il confronto con `s20b` deve ancora dare 72 scatti su 72, ma l'heap è più basso di 1.592–1.608 B in tutti i log, non più uguale; in fondo il gate controlla le soglie di memoria D220.
+- Implementare → `pebble build` (leggere `MEMORY USAGE`) → `pebble install --emulator emery` → screenshot → controllare visivamente (colori con correzione) → ripetere su `flint` (e su `gabbro`, se l'app lo dichiara). Mai dichiarare "fatto" senza build verde e screenshot.
+- Prima e dopo un cambio di tool, SDK, firmware dell'emulatore o sorgenti di Galleria: il gate ripetibile di `tools/gate/` (24/12/2026, S20). `tools/gate/gate_core.sh <etichetta> all` (build, 119 scatti, heap, test, soglie D220; ~1 ora) e `tools/gate/gate_flows.sh <etichetta>` (flussi telefono-orologio F0–F11; ~15 min), con l'emulatore in esclusiva e un'etichetta mai usata; poi `python3 tools/gate/compare.py <riferimento> <etichetta>`. Verde = `ESITO` a 0 in tutti e due, 72 scatti su 72 identici e «con heap diverso: 0» (se i sorgenti non cambiano). I riferimenti della 1.2.0, `s20b` e `s20f`, stanno fuori dal repo; come leggere le differenze: `tools/gate/README.md`. → 25/12/2026 (AF, la 1.3.0): il gate prova anche l'aspetto dell'ora foto per foto (passo `looks`; flussi F9–F11 e AF0). Durate di oggi (`af2a`/`af2f`): 59 min 46 s gli scatti (119 PNG) e 14 min 23 s i flussi. Con quei sorgenti il confronto con `s20b` deve ancora dare 72 scatti su 72, ma l'heap è più basso di 1.592–1.608 B in tutti i log, non più uguale; in fondo il gate controlla le soglie di memoria D220. → 26/12/2026 (S21, ramo `round2`): `tools/gate/gate_round.sh <etichetta>` è il collaudo di gabbro; `tools/gate/elf_equiv.py confronta` dice senza emulatore se il codice di emery e flint è cambiato; il riferimento è la 1.3.0 (`af2a`, `af2f`).
 - Modelli (D172, regola permanente dell'utente, 22/11/2026; sostituisce i 4 livelli di importanza del 05/09/2026): **Fable** = orchestratore + scrittura del codice C dell'orologio; **Opus** = tutto il resto (ricerca, analisi, lenti, scettici e test anche sul C, PKJS, pagina, strumenti, collaudi, documenti). Testo completo in `CLAUDE.md` §Regole operative.
 - Mai commit/PR/push senza conferma dell'utente (regola di progetto esistente). Mai installare nulla fuori dall'HOME; niente sudo.
 - Aggiornare `docs/CONTINUA-QUI.md` a fine sessione e `docs/design/<app>.md` quando cambiano scelte.
 
 ### 17.3 Regole di codice C (da rispettare sempre)
-1. `targetPlatforms` include `emery` (+`flint`); feature flag (`PBL_COLOR`, `PBL_TOUCH`, …) e `PBL_API_EXISTS()` invece di nomi piattaforma.
+1. `targetPlatforms` include `emery` (+`flint`, +`gabbro` se l'app gestisce lo schermo rotondo); feature flag (`PBL_COLOR`, `PBL_ROUND`, `PBL_TOUCH`, …) e `PBL_API_EXISTS()` invece di nomi piattaforma.
 2. Layout da `layer_get_unobstructed_bounds()`; `unobstructed_area_service_subscribe()` nelle watchface; costanti di sistema; `preferred_content_size()` una volta.
 3. `tick_timer_service_subscribe(MINUTE_UNIT, …)`; un solo `layer_mark_dirty()` per tick; `window_set_background_color(w, GColorClear)` + repaint mirato; elementi dinamici in una fascia verticale; animazioni solo su evento e ≤ 500 ms; `light_is_on()`.
 4. Ogni `*_create()` ha `*_destroy()` in `window_unload`; controllare i NULL; allocare in `window_load`, mai in `update_proc`.
@@ -643,6 +648,14 @@ Comandi (`pebble build/install/screenshot/logs/kill`, `--vnc` se headless, `LD_L
 ---
 
 ## 18. Changelog del piano
+
+- **2026-12-26 v1.12** — **la foto sul Pebble Round 2** in Galleria (sessione S21, blocco 2 del piano S19): ramo **`round2`**, versione
+  **1.4.0** in lavorazione (**D223**, dell'utente), decisioni D224–D237 dell'orchestratore, specifica
+  `docs/design/galleria-s21-round2.md`. Solo in emulatore e solo la foto: l'ora è ancora fuori posto (blocco 3), la pagina non conosce
+  il Round 2 (blocco 4), **niente è pubblicato** e nessun Round 2 vero è mai stato provato. Statico di gabbro 31.092 B; emery e flint
+  identici alla 1.3.0. Aggiornati: decisione 2 (§1), §3 (riga su gabbro), §5.7, §12.1, §14.1, §15 #8, §17.2, §17.3 punto 1.
+  Piattaforme: ramo `round2` = emery, flint, gabbro; `main` e la procedura di release = emery, flint, finché il Round 2 non esce;
+  hello-emery e heapprobe = emery, flint sempre.
 
 - **2026-12-26 v1.11** — l'aspetto dell'ora foto per foto è la **Galleria 1.3.0**, numero deciso dall'utente (**D222**): `package.json`
   1.3.0, committata e caricata su GitHub su sua richiesta, **non pubblicata** nello store, dove resta la 1.2.0. Codice, risorse e

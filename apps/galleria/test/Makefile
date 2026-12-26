@@ -4,6 +4,8 @@
 # fissa (uint8_t per byte/pixel, uint16_t/uint32_t), mai char/long/size_t in aritmetica.
 # Uso: make -C apps/galleria/test            tutti i test (+ selftest Python di photo_prep.py e test JS del PKJS)
 #      make -C apps/galleria/test run-test_luma   un solo test
+#      make -C apps/galleria/test ctest           S21: tutti e soli i test C (anche con -j8; quelli dello schermo rotondo, `_round` e `_asan`,
+#                                                 con AddressSanitizer e UBSan: SAN_FLAGS qui sotto)
 #      make -C apps/galleria/test jstest          solo i test JS del PKJS (b64, album, motore, smoke)
 #      make -C apps/galleria/test devtest         solo l'autotest del dev server
 #      make -C apps/galleria/test pagecheck       S6: i18n.js/fixture_i18n.js, config_page.js e fixture_page.js aggiornati (build_i18n.py --check,
@@ -36,10 +38,20 @@ TESTS += $(if $(wildcard test_sync.c),test_sync_timing,)
 # S10 (multilingua): datefmt.c puro (data per lingua con lang forzata, separatore delle migliaia) entra in `all` solo se il test esiste.
 TESTS += $(if $(wildcard test_datefmt.c),test_datefmt,)
 
+# S21 (Round 2, docs/design/galleria-s21-round2.md §7): i bersagli dello schermo rotondo. `_round` = la stessa sorgente di test
+# compilata come su gabbro (-DPBL_ROUND e compagni), con AddressSanitizer e UBSan; i bersagli senza `_round` restano la prova
+# che su emery e flint non cambia nulla. test_round_geom non dipende dalla piattaforma: gira anche con i flag di sempre.
+TESTS += test_round_geom test_round_geom_asan test_photo_codec_round test_luma_round \
+         test_photo_round test_photo_round_check test_photo_round_alarm \
+         test_storage_round test_sync_proto_round test_model_round test_sync_round test_sync_timing_round
+
 # S18: pagecheck PRIMA di jstest: se i generati (i18n.js, fixture_i18n.js, config_page.js) non sono aggiornati lo dice
 # subito lo strumento giusto, invece di decine di fail di test_page.js sulla fixture vecchia (G45 riconosce solo un
 # artefatto assente o di struttura vecchia, non uno ben formato ma non rigenerato).
 all: $(addprefix run-,$(TESTS)) pyselftest pagecheck jstest devtest dumbtest glosscheck logstats cards
+
+# S21: i soli test C, per chi lavora sull'orologio.
+ctest: $(addprefix run-,$(TESTS))
 
 # run-<test>: ricompila se serve ed esegue (FORCE: un target .PHONY non attiverebbe la regola a pattern).
 run-%: $(OUT)/% FORCE
@@ -69,9 +81,11 @@ $(OUT)/test_storage: test_storage.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/
 $(OUT)/test_storage_adv: test_storage_adv.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -o $@ test_storage_adv.c shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c
 
-# sync_proto.c e' puro ma trascina storage.c/settings.c (<pebble.h>): stesso trattamento con -Ishim.
+# sync_proto.c e' puro ma trascina storage.c/settings.c (<pebble.h>): stesso trattamento con -Ishim. S21: con --wrap il test puo'
+# dare a sync_proto.c una quota finta, l'unico modo di arrivare al ramo NO_SPACE (test_begin_no_space).
+WRAP_QUOTA = -Wl,--wrap=storage_quota
 $(OUT)/test_sync_proto: test_sync_proto.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/sync_proto.h $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/photo_codec.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h $(SRC_DIR)/look.h | $(OUT)
-	$(CC) -Ishim $(CFLAGS) -o $@ test_sync_proto.c shim/pebble_shim.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c
+	$(CC) -Ishim $(CFLAGS) $(WRAP_QUOTA) -o $@ test_sync_proto.c shim/pebble_shim.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c
 
 # model.c usa <pebble.h> e le API di ui_photo/ui_time: compilato INALTERATO con lo shim + shim/ui_fake.c
 # (ui_photo_*/ui_time_photo_changed finti che registrano le chiamate). Revisione post code-review 29/08 (F1).
@@ -100,17 +114,89 @@ $(OUT)/test_sync_timing: test_sync.c shim/pebble.h shim/pebble_shim.c shim/ui_fa
 	$(CC) -Ishim $(CFLAGS) -DGALLERIA_DEBUG_TIMING=1 -o $@ test_sync.c shim/pebble_shim.c shim/ui_fake.c $(SRC_DIR)/sync.c $(SRC_DIR)/sync_proto.c $(SRC_DIR)/model.c $(SRC_DIR)/rotation.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c
 
 
+# ---- S21: schermo rotondo (Round 2, gabbro) ----
+# Sanitizer: si usano se questo gcc li ha E se un programma compilato cosi' parte davvero (su certi kernel ASan non parte);
+# altrimenti un avviso, e gli stessi test girano senza. -Wno-error: con i sanitizer gli avvisi di gcc hanno falsi allarmi che
+# cambiano da una versione all'altra (documentazione di gcc); gli stessi sorgenti passano da -Werror nella build dell'SDK.
+# `make SAN_FLAGS= OUT=<altra cartella>` li toglie. In CI ($CI non vuota, come su GitHub Actions) un gcc che non li sa usare e'
+# un ERRORE: li' l'avviso non lo leggerebbe nessuno, e senza ASan una lettura un byte oltre round_table.h passa (rilievo H-1).
+SAN_FLAGS  ?= -fsanitize=address,undefined -fno-sanitize-recover=all -O1 -Wno-error
+SAN_OK      = $(OUT)/san_flags
+ROUND_DEFS  = -DPBL_ROUND -DPBL_COLOR -DPBL_DISPLAY_WIDTH=260 -DPBL_DISPLAY_HEIGHT=260
+ROUND_CC    = $(CC) -Ishim $(CFLAGS) $(ROUND_DEFS) $$(cat $(SAN_OK))
+# Dipendenze larghe apposta: un header toccato in src/c ricompila tutti i bersagli rotondi.
+ROUND_HDRS  = $(wildcard $(SRC_DIR)/*.h) shim/pebble.h round_ref.h Makefile
+C_CODEC_R   = $(SRC_DIR)/photo_codec.c $(SRC_DIR)/round_geom.c
+C_STORE     = $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c
+
+$(SAN_OK): Makefile | $(OUT)
+	@echo 'int main(void) { return 0; }' > $(OUT)/san_probe.c; \
+	if $(CC) $(SAN_FLAGS) -o $(OUT)/san_probe $(OUT)/san_probe.c > /dev/null 2>&1 && ./$(OUT)/san_probe > /dev/null 2>&1; then \
+	  echo '$(SAN_FLAGS)' > $@; \
+	elif [ -n "$$CI" ]; then \
+	  echo "ERRORE: $(CC) senza AddressSanitizer/UBSan funzionanti (SAN_FLAGS): in CI i test rotondi li vogliono"; exit 1; \
+	else echo > $@; echo "AVVISO: $(CC) senza AddressSanitizer/UBSan funzionanti: test rotondi compilati senza"; fi
+
+# Tabella, offset, espansione e i due CRC condivisi con tools/photo_prep.py. round_geom.c non ha condizioni di piattaforma.
+SRC_GEOM = test_round_geom.c $(SRC_DIR)/round_geom.c $(SRC_DIR)/photo_codec.c $(SRC_DIR)/crc.c
+$(OUT)/test_round_geom: $(SRC_GEOM) $(ROUND_HDRS) | $(OUT)
+	$(CC) $(CFLAGS) -o $@ $(SRC_GEOM)
+$(OUT)/test_round_geom_asan: $(SRC_GEOM) $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(CC) $(CFLAGS) $$(cat $(SAN_OK)) -o $@ $(SRC_GEOM)
+
+# I casi raw6/raw1 di sempre, piu' il formato 3: ha una lunghezza (solo qui) e non si decodifica.
+$(OUT)/test_photo_codec_round: test_photo_codec.c $(C_CODEC_R) $(SRC_DIR)/crc.c $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -o $@ test_photo_codec.c $(C_CODEC_R) $(SRC_DIR)/crc.c
+
+$(OUT)/test_luma_round: test_luma_round.c $(SRC_DIR)/luma.c $(SRC_DIR)/round_geom.c $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -o $@ test_luma_round.c $(SRC_DIR)/luma.c $(SRC_DIR)/round_geom.c
+
+# ui_photo_rnd.c INALTERATO, con bitmap, disegno e framebuffer rotondo finti (shim/gfx_fake.c, -DSHIM_GFX) e sync_proto.c,
+# storage.c veri. _check = build di prova GALLERIA_DEBUG_ROUND=1; _alarm = =2, il guasto voluto: l'allarme deve suonare.
+SRC_PHOTO_R = test_photo_round.c shim/pebble_shim.c shim/gfx_fake.c $(SRC_DIR)/ui_photo_rnd.c $(SRC_DIR)/sync_proto.c $(C_CODEC_R) $(C_STORE)
+$(OUT)/test_photo_round: $(SRC_PHOTO_R) shim/gfx_fake.h $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -DSHIM_GFX -o $@ $(SRC_PHOTO_R)
+$(OUT)/test_photo_round_check: $(SRC_PHOTO_R) shim/gfx_fake.h $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -DSHIM_GFX -DGALLERIA_DEBUG_ROUND=1 -DGALLERIA_LOG_VERBOSE=1 -o $@ $(SRC_PHOTO_R)
+$(OUT)/test_photo_round_alarm: $(SRC_PHOTO_R) shim/gfx_fake.h $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -DSHIM_GFX -DGALLERIA_DEBUG_ROUND=2 -o $@ $(SRC_PHOTO_R)
+
+# Le suite di sempre con il formato nativo 3 (40.680 B, 159 chunk, 10 messaggi): cambiano solo le costanti in testa al file.
+$(OUT)/test_storage_round: test_storage.c shim/pebble_shim.c $(C_STORE) $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -o $@ test_storage.c shim/pebble_shim.c $(C_STORE)
+
+$(OUT)/test_sync_proto_round: test_sync_proto.c shim/pebble_shim.c $(SRC_DIR)/sync_proto.c $(C_CODEC_R) $(C_STORE) $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) $(WRAP_QUOTA) -o $@ test_sync_proto.c shim/pebble_shim.c $(SRC_DIR)/sync_proto.c $(C_CODEC_R) $(C_STORE)
+
+SRC_MODEL_R = shim/pebble_shim.c shim/ui_fake.c $(SRC_DIR)/model.c $(SRC_DIR)/rotation.c $(C_CODEC_R) $(C_STORE)
+$(OUT)/test_model_round: test_model.c $(SRC_MODEL_R) shim/ui_fake.h $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -o $@ test_model.c $(SRC_MODEL_R)
+
+SRC_SYNC_R = test_sync.c $(SRC_DIR)/sync.c $(SRC_DIR)/sync_proto.c $(SRC_MODEL_R)
+$(OUT)/test_sync_round: $(SRC_SYNC_R) shim/ui_fake.h $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -o $@ $(SRC_SYNC_R)
+$(OUT)/test_sync_timing_round: $(SRC_SYNC_R) shim/ui_fake.h $(ROUND_HDRS) $(SAN_OK) | $(OUT)
+	$(ROUND_CC) -DGALLERIA_DEBUG_TIMING=1 -o $@ $(SRC_SYNC_R)
+
 # Autotest del tool Python (pack6/pack1/CRC32 contro i vettori noti; nessuna foto necessaria).
 # D165 (22/11/2026): anche tools/pbw_info.py --selftest (.pbw sintetici in memoria, solo stdlib; tools/README.md §20).
 # AF (25/12/2026): e tools/gate/looks_parse.py --selftest (parser del caso degli aspetti per foto del gate; serve Pillow).
 PBW_INFO = ../../../tools/pbw_info.py
 LOOKS_PARSE = ../../../tools/gate/looks_parse.py
+# S21 (Round 2): la tabella del cerchio (generata in src/c/round_table.h), l'equivalenza del codice macchina e il lettore dei log
+# del gate di gabbro. Senza la guardia «assente, saltato»: se uno di questi file non c'e' (dimenticato in un commit) make fallisce.
+GEN_ROUND = ../../../tools/gen_round_table.py
+ELF_EQUIV = ../../../tools/gate/elf_equiv.py
+ROUND_PARSE = ../../../tools/gate/round_parse.py
 pyselftest:
 	$(PYTHON) $(PHOTO_PREP) --selftest
 	@if [ -f $(BUILD_I18N) ]; then $(PYTHON) $(BUILD_I18N) --selftest; else echo "pyselftest: $(BUILD_I18N) assente, saltato"; fi
 	@if [ -f $(GLOSS_CHECK) ]; then $(PYTHON) $(GLOSS_CHECK) --selftest; else echo "pyselftest: $(GLOSS_CHECK) assente, saltato"; fi
 	@if [ -f $(PBW_INFO) ]; then $(PYTHON) $(PBW_INFO) --selftest; else echo "pyselftest: $(PBW_INFO) assente, saltato"; fi
 	@if [ -f $(LOOKS_PARSE) ]; then $(PYTHON) $(LOOKS_PARSE) --selftest; else echo "pyselftest: $(LOOKS_PARSE) assente, saltato"; fi
+	$(PYTHON) $(GEN_ROUND) --selftest
+	$(PYTHON) $(ELF_EQUIV) --selftest
+	$(PYTHON) $(ROUND_PARSE) --selftest
 
 # Test node del PKJS: base64url (src/pkjs/b64.js + fixture test/fixture_photo.js generata da
 # ./gen_sync_fixture.py), album (S5b: src/pkjs/album.js + crc.js), motore di sync (S5b:
@@ -118,12 +204,13 @@ pyselftest:
 # NODE_PATH=shim risolve require('message_keys') (chiavi generate dall'SDK) e gli shim.
 # Node non è una dipendenza dell'SDK: se manca, avvisa e non fa fallire il make.
 # S12: test_preview.js (anteprima della config page) sta nella lista come gli altri: il ciclo qui
-# sotto salta i file assenti, quindi finche' V1 non lo scrive il target resta verde.
-JSTESTS = test_b64.js test_album.js test_sync_engine.js smoke_s5b.js test_index_retry.js test_devstorage.js test_devpage.js test_pipeline.js test_preview.js test_page.js
+# sotto salta i file assenti, quindi finche' V1 non lo scrive il target resta verde. S21: test_formats.js no, deve esserci.
+JSTESTS = test_b64.js test_album.js test_formats.js test_sync_engine.js smoke_s5b.js test_index_retry.js test_devstorage.js test_devpage.js test_pipeline.js test_preview.js test_page.js
 jstest:
 	@if command -v $(NODE) >/dev/null 2>&1; then \
 	  for t in $(JSTESTS); do \
-	    if [ -f $$t ]; then echo "== $$t"; NODE_PATH=shim $(NODE) $$t || exit 1; else echo "jstest: $$t assente, saltato"; fi; \
+	    if [ -f $$t ]; then echo "== $$t"; NODE_PATH=shim $(NODE) $$t || exit 1; \
+	    elif [ $$t = test_formats.js ]; then echo "jstest: $$t assente"; exit 1; else echo "jstest: $$t assente, saltato"; fi; \
 	  done; \
 	else echo "jstest: $(NODE) non trovato, test JS saltati"; fi
 
@@ -174,12 +261,19 @@ pagecheck:
 	  else cat $(OUT)/gen_digits_check.log; exit 1; fi; \
 	else echo "pagecheck: $(PEBBLE_PY) assente, gen_digits.py --check saltato (maschere non verificate)"; fi
 	@if [ -f $(GEN_PREVIEW_FIXTURE) ]; then $(PYTHON) $(GEN_PREVIEW_FIXTURE) --check; else echo "pagecheck: $(GEN_PREVIEW_FIXTURE) assente, saltato"; fi
+	@$(PYTHON) $(GEN_ROUND) --check
 # S14 (D140): ui_time.c non si compila su host, quindi la sua copia della regola dell'alone automatico
-# (`>= LUMA_HALO_PCT` in prv_apply_text_style) non ha un test: tripwire testuale sulle due copie C
-# (quella di luma.c ha il suo pin in test_luma.c). Esce 1 se una delle due torna a `>`.
-	@if grep -qF ') >= LUMA_HALO_PCT;' $(SRC_DIR)/ui_time.c && grep -qF 'r->halo = r->bad_pct >= LUMA_HALO_PCT;' $(SRC_DIR)/luma.c; then \
-	  echo "pagecheck: alone automatico >= LUMA_HALO_PCT in ui_time.c e luma.c (D140)"; \
+# (`>= LUMA_HALO_PCT` in prv_apply_text_style) non ha un test: tripwire testuale sulle copie C (quelle di luma.c hanno il
+# loro pin in test_luma.c e test_luma_round.c). Esce 1 se una torna a `>`. S21: in luma.c le copie sono DUE, 8 bit e
+# raw6r del Round 2; si contano, perche' un grep da solo sarebbe contento anche con una sola.
+	@if grep -qF ') >= LUMA_HALO_PCT;' $(SRC_DIR)/ui_time.c && [ "$$(grep -cF 'r->halo = r->bad_pct >= LUMA_HALO_PCT;' $(SRC_DIR)/luma.c)" = 2 ]; then \
+	  echo "pagecheck: alone automatico >= LUMA_HALO_PCT in ui_time.c e luma.c (D140; due copie in luma.c, S21)"; \
 	else echo "pagecheck: regola dell'alone (>= LUMA_HALO_PCT, D140) cambiata in ui_time.c o luma.c"; exit 1; fi
+# S21 (D230, D236): anche il ramo rotondo della luma sta in ui_time.c e su host non si compila. Senza di lui il Round 2
+# leggerebbe la foto a 6 bit come se fosse a 8 (ui_photo_data da' stride 0): colore del testo a caso, nessun errore.
+	@if grep -A1 -F '#if defined(PBL_ROUND)' $(SRC_DIR)/ui_time.c | grep -qF 'luma_compute_raw6r(data, band, &s_luma);'; then \
+	  echo "pagecheck: ramo rotondo della luma in ui_time.c (S21)"; \
+	else echo "pagecheck: ramo PBL_ROUND di prv_compute_luma (luma_compute_raw6r) sparito da ui_time.c"; exit 1; fi
 # S18 (D173, D175): anche il cablaggio C del mese in lingua automatica (B1) e le due guardie della batteria (B3)
 # stanno in ui_time.c e main.c, che su host non si compilano: i test host coprono solo la funzione pura
 # datefmt_auto_month. Tripwire testuale sui punti che il collaudo in emulatore ha verificato (hook
@@ -234,4 +328,4 @@ csptest:
 mutants:
 	@mkdir -p $(OUT); if command -v $(NODE) >/dev/null 2>&1; then GAL_MUT_OUT=$(OUT) $(NODE) mutants_preview.js; else echo "mutants: $(NODE) non trovato, saltato"; fi
 
-.PHONY: all clean pyselftest jstest devtest dumbtest pagecheck glosscheck logstats cards browsertest csptest mutants FORCE
+.PHONY: all ctest clean pyselftest jstest devtest dumbtest pagecheck glosscheck logstats cards browsertest csptest mutants FORCE

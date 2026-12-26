@@ -31,7 +31,7 @@ typedef struct __attribute__((packed)) {
   uint8_t  state;        /* GAL_SLOT_EMPTY / GAL_SLOT_VALID */
   uint8_t  format;       /* PHOTO_FMT_* (photo_codec.h) */
   uint16_t generation;   /* +1 a ogni sostituzione */
-  uint16_t length;       /* byte del payload (34.200 raw6 / 3.024 raw1; ≤ 65.535). Fino alla 1.2.0 era uint32: i 16 bit
+  uint16_t length;       /* byte del payload (34.200 raw6 / 3.024 raw1 / 40.680 raw6r; ≤ 65.535). Fino alla 1.2.0 era uint32: i 16 bit
                             alti, sempre 0 nei record esistenti, sono diventati `look` (stessi byte, nessuna conversione) */
   uint16_t look;         /* AF (D206): aspetto dell'ora di QUESTA foto, parola di look.h; 0 = come le altre */
   uint32_t crc32;        /* CRC-32 zlib del payload */

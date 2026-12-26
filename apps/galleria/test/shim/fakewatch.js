@@ -6,7 +6,7 @@
  * realistiche, guasti compresi (STATUS persi, NACK, timeout di silenzio, wipe).
  *
  *   var FakeWatch = require('fakewatch');            // NODE_PATH=test/shim
- *   var w = new FakeWatch({ format: 1, maxChunk: 4096, log: console.log });
+ *   var w = new FakeWatch({ format: 1, maxChunk: 4096, log: console.log });   // format: 1 emery, 2 flint, 3 gabbro (S21)
  *   var replies = w.handle(dict);                    // dict con chiavi numeriche (message_keys)
  *   w.wipe(); w.slots[k]; w.settings; w.order; w.dropStatus = 1; w.idle();
  *   w.openMs = 2150;                                 // HELLO.OPEN_MS (v1.9); w.noOpenMs = orologio vecchio
@@ -63,7 +63,7 @@ var MSG = { JS_READY: 1, HELLO: 2, SYNC_REQUEST: 3, SYNC_READY: 4, PHOTO_BEGIN: 
             PHOTO_END: 7, STATUS: 8, SYNC_DONE: 9, SETTINGS: 10, ALBUM_ORDER: 11, ALBUM_DELETE: 12,
             ALBUM_LOOKS: 13 };
 var CODE = { OK: 0, CRC_ERR: 1, NO_SPACE: 2, BAD_FORMAT: 3, BUSY: 4, SEQ_ERR: 5, NOT_SUPPORTED: 6, STORAGE_ERR: 7 };
-var FMT_LEN = { 1: 34200, 2: 3024 };
+var FMT_LEN = { 1: 34200, 2: 3024, 3: 40680 };   /* photo_format_length() (photo_codec.c); 3 = raw6r, gabbro. Copia voluta: non viene da formats.js */
 var MAX_SLOTS = 12, SLOT_NONE = 0xFF, CHUNK = 256;
 var DEFAULT_SETTINGS = [1, 0, 0, 0, 0, 0, 0, 30, 0, 0, 1, 15, 0, 0, 0, 0, 0, 0];   /* settings.c, 18 B senza crc16 */
 /* S8/D21: il byte 12 e' `digit_style` (0 = pieno), ex primo dei sei `reserved`; il default resta 0,

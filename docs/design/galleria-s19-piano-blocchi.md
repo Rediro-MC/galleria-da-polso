@@ -36,12 +36,19 @@
 > dall'utente, **D222**), su GitHub e non ancora nello store. La release del Round 2, qui «prevista 1.3.0», prende il numero dopo (§3,
 > regola 6). AF cambia persist, protocollo, C e pagina: per il ramo `round2` conviene partire dal commit che porta la 1.3.0, non più da
 > `7b88741` (proposta). Specifica: `galleria-af-aspetto-per-foto.md`.
+>
+> → **26/12/2026 (S21)**: **blocco 2 fatto al banco**, sul ramo `round2` partito da `0ec5ac3` (la 1.3.0), con la specifica
+> `galleria-s21-round2.md`. La release del Round 2 è la **1.4.0** (**D223**, numero deciso dall'utente). Vale solo per l'emulatore e
+> solo per la foto: l'ora è ancora fuori posto (blocco 3), la pagina non conosce il Round 2 (blocco 4), niente è pubblicato e nessun
+> Round 2 vero è mai stato provato. L'utente ha detto «Procediamo con blocco 2» senza rispondere alle domande 8–11: la 8 e la 10
+> le ha chiuse l'orchestratore con l'opzione consigliata (**D224**, **D225**); la 9 e la 11 restano aperte per il blocco 3. Prossimo: il
+> blocco 3. Il testo qui sotto resta quello del 24/12.
 
 ## 0. In breve
 
 - **Cinque blocchi, due release.** Blocco 1: base nuova (un solo SDK, permessi nuovi, scheda dello store) → **1.2.0**.
   Blocchi 2–5: Pebble Round 2 (foto, ora nel cerchio, pagina sul telefono, collaudo e store) → **release Round 2**, prevista
-  1.3.0.
+  1.3.0. → 26/12/2026 (S21): è la **1.4.0** (D223).
 - **Solo firmware nuovo** costa poco: l'SDK 4.44 è ancora l'ultimo pubblico e nel C non c'è nessun ramo che dipenda dalla
   versione del firmware. È lavoro di CI, strumenti e regole. La 1.1.0 pubblicata **parte su PebbleOS 4.48.3**, il firmware
   di oggi (provato in emulatore sulle immagini della release).
@@ -238,10 +245,14 @@ il blocco che le usa le prende, dopo le risposte dell'utente alle domande di §5
    vero (potrebbero entrare nella misura della batteria).
 4. **Il Round 2 vive sul ramo `round2`** (dal commit di chiusura del blocco 1, anche se la 1.2.0 non è ancora uscita; le correzioni fatte poi su `main` si riportano sul ramo) fino alla sua release: `main` resta pubblicabile per una
    correzione urgente. Nella procedura di release `--expect-platforms emery,flint` finché il Round 2 non esce.
+   → 26/12/2026 (S21): il ramo è partito dal commit della 1.3.0, `0ec5ac3` (D224). Piattaforme: ramo `round2` = emery, flint, gabbro;
+   `main` e la procedura di release = emery, flint, finché il Round 2 non esce; hello-emery e heapprobe = emery, flint sempre.
 5. **Copie dell'app per agenti e prove**: senza `build/` e senza `.lock-waf*`, e mai `pebble clean` in una copia (il
    24/12/2026 ha cancellato il `build/` dell'originale; rimesso il `.pbw` pubblicato).
 6. **Numeri di versione**: `major.minor.0`. Una correzione urgente dopo la 1.2.0 prende il numero successivo e la release
    Round 2 slitta di uno.
+   → 26/12/2026 (S21): la 1.3.0 è dell'aspetto per foto (D222) e la 1.4.0 del Round 2 (D223). Che numero prende una correzione
+   urgente dopo la 1.3.0 è da decidere con l'utente: o il Round 2 slitta, o si cambia la regola.
 7. **Ogni workflow sotto 25–40 agenti** (un blocco ne usa più d'uno), blocchi riprendibili: i limiti di sessione hanno già interrotto lavori più grandi.
 
 ## 4. I blocchi
@@ -283,6 +294,11 @@ della sonda (1.6 d), si parte con la striscia 260×8 e la scelta si conferma all
 
 **Taglia L** (≈ 40–55 agenti, 3–4 h). Sul ramo `round2`. Alla fine, nell'emulatore rotondo la foto riempie il cerchio,
 arriva dal telefono finto e sopravvive al riavvio; **l'ora è ancora fuori posto** (blocco 3).
+
+→ 26/12/2026 (S21): **fatto al banco**. Specifica, esiti e residui in `galleria-s21-round2.md`; sessione in `apps/galleria/PIANO.md` §4
+«S21». Cambia rispetto al testo qui sotto: le soglie di memoria del passo 2.1 (40, 36 e 28 KB) erano stime di prima
+dell'aspetto per foto e sono sostituite da **D235** (41.500, 36.500, 34.500 e 27.000 B); le soglie di tempo restano proposte, perché
+nessun tempo è stato misurato su un orologio; la geometria delle tre disposizioni passa al blocco 3 (D236).
 
 | Passo | Che cosa | Chi |
 |---|---|---|
@@ -387,6 +403,16 @@ Tre appuntamenti: **subito** (domande 1–7), **a fine blocco 1** (la prova 1.6 
    *consigliato*.
 
 **Prima del blocco 2**
+
+→ **26/12/2026 (S21)**: il blocco 2 è partito con «Procediamo con blocco 2», **senza una risposta dell'utente a queste quattro
+domande**. Che cosa ne è (testo intero in `galleria-s21-round2.md` §1; l'utente può rovesciare le scelte dell'orchestratore):
+
+| Domanda | Esito | Decisione |
+|---|---|---|
+| 8, ramo `round2` | chiusa dall'**orchestratore** con l'opzione consigliata: ramo da `0ec5ac3`, push del solo ramo, unione in `main` quando l'utente la chiede. Commit e push di questo blocco li ha chiesti l'utente (D223) | **D224** |
+| 9, quante disposizioni | **aperta**: serve per il blocco 3, si decide davanti agli scatti di gabbro | — |
+| 10, quante foto | chiusa dall'**orchestratore** con l'opzione consigliata: 12 | **D225** |
+| 11, cambio di fuso e dati di settembre | **aperta**: serve per il blocco 3 | — |
 
 8. Ramo `round2` e un permesso unico per i commit di fine blocco su quel ramo (push solo su richiesta) — *consigliato*:
    senza, tre blocchi interi resterebbero solo nell'albero di lavoro.

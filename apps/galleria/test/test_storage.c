@@ -39,10 +39,17 @@ static int g_ok, g_fail;
 
 #define QUOTA_OK        (1024u * 1024u)      /* 1 MiB: album abilitato */
 #define QUOTA_BAD       4096u                /* fallback SDK < 4.17: album disabilitato */
+#if defined(PBL_ROUND)                       /* S21: la stessa suite con il formato nativo del Round 2, raw6r (test_storage_round) */
+#define FMT_RAW6        3                    /* «nativo», qui e sotto: PHOTO_FMT_RAW6_ROUND_260 */
+#define PHOTO_LEN       40680u
+#define PHOTO_CHUNKS    159                  /* 158 x 256 + 232 */
+#define LAST_CHUNK_N    232
+#else
 #define FMT_RAW6        1                    /* PHOTO_FMT_RAW6_200x228 (photo_codec.h) */
 #define PHOTO_LEN       34200u               /* raw6 200x228 */
 #define PHOTO_CHUNKS    134                  /* 133 x 256 + 152 */
 #define LAST_CHUNK_N    152
+#endif
 
 static uint8_t g_photo[PHOTO_LEN];
 static uint8_t g_ref[GAL_CHUNK_BYTES];       /* copia del manifest valido persistito (+ padding) */
@@ -2862,7 +2869,7 @@ static void build_120(uint8_t *b, uint8_t n, const GalSettings *st) {
     uint8_t *s = b + 20 + 16u * k;
     b[6 + k] = k;
     s[0] = 1;                                /* VALID */
-    s[1] = 1;                                /* raw6 */
+    s[1] = FMT_RAW6;                         /* formato nativo */
     put16(s + 2, 1);                         /* generation */
     put32(s + 4, PHOTO_LEN);                 /* length U32: byte 6-7 a zero */
     put32(s + 8, 0xC0DE0000u + k);           /* crc32 */
@@ -3283,6 +3290,7 @@ static void test_looks_key0(void) {
 }
 
 int main(void) {
+  setvbuf(stdout, NULL, _IOLBF, 0);          /* anche su una pipe (CI): se il test cade, le righe FAIL sono gia' uscite */
   shim_set_log(getenv("GALLERIA_TEST_VERBOSE") != NULL);
   test_sizes();
   test_init_empty();

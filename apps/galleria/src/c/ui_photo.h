@@ -5,7 +5,10 @@
  * decodifica in place col PhotoDecoder (photo_codec.h) — il costo di lettura cresce con l'offset
  * iniziale (ricerca 04 F12), quindi niente blocchi e una risorsa per foto. In S4 lo stesso decoder
  * riceve i chunk persist da 256 B. Disegno (D11): foto intera solo quando cambia (o su redraw
- * completo), solo la fascia dinamica al tick tramite una sub-bitmap creata fuori da update_proc. */
+ * completo), solo la fascia dinamica al tick tramite una sub-bitmap creata fuori da update_proc.
+ * Schermo ROTONDO (Round 2, S21): stessa API, altra implementazione (ui_photo_rnd.c). La foto resta in RAM
+ * impacchettata a 6 bit (raw6r, 40.680 B) e si espande a 8 bit mentre si disegna, in una striscia di 260×8;
+ * niente GBitmap grande e niente sub-bitmap: la fascia è un intervallo di righe. */
 #ifndef GALLERIA_UI_PHOTO_H
 #define GALLERIA_UI_PHOTO_H
 
@@ -17,7 +20,8 @@ bool ui_photo_init(void);
 /* deinit(): distrugge bitmap e sub-bitmap. */
 void ui_photo_deinit(void);
 
-/* Formato nativo della piattaforma: PHOTO_FMT_RAW6_200x228 (emery) / PHOTO_FMT_RAW1_144x168 (flint). */
+/* Formato nativo della piattaforma: PHOTO_FMT_RAW6_200x228 (emery) / PHOTO_FMT_RAW1_144x168 (flint) /
+ * PHOTO_FMT_RAW6_ROUND_260 (Round 2). */
 uint8_t ui_photo_native_format(void);
 
 /* Carica una risorsa raw (demo) nel bitmap. false se il bitmap manca, la dimensione della risorsa
@@ -43,9 +47,10 @@ void ui_photo_set_band(int16_t y0, int16_t h);
 void ui_photo_draw_full(GContext *ctx, GRect full);
 void ui_photo_draw_band(GContext *ctx, GRect band);
 
-/* Accesso ai pixel per luma (riga 0 e stride in byte); NULL se il bitmap manca. */
+/* Accesso ai pixel per luma (riga 0 e stride in byte); NULL se il bitmap manca. Sul rotondo: la foto raw6r
+ * impacchettata (da leggere con round_geom.h / luma_compute_raw6r) e stride 0. */
 const uint8_t *ui_photo_data(uint16_t *stride);
-/* Dimensioni del bitmap (0×0 se manca). */
+/* Dimensioni della foto in pixel (0×0 se manca la memoria per tenerla). */
 GSize ui_photo_size(void);
 
 #endif /* GALLERIA_UI_PHOTO_H */

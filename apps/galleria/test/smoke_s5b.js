@@ -361,6 +361,27 @@ steps.push(function (next) {
   });
 });
 
+steps.push(function (next) {
+  /* 13. S21/D231: allo stesso telefono si collega un Pebble Round 2 (formato 3). Una foto raw6r con il suo aspetto dalla
+   *     pagina all'orologio; le foto solo raw6 dell'album restano sul telefono. */
+  var R = fixture.raw6r, n13 = watch.received.length;
+  watch.wipe();
+  watch.format = 3;
+  pebble.watchInfo.platform = 'gabbro';
+  pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, order: [3, 5], looks: [{ slot: 5, photo_id: 0x5555, look: [2, 3, -1, -1] }],
+    photos: [{ slot: 5, photo_id: 0x5555, fmt: 3, len: 40680, crc: R.crc, data: R.b64, name: 'tonda' }] }) });
+  waitIdle(function (err) {
+    var got = watch.received.slice(n13);
+    check(!err, 'step13 idle');
+    check(watch.slots[5].state === 1 && (watch.slots[5].crc >>> 0) === (R.crc >>> 0) && watch.slots[5].look === 0x13, 'step13: raw6r e aspetto sull\'orologio');
+    check(crc.crc32(watch.buffers[5]) === (R.crc >>> 0) && watch.buffers[5].length === 40680, 'step13: 40.680 byte giusti');
+    check(countMsg(got, 6) === 10 && countMsg(got, 5) === 1, 'step13: un BEGIN e 10 PHOTO_DATA (got ' + countMsg(got, 5) + '/' + countMsg(got, 6) + ')');
+    check(watch.slots[3].state === 0 && hasLog('[album] slot 3: nessun payload nel formato 3 dell\'orologio (da rifare il ritaglio)'), 'step13: la foto solo raw6 non parte');
+    check(new Album(global.localStorage, function () {}).summary().indexOf('2 foto [3:6 5:R]') === 0, 'step13: album del telefono');
+    next();
+  });
+});
+
 (function run() {
   var f = steps.shift();
   if (!f) {

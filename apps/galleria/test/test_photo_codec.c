@@ -352,6 +352,31 @@ static void test_decoder_raw6(void) {
     CHECK(photo_format_length(99) == 0);
     CHECK(photo_format_row_bytes(0) == 0 && photo_format_rows(0) == 0);
     CHECK(photo_format_row_bytes(99) == 0 && photo_format_rows(99) == 0);
+    /* S21 (D229): il formato 3 (raw6r, Round 2) ha una lunghezza solo nella build rotonda; su emery e flint resta ignoto. */
+#if defined(PBL_ROUND)
+    CHECK(photo_format_length(PHOTO_FMT_RAW6_ROUND_260) == 40680u);
+#else
+    CHECK(photo_format_length(PHOTO_FMT_RAW6_ROUND_260) == 0);
+#endif
+    CHECK(PHOTO_FMT_RAW6_ROUND_260 == 3);
+    CHECK(photo_format_row_bytes(PHOTO_FMT_RAW6_ROUND_260) == 0 && photo_format_rows(PHOTO_FMT_RAW6_ROUND_260) == 0);
+    /* E non si decodifica mai, nemmeno la' (righe di lunghezza diversa: dividere per i byte di riga sarebbe uno zero): init lo
+     * rifiuta, anche con il decoder reduce da una foto vera, e da li' feed e complete non fanno nulla, neanche un pixel. */
+    CHECK(photo_decoder_init(&d, PHOTO_FMT_RAW6_200x228, g_fb6, FB6_STRIDE));
+    CHECK(photo_decoder_feed(&d, g_raw6, 256) > 0);
+    memset(g_fb6, SENT6, sizeof(g_fb6));
+    CHECK(!photo_decoder_init(&d, PHOTO_FMT_RAW6_ROUND_260, g_fb6, FB6_STRIDE));
+    CHECK(d.in_len == 0 && d.dst == NULL);
+    static const uint32_t N[] = { 0, 1, 3, 256, RAW6_BYTES };
+    for (unsigned i = 0; i < sizeof(N) / sizeof(N[0]); i++) {
+      CHECK(photo_decoder_feed(&d, g_raw6, N[i]) == 0);
+      CHECK(!photo_decoder_complete(&d));
+    }
+    uint32_t touched = 0;
+    for (uint32_t i = 0; i < sizeof(g_fb6); i++) {
+      touched += (g_fb6[i] != SENT6);
+    }
+    CHECK(touched == 0);
   }
 }
 
@@ -614,6 +639,7 @@ static void test_fixture(void) {
 #endif
 
 int main(void) {
+  setvbuf(stdout, NULL, _IOLBF, 0);          /* anche su una pipe (CI): se il test cade, le righe FAIL sono gia' uscite */
   test_raw6_roundtrip();
   test_raw6_vector();
   test_raw6_dst_cap();

@@ -31,7 +31,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True          # importato dal repo: niente __pycache__ in tools/gate
-from compare import BAD, first_heap, layout_of, new_warnings    # noqa: E402  (stesse parole d'errore e stesse letture del confronto)
+from compare import BAD, first_heap, forma, layout_of, new_warnings    # noqa: E402  (stesse parole d'errore e stesse letture del confronto)
 
 RE_LINE = re.compile(r'^\[[0-9:]+\] [\w.]+:\d+> (.*)$')
 
@@ -229,6 +229,9 @@ def logs_lk(run, plat):
 SOGLIE = {
     'emery': {'statico': 40000, 'primo_a': 38500, 'primo_b': 33500, 'misti': 31500, 'misti_qv': 24000},
     'flint': {'statico': 45000, 'primo_a': 22000, 'primo_b': 21000, 'misti': 19000, 'misti_qv': 16000},
+    # D235 (S21, 26/12/2026), docs/design/galleria-s21-round2.md §8.3: sulla prima misura a mano in emulatore (fw 4.44.3), 42.996,
+    # 37.412, 35.452 e 27.872 B; riconfermate dalla corsa s21r di gate_round.sh (26/12/2026). Si cambiano SOLO qui
+    'gabbro': {'statico': 40000, 'primo_a': 41500, 'primo_b': 36500, 'misti': 34500, 'misti_qv': 27000},
 }
 FRANCOIS = 4        # font peggiore di «Ora grande»: senza una sua misura la soglia non e' provata
 
@@ -429,7 +432,8 @@ def selftest():
             t(corsa(**{k: v + (-1 if k == 'tot' else 1)}).ko == 0, 'soglie: %s sul limite' % k)
         t(corsa(font=0).ko == 1, 'soglie: Francois One mai misurato')
         t(soglie(d, ['flint'], ('statico',)).ko == 1 and soglie(d, ['flint']).ko == 0, 'soglie: misure assenti, volute o no')
-        t(soglie(d, ['gabbro']).ko == 1, 'soglie: piattaforma senza soglie')
+        t(soglie(d, ['basalt']).ko == 1, 'soglie: piattaforma senza soglie')
+        t(soglie(d, ['gabbro']).ko == 0 and len(soglie(d, ['gabbro']).righe) == 5, 'soglie: gabbro ha le sue')
     # Quick View: 30000 aperta; la chiusura torna all'heap della foto a video
     qa = '[10:00:01] ui_time.c:1210> heap qv: used=1 free=%d\n'
     b = _log([1, 0]).replace('raw=0076 lay=0', 'raw=0076 lay=1')
@@ -462,6 +466,15 @@ def selftest():
         t(nuovi(clean=un) == [('galleria_clean.log', True, 1)], 'avvisi: nuovo in una build comune')
         t(nuovi(lk_p1=un) == [('galleria_lk_p1.log', False, 1)], 'avvisi: nuovo in una build che il riferimento non ha')
         t(len(nuovi(clean=un, v=un, lk_p1=un)) == 3, 'avvisi: nuovo in tutte le build')
+        # S21: una piattaforma in piu' in package.json porta lo stesso avviso RWX in ogni build; ogni altro avviso si vede
+        tondo = (ld % ('B', 'galleria')).replace('/build/emery/', '/build/gabbro/')
+        t(nuovi(clean=tondo, v=tondo, lk_p1=tondo) == [], 'avvisi: RWX del linker per una piattaforma che il riferimento non ha')
+        altro = tondo.replace('has a LOAD segment with RWX permissions', 'missing .note.GNU-stack section')
+        t(nuovi(clean=tondo + altro) == [('galleria_clean.log', True, 1)], 'avvisi: un altro avviso del linker su gabbro')
+        t(nuovi(clean=tondo + un) == [('galleria_clean.log', True, 1)], 'avvisi: un avviso del compilatore accanto a RWX')
+        note = ld % ('A', 'galleria')
+        t(forma(note) == forma(tondo.replace('/work/B/', '/work/A/')) and forma(un) == un and forma(altro) != forma(altro.replace('gabbro', 'emery')),
+          'avvisi: forma() toglie la piattaforma solo a RWX')
     print('looks_parse --selftest: %d prove, %d fallite' % (tot, ko))
     return 1 if ko else 0
 

@@ -2,7 +2,7 @@
 r"""galleria_devserver.py — dev server della watchface Galleria (S5b).
 
 In emulatore (`Pebble.platform === 'pypkjs'`) NON c'è la config page del telefono: questo
-server locale ne fa le veci. Converte le foto passate con `--album` nei due formati raw di
+server locale ne fa le veci. Converte le foto passate con `--album` nei formati raw di
 `apps/galleria/src/c/photo_codec.h` (via `tools/photo_prep.py`), le tiene in memoria ed
 espone al PKJS (`src/pkjs/devserver.js`) lo stato completo dell'album — impostazioni,
 ordine di rotazione, foto con `url` al posto dei byte — più una pagina di prova HTML per
@@ -31,8 +31,11 @@ Endpoint (JSON UTF-8, `Cache-Control: no-store`, CORS `*`):
     GET  /save.json             payload dell'ultimo Save della config page vera (senza
                                 `full`); prima di quello, alias di /state.json
     GET  /pool.json             foto disponibili (--album) con anteprime
-    GET  /photo/<k>.raw6|raw1   byte dello slot k (?b64=1 -> base64url senza padding, testo)
-    GET  /preview/<i>.png       anteprima x2 della foto i del pool (?flint=1 -> versione B/N)
+    GET  /photo/<k>.raw6|raw1   byte dello slot k (?b64=1 -> base64url senza padding, testo);
+                                `.raw6r` (formato 3, Round 2) solo se --formats lo elenca, e
+                                un formato fuori elenco e' un 404
+    GET  /preview/<i>.png       anteprima x2 della foto i del pool (?flint=1 -> versione B/N;
+                                ?round=1 -> quella rotonda, solo con raw6r in --formats)
     POST /save  =  POST /state.json    due corpi diversi sullo stesso endpoint:
                                 pagina di prova {v?: 1, settings?, order?,
                                 photos?: [{slot, src}], scenario?} -> stato sostituito;
@@ -81,6 +84,11 @@ Uso:
     python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [1, 4, -1, -1]}'
     python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [-1, -1, -1, -1]}'
 
+    # S21 (D232): Pebble Round 2 (gabbro). Il raw6r si serve solo se chiesto: senza --formats
+    # stato ed endpoint sono quelli di sempre, uguali per emery, flint e il PKJS della 1.2.0
+    python3 tools/galleria_devserver.py --formats raw6,raw1,raw6r --album a.jpg b.jpg
+    python3 tools/galleria_devserver.py --formats raw6r --album a.jpg b.jpg     # una voce per foto
+
     # autotest completo (nessuna rete esterna, immagini sintetiche)
     python3 tools/galleria_devserver.py --selftest
 
@@ -119,10 +127,24 @@ PHOTO_PREP = os.path.join(HERE, 'photo_prep.py')
 
 RAW6_BYTES = 34200          # photo_codec.h: 150 B/riga x 228 righe (emery 200x228)
 RAW1_BYTES = 3024           # photo_codec.h:  18 B/riga x 168 righe (flint 144x168)
+RAW6R_BYTES = 40680         # round_geom.py: sole colonne dentro il cerchio (gabbro 260x260)
 MAX_SLOTS = 12              # design §4.2: 12 slot foto
 
-FMT_RAW6 = 1                # gal_types.h: GAL_FMT_RAW6
-FMT_RAW1 = 2                # gal_types.h: GAL_FMT_RAW1
+FMT_RAW6 = 1                # photo_codec.h: PHOTO_FMT_RAW6_200x228
+FMT_RAW1 = 2                # photo_codec.h: PHOTO_FMT_RAW1_144x168
+FMT_RAW6R = 3               # photo_codec.h: PHOTO_FMT_RAW6_ROUND_260
+
+# Formati: nome (= estensione in /photo/<k>.<ext>, la stessa di `ext` in src/pkjs/formats.js),
+# numero, byte, chiave del CRC nel pool. L'ordine e' quello delle voci di /state.json.
+FORMATS = (
+    ('raw6',  FMT_RAW6,  RAW6_BYTES,  'crc6'),
+    ('raw1',  FMT_RAW1,  RAW1_BYTES,  'crc1'),
+    ('raw6r', FMT_RAW6R, RAW6R_BYTES, 'crc6r'),
+)
+FORMAT_NAMES = tuple(name for name, _f, _n, _c in FORMATS)
+# D232: di serie il raw6r NON c'e'. La 1.2.0 (flusso F11 del gate) scarterebbe ogni voce fmt 3
+# con un errore, e con piu' di 8 foto supererebbe le sue 24 voci per payload.
+DEFAULT_FORMATS = ('raw6', 'raw1')
 
 SCENARIOS = ('photo', 'seq', 'dup', 'crc', 'interrupt', 'none')
 # S10 (D33) + S11 (D39: es e pt in coda): lingue della config page (hook --lang), nello
@@ -146,7 +168,7 @@ PAGE_PHOTO_ALLOWED = PAGE_PHOTO_REQUIRED + ('thumb',)
 PAGE_LOOK_REQUIRED = ('slot', 'photo_id', 'look')     # AF §3: le tre chiavi di una voce di `looks`
 MAX_NAME_CHARS = 64          # §3: nome del file troncato dalla pagina (album.js tronca comunque)
 MAX_THUMB_CHARS = 6000       # §4.6: oltre, la pagina omette la miniatura
-FMT_LEN = {FMT_RAW6: RAW6_BYTES, FMT_RAW1: RAW1_BYTES}
+FMT_LEN = {fmt: size for _name, fmt, size, _crc in FORMATS}
 
 # Impostazioni: nome, valori ammessi, descrizione dell'intervallo, default.
 # Stessi intervalli di settings_validate() in apps/galleria/src/c/settings.c e stessi default
@@ -185,7 +207,7 @@ B64URL_OK = re.compile(r'^[A-Za-z0-9_-]*$')
 B64URL_STRICT = re.compile(r'\A[A-Za-z0-9_-]*\Z')
 # Numeri canonici: `/photo/00.raw6` non e' un URL che il server generi mai (404), come
 # per un percorso qualsiasi. Il PKJS e la pagina usano solo quelli di state.json/pool.json.
-RE_PHOTO = re.compile(r'^/photo/(0|[1-9]\d{0,2})\.(raw6|raw1)$')
+RE_PHOTO = re.compile(r'^/photo/(0|[1-9]\d{0,2})\.(raw6r|raw6|raw1)$')
 RE_PREVIEW = re.compile(r'^/preview/(0|[1-9]\d{0,3})\.png$')
 
 
@@ -319,6 +341,19 @@ def parse_int_list(text, what):
             raise ValueError('%s: "%s" non è un numero intero' % (what, piece))
         values.append(int(piece))
     return values
+
+
+def formats_arg(text):
+    """--formats: nomi di FORMATS separati da virgole -> tupla nell'ordine di FORMATS, senza doppioni.
+
+    Stesse regole di `photo_prep.py --formats`: un nome ignoto (o vuoto) e' un errore.
+    """
+    parts = [piece.strip() for piece in text.split(',')]
+    for piece in parts:
+        if piece not in FORMAT_NAMES:
+            raise argparse.ArgumentTypeError('formato "%s" sconosciuto (ammessi: %s)'
+                                             % (piece, ', '.join(FORMAT_NAMES)))
+    return tuple(name for name in FORMAT_NAMES if name in parts)
 
 
 def port_arg(text):
@@ -487,8 +522,12 @@ def _page_slot_list(value, label):
     return list(value), None
 
 
-def _page_photo(entry):
-    """Valida una voce di `photos` (S6 §3). Ritorna None oppure il messaggio d'errore."""
+def _page_photo(entry, formats=DEFAULT_FORMATS):
+    """Valida una voce di `photos` (S6 §3). Ritorna None oppure il messaggio d'errore.
+
+    `formats` = --formats. I formati 1 e 2 passano sempre (la config page manda quello che crede
+    dell'orologio, che non dipende da cosa serve il pool); il 3 solo se raw6r e' in elenco.
+    """
     if not isinstance(entry, dict):
         return 'photos: ogni voce è un oggetto'
     unknown = sorted(k for k in entry if k not in PAGE_PHOTO_ALLOWED)
@@ -509,8 +548,9 @@ def _page_photo(entry):
     if not 1 <= entry['photo_id'] <= 0x7FFFFFFF:
         return 'photos.photo_id: %d fuori intervallo (1..2^31-1)' % entry['photo_id']
     fmt = entry['fmt']
-    if fmt not in FMT_LEN:
-        return 'photos.fmt: %d sconosciuto (1 = raw6 emery, 2 = raw1 flint)' % fmt
+    if fmt not in FMT_LEN or (fmt == FMT_RAW6R and 'raw6r' not in formats):
+        return 'photos.fmt: %d sconosciuto (1 = raw6 emery, 2 = raw1 flint%s)' % (
+            fmt, ', 3 = raw6r gabbro' if 'raw6r' in formats else '')
     if entry['len'] != FMT_LEN[fmt]:
         return 'photos.len: %d invece di %d (fmt %d)' % (entry['len'], FMT_LEN[fmt], fmt)
     if not 0 <= entry['crc'] <= 0xFFFFFFFF:
@@ -619,7 +659,7 @@ def empty_full_warning(relay, n_photos):
             '--relay']
 
 
-def validate_page_payload(body):
+def validate_page_payload(body, formats=DEFAULT_FORMATS):
     """Valida il payload della config page vera (S6 §3). (body, None) oppure (None, 'errore').
 
     Severa quanto quella della pagina di prova, e per gli stessi motivi: quel che passa di
@@ -660,7 +700,7 @@ def validate_page_payload(body):
         return None, 'photos: %d voci, il massimo è %d' % (len(photos), MAX_SLOTS)
     used = set()
     for entry in photos:
-        err = _page_photo(entry)
+        err = _page_photo(entry, formats)
         if err:
             return None, err
         # Uno slot appena eliminato puo' ospitare una foto nuova nello stesso Save (§3):
@@ -678,10 +718,13 @@ def validate_page_payload(body):
 
 # ------------------------------------------------------- pool (photo_prep) ---
 
-def build_pool(paths, work_dir, prep_args=(), verbose=True):
+def build_pool(paths, work_dir, prep_args=(), verbose=True, formats=DEFAULT_FORMATS):
     """Converte le foto con photo_prep.py e ritorna il pool in memoria.
 
-    Ogni voce: {i, name, raw6, raw1, crc6, crc1, photo_id, preview_emery, preview_flint}.
+    Ogni voce: {i, name, raw6, raw1, crc6, crc1, photo_id, preview_emery, preview_flint}, piu'
+    {raw6r, crc6r, preview_round} se `formats` elenca raw6r. raw6 e raw1 si convertono SEMPRE,
+    anche quando non si servono: dal raw6 viene `photo_id` (la stessa foto ha un id solo in tutti
+    i formati, D232) e la pagina di prova mostra i loro CRC e la loro anteprima.
     `photo_id` = (crc32(raw6) & 0x7FFFFFFF) or 1: uint32 != 0 (il campo dell'orologio è
     senza segno, ma il JS lo maneggia come int32 — restare sotto 2^31 evita ogni ambiguità).
     ⚠️ docs/design/galleria.md §6 riporta ancora `crc32(raw6) | 1`: le due formule danno id
@@ -696,6 +739,12 @@ def build_pool(paths, work_dir, prep_args=(), verbose=True):
     except OSError as exc:      # --work su un percorso non scrivibile: messaggio, non traceback
         raise SystemExit('cartella di lavoro non utilizzabile (--work): %s' % exc)
 
+    round_too = 'raw6r' in formats
+    exts = [(name, size) for name, _fmt, size, _crc in FORMATS if name != 'raw6r' or round_too]
+    kinds = [('emery', '_emery_x2.png'), ('flint', '_flint_x2.png')]
+    if round_too:
+        kinds.append(('round', '_round_x2.png'))
+
     pool = []
     for i, path in enumerate(paths):
         if not os.path.exists(path):
@@ -704,6 +753,8 @@ def build_pool(paths, work_dir, prep_args=(), verbose=True):
         t0 = time.perf_counter()
         cmd = [sys.executable, PHOTO_PREP, '--out', work_dir, '--name', base,
                '--preview', '--preview-dir', work_dir]
+        if round_too:                   # senza, il comando di sempre: raw6 + raw1 di serie
+            cmd += ['--formats', ','.join(name for name, _size in exts)]
         cmd += list(prep_args)
         cmd.append(path)
         proc = subprocess.run(cmd, capture_output=True, text=True)
@@ -713,7 +764,7 @@ def build_pool(paths, work_dir, prep_args=(), verbose=True):
             raise SystemExit('photo_prep.py è uscito con %d su %s' % (proc.returncode, path))
 
         blobs = {}
-        for ext, expected in (('raw6', RAW6_BYTES), ('raw1', RAW1_BYTES)):
+        for ext, expected in exts:
             fpath = os.path.join(work_dir, '%s.%s' % (base, ext))
             with open(fpath, 'rb') as fh:
                 blobs[ext] = fh.read()
@@ -721,7 +772,7 @@ def build_pool(paths, work_dir, prep_args=(), verbose=True):
                 raise SystemExit('%s: %d byte invece di %d' % (fpath, len(blobs[ext]), expected))
 
         previews = {}
-        for key, suffix in (('emery', '_emery_x2.png'), ('flint', '_flint_x2.png')):
+        for key, suffix in kinds:
             ppath = os.path.join(work_dir, base + suffix)
             if not os.path.exists(ppath):
                 raise SystemExit("manca l'anteprima %s (photo_prep.py --preview)" % ppath)
@@ -737,15 +788,23 @@ def build_pool(paths, work_dir, prep_args=(), verbose=True):
         #  e' la riga del design a dover essere allineata, prima della config page vera di S6.)
         photo_id = (crc6 & 0x7FFFFFFF) or 1
         name = os.path.splitext(os.path.basename(path))[0]
-        pool.append({
+        item = {
             'i': i, 'name': name,
             'raw6': blobs['raw6'], 'raw1': blobs['raw1'],
             'crc6': crc6, 'crc1': crc1, 'photo_id': photo_id,
             'preview_emery': previews['emery'], 'preview_flint': previews['flint'],
-        })
+        }
+        crc_note = ''
+        if round_too:
+            item['raw6r'] = blobs['raw6r']
+            item['crc6r'] = zlib.crc32(blobs['raw6r']) & 0xFFFFFFFF
+            item['preview_round'] = previews['round']
+            crc_note = '  crc6r %08X' % item['crc6r']
+        pool.append(item)
         if verbose:
-            print('pool[%2d]  %-28s  crc6 %08X  crc1 %08X  photo_id %-10u  %5d ms'
-                  % (i, name[:28], crc6, crc1, photo_id, (time.perf_counter() - t0) * 1000.0),
+            print('pool[%2d]  %-28s  crc6 %08X  crc1 %08X%s  photo_id %-10u  %5d ms'
+                  % (i, name[:28], crc6, crc1, crc_note, photo_id,
+                     (time.perf_counter() - t0) * 1000.0),
                   flush=True)
     return pool
 
@@ -756,9 +815,12 @@ class DevState(object):
     """Stato del server (album, ordine, impostazioni, scenario), protetto da un Lock."""
 
     def __init__(self, pool, photos, order, settings, scenario, settings_set=False,
-                 relay=False, open_ms=None, lang=None, looks=None):
+                 relay=False, open_ms=None, lang=None, looks=None, formats=DEFAULT_FORMATS):
         self.lock = threading.Lock()
         self.pool = pool                     # sola lettura dopo la costruzione
+        # --formats (D232): che cosa esce da /state.json, /save.json e /photo/. Se c'e' raw6r il
+        # pool va costruito con gli stessi formati.
+        self.formats = tuple(formats)
         self.photos = list(photos)           # [{slot, src}] — src = indice nel pool
         self.order = list(order)             # [slot…]
         self.settings = dict(settings)       # tutti i campi di SETTINGS_SPEC
@@ -808,7 +870,8 @@ class DevState(object):
     def state_dict(self):
         """Payload letto dal PKJS.
 
-        Pool (--album): payload COMPLETO `full: true`, una voce per FORMATO, slot crescenti.
+        Pool (--album): payload COMPLETO `full: true`, una voce per FORMATO di --formats, slot
+        crescenti.
         Relay (S6): solo {v, seq, settings?, hooks} — SENZA `full` e senza photos/order/
         deleted, cosi' il PKJS lo applica come delta vuoto e non cancella niente (F10):
         li' l'album vive nel suo localStorage e le foto arrivano dalla config page.
@@ -824,12 +887,12 @@ class DevState(object):
             photos = []
             for slot in sorted(by_slot):
                 item = by_slot[slot]
-                photos.append({'slot': slot, 'photo_id': item['photo_id'], 'name': item['name'],
-                               'fmt': FMT_RAW6, 'len': len(item['raw6']), 'crc': item['crc6'],
-                               'url': '/photo/%d.raw6?b64=1' % slot})
-                photos.append({'slot': slot, 'photo_id': item['photo_id'], 'name': item['name'],
-                               'fmt': FMT_RAW1, 'len': len(item['raw1']), 'crc': item['crc1'],
-                               'url': '/photo/%d.raw1?b64=1' % slot})
+                for ext, fmt, _size, crc_key in FORMATS:
+                    if ext in self.formats:
+                        photos.append({'slot': slot, 'photo_id': item['photo_id'],
+                                       'name': item['name'], 'fmt': fmt, 'len': len(item[ext]),
+                                       'crc': item[crc_key],
+                                       'url': '/photo/%d.%s?b64=1' % (slot, ext)})
             out = {'v': 1, 'full': True, 'seq': self.seq, 'order': list(self.order),
                    'deleted': [], 'photos': photos,
                    'hooks': self._hooks()}
@@ -863,12 +926,18 @@ class DevState(object):
                 payload['hooks'] = self._hooks()
         return payload if payload is not None else self.state_dict()
 
+    def _pool_item(self, it):
+        out = {'i': it['i'], 'name': it['name'], 'photo_id': it['photo_id'],
+               'crc6': it['crc6'], 'crc1': it['crc1'],
+               'preview': '/preview/%d.png' % it['i'],
+               'preview_flint': '/preview/%d.png?flint=1' % it['i']}
+        if 'raw6r' in self.formats:
+            out['crc6r'] = it['crc6r']
+            out['preview_round'] = '/preview/%d.png?round=1' % it['i']
+        return out
+
     def pool_dict(self):
-        return {'pool': [{'i': it['i'], 'name': it['name'], 'photo_id': it['photo_id'],
-                          'crc6': it['crc6'], 'crc1': it['crc1'],
-                          'preview': '/preview/%d.png' % it['i'],
-                          'preview_flint': '/preview/%d.png?flint=1' % it['i']}
-                         for it in self.pool],
+        return {'pool': [self._pool_item(it) for it in self.pool],
                 'slots_max': MAX_SLOTS,
                 # Default delle impostazioni per la pagina: /state.json le omette finche'
                 # l'utente non le esprime (--settings o un Save), ma i campi vanno mostrati
@@ -876,15 +945,16 @@ class DevState(object):
                 'settings_defaults': dict(SETTINGS_DEFAULTS)}
 
     def photo_bytes(self, slot, fmt):
-        """Byte dello slot (o None se vuoto). fmt = 'raw6' | 'raw1'."""
+        """Byte dello slot (o None se vuoto). fmt = uno dei nomi di self.formats."""
         with self.lock:
             item = self._by_slot().get(slot)
             return item[fmt] if item else None
 
-    def preview_bytes(self, index, flint):
+    def preview_bytes(self, index, kind):
+        """PNG x2 della foto del pool; kind = 'emery' | 'flint' | 'round'. None se non c'e'."""
         if index < 0 or index >= len(self.pool):
             return None
-        return self.pool[index]['preview_flint' if flint else 'preview_emery']
+        return self.pool[index].get('preview_' + kind)
 
     def apply_save(self, body):
         """Applica un POST /save. Ritorna (seq, None) oppure (None, 'errore').
@@ -982,7 +1052,7 @@ class DevState(object):
         Accettato anche in modalita' pool (comodo per i test): li' pero' /state.json resta
         il `full` dell'album di --album, che al riavvio del PKJS torna autorita' (README §11).
         """
-        payload, err = validate_page_payload(body)
+        payload, err = validate_page_payload(body, self.formats)
         if err:
             return None, err
         with self.lock:
@@ -1646,7 +1716,7 @@ class DevHandler(BaseHTTPRequestHandler):
         match = RE_PHOTO.match(path)
         if match:
             slot, ext = int(match.group(1)), match.group(2)
-            if slot >= MAX_SLOTS:
+            if slot >= MAX_SLOTS or ext not in state.formats:
                 self._not_found()
                 return
             blob = state.photo_bytes(slot, ext)
@@ -1662,8 +1732,12 @@ class DevHandler(BaseHTTPRequestHandler):
         match = RE_PREVIEW.match(path)
         if match:
             index = int(match.group(1))
-            flint = query_flag(query, 'flint')
-            blob = state.preview_bytes(index, flint)
+            kind = ('flint' if query_flag(query, 'flint') else
+                    'round' if query_flag(query, 'round') else 'emery')
+            if kind == 'round' and 'raw6r' not in state.formats:
+                self._json(404, {'ok': False, 'error': 'anteprima rotonda: serve raw6r in --formats'})
+                return
+            blob = state.preview_bytes(index, kind)
             if blob is None:
                 self._json(404, {'ok': False, 'error': 'foto %d non nel pool' % index})
                 return
@@ -2919,7 +2993,7 @@ def selftest():
                 ('slot fuori 0..11', page_body(photos=[photo_entry(slot=MAX_SLOTS)])),
                 ('photo_id 0', page_body(photos=[photo_entry(photo_id=0)])),
                 ('photo_id oltre 2^31-1', page_body(photos=[photo_entry(photo_id=0x80000000)])),
-                ('fmt sconosciuto', page_body(photos=[photo_entry(fmt=3)])),
+                ('fmt sconosciuto', page_body(photos=[photo_entry(fmt=99)])),
                 ('campo sconosciuto nella foto', page_body(photos=[photo_entry(extra=1)])),
                 ('foto senza `name`', page_body(photos=[senza_name])),
                 ('13 foto', page_body(photos=[photo_entry(slot=k, photo_id=k + 1)
@@ -3052,6 +3126,175 @@ def selftest():
             relay_httpd.server_close()
             rthread.join(timeout=5)
 
+        # --- S21/D232: --formats, il raw6r del Pebble Round 2 solo se chiesto ---
+        check('di serie (raw6, raw1): photo_prep non scrive il raw6r, nessuna chiave rotonda nel pool',
+              DEFAULT_FORMATS == ('raw6', 'raw1')
+              and not [f for f in os.listdir(work) if f.endswith('.raw6r') or '_round' in f]
+              and all(not [k for k in p if k in ('raw6r', 'crc6r', 'preview_round')] for p in pool)
+              and all('crc6r' not in it and 'preview_round' not in it for it in pj['pool']))
+        code, _h, body = get_json('/photo/5.raw6r')
+        check('di serie: GET /photo/5.raw6r (slot pieno) → 404, come un percorso qualsiasi',
+              code == 404 and body == {'ok': False, 'error': 'not found'}, 'code=%s %s' % (code, body))
+        code, _h, body = get_json('/preview/0.png?round=1')
+        check('di serie: anteprima rotonda → 404 che nomina --formats, non quella del Time 2',
+              code == 404 and body and '--formats' in body['error'], 'code=%s %s' % (code, body))
+
+        # `ext` e `len` di formats.js sono il contratto con il PKJS: chiede /photo/<k>.<ext>
+        with io.open(os.path.join(REPO_DIR, 'apps', 'galleria', 'src', 'pkjs', 'formats.js'),
+                     encoding='utf-8') as fh:
+            js_formats = re.findall(r"id:\s*(\d+),\s*ext:\s*'(\w+)',\s*len:\s*(\d+)", fh.read())
+        check('FORMATS: numeri, estensioni e byte uguali a src/pkjs/formats.js',
+              [(int(i), e, int(n)) for i, e, n in js_formats] == [(f, e, n) for e, f, n, _c in FORMATS],
+              str(js_formats))
+
+        for text, want in (('raw6r,raw6,raw1,raw6', ('raw6', 'raw1', 'raw6r')), ('raw6r', ('raw6r',)),
+                           (' raw1 , raw6 ', ('raw6', 'raw1'))):
+            check('--formats "%s" → %s (ordine fisso, doppioni tolti)' % (text, ','.join(want)),
+                  formats_arg(text) == want, str(formats_arg(text)))
+        for text in ('raw7', '', 'raw6,,raw1', '1,2,3'):
+            code, msg = cli(['--formats', text])
+            check('--formats "%s" → errore, uscita 2' % text,
+                  code == 2 and 'sconosciuto' in msg and 'raw6r' in msg, 'code=%s' % code)
+        for opt in ('--formats', '--fo'):
+            code, msg = cli(['--album', paths[0], '--photo-prep-args=%s raw6r' % opt])
+            check('--photo-prep-args con %s → errore che rimanda all\'opzione del server' % opt,
+                  code == 2 and '--formats del dev server' in msg, 'code=%s %s' % (code, msg.strip()[-80:]))
+
+        rwork = os.path.join(tmp, 'work_round')
+        tre = ('raw6', 'raw1', 'raw6r')
+        rpool = build_pool(paths, rwork, verbose=False, formats=tre)
+        check('pool con raw6r: 40.680 B a foto, CRC e anteprima rotonda, file pool<i>.raw6r in --work',
+              all(len(p['raw6r']) == RAW6R_BYTES and p['crc6r'] == zlib.crc32(p['raw6r']) & 0xFFFFFFFF
+                  and p['preview_round'][:8] == b'\x89PNG\r\n\x1a\n'
+                  and os.path.getsize(os.path.join(rwork, 'pool%d.raw6r' % p['i'])) == RAW6R_BYTES
+                  for p in rpool) and len({p['crc6r'] for p in rpool}) == 3)
+        check('pool con raw6r: raw6, raw1, anteprime e photo_id identici a quelli di serie',
+              [{k: v for k, v in p.items() if k not in ('raw6r', 'crc6r', 'preview_round')}
+               for p in rpool] == pool)
+
+        def solo_storici(st):
+            return dict(st, photos=[p for p in st['photos'] if p['fmt'] != FMT_RAW6R])
+
+        base_photos = [{'slot': k, 'src': k} for k in range(3)]
+        servers = {}
+        for formats in (tre, ('raw6r',)):
+            nome = ','.join(formats)
+            rstate = DevState(rpool, base_photos, [0, 1, 2], default_settings(), 'photo', formats=formats)
+            rserver = make_server(rstate, PAGE_HTML, '127.0.0.1', 0)
+            rserver.quiet = True
+            fthread = threading.Thread(target=rserver.serve_forever, kwargs={'poll_interval': 0.05})
+            fthread.daemon = True
+            fthread.start()
+            try:
+                def freq(path, obj=None):
+                    conn = http.client.HTTPConnection('127.0.0.1', rserver.server_address[1], timeout=15)
+                    try:
+                        if obj is None:
+                            conn.request('GET', path)
+                        else:
+                            conn.request('POST', path, body=json.dumps(obj).encode('utf-8'),
+                                         headers={'Content-Type': 'application/json'})
+                        resp = conn.getresponse()
+                        return resp.status, resp.getheader('Content-Type', ''), resp.read()
+                    finally:
+                        conn.close()
+
+                def fjson(path, obj=None):
+                    stato, _ct, corpo = freq(path, obj)
+                    return stato, json.loads(corpo.decode('utf-8'))
+
+                code, fst = fjson('/state.json')
+                servers[formats] = fst
+                nums = [f for e, f, _n, _c in FORMATS if e in formats]
+                check('--formats %s: %d voci per slot, slot crescenti e formati %s' % (nome, len(nums), nums),
+                      code == 200 and [(p['slot'], p['fmt']) for p in fst['photos']]
+                      == [(k, f) for k in range(3) for f in nums],
+                      str([(p['slot'], p['fmt']) for p in fst['photos']]))
+                check('--formats %s: la voce fmt 3 porta len, crc, url .raw6r e lo stesso photo_id' % nome,
+                      [p for p in fst['photos'] if p['fmt'] == FMT_RAW6R]
+                      == [{'slot': k, 'photo_id': pool[k]['photo_id'], 'name': pool[k]['name'],
+                           'fmt': 3, 'len': 40680, 'crc': rpool[k]['crc6r'],
+                           'url': '/photo/%d.raw6r?b64=1' % k} for k in range(3)])
+                check('--formats %s: /save.json = /state.json prima di un Save' % nome,
+                      fjson('/save.json') == (200, fst))
+                code, ct, blob = freq('/photo/1.raw6r')
+                check('--formats %s: GET /photo/1.raw6r → 40.680 byte del pool' % nome,
+                      code == 200 and ct == 'application/octet-stream' and blob == rpool[1]['raw6r'],
+                      'code=%s len=%d' % (code, len(blob)))
+                code, ct, b64r = freq(fst['photos'][-1]['url'])
+                text = b64r.decode('ascii')
+                check('--formats %s: GET dell\'url dello stato → 54.240 caratteri base64url' % nome,
+                      code == 200 and ct.startswith('text/plain') and len(text) == 54240
+                      and bool(B64URL_STRICT.match(text)) and b64url_decode(text) == rpool[2]['raw6r'],
+                      'code=%s len=%d' % (code, len(text)))
+                want = 200 if 'raw6' in formats else 404
+                check('--formats %s: GET /photo/1.raw6 e .raw1 → %d' % (nome, want),
+                      [freq('/photo/1.%s' % e)[0] for e in ('raw6', 'raw1')] == [want, want])
+                check('--formats %s: slot vuoto → 404' % nome, freq('/photo/7.raw6r')[0] == 404)
+                code, fpj = fjson('/pool.json')
+                check('--formats %s: pool.json con crc6r e preview_round, il resto invariato' % nome,
+                      code == 200 and fpj['pool'] == [
+                          dict(it, crc6r=rpool[k]['crc6r'], preview_round='/preview/%d.png?round=1' % k)
+                          for k, it in enumerate(pj['pool'])])
+                got = [freq('/preview/0.png' + q)[2] for q in ('', '?flint=1', '?round=1')]
+                check('--formats %s: le tre anteprime, ognuna la sua' % nome,
+                      got == [rpool[0][k] for k in ('preview_emery', 'preview_flint', 'preview_round')]
+                      and len(set(got)) == 3)
+
+                # Una voce fmt 3 gia' pronta, come la mandera' la config page del blocco 4
+                pronta = {'slot': 4, 'photo_id': 4242, 'fmt': FMT_RAW6R, 'len': RAW6R_BYTES,
+                          'crc': rpool[0]['crc6r'], 'data': b64url(rpool[0]['raw6r']), 'name': 'tonda.jpg'}
+                corpo = {'v': 1, 'settings': default_settings(), 'order': [4], 'deleted': [],
+                         'photos': [pronta]}
+                code, res = fjson('/save', corpo)
+                _c, fsj = fjson('/save.json')
+                check('--formats %s: POST /save con una voce fmt 3 pronta → 200, /save.json la rende' % nome,
+                      code == 200 and res == {'ok': True, 'seq': 2} and fsj['photos'] == [pronta], str(res))
+                code, res = fjson('/save', dict(corpo, photos=[dict(pronta, len=RAW6_BYTES)]))
+                check('--formats %s: voce fmt 3 con la lunghezza del raw6 → 400' % nome,
+                      code == 400 and '40680' in res['error'], 'code=%s %s' % (code, res))
+                code, res = fjson('/save', dict(corpo, photos=[dict(pronta, fmt=99)]))
+                check('--formats %s: fmt 99 → 400' % nome,
+                      code == 400 and '99 sconosciuto' in res['error'], 'code=%s %s' % (code, res))
+                raw1v = rpool[0]['raw1']
+                check('--formats %s: una voce fmt 1 o 2 della pagina passa sempre' % nome,
+                      validate_page_payload(dict(corpo, photos=[dict(
+                          pronta, fmt=FMT_RAW1, len=RAW1_BYTES, crc=rpool[0]['crc1'],
+                          data=b64url(raw1v))]), formats)[1] is None)
+                err = validate_page_payload(corpo)[1]
+                check('di serie: la stessa voce fmt 3 è respinta con il messaggio di sempre',
+                      err == 'photos.fmt: 3 sconosciuto (1 = raw6 emery, 2 = raw1 flint)', str(err))
+
+                # Save della pagina di prova: si torna al pool, sempre nei formati chiesti
+                code, res = fjson('/save', {'photos': [{'slot': 9, 'src': 1}], 'order': [9]})
+                _c, fst2 = fjson('/state.json')
+                check('--formats %s: dopo un Save della pagina di prova lo slot 9 ha i formati chiesti' % nome,
+                      code == 200 and [(p['slot'], p['fmt']) for p in fst2['photos']] == [(9, f) for f in nums]
+                      and fst2['photos'][-1]['crc'] == rpool[1]['crc6r'], str(res))
+            finally:
+                rserver.shutdown()
+                rserver.server_close()
+                fthread.join(timeout=5)
+        check('--formats raw6,raw1,raw6r: tolte le voci fmt 3, lo stato è quello di serie',
+              solo_storici(servers[tre])
+              == DevState(pool, base_photos, [0, 1, 2], default_settings(), 'photo').state_dict())
+        dodici = [{'slot': k, 'src': k % 3} for k in range(MAX_SLOTS)]
+        conti = [len(DevState(rpool, dodici, list(range(MAX_SLOTS)), default_settings(), 'photo',
+                              formats=f).state_dict()['photos']) for f in (DEFAULT_FORMATS, tre, ('raw6r',))]
+        check('12 foto: 24 voci di serie, 36 con tre formati, 12 con il solo raw6r', conti == [24, 36, 12],
+              str(conti))
+        rc, out, err = run_cli(['--dump-json', 'state', '--formats', 'raw6r', '--album', paths[1],
+                                '--slots', '6'])
+        try:
+            dj = json.loads(out)
+        except ValueError:
+            dj = None
+        check('--dump-json state --formats raw6r: una voce sola, fmt 3, con l\'id del raw6',
+              rc == 0 and dj is not None and [(p['slot'], p['fmt'], p['photo_id'], p['crc'])
+                                              for p in dj['photos']]
+              == [(6, 3, pool[1]['photo_id'], rpool[1]['crc6r'])],
+              'rc=%s out=%s err=%s' % (rc, out.strip()[:80], err.strip()[-60:]))
+
         # --- la pagina incorporata ESEGUITA (node): senza `settings`, con, senza return_to (F13) ---
         node = shutil.which('node')
         if node is None:
@@ -3071,6 +3314,9 @@ def selftest():
                         'http://localhost:5555/close?'),
                 'nort': (DevState(pool, two, [0, 1], default_settings(), 'photo', settings_set=False),
                          ''),
+                # S21: con il solo raw6r la pagina di prova ritrova le foto dallo stesso photo_id
+                'raw6r': (DevState(rpool, two, [0, 1], default_settings(), 'photo', formats=('raw6r',)),
+                          'http://localhost:5555/close?'),
             }
             token = '%7B%22v%22%3A1%2C%22dev%22%3Atrue%2C%22seq%22%3A2%7D'   # {"v":1,"dev":true,"seq":2}
             expect_defaults = dict((k, str(v)) for k, v in SETTINGS_DEFAULTS.items())
@@ -3277,6 +3523,7 @@ def build_parser():
                "  %(prog)s --page-dir apps/galleria/src/pkjs/config      (S6: config page vera, relay)\n"
                "  %(prog)s --album a.jpg --lang es                       (S10/S11: pagina in spagnolo automatico)\n"
                "  %(prog)s --album a.jpg b.jpg --looks '{\"1\": [1, 4, -1, -1]}'   (AF: aspetto di una foto)\n"
+               "  %(prog)s --formats raw6,raw1,raw6r --album a.jpg b.jpg   (S21: Pebble Round 2)\n"
                "  %(prog)s --selftest\n"
                "Poi, da un altro terminale: pebble emu-app-config --emulator emery\n"
                "Documentazione: tools/README.md §11 · specifica: docs/design/galleria.md §5.1 e §6.",
@@ -3286,7 +3533,12 @@ def build_parser():
     ap.add_argument('--bind', default='127.0.0.1',
                     help="indirizzo di ascolto (default: 127.0.0.1, solo questo PC)")
     ap.add_argument('--album', nargs='*', metavar='FOTO', default=[],
-                    help='foto del pool (max %d): convertite con photo_prep.py in raw6 + raw1' % MAX_SLOTS)
+                    help='foto del pool (max %d): convertite con photo_prep.py in raw6 + raw1 '
+                         '(e raw6r, se --formats lo elenca)' % MAX_SLOTS)
+    ap.add_argument('--formats', type=formats_arg, default=DEFAULT_FORMATS, metavar='F,F,…',
+                    help='formati serviti in /state.json, /save.json e /photo/<k>.<formato>: %s '
+                         '(default: %s; raw6r = Pebble Round 2, solo se chiesto: S21/D232)'
+                         % (', '.join(FORMAT_NAMES), ','.join(DEFAULT_FORMATS)))
     ap.add_argument('--slots', metavar='k,k,…',
                     help='slot delle foto di --album (default: 0,1,2,… ; valori 0..%d, unici)' % (MAX_SLOTS - 1))
     ap.add_argument('--order', metavar='k,k,…',
@@ -3337,8 +3589,8 @@ def build_parser():
                          'server: serve al test node della pagina (apps/galleria/test/test_devpage.js)')
     ap.add_argument('--dump-json', choices=('pool', 'state'), metavar='pool|state',
                     help='stampa su stdout /pool.json o /state.json costruiti dalle opzioni date '
-                         '(--album, --slots, --order, --settings, --looks, --scenario, --relay) ed esce senza '
-                         'avviare il server')
+                         '(--album, --formats, --slots, --order, --settings, --looks, --scenario, --relay) '
+                         'ed esce senza avviare il server')
     return ap
 
 
@@ -3356,7 +3608,7 @@ def _write_stdout(text):
 def build_state(args, slots, order, settings, work, prep_args, verbose=True):
     """Pool (photo_prep.py) + DevState dalle opzioni gia' validate: lo usano il server e --dump-json."""
     n = len(args.album)
-    pool = build_pool(args.album, work, prep_args, verbose=verbose)
+    pool = build_pool(args.album, work, prep_args, verbose=verbose, formats=args.formats)
     return DevState(pool,
                     photos=[{'slot': slots[i], 'src': i} for i in range(n)],
                     order=normalize_order(order, slots),
@@ -3366,7 +3618,8 @@ def build_state(args, slots, order, settings, work, prep_args, verbose=True):
                     relay=getattr(args, 'relay_mode', False),
                     open_ms=getattr(args, 'open_ms', None),
                     lang=getattr(args, 'lang', None),
-                    looks=getattr(args, 'looks_map', None))
+                    looks=getattr(args, 'looks_map', None),
+                    formats=args.formats)
 
 
 def main(argv=None):
@@ -3453,6 +3706,10 @@ def main(argv=None):
             ap.error('--page: impossibile leggere %s (%s)' % (args.page, exc))
 
     prep_args = shlex.split(args.photo_prep_args) if args.photo_prep_args else []
+    if any(a.startswith('--fo') for a in prep_args):
+        # photo_prep.py scriverebbe altri file da quelli che il pool rilegge; argparse accetta
+        # anche le abbreviazioni, da --fo in su (--f è ambigua con --fixture)
+        ap.error('--photo-prep-args: i formati si scelgono con --formats del dev server')
 
     if args.dump_page:
         if args.page_dir:
@@ -3552,6 +3809,8 @@ def main(argv=None):
             print('  %d foto negli slot %s · ordine %s · scenario %s · seq %d'
                   % (n, ','.join(str(s) for s in slots) or '—',
                      ','.join(str(s) for s in state.order) or '—', args.scenario, state.seq))
+            if args.formats != DEFAULT_FORMATS:
+                print('  formati serviti: %s' % ', '.join(args.formats))
             if args.looks_map:
                 print('  aspetto per foto: %s' % ' · '.join(
                     'slot %d %s' % (k, v) for k, v in sorted(args.looks_map.items())))

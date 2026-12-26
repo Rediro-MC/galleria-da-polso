@@ -67,9 +67,16 @@ bool clock_is_24h_style(void);
  * shim_set_time_ms/shim_advance_time_ms/shim_set_time_step_ms un orologio finto (vedi hook). */
 uint16_t time_ms(time_t *utc_time, uint16_t *out_ms);
 
-/* ---- Piattaforma (pebble.h ~3560-3616): l'host finge emery (colore) ---- */
+/* ---- Piattaforma (pebble.h ~3560-3616): l'host finge emery (colore); con -DPBL_ROUND (S21) finge gabbro ---- */
 #define PBL_IF_COLOR_ELSE(if_true, if_false) (if_true)
 #define PBL_IF_BW_ELSE(if_true, if_false) (if_false)
+#if defined(PBL_ROUND)
+#define PBL_IF_ROUND_ELSE(if_true, if_false) (if_true)
+#define PBL_IF_RECT_ELSE(if_true, if_false) (if_false)
+#else
+#define PBL_IF_ROUND_ELSE(if_true, if_false) (if_false)
+#define PBL_IF_RECT_ELSE(if_true, if_false) (if_true)
+#endif
 
 typedef struct GPoint {
   int16_t x;
@@ -103,6 +110,8 @@ typedef struct {
 #define RESOURCE_ID_DEMO_1_RAW1 0x1002u
 #define RESOURCE_ID_DEMO_2_RAW6 0x1003u
 #define RESOURCE_ID_DEMO_2_RAW1 0x1004u
+#define RESOURCE_ID_DEMO_1_RAW6R 0x1005u    /* S21: solo gabbro; qui sempre definite, come le altre */
+#define RESOURCE_ID_DEMO_2_RAW6R 0x1006u
 typedef void *ResHandle;
 ResHandle resource_get_handle(uint32_t resource_id);
 size_t    resource_size(ResHandle h);
@@ -288,10 +297,17 @@ AppMessageResult app_message_outbox_send(void);
 
 /* ================= hook di test (non fanno parte dell'SDK) ================= */
 
+#if defined(PBL_ROUND)
+#define SHIM_MAX_KEYS 2000           /* 12 foto raw6r (159 chiavi l'una = 1.908) + metadati */
+#else
 #define SHIM_MAX_KEYS 600            /* 2 foto raw6 (134 chiavi l'una) + metadati */
+#endif
 
 /* Svuota il persist, azzera contatori/iniezioni/timer, rimette la quota a 1 MiB e il 24 h a true. */
 void   shim_persist_reset(void);
+/* S21: l'unica risorsa che resource_* conosce (di serie nessuna; shim_persist_reset non la tocca): `len` e' la misura che
+ * dichiara, `short_by` i byte che ogni lettura restituisce in meno del dovuto. `data` resta del test. */
+void   shim_set_resource(uint32_t id, const uint8_t *data, size_t len, size_t short_by);
 /* Valore ritornato da persist_get_max_size(). */
 void   shim_set_quota(size_t bytes);
 /* Dopo n scritture riuscite (write_data/write_int) le successive falliscono; n < 0 disabilita. */
@@ -500,5 +516,9 @@ uint16_t shim_in_size(void);                 /* byte del dizionario costruito */
  * messaggio è più grande dell'inbox aperta, o se AppMessage non è aperta. */
 bool     shim_am_deliver(const uint8_t *buf, uint16_t len);
 bool     shim_am_deliver_built(void);        /* consegna il dizionario di shim_in_* */
+
+#if defined(SHIM_GFX)
+#include "gfx_fake.h"                 /* S21: GBitmap e disegno finti (test_photo_round) */
+#endif
 
 #endif /* GALLERIA_TEST_SHIM_PEBBLE_H */

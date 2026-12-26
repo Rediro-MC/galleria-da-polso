@@ -2,11 +2,14 @@
 
 Spostato da `apps/galleria/CLAUDE.md` il 20/11/2026: valgono tutte le regole di quel file e di quello di radice. I percorsi
 `docs/…` e `tools/…` sono relativi alla radice del workspace, `test/`, `i18n/`, `store/` ad `apps/galleria`. I conteggi dei
-test li dà `make -C test`; qui solo quelli che AF ha spostato di più (25/12/2026): `test_page.js` **3.288** (sorgenti) / **3.313**
-(inlinato), `test_album.js` **1.996**, `test_sync_engine.js` **943** e `test_index_retry.js` **599**.
+test li dà `make -C test`; qui solo i principali, a S21 (26/12/2026): `test_page.js` **3.288** (sorgenti) / **3.313**
+(inlinato), `test_formats.js` **2.150** (nuovo), `test_album.js` **2.301**, `test_sync_engine.js` **1.017** e `test_index_retry.js` **657**.
 
-L'**aspetto dell'ora foto per foto** (AF, D205–D221, `docs/design/galleria-af-aspetto-per-foto.md` §3–§4) è la **1.3.0**, nei sorgenti ma
+L'**aspetto dell'ora foto per foto** (AF, D205–D221, `docs/design/galleria-af-aspetto-per-foto.md` §3–§4) è la **1.3.0**, su `main` ma
 **non ancora pubblicata**: la 1.2.0 online non ce l'ha. Le regole per non romperlo sono qui sotto, nelle voci «AF».
+
+Il **formato 3, raw6r**, cioè la foto del Pebble Round 2 (S21, D231, ramo `round2`, `docs/design/galleria-s21-round2.md` §5), lo conoscono `album.js`,
+`devserver.js` e il motore di sync, **non la pagina** (blocco 4). Regole nella voce «S21».
 
 - **Config page** — struttura (id, CSS, sezioni, footer, tessere, ARIA) in `docs/design/galleria-s6-config-page.md`, design §6
   e `docs/design/galleria-s13-ux-casual.md` §13–§14: **non duplicarla qui**; qui solo tripwire e regole che fanno sbagliare.
@@ -44,6 +47,8 @@ L'**aspetto dell'ora foto per foto** (AF, D205–D221, `docs/design/galleria-af-
     `lang_auto`, `i18n` (**tutti e sei** i dizionari: **42.690** caratteri, AF; 36.584 nella 1.2.0), `masks`, `preview_time`; AF: le foto escono da
     `album.pagePhotos()` e lo snapshot da `pageWatch()`, senza `looks`. Payload delta `{v:1, settings, order, deleted, photos, looks?}` con **un solo
     formato per foto** (quello dell'orologio); `looks` manca se nessun aspetto è stato toccato; lo snapshot dell'HELLO si aggiorna con gli esiti della sync.
+  - **Con un Round 2 collegato** (limite voluto fino al blocco 4, D237) la pagina riceve `fmt` 1 e le maschere di emery: si apre con il ritaglio del Time 2, e
+    le foto aggiunte da lì restano sul telefono, senza arrivare all'orologio e senza ritentativi (casi `aa*` di `test_index_retry.js`).
   - **i18n** (S10 D35/D36, S11 D39, UX-3 D116, **S14 D137/D141**, **AF**): **149 chiavi × 6 lingue** in `i18n/messages.json`
     (45.455 B), `src/pkjs/i18n.js` = `test/fixture_i18n.js` **41.853 B** (AF: 15 chiavi in coda alle 134 di prima, nessuna tolta, riscritto solo
     l'italiano di `preview_note_leco`; cambio lingua istantaneo nella pagina; S14: fuori
@@ -87,8 +92,8 @@ L'**aspetto dell'ora foto per foto** (AF, D205–D221, `docs/design/galleria-af-
   - **Maschere** (D45, `digit_masks.js` 121.107 B, solo il riempimento a 1 bit): nell'hash **solo la piattaforma collegata e solo
     i glifi di `preview_time`** più il solo `w` degli altri digit (`prv_grid_steps` misura la cifra più larga fra le 10: senza le
     larghezze flint Staatliches A sbaglia il passo di 1 px); modulo assente o malformato → `masks: null` e sola foto (un font
-    malformato non viaggia come sottoalbero vuoto). Bundle PKJS `build/pebble-js-app.js` **408.197 B** (AF, 25/12/2026, SDK
-    4.44; 383.595 B in S18, 367.885 B in S17, 367.502 B in S14; fino a S17 la crescita rispetto a S10 era tutta `digit_masks.js` + la pagina, in
+    malformato non viaggia come sottoalbero vuoto). Bundle PKJS `build/pebble-js-app.js` **412.646 B** (S21, 26/12/2026, SDK
+    4.44; 408.197 B in AF, 383.595 B in S18, 367.885 B in S17, 367.502 B in S14; fino a S17 la crescita rispetto a S10 era tutta `digit_masks.js` + la pagina, in
     S18 è `album.js`, `index.js` e `sync.js`).
 - **Aspetto per foto nella pagina (AF, D205–D221): regole per chi tocca `page.js`/`page_core.js`**:
   - **L'aspetto sta sulla TESSERA**: `look` (scelte di adesso) e `look0` (com'erano all'apertura o alla nascita), mai in una mappa per slot:
@@ -162,6 +167,19 @@ L'**aspetto dell'ora foto per foto** (AF, D205–D221, `docs/design/galleria-af-
     workflow per `file:riga/5` fonde finding su righe adiacenti. Misure: pagina
     it con 3 foto a 400 px ≈ 1.895 px (1.959 a fine UX-2; il «≤ 1.500» del piano era una stima sbagliata, D100), editor aperto
     +520 px; `G.timing` resample 1–4 ms + encode 1–7 + render 0–4 su Firefox desktop.
+- **PKJS: regole di S21 sui formati delle foto** (D231):
+  - **`formats.js` è l'elenco unico** `{id, ext, len, tag}`; mai più «l'altro formato» o una lunghezza scritta altrove. Numeri e lunghezze sono permanenti: stanno negli
+    album salvati e sull'orologio. Un formato nuovo è una riga lì più i **gemelli**: `src/c/photo_codec.h`, `FMT_LEN` in `test/shim/fakewatch.js` e
+    `test/fixture_photo.js` (questi li confronta `test_formats.js`), `PLATFORM` in `test/shim/fake_pebble.js` (nessun controllo) e `tools/galleria_devserver.py` (si confronta con `formats.js` nel suo `--selftest`).
+  - **Rimozioni** (`goneFmts` in `album.js`): i payload dei formati 1 e 2 si tolgono sempre, alla cieca, come fino alla 1.3.0; quello del formato 3 **solo se i metadati
+    della foto lo elencano**. Così su Time 2 e Duo la sequenza delle chiamate allo storage non cambia. Conseguenza accettata: dopo un ritorno a una versione vecchia un
+    payload raw6r può restare nello storage, mai letto né mandato, finché quello slot non riceve un altro raw6r.
+  - **Payload raw6r orfano** (senza metadati): nasce da un ritorno a una versione vecchia, oppure se il JSON dell'album diventa illeggibile e l'album riparte vuoto.
+    Non lo toglie **nemmeno eliminare la foto**: se ne va solo quando quello slot riceve un altro raw6r. Costa 54.240 caratteri a slot. Tolti questi due casi, con la sola
+    versione nuova non ne nascono, nemmeno con scritture che falliscono (`test_formats.js`; il caso del JSON illeggibile viene dalla revisione di S21).
+  - L'album resta alla **versione 1**; al più 36 voci foto per Salva (`MAX_PHOTO_ENTRIES`) e 40 errori (`MAX_ERRORS`); nel riepilogo la lettera del raw6r è `R` (`0:61R`).
+  - **`test/fixture_album_130.js` e `fixture_album_120.js` non si modificano mai**: sono `album.js` della 1.3.0 e della 1.2.0, il metro di `test_formats.js`. Se il
+    comportamento con i formati 1 e 2 cambia di proposito si rivede il test (§5), con la decisione scritta accanto. Come formato non valido nei test si usa `99`, non `3`.
 - **PKJS: regole di AF per chi tocca `album.js`, `index.js`, `sync.js`** (D206, D208, D209; specifica §3):
   - **`photos[k].look` assente ≠ tutto −1**: assente = questo telefono non ha mai deciso; `[-1,-1,-1,-1]` = «come le altre» deciso qui, e si impone.
     Lo specchio dell'orologio non si scrive **mai** nell'album: `pagePhotos()` lo mette su una **copia** (`state()` dà le foto per riferimento) e

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""gen_sync_fixture.py — v1 (S5a): la foto di prova del PKJS di Galleria.
 
-Genera `test/fixture_photo.js`, cioè una foto già convertita nei due formati raw di
+Genera `test/fixture_photo.js`, cioè una foto già convertita nei tre formati raw di
 `src/c/photo_codec.h` e incorporata nel JavaScript come stringhe **base64url senza padding**.
 In S5a era la foto della fixture PKJS (`src/pkjs/index.js` di prova); da S5b `index.js` usa
 l'album vero e la foto sintetica serve ai test node (`test_b64.js`, `test_album.js`,
@@ -14,9 +14,10 @@ distingue a colpo d'occhio dalle due demo del repo (`demo_1` Big Dipper scura, `
 Snowy Light chiara), sia a colori su emery sia in bianco e nero su flint.
 
 Pipeline: PIL (interi, nessun antialias) → PNG 800×912 in una cartella temporanea →
-`tools/photo_prep.py --out <tmp> --name sync_fixture` (opzioni di default: crop 200:228,
-LANCZOS, dithering Floyd–Steinberg, niente `--sunlight`) → `sync_fixture.raw6` (34.200 B) e
-`sync_fixture.raw1` (3.024 B) → base64url → JS.
+`tools/photo_prep.py --formats raw6,raw1,raw6r --out <tmp> --name sync_fixture` (il resto di
+default: crop 200:228, LANCZOS, dithering Floyd–Steinberg, niente `--sunlight`; il raw6r, S21, dal
+quadrato centrato 800×800) → `sync_fixture.raw6` (34.200 B), `sync_fixture.raw1` (3.024 B) e
+`sync_fixture.raw6r` (40.680 B) → base64url → JS.
 
 Uso:
     python3 apps/galleria/test/gen_sync_fixture.py            # (ri)genera il .js
@@ -49,6 +50,8 @@ NAME = 'sync_fixture'       # --name passato a photo_prep.py e campo `name` del 
 SRC_W, SRC_H = 800, 912     # 4x 200x228: stesso rapporto della foto finale, nessun crop di lato
 RAW6_BYTES = 34200          # photo_codec.h: 150 B/riga x 228 righe (emery)
 RAW1_BYTES = 3024           # photo_codec.h:  18 B/riga x 168 righe (flint)
+RAW6R_BYTES = 40680         # round_geom.h: sole colonne dentro il cerchio 260x260 (gabbro, S21)
+FORMATS = (('raw6', RAW6_BYTES), ('raw1', RAW1_BYTES), ('raw6r', RAW6R_BYTES))
 
 B64_COLS = 96               # caratteri per riga nel .js: 4 + 1 + 96 + 1 + 2 = 104 colonne
 
@@ -110,8 +113,9 @@ def build_image():
 # ------------------------------------------------------------- photo_prep ----
 
 def run_photo_prep(png_path, out_dir):
-    """Invoca tools/photo_prep.py con le opzioni di default e rilegge i due raw."""
-    cmd = [sys.executable, PHOTO_PREP, '--out', out_dir, '--name', NAME, png_path]
+    """Invoca tools/photo_prep.py sui tre formati, il resto di default, e rilegge i raw."""
+    cmd = [sys.executable, PHOTO_PREP, '--formats', ','.join(ext for ext, _ in FORMATS),
+           '--out', out_dir, '--name', NAME, png_path]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         sys.stderr.write(proc.stdout)
@@ -119,14 +123,14 @@ def run_photo_prep(png_path, out_dir):
         raise SystemExit('photo_prep.py è uscito con %d' % proc.returncode)
 
     raws = []
-    for ext, expected in (('raw6', RAW6_BYTES), ('raw1', RAW1_BYTES)):
+    for ext, expected in FORMATS:
         path = os.path.join(out_dir, '%s.%s' % (NAME, ext))
         with open(path, 'rb') as fh:
             blob = fh.read()
         if len(blob) != expected:
             raise SystemExit('%s: %d byte invece di %d' % (path, len(blob), expected))
         raws.append(blob)
-    return raws[0], raws[1], proc.stdout
+    return raws, proc.stdout
 
 
 # -------------------------------------------------------------- base64url ----
@@ -155,15 +159,15 @@ def signed32(value):
 
 # ------------------------------------------------------------------- .js -----
 
-def js_source(raw6, raw1, when):
-    crc6, crc1 = zlib.crc32(raw6), zlib.crc32(raw1)
+def js_source(raw6, raw1, raw6r, when):
+    crc6, crc1, crc6r = zlib.crc32(raw6), zlib.crc32(raw1), zlib.crc32(raw6r)
     out = []
     add = out.append
     add('/* fixture_photo.js — AUTOGENERATO da test/gen_sync_fixture.py — non modificare a mano.')
     add(' *')
     add(' * Foto di prova dei test node del PKJS (S5a: fixture della sync; S5b: test_b64.js,')
     add(' * test_album.js, test_sync_engine.js): immagine sintetica (gradiente diagonale magenta→ciano,')
-    add(' * cerchio giallo, quadrato bianco e nero, barre sature) già convertita nei due formati raw')
+    add(' * cerchio giallo, quadrato bianco e nero, barre sature) già convertita nei tre formati raw')
     add(' * di src/c/photo_codec.h, senza foto esterne e senza licenze.')
     add(' *')
     add(' * Le stringhe sono base64url SENZA padding (alfabeto A-Z a-z 0-9 - _): si decodificano con')
@@ -177,6 +181,7 @@ def js_source(raw6, raw1, when):
     add(' *')
     add(' * raw6 (emery 200×228): %d B, CRC32 0x%08X (%d)' % (len(raw6), crc6, signed32(crc6)))
     add(' * raw1 (flint 144×168):  %d B, CRC32 0x%08X (%d)' % (len(raw1), crc1, signed32(crc1)))
+    add(' * raw6r (gabbro 260×260 rotondo): %d B, CRC32 0x%08X (%d)' % (len(raw6r), crc6r, signed32(crc6r)))
     add(' */')
     add('')
     add('var RAW6_B64 =')
@@ -185,10 +190,14 @@ def js_source(raw6, raw1, when):
     add('var RAW1_B64 =')
     add(js_string_lines(b64url(raw1)) + ';')
     add('')
+    add('var RAW6R_B64 =')
+    add(js_string_lines(b64url(raw6r)) + ';')
+    add('')
     add('module.exports = {')
     add("  name: '%s'," % NAME)
     add('  raw6: { len: %d, crc: %d, b64: RAW6_B64 },' % (len(raw6), signed32(crc6)))
-    add('  raw1: { len: %d, crc: %d, b64: RAW1_B64 }' % (len(raw1), signed32(crc1)))
+    add('  raw1: { len: %d, crc: %d, b64: RAW1_B64 },' % (len(raw1), signed32(crc1)))
+    add('  raw6r: { len: %d, crc: %d, b64: RAW6R_B64 }' % (len(raw6r), signed32(crc6r)))
     add('};')
     add('')
     return '\n'.join(out)
@@ -222,7 +231,7 @@ def main():
     ap.add_argument('--out', metavar='FILE', default=OUT_JS,
                     help='percorso del .js da scrivere (default: test/fixture_photo.js)')
     ap.add_argument('--keep', metavar='DIR',
-                    help='copia in DIR il PNG sintetico e i due raw (per guardarli)')
+                    help='copia in DIR il PNG sintetico e i tre raw (per guardarli)')
     args = ap.parse_args()
 
     if not os.path.exists(PHOTO_PREP):
@@ -231,23 +240,22 @@ def main():
     with tempfile.TemporaryDirectory(prefix='galleria_fixture_') as tmp:
         png = os.path.join(tmp, '%s.png' % NAME)
         build_image().save(png)
-        raw6, raw1, prep_out = run_photo_prep(png, tmp)
+        raws, prep_out = run_photo_prep(png, tmp)
         if args.keep:
             os.makedirs(args.keep, exist_ok=True)
-            for src in (png, os.path.join(tmp, '%s.raw6' % NAME), os.path.join(tmp, '%s.raw1' % NAME)):
+            for src in [png] + [os.path.join(tmp, '%s.%s' % (NAME, ext)) for ext, _ in FORMATS]:
                 shutil.copy2(src, args.keep)
 
-    crc6, crc1 = zlib.crc32(raw6), zlib.crc32(raw1)
     when = datetime.date.today().isoformat()
-    text = js_source(raw6, raw1, when)
+    text = js_source(raws[0], raws[1], raws[2], when)
     blob = text.encode('utf-8')
 
     print(prep_out.rstrip())
     print('sorgente sintetica  %dx%d px (nessun file esterno)' % (SRC_W, SRC_H))
-    print('raw6  %6d B  CRC32 0x%08X  (con segno %d)  base64url %d caratteri'
-          % (len(raw6), crc6, signed32(crc6), len(b64url(raw6))))
-    print('raw1  %6d B  CRC32 0x%08X  (con segno %d)  base64url %d caratteri'
-          % (len(raw1), crc1, signed32(crc1), len(b64url(raw1))))
+    for (ext, _), blob_raw in zip(FORMATS, raws):
+        crc = zlib.crc32(blob_raw)
+        print('%-5s %6d B  CRC32 0x%08X  (con segno %d)  base64url %d caratteri'
+              % (ext, len(blob_raw), crc, signed32(crc), len(b64url(blob_raw))))
 
     if args.check:
         if not os.path.exists(args.out):

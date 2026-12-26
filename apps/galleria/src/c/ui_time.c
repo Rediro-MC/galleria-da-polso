@@ -956,11 +956,9 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 
 /* ---------------------------------------------------------------- luma / stile */
 
-/* Luma sulla fascia dinamica EFFETTIVA (D7; S14/D136: [luma_y, luma_y + luma_h), luma_y = band_y in «Ora in
- * basso», 0 altrove), ritagliata all'altezza del bitmap (precondizione di luma.h; luma_y ≤ sz.h per costruzione:
- * la fascia sta nello schermo e la foto è grande come lo schermo). Senza bitmap (alloc fallita) lo sfondo è nero
- * per costruzione: il risultato equivale a una fascia tutta nera, così i colori manuali scuri ricevono comunque
- * l'alone bianco. */
+/* Luma sulla fascia dinamica EFFETTIVA (D7; S14/D136: [luma_y, luma_y + luma_h), luma_y = band_y in «Ora in basso», 0 altrove),
+ * ritagliata all'altezza della foto (precondizione di luma.h; luma_y ≤ sz.h per costruzione). Senza foto in RAM (alloc fallita) lo
+ * sfondo è nero: vale come una fascia tutta nera, così i colori manuali scuri ricevono l'alone bianco. Rotondo: solo pixel visibili. */
 static void prv_compute_luma(void) {
   uint16_t stride = 0;
   const uint8_t *data = ui_photo_data(&stride);
@@ -972,7 +970,9 @@ static void prv_compute_luma(void) {
   }
   if (data && h > 0 && sz.w > 0) {
     const LumaRect band = { 0, y0, sz.w, h };
-#if defined(PBL_COLOR)
+#if defined(PBL_ROUND)
+    luma_compute_raw6r(data, band, &s_luma);
+#elif defined(PBL_COLOR)
     luma_compute_8bit(data, stride, band, &s_luma);
 #else
     luma_compute_1bit(data, stride, band, &s_luma);

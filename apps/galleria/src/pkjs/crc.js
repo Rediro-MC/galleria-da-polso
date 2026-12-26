@@ -5,7 +5,8 @@
  *  - crc16(bytes[, prev]): CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, non riflesso, senza
  *    xorout); "123456789" → 0x29B1. È il CRC del campo `crc16` di GalSettings e quello che
  *    l'orologio annuncia in HELLO.CRC (design §5, v1.7).
- * ES5 puro, tabella a 256 voci per il CRC-32 (una foto raw6 da 34.200 B ≈ 1–2 ms). */
+ * ES5 puro, tabella a 256 voci per il CRC-32 (una foto raw6 da 34.200 B ≈ 1–2 ms,
+ * una raw6r da 40.680 B in proporzione). */
 
 var T32 = (function () {
   var t = [], n, k, c;

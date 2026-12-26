@@ -11,11 +11,19 @@
  *   galleria.v1.watch        JSON {at, format, maxChunk, settingsCrc, openMs, looks, slots[12], foreign[]} = ultimo HELLO (per la config page)
  *                            (`openMs`, v1.9: ms dell'apertura del file persist sull'orologio; null se l'HELLO non lo porta;
  *                            `looks`, AF: 12 parole con l'aspetto di ogni foto; null se l'orologio non le manda, <= 1.2.0)
- *   galleria.v1.p<slot>.<fmt>  payload base64url senza padding (fmt 1 raw6 emery, 2 raw1 flint)
+ *   galleria.v1.p<slot>.<fmt>  payload base64url senza padding (fmt 1 raw6 emery, 2 raw1 flint, 3 raw6r gabbro)
+ *
+ * Formati (S21/D231): l'elenco unico e' formats.js; qui nessuna lunghezza e nessun "altro formato". Una foto puo'
+ * averne uno, due o tutti e resta nell'album finche' ne ha almeno uno buono. Regola delle rimozioni (goneFmts): via
+ * dallo slot una foto, i payload raw6 e raw1 si tolgono sempre, come fino alla 1.3.0; quello di un formato piu' nuovo
+ * solo se i metadati della foto lo elencano. Con un Time 2 o un Duo la sequenza delle chiamate allo storage resta
+ * quindi, chiamata per chiamata, quella di prima. `v` dell'album resta 1: una versione <= 1.3.0 legge le foto che
+ * hanno anche raw6 o raw1 e alla prima scrittura dimentica il raw6r (il payload .3 resta orfano nello storage finche'
+ * quello slot non riceve un altro raw6r).
  *
  * Campo `stored` (S7, F12): ogni formato dei metadati (`photos[k].fmts[fmt].stored`) dice se il
  * payload è su disco. Il JSON dell'album è la SOLA fonte per plan()/summary()/state()/applyPayload():
- * nessuno di questi legge le chiavi `p<slot>.<fmt>` (45,6 KB l'una su emery). `true` = setPayload
+ * nessuno di questi legge le chiavi `p<slot>.<fmt>` (45,6 KB l'una su emery, 54,2 su gabbro). `true` = setPayload
  * riuscito, `false` = voce "solo metadati" (dev, `url`); il campo sparisce col formato. Un payload
  * sparito con `stored` true si scopre in load(): i metadati del formato vengono rimossi
  * (_dropCorrupt) e il prossimo HELLO non la ripianifica — nessun ciclo di retry. Gli album scritti
@@ -71,20 +79,21 @@
  *   tolta e rimessa riparte da "come le altre" esplicito. */
 var b64 = require('./b64');
 var crc = require('./crc');
+var formats = require('./formats');
 
 var V = 1;
 var KEY = 'galleria.v1.album';
 var WKEY = 'galleria.v1.watch';           /* ultimo HELLO: chiave separata, riscritta a ogni HELLO senza toccare l'album */
 var PKEY = 'galleria.v1.p';
 var MAX_SLOTS = 12;
-var MAX_PHOTO_ENTRIES = 2 * MAX_SLOTS;    /* voci foto per payload (una per formato) — dopo MAX_SLOTS: var hoisting! */
+var FMTS = formats.LIST;                   /* S21/D231: elenco unico dei formati, in ordine di id */
+var MAX_PHOTO_ENTRIES = FMTS.length * MAX_SLOTS;   /* 36 voci foto per payload (una per formato) — dopo MAX_SLOTS e FMTS: var hoisting! */
 var MAX_THUMB_CHARS = 6000;               /* miniatura ≤ 4 KB PNG in data-URL (design §6) */
-var MAX_ERRORS = 32;
+var MAX_ERRORS = MAX_PHOTO_ENTRIES + 4;   /* 40: sopra il numero di voci, quindi un payload con tutte le voci rotte ma con lo slot buono non si interrompe */
 var SLOT_NONE = 0xFF;
-var FMT_RAW6 = 1, FMT_RAW1 = 2;
+var FMT_RAW6 = 1, FMT_RAW1 = 2, FMT_RAW6R = 3;
 var FMT_LEN = {};
-FMT_LEN[FMT_RAW6] = 34200;                 /* photo_codec.h: 150 B × 228 righe */
-FMT_LEN[FMT_RAW1] = 3024;                  /* 18 B × 168 righe */
+FMTS.forEach(function (f) { FMT_LEN[f.id] = f.len; });
 var INTERVALS = [0, 5, 15, 30, 60, 180, 360, 720, 1440];   /* S14/D139: 360 = ogni 6 h, 720 = ogni 12 h */
 var SETTINGS_SCHEMA = 1;
 var SETTINGS_BYTES = 20;
@@ -115,8 +124,19 @@ var LOOK_RESERVED = 0xF800;
 function isInt(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v; }
 function isArray(v) { return Object.prototype.toString.call(v) === '[object Array]'; }
 function isSlot(v) { return isInt(v) && v >= 0 && v < MAX_SLOTS; }
-function isFmt(v) { return v === FMT_RAW6 || v === FMT_RAW1; }
+function isFmt(v) { return formats.get(v) !== null; }
 function u32(v) { return isInt(v) ? (v >>> 0) : 0; }   /* -123 (int32 dal JS) → uint32 */
+
+/* Formati di cui togliere il payload quando la foto `p` (o null) lascia il suo slot: raw6 e raw1 sempre, alla cieca,
+ * come fino alla 1.3.0; gli altri solo se i metadati li elencano, `stored` o no (S21/D231). In ordine di id. */
+function goneFmts(p) {
+  var out = [], i, f;
+  for (i = 0; i < FMTS.length; i++) {
+    f = FMTS[i].id;
+    if (f === FMT_RAW6 || f === FMT_RAW1 || (p && p.fmts[f])) { out.push(f); }
+  }
+  return out;
+}
 
 function sameArray(a, b) {
   var i;
@@ -285,13 +305,14 @@ function emptyData() {
 /* Rilegge un record foto dal JSON, scartando ciò che non torna. `stored` assente o non booleano
  * (album scritto prima di S7) → null = "da sondare": lo risolve _migrateStored(). */
 function sanitizePhoto(p) {
-  var out, f, fm, look, n = 0;
+  var out, i, f, fm, look, n = 0;
   if (!p || typeof p !== 'object' || !isInt(p.id) || p.id === 0) { return null; }
   out = { id: u32(p.id), name: (typeof p.name === 'string') ? p.name.slice(0, 64) : '', fmts: {} };
   if (typeof p.thumb === 'string' && p.thumb.length <= MAX_THUMB_CHARS) { out.thumb = p.thumb; }
   look = cleanLook(p.look);                /* AF: assente o fuori formato → assente ("non deciso qui") */
   if (look) { out.look = look; }
-  for (f = 1; f <= 2; f++) {
+  for (i = 0; i < FMTS.length; i++) {
+    f = FMTS[i].id;
     fm = p.fmts ? p.fmts[f] : null;
     if (fm && fm.len === FMT_LEN[f] && isInt(fm.crc)) {
       out.fmts[f] = { len: fm.len, crc: u32(fm.crc),
@@ -345,12 +366,12 @@ Album.prototype._load = function () {
  * e si riprova al prossimo _load (o nel primo plan che tocca quel formato) — mai un `false`
  * permanente per un errore di lettura transitorio (revisione S7). */
 Album.prototype._migrateStored = function () {
-  var d = this.data, fmts = [FMT_RAW6, FMT_RAW1], k, p, i, f, v, n = 0, pend = 0;
+  var d = this.data, k, p, i, f, v, n = 0, pend = 0;
   for (k = 0; k < MAX_SLOTS; k++) {
     p = d.photos[k];
     if (!p) { continue; }
-    for (i = 0; i < fmts.length; i++) {
-      f = fmts[i];
+    for (i = 0; i < FMTS.length; i++) {
+      f = FMTS[i].id;
       if (p.fmts[f] && p.fmts[f].stored === null) {
         v = this._probeStored(k, f);
         if (v === null) { pend++; continue; }       /* non deciso: ci si riprova, il campo resta null */
@@ -452,9 +473,9 @@ Album.prototype.removePayload = function (slot, fmt) {
 
 /* Solo per reset(): dentro applyPayload le rimozioni di payload sono rimandate a dopo _save(). */
 Album.prototype._clearSlot = function (slot) {
+  var self = this, p = this.data.photos[slot];
   this.data.photos[slot] = null;
-  this.removePayload(slot, FMT_RAW6);
-  this.removePayload(slot, FMT_RAW1);
+  goneFmts(p).forEach(function (f) { self.removePayload(slot, f); });
 };
 
 /* Decodifica e verifica un payload base64url: ritorna i byte oppure una stringa di errore. */
@@ -485,7 +506,7 @@ function decodeChecked(str, fmt, expectedCrc) {
  *
  * Ordine delle scritture: il payload nuovo si scrive PRIMA di toccare la foto vecchia (stessa chiave,
  * si sovrascrive: quota ⇒ "foto non registrata" e la vecchia resta intatta, metadati e payload); le
- * RIMOZIONI di payload (altro formato della foto sostituita, voce dev senza data, slot eliminati) si
+ * RIMOZIONI di payload (altri formati della foto sostituita, voce dev senza data, slot eliminati) si
  * eseguono SOLO dopo un _save() riuscito. Se _save() fallisce, ogni payload scritto in questa chiamata
  * viene riportato al valore precedente (o rimosso), l'album viene riletto dal disco e l'esito è
  * ok=false, changed=false, added/updated/deleted vuoti: RAM = disco, mai payload orfani né metadati
@@ -522,22 +543,22 @@ Album.prototype.applyPayload = function (payload, opts) {
    * data seguita da una con data; secondo formato della stessa foto nuova) */
   function wrote(s, f, p) { delete pending[s + '.' + f]; written.push([s, f, p]); }
   /* Metadati con cui lo slot è entrato in QUESTA chiamata, copiati la prima volta che lo si tocca:
-   * dopo una sostituzione `d.photos[s]` è già il record NUOVO (fmts vuoto per l'altro formato) e non
+   * dopo una sostituzione `d.photos[s]` è già il record NUOVO (fmts vuoto per gli altri formati) e non
    * direbbe più che sul disco c'è ancora il payload della foto vecchia — la rimozione è solo
    * PENDENTE, si esegue dopo _save() (revisione S7). */
   function snapOrig(s) {
-    var p, f, m = null;
+    var p, m = null;
     if (Object.prototype.hasOwnProperty.call(orig, s)) { return orig[s]; }
     p = d.photos[s];
     if (p) {
       m = {};
-      for (f = 1; f <= 2; f++) { if (p.fmts[f]) { m[f] = p.fmts[f].stored; } }
+      FMTS.forEach(function (x) { if (p.fmts[x.id]) { m[x.id] = p.fmts[x.id].stored; } });
     }
     orig[s] = m;
     return m;
   }
   /* Byte da rimettere su questa chiave se _save() fallisce: quelli con cui la chiamata è iniziata.
-   * Si leggono SOLO se i metadati originali non dicono "assente" (F12: mai un getItem da 45,6 KB
+   * Si leggono SOLO se i metadati originali non dicono "assente" (F12: mai un getItem da 45-54 KB
    * alla cieca; `stored` null = non deciso ⇒ si legge, il rollback deve essere esatto) e una volta
    * sola per chiave, sempre PRIMA della prima setPayload su quella chiave. */
   function prevOf(s, f) {
@@ -549,7 +570,7 @@ Album.prototype.applyPayload = function (payload, opts) {
     return prevs[kk];
   }
 
-  /* 1. foto: una voce per formato (al più 24 voci; gli errori si fermano a MAX_ERRORS) */
+  /* 1. foto: una voce per formato (al più MAX_PHOTO_ENTRIES voci; gli errori si fermano a MAX_ERRORS) */
   if (payload.photos !== undefined && !isArray(payload.photos)) { res.errors.push('photos non e\' un array'); fullUnsafe = true; }
   if (isArray(payload.photos)) {
     if (payload.photos.length > MAX_PHOTO_ENTRIES) { res.errors.push('photos: ' + payload.photos.length + ' voci, al piu\' ' + MAX_PHOTO_ENTRIES); fullUnsafe = true; }
@@ -613,9 +634,9 @@ Album.prototype.applyPayload = function (payload, opts) {
         pendRemove(slot, fmt);                                  /* dev, solo metadati: il payload vecchio di questo formato non vale più */
       }
       if (!cur || cur.id !== id) {
-        /* foto nuova (o sostituita) nello slot: via i metadati e, dopo il salvataggio, il payload
-         * dell'ALTRO formato della vecchia (quello di questo formato è già stato sovrascritto) */
-        pendRemove(slot, (fmt === FMT_RAW6) ? FMT_RAW1 : FMT_RAW6);
+        /* foto nuova (o sostituita) nello slot: via i metadati e, dopo il salvataggio, i payload degli
+         * ALTRI formati della vecchia (quello di questo formato è già stato sovrascritto): goneFmts */
+        goneFmts(cur).forEach(function (f) { if (f !== fmt) { pendRemove(slot, f); } });
         cur = { id: id, name: (typeof e.name === 'string') ? e.name.slice(0, 64) : '', fmts: {} };
         if (typeof e.thumb === 'string' && e.thumb.length <= MAX_THUMB_CHARS) { cur.thumb = e.thumb; }
         d.photos[slot] = cur;
@@ -641,8 +662,8 @@ Album.prototype.applyPayload = function (payload, opts) {
   }
   toDelete.forEach(function (k) {
     if (d.photos[k]) {
+      goneFmts(d.photos[k]).forEach(function (f) { pendRemove(k, f); });
       d.photos[k] = null;                                       /* subito in RAM; i payload dopo _save() */
-      pendRemove(k, FMT_RAW6); pendRemove(k, FMT_RAW1);
       res.deleted.push(k); res.changed = true;
     }
     if (d.deleted.indexOf(k) < 0) { d.deleted.push(k); res.changed = true; }
@@ -934,7 +955,7 @@ Album.prototype._dropCorrupt = function (slot, fmt, why) {
     return;
   }
   delete p.fmts[fmt];
-  if (!p.fmts[FMT_RAW6] && !p.fmts[FMT_RAW1]) { this.data.photos[slot] = null; this._fixOrder(); }
+  if (!FMTS.some(function (x) { return !!p.fmts[x.id]; })) { this.data.photos[slot] = null; this._fixOrder(); }   /* nessun formato rimasto */
   this._save();
 };
 
@@ -1071,11 +1092,13 @@ Album.prototype.count = function () {
   return n;
 };
 
+/* Una riga per il log. Fra parentesi quadre slot:formati, con le lettere di formats.js: "0:61R" = raw6, raw1, raw6r. */
 Album.prototype.summary = function () {
   var d = this.data, parts = [], k, p;
+  function tags(fmts) { return FMTS.map(function (x) { return fmts[x.id] ? x.tag : ''; }).join(''); }
   for (k = 0; k < MAX_SLOTS; k++) {
     p = d.photos[k];
-    if (p) { parts.push(k + ':' + (p.fmts[1] ? '6' : '') + (p.fmts[2] ? '1' : '')); }   /* niente getItem dei payload: costano 45 KB l'uno */
+    if (p) { parts.push(k + ':' + tags(p.fmts)); }   /* niente getItem dei payload: costano 45-54 KB l'uno */
   }
   return this.count() + ' foto [' + parts.join(' ') + '] ordine [' + d.order.join(',') + ']' + (d.orderDirty ? '*' : '') +
          ' eliminazioni [' + d.deleted.join(',') + '] settings crc 0x' + settingsCrc(d.settings).toString(16);
@@ -1093,6 +1116,7 @@ module.exports = Album;
 module.exports.MAX_SLOTS = MAX_SLOTS;
 module.exports.FMT_RAW6 = FMT_RAW6;
 module.exports.FMT_RAW1 = FMT_RAW1;
+module.exports.FMT_RAW6R = FMT_RAW6R;
 module.exports.FMT_LEN = FMT_LEN;
 module.exports.KEY = KEY;
 module.exports.WKEY = WKEY;

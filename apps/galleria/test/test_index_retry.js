@@ -55,8 +55,11 @@
  *   z1-z6  AF (D205-D209): aspetto dell'ora per foto — solo l'aspetto cambiato (z1), foto nuova o sostituita e
  *      pagina riaperta senza un nuovo HELLO (z2), esiti falliti di MSG 13 (z3), orologio 1.2.0 (z4), foto
  *      estranea e slot alti (z5), stato del dev server (z6)
+ *   aa1-aa4  S21 (D231): Pebble Round 2 — pagina con fmt 1 e maschere emery (aa1), foto raw6 registrata ma mai mandata
+ *      e senza ritentativi (aa2), raw6r dalla pagina all'orologio con gli aspetti (aa3), limite del blocco 2 (aa4),
+ *      dev server con tre formati per foto (aa5)
  *
- * I casi j-l, x, y8 e z6 girano con platform 'pypkjs' e devserver.js stubbato via require.cache (nessun server:
+ * I casi j-l, x, y8, z6 e aa5 girano con platform 'pypkjs' e devserver.js stubbato via require.cache (nessun server:
  * lo stato dev arriva da devStub.state / devStub.saveState), come in test_devstorage.js.
  *
  * Esecuzione: cd test && NODE_PATH=shim node test_index_retry.js (oppure make -C test jstest). */
@@ -921,7 +924,8 @@ cases.push(['q S18/D177: formato della pagina con l\'orologio scollegato = snaps
   row(2, null, 'unknown', 2, 'scollegato, snapshot 2');
   row(1, null, 'unknown', 1, 'scollegato, snapshot 1');
   row(null, null, 'unknown', 1, 'scollegato, nessuno snapshot');
-  row(3, null, 'unknown', 1, 'scollegato, snapshot con un formato ignoto');
+  row(3, null, 'unknown', 1, 'scollegato, snapshot 3 (Round 2: la pagina non lo conosce fino al blocco 4, S21)');
+  row(99, null, 'unknown', 1, 'scollegato, snapshot con un formato ignoto');
   row(2, WATCH_EMERY, 'emery', 1, 'PT2 collegato, snapshot 2 (vince il collegato)');
   row(1, WATCH_FLINT, 'flint', 2, 'Duo collegato, snapshot 1 (vince il collegato)');
   /* getActiveWatchInfo che lancia: come scollegato */
@@ -1681,6 +1685,164 @@ cases.push(['z6 AF, dev: looks nello stato del dev server (ready) e in /save.jso
         eq(count(en, MSG_LOOKS) + ',' + en.watch.slots[0].look, '2,0', 'z6: tutto -1: tolto');
         next();
       });
+    });
+  });
+}]);
+
+/* ---- S21/D231: Pebble Round 2 (gabbro, formato 3) con index.js intero. La pagina non lo conosce fino al blocco 4: si apre
+ * come per un Time 2 e le foto raw6 che aggiunge restano sul telefono (limite dichiarato nella specifica S21 §5 e §9) ---- */
+
+var WATCH_GABBRO = { platform: 'gabbro', model: 'qemu', language: 'it_IT', firmware: { major: 4, minor: 44, patch: 3, suffix: '' } };
+var crcR = fixture.raw6r.crc >>> 0;
+function roundPhoto(slot, id, over) {
+  var p = { slot: slot, photo_id: id, fmt: 3, len: 40680, crc: fixture.raw6r.crc, data: fixture.raw6r.b64, name: 'tonda' }, k;
+  for (k in (over || {})) { p[k] = over[k]; }
+  return p;
+}
+/* telefono vuoto (o con lo storage dato) + Round 2 con un aspetto diverso dalle impostazioni di serie */
+function roundEnv(opts) {
+  opts = opts || {};
+  return phoneEnv(opts.patch || {}, { watchInfo: (opts.watchInfo === undefined) ? WATCH_GABBRO : opts.watchInfo, format: 3, setup: function (en) {
+    en.watch.maxChunk = 4096;
+    if (opts.storage) { global.localStorage = opts.storage; }
+    if (opts.setup) { opts.setup(en); }
+  } });
+}
+function firstSync(en, what, cb) { waitFor(function () { return countLog(en, FINE) >= 1; }, function (err) { check(!err, what + ': prima sync conclusa'); cb(); }); }
+
+cases.push(['aa1 S21: Round 2 collegato -> pagina con fmt 1 e maschere emery; impostazioni e specchio come sempre', function (next) {
+  var en;
+  setMasks(masksFixture());
+  en = roundEnv({ patch: { 2: 5, 12: 3, 5: 4 } });                    /* font 5, stile 3, colore 4: il Duo li normalizzerebbe, qui no */
+  firstSync(en, 'aa1', function () {
+    var st = pageState(en) || {}, l;
+    eq(st.platform + ' ' + st.fmt, 'gabbro 1', 'aa1: piattaforma e formato per la pagina');
+    eq(Object.keys(st.masks || {}).join(), 'v,emery', 'aa1: maschere emery');
+    eq([st.settings.font, st.settings.digit_style, st.settings.text_color, st.settingsSet].join(), '5,3,4,true', 'aa1: impostazioni del Round 2 mostrate (specchio)');
+    eq(st.watch && st.watch.format, 3, 'aa1: lo snapshot dice 3');
+    check(hasLog(en, /^\[config\] masks emery: 2 font, /), 'aa1: log delle maschere');
+    pageSave(en, { v: 1, settings: copy(st.settings), order: [], deleted: [], photos: [] }, function (out) {
+      eq(settingsMsgs(out).length, 0, 'aa1: Salva senza tocchi: nessun SETTINGS');
+      l = logs.length;
+      pageSave(en, { v: 1, settings: (function () { var s = copy(st.settings); s.layout = 2; return s; })(), order: [], deleted: [], photos: [] }, function (out2) {
+        eq(settingsMsgs(out2).length + ',' + en.watch.settings.slice(0, 3).join(), '1,1,2,5', 'aa1: un campo toccato: arriva al Round 2');
+        check(!hasLog(en, /ERRORE|fallit|sconosciuto/, l), 'aa1: nessun errore');
+        /* scollegato: lo snapshot con formato 3 ripiega su 1, come prima */
+        en.pebble.watchInfo = null;
+        st = pageState(en) || {};
+        eq(st.platform + ' ' + st.fmt, 'unknown 1', 'aa1: scollegato');
+        en.pebble.fire('webviewclosed', { response: '' });
+        next();
+      });
+    });
+  });
+}]);
+
+cases.push(['aa2 S21: Salva con una foto raw6 e un Round 2 -> registrata, mai mandata, nessun ritentativo; poi un Time 2 la riceve', function (next) {
+  var en = roundEnv(), long0;
+  firstSync(en, 'aa2', function () {
+    var l = logs.length, r0 = en.watch.received.length;
+    long0 = longTimers.length;
+    pageSave(en, { v: 1, order: [0], deleted: [], photos: [newPhoto(0, 0x2101)], looks: [{ slot: 0, photo_id: 0x2101, look: [1, 4, 2, -1] }] }, function (out) {
+      eq(out.map(function (d) { return d[keys.MSG]; }).join(), '1,11', 'aa2: solo JS_READY e ordine: nessun PHOTO_BEGIN, nessuna SYNC_REQUEST');
+      eq(savedAlbum().photos[0].fmts[1].crc, crcA, 'aa2: la foto e\' nell\'album del telefono');
+      eq(global.localStorage.getItem('galleria.v1.p0.1'), fixture.raw6.b64, 'aa2: con il suo payload');
+      check(hasLog(en, '[album] slot 0: nessun payload nel formato 3 dell\'orologio (da rifare il ritaglio)', l), 'aa2: riga di log');
+      check(hasLog(en, '[sync] fine: {"photosOk":0,"photosFailed":0,"settings":null,"order":"OK","deletes":[],"photoCodes":[]}', l), 'aa2: la sync finisce senza errori');
+      /* un secondo HELLO e un'attesa: silenzio, nessun timer lungo */
+      l = logs.length;
+      en.pebble.fire('ready');
+      waitFor(function () { return findLog(en, FINE, l) >= 0; }, function () {
+        realSetTimeout(function () {
+          eq(en.watch.received.slice(r0).join(), '1,11,1', 'aa2: al secondo HELLO niente');
+          eq([longTimers.length - long0, countLog(en, RETRY), liveLong()].join(), '0,0,0', 'aa2: nessun ritentativo');
+          check(en.watch.slots.every(function (s) { return s.state === 0; }), 'aa2: il Round 2 resta senza foto');
+          /* lo stesso telefono con un Time 2: la foto parte, con il suo aspetto */
+          en.watch = en.pebble.watch = new FakeWatch({ format: 1, log: function () {} });
+          en.pebble.watchInfo = WATCH_EMERY;
+          l = logs.length;
+          en.pebble.fire('ready');
+          waitFor(function () { return findLog(en, FINE, l) >= 0; }, function () {
+            eq([en.watch.slots[0].state, en.watch.slots[0].crc >>> 0, en.watch.slots[0].look].join(), [1, crcA, 0x76].join(), 'aa2: il Time 2 la riceve');
+            next();
+          });
+        }, 120);
+      });
+    });
+  });
+}]);
+
+cases.push(['aa3 S21: raw6r da webviewclosed all\'orologio: foto con aspetto, aspetto cambiato, sostituita, eliminata', function (next) {
+  var en = roundEnv(), raw = b64.decode(fixture.raw6r.b64), B;
+  raw[40679] ^= 1;
+  B = roundPhoto(0, 0x2202, { crc: crc.crc32(raw), data: b64.encode(raw) });
+  firstSync(en, 'aa3', function () {
+    pageSave(en, { v: 1, order: [0], deleted: [], photos: [roundPhoto(0, 0x2201)], looks: [{ slot: 0, photo_id: 0x2201, look: [1, 2, 3, -1] }] }, function (out, l) {
+      var b = msgs(out, 5)[0] || {};
+      eq(JSON.stringify([b[keys.FORMAT], b[keys.LENGTH], b[keys.LOOKS]]), '[3,40680,[142,0]]', 'aa3: PHOTO_BEGIN');
+      eq(msgs(out, 6).map(function (d) { return d[keys.DATA].length; }).join(), '4096,4096,4096,4096,4096,4096,4096,4096,4096,3816', 'aa3: 10 PHOTO_DATA');
+      eq([en.watch.slots[0].crc >>> 0, crc.crc32(en.watch.buffers[0]), en.watch.slots[0].look].join(), [crcR, crcR, 0x8E].join(), 'aa3: foto e aspetto sull\'orologio');
+      check(hasLog(en, '[sync] fine: {"photosOk":1,"photosFailed":0,"settings":null,"order":"OK","deletes":[],"photoCodes":[]}', l), 'aa3: riepilogo');
+      check(hasLog(en, /^\[album\] payload delta: ok, cambiato true, nuove \[0\]/, l), 'aa3: payload applicato');
+      pageSave(en, { v: 1, looks: [{ slot: 0, photo_id: 0x2201, look: [2, -1, -1, -1] }] }, function (out2) {
+        eq(out2.map(function (d) { return d[keys.MSG]; }).join() + ' ' + en.watch.slots[0].look, '1,13 3', 'aa3: aspetto cambiato: solo MSG 13');
+        var url = pageUrl(en), dec = require('../src/pkjs/config/page_core').decodeState(url.slice(url.indexOf('#')));
+        eq(JSON.stringify([dec.photos[0].id, dec.photos[0].fmts, dec.photos[0].look, dec.order, dec.fmt]), '[8705,{},[2,-1,-1,-1],[0],1]',
+           'aa3: per la pagina di oggi e\' una foto senza formati noti: resta al suo posto, con il suo aspetto');
+        en.pebble.fire('webviewclosed', { response: '' });
+        pageSave(en, { v: 1, order: [0], deleted: [0], photos: [B] }, function (out3) {
+          eq([msgs(out3, 5).length, msgs(out3, 12).length, en.watch.slots[0].crc >>> 0, en.watch.slots[0].look].join(), [1, 0, B.crc, 0].join(), 'aa3: sostituita, senza l\'aspetto di prima');
+          pageSave(en, { v: 1, order: [], deleted: [0], photos: [] }, function (out4) {
+            eq([msgs(out4, 12).length, en.watch.slots[0].state, savedAlbum().photos[0], global.localStorage.getItem('galleria.v1.p0.3')].join(), '1,0,,', 'aa3: eliminata dall\'orologio e dal telefono');
+            check(logs.slice(en.logStart).every(function (x) { return /^[\x20-\x7E]*$/.test(x); }), 'aa3: log solo ASCII');
+            next();
+          });
+        });
+      });
+    });
+  });
+}]);
+
+cases.push(['aa4 S21, limite dichiarato (specifica §9): foto raw6r tolta e raw6 messa nello stesso slot -> il Round 2 tiene la vecchia', function (next) {
+  /* Quando il blocco 4 insegnera' il formato 3 alla pagina questo caso cambia: si aggiorna con la decisione, non si toglie. */
+  var en = roundEnv();
+  firstSync(en, 'aa4', function () {
+    pageSave(en, { v: 1, order: [0], deleted: [], photos: [roundPhoto(0, 0x2301)] }, function () {
+      pageSave(en, { v: 1, order: [0], deleted: [0], photos: [newPhoto(0, 0x2302)] }, function (out) {
+        eq([msgs(out, 5).length, msgs(out, 12).length, en.watch.slots[0].crc >>> 0].join(), [0, 0, crcR].join(), 'aa4: niente parte e l\'orologio tiene la foto di prima');
+        eq([global.localStorage.getItem('galleria.v1.p0.3'), savedAlbum().photos[0].id].join(), [null, 0x2302].join(), 'aa4: sul telefono c\'e\' solo la nuova');
+        next();
+      });
+    });
+  });
+}]);
+
+cases.push(['aa5 S21, dev: stato del dev server con tre formati per foto -> ogni orologio scarica e riceve solo il suo', function (next) {
+  var FX = { 1: fixture.raw6, 2: fixture.raw1, 3: fixture.raw6r }, asked = [], orig = devStub.fetchPhotoB64, state = { v: 1, full: true, seq: 1, order: [], deleted: [], photos: [] }, k, st;
+  for (k = 0; k < 12; k++) {
+    state.order.push(k);
+    [1, 2, 3].forEach(function (f) { state.photos.push({ slot: k, photo_id: 0x2400 + k, fmt: f, len: FX[f].len, crc: FX[f].crc, url: '/photo/x' }); });
+  }
+  devStub.fetchPhotoB64 = function (slot, f, cb) { asked.push(slot + '.' + f); cb(null, FX[f].b64); };
+  function visit(info, format, chunk, storage, cb) {
+    var en = env({ platform: 'pypkjs', devState: state, watchInfo: info, setup: function (e) { global.localStorage = storage; e.watch.format = format; e.watch.maxChunk = chunk; } });
+    asked = [];
+    firstSync(en, 'aa5, formato ' + format, function () {
+      check(hasLog(en, /^\[album\] payload completo: ok, .*eliminate \[\]$/), 'aa5: 36 voci accettate senza errori');
+      check(hasLog(en, /^\[album\] 12 foto \[0:61R 1:61R .*11:61R\]/), 'aa5: riepilogo 0:61R');
+      eq(asked.join(), state.order.map(function (s) { return s + '.' + format; }).join(), 'aa5: scaricati solo i 12 payload del formato ' + format);
+      check(en.watch.slots.every(function (s) { return s.state === 1 && (s.crc >>> 0) === (FX[format].crc >>> 0) && s.length === FX[format].len; }), 'aa5: 12 foto giuste sull\'orologio');
+      check(hasLog(en, '[sync] fine: {"photosOk":12,"photosFailed":0,"settings":null,"order":"OK","deletes":[],"photoCodes":[]}'), 'aa5: riepilogo della sync');
+      cb();
+    });
+  }
+  st = memStorage();
+  visit(WATCH_GABBRO, 3, 4096, st, function () {
+    visit(WATCH_EMERY, 1, 4096, st, function () {                    /* stesso telefono: i raw6r gia' scaricati restano */
+      var a = new Album(st, function () {});
+      check(a.data.photos.every(function (p) { return p.fmts[1].stored && p.fmts[3].stored && !p.fmts[2].stored; }), 'aa5: sul telefono raw6 e raw6r, il raw1 mai chiesto');
+      devStub.fetchPhotoB64 = orig;
+      next();
     });
   });
 }]);

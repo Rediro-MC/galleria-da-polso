@@ -7,6 +7,9 @@
  *   pebble.fire('ready'); pebble.fire('webviewclosed', { response: '...' });
  *   pebble.setTimers({ ... })  // opzionale
  */
+/* Piattaforma dell'orologio dal formato nativo del FakeWatch (S21: 3 = Pebble Round 2); senza orologio, emery. */
+var PLATFORM = { 1: 'emery', 2: 'flint', 3: 'gabbro' };
+
 function FakePebble(watch, opts) {
   opts = opts || {};
   this.watch = watch;
@@ -19,7 +22,7 @@ function FakePebble(watch, opts) {
   this.outbox = [];           /* tutti i dizionari spediti dal PKJS (copie) */
   this.opened = [];           /* URL passati a openURL */
   this.log = opts.log || function () {};
-  this.watchInfo = opts.watchInfo || { platform: (watch && watch.format === 2) ? 'flint' : 'emery', model: 'qemu', language: 'it_IT',
+  this.watchInfo = opts.watchInfo || { platform: (watch && PLATFORM[watch.format]) || 'emery', model: 'qemu', language: 'it_IT',
                                        firmware: { major: 4, minor: 33, patch: 2, suffix: '' } };
 }
 

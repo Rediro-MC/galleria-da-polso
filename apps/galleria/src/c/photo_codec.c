@@ -1,6 +1,9 @@
 /* photo_codec.c — vedi photo_codec.h. Nessun pebble.h; solo tipi a larghezza fissa. */
 #include <string.h>
 #include "photo_codec.h"
+#if defined(PBL_ROUND)
+#include "round_geom.h"                /* ROUND_BYTES: lunghezza del raw6r (S21) */
+#endif
 
 /* ---- raw6 ---- */
 
@@ -81,6 +84,9 @@ uint32_t photo_format_length(uint8_t format) {
   switch (format) {
     case PHOTO_FMT_RAW6_200x228: return RAW6_BYTES;
     case PHOTO_FMT_RAW1_144x168: return RAW1_BYTES;
+#if defined(PBL_ROUND)
+    case PHOTO_FMT_RAW6_ROUND_260: return ROUND_BYTES;   /* S21: solo dove c'è uno schermo rotondo */
+#endif
     default:                     return 0;
   }
 }
@@ -117,6 +123,11 @@ bool photo_decoder_init(PhotoDecoder *d, uint8_t format, uint8_t *dst, uint16_t 
   memset(d, 0, sizeof(*d));            /* format = NONE: feed/complete restano inerti */
   uint32_t len = photo_format_length(format);
   uint16_t row_bytes = photo_format_row_bytes(format);
+#if defined(PBL_ROUND)
+  if (row_bytes == 0) {
+    return false;                      /* raw6r ha una lunghezza ma non righe uguali: non si decodifica (d resta inerte) */
+  }
+#endif
   if (len == 0 || !dst || dst_stride < row_bytes) {
     return false;
   }

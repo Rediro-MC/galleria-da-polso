@@ -47,6 +47,8 @@
  *  15  attesa dell'HELLO dopo il JS_READY (F5): HELLO perso -> rinvio del JS_READY (2 volte) ->
  *      provider.onReadyFailed(why); nessun rinvio spurio (piano vuoto, HELLO prima dell'ACK, PROTO
  *      diverso, resync() durante l'attesa)
+ *  16  formato 3, raw6r (S21/D231): 10 PHOTO_DATA (ultimo 3.816 B), aspetto nel BEGIN, formati incrociati ->
+ *      BAD_FORMAT, ripresa sull'ultimo pezzo, chunk rinegoziato, album vero con tre orologi di formato diverso
  *
  * Il summary di onDone porta photoCodes ['slot:CODE'] per ogni foto fallita (F9): asserito nei casi
  * 1a/1c/4/4b/4c/5c/5e/6b/7c/8a/8b/9c/10a/12d. Ogni setTimeout creato da src/pkjs/sync.js viene
@@ -2403,6 +2405,126 @@ testcase('15f resync() mentre si attende un HELLO perso -> nuovo JS_READY subito
     checkNoTimers();
     next();
   }, { grace: 400 });
+});
+
+/* ---- 16. formato 3, raw6r (S21/D231): 40.680 B verso un orologio rotondo ------------------- */
+
+var RAW6R = b64.decode(fixture.raw6r.b64);
+/* 10 messaggi: nove da 4.096 B e l'ultimo da 3.816 (specifica S21 §3) */
+var SIZES3 = '4096,4096,4096,4096,4096,4096,4096,4096,4096,3816';
+function round3(slot, id, seed, over) {
+  var o = { fmt: 3, bytes: variant(RAW6R, seed) }, k;
+  for (k in (over || {})) { o[k] = over[k]; }
+  return mkPhoto(slot, id, o);
+}
+function dataSizes(en, slot) {
+  return outbox(en, MSG.PHOTO_DATA).filter(function (d) { return d[keys.SLOT] === slot; }).map(function (d) { return d[keys.DATA].length; }).join(',');
+}
+
+testcase('16a orologio 3: due foto raw6r in 10 PHOTO_DATA l\'una, aspetto nel BEGIN, MSG 13 per una terza gia\' li\'', function (next) {
+  /* nella forma dell'app vera: nomi e byte con segno */
+  var en = env({ format: 3, nameKeys: true }), p0 = round3(0, 0x3001, 0, { lazy: true }), p1 = round3(11, 0x3002, 5, { lazy: true }), pr;
+  p0.look = 0x8E; p1.look = 0;
+  en.watch._commit(4, 3, 40680, 0x44, 4, 0);
+  pr = mkProvider({ looks: looks24({ 4: 0x59B }), order: order12([0, 4, 11]), photos: [p0, p1] });
+  startSync(en, pr);
+  waitIdle(function (err) {
+    var b = outbox(en, MSG.PHOTO_BEGIN);
+    check(!err, 'sync terminata');
+    eq(pr.hellos[0].format, 3, 'hello.format');
+    eq(en.watch.received.join(','), [MSG.JS_READY, MSG.ALBUM_LOOKS, MSG.ALBUM_ORDER, MSG.SYNC_REQUEST].concat(photoSeq(10)).concat(photoSeq(10)).concat([MSG.SYNC_DONE]).join(','),
+       'sequenza dei messaggi');
+    eq(dataSizes(en, 0), SIZES3, 'pezzi della prima foto'); eq(dataSizes(en, 11), SIZES3, 'pezzi della seconda');
+    eq(show(b.map(function (d) { return [d[keys.SLOT], d[keys.FORMAT], d[keys.LENGTH], d[keys.CRC], d[keys.OFFSET], d[keys.LOOKS]]; })),
+       show([[0, 3, 40680, crc.crc32(RAW6R) | 0, 0, [142, 0]], [11, 3, 40680, crc.crc32(p1._expected) | 0, 0, undefined]]), 'PHOTO_BEGIN: formato 3, 40.680 B, CRC, parola 0x008E');
+    bytesEq(en.watch.buffers[0], p0._expected, 'byte della prima foto'); bytesEq(en.watch.buffers[11], p1._expected, 'byte della seconda');
+    eq(en.watch.slots.map(function (s) { return s.look; }).join(','), [0x8E, 0, 0, 0, 0x59B, 0, 0, 0, 0, 0, 0, 0].join(','), 'aspetti sull\'orologio');
+    eq(lastFine(en), '[sync] fine: {"photosOk":2,"photosFailed":0,"settings":null,"order":"OK","deletes":[],"photoCodes":[],"looks":"OK"}', 'riepilogo');
+    check(hasLog(en, /foto slot 0 OK: 40680 B in 10 messaggi/), 'log: 40680 B in 10 messaggi');
+    eq(progressSeq(en), '0/2 1/2 2/2 0/0', '«Foto k/n»');
+    eq(p0.bytes, null, 'memoria della foto liberata');
+    checkInFlight(en, 1);
+    checkNoTimers();
+    next();
+  });
+});
+
+testcase('16b formati incrociati: raw6 e raw1 su un orologio 3, raw6r su un orologio 1 o 2 -> BAD_FORMAT senza dati, la successiva parte', function (next) {
+  function round(format, wrong, good, cb) {
+    var en = env({ format: format }), pr = mkProvider({ photos: wrong.concat([good]) }), codes = wrong.map(function (p) { return p.slot + ':BAD_FORMAT'; });
+    en.watch._commit(wrong[0].slot, format, good.length, 0x77, 7, 0x123);
+    startSync(en, pr);
+    waitIdle(function (err) {
+      var s = summary(pr);
+      check(!err, 'orologio ' + format + ': sync terminata');
+      eq(show([s.photosOk, s.photosFailed, s.photoCodes, s.error]), show([1, wrong.length, codes, undefined]), 'orologio ' + format + ': esito');
+      eq(count(en.watch.received, MSG.PHOTO_BEGIN), wrong.length + 1, 'orologio ' + format + ': un BEGIN a testa, nessuna ripetizione');
+      eq(outbox(en, MSG.PHOTO_DATA).filter(function (d) { return d[keys.SLOT] !== good.slot; }).length, 0, 'orologio ' + format + ': nessun dato delle foto rifiutate');
+      eq(en.watch.slots[wrong[0].slot].state + ',' + en.watch.slots[wrong[0].slot].look, '1,291', 'orologio ' + format + ': la foto che aveva in quello slot resta');
+      bytesEq(en.watch.buffers[good.slot], good._expected, 'orologio ' + format + ': quella giusta arriva');
+      checkNoTimers();
+      cb();
+    });
+  }
+  round(3, [mkPhoto(0, 0x3101, {}), mkPhoto(1, 0x3102, { fmt: 2 })], round3(2, 0x3103, 6), function () {
+    round(1, [round3(0, 0x3104, 7)], mkPhoto(2, 0x3105, { seed: 81 }), function () {
+      round(2, [round3(0, 0x3106, 8)], mkPhoto(2, 0x3107, { fmt: 2, seed: 82 }), next);
+    });
+  });
+});
+
+testcase('16c ripresa di un raw6r: salto dell\'ULTIMO pezzo (offset 36.864) e di uno in mezzo -> si riprende da li\', byte giusti', function (next) {
+  var en = env({ format: 3 }), p = round3(6, 0x3201, 9), hits = {}, pr;
+  p.look = 0x59B;
+  pr = mkProvider({ photos: [p] });
+  startSync(en, pr, { beforeData: function (ph, off) { if ((off === 36864 || off === 8192) && !hits[off]) { hits[off] = true; return 'skip'; } return undefined; } });
+  waitIdle(function (err) {
+    var b = outbox(en, MSG.PHOTO_BEGIN);
+    check(!err, 'sync terminata');
+    eq(b.map(function (d) { return d[keys.OFFSET]; }).join(','), '0,8192,36864', 'BEGIN da 0, 8.192 e 36.864');
+    check(b.every(function (d) { return show(d[keys.LOOKS]) === '[155,5]' && d[keys.FORMAT] === 3 && d[keys.LENGTH] === 40680; }), 'formato, lunghezza e parola in ogni BEGIN');
+    eq(dataSizes(en, 6).split(',').pop(), '3816', 'l\'ultimo pezzo e\' da 3.816 B');
+    bytesEq(en.watch.buffers[6], p._expected, 'byte');
+    eq(summary(pr).photosOk, 1, 'foto OK'); eq(en.watch.slots[6].look, 0x59B, 'parola al commit');
+    checkNoTimers();
+    next();
+  });
+});
+
+testcase('16d chunk rinegoziato (3.072) e CRC sbagliato una volta su un raw6r', function (next) {
+  var en = env({ format: 3, maxChunk: 3072 }), p = round3(0, 0x3301, 10), pr = mkProvider({ photos: [p, round3(1, 0x3302, 11, { crc: 1 })] });
+  startSync(en, pr);
+  waitIdle(function (err) {
+    check(!err, 'sync terminata');
+    eq(dataSizes(en, 0), new Array(14).join('3072,') + '744', '13 pezzi da 3.072 + 744');
+    bytesEq(en.watch.buffers[0], p._expected, 'byte');
+    eq(show(summary(pr).photoCodes), '["1:CRC_ERR"]', 'CRC sbagliato: foto fallita dopo una ripetizione');
+    eq(outbox(en, MSG.PHOTO_DATA).filter(function (d) { return d[keys.SLOT] === 1; }).length, 28, 'due volte 14 pezzi');
+    next();
+  });
+});
+
+testcase('16e album vero come provider: la stessa foto in tre formati, tre orologi uno dopo l\'altro nello stesso runtime', function (next) {
+  var Album = require('../src/pkjs/album'), mem = {}, a, order = [3, 1, 2, 3], en, FX = { 1: fixture.raw6, 2: fixture.raw1, 3: fixture.raw6r };
+  a = new Album({ getItem: function (k) { return mem[k] === undefined ? null : mem[k]; }, setItem: function (k, v) { mem[k] = v; }, removeItem: function (k) { delete mem[k]; } });
+  eq(a.applyPayload({ v: 1, photos: [1, 2, 3].map(function (f) { return { slot: 7, photo_id: 0x3401, fmt: f, len: FX[f].len, crc: FX[f].crc, data: FX[f].b64 }; }),
+                      looks: [{ slot: 7, photo_id: 0x3401, look: [1, 4, 2, -1] }] }, {}).ok, true, 'album pronto');
+  en = env({ format: 3 });
+  (function round() {
+    var f = order.shift(), n;
+    if (!f) { next(); return; }
+    en.watch = en.pebble.watch = new FakeWatch({ format: f, log: en.log });
+    n = outbox(en, MSG.PHOTO_BEGIN).length;
+    if (n === 0) { startSync(en, a); } else { sync.resync(); }
+    waitIdle(function (err) {
+      var s = en.watch.slots[7], b = outbox(en, MSG.PHOTO_BEGIN).slice(n);
+      check(!err, 'orologio ' + f + ': sync terminata');
+      eq(show([b.length, s.state, s.format, s.length, s.crc >>> 0, s.look]), show([1, 1, f, FX[f].len, FX[f].crc >>> 0, 0x76]), 'orologio ' + f + ': la foto nel suo formato, con l\'aspetto');
+      eq(crc.crc32(en.watch.buffers[7]), FX[f].crc >>> 0, 'orologio ' + f + ': byte');
+      sync.resync();
+      waitIdle(function () { eq(outbox(en, MSG.PHOTO_BEGIN).length, n + 1, 'orologio ' + f + ': al secondo HELLO niente'); round(); });
+    });
+  })();
 });
 
 /* ================================================================================= runner === */

@@ -163,8 +163,8 @@ Provenienza (URL, blob sha git e sha256 di ogni file) e verifica: `apps/galleria
 **Le strip di cifre in `apps/galleria/resources/digits/*.png` sono immagini generate da questi
 font** con `tools/gen_digits.py` (rasterizzazione dei glifi `0`–`9` e `:`), non sono font.
 
-**I `.ttf` non entrano nell'app**: `apps/galleria/package.json` dichiara 14 risorse — 10 `bitmap`
-(le strip PNG) e 4 `raw` (le foto demo), nessuna di tipo font. I TTF restano nel repository solo
+**I `.ttf` non entrano nell'app**: `apps/galleria/package.json` dichiara 16 risorse — 10 `bitmap`
+(le strip PNG) e 6 `raw` (le foto demo), nessuna di tipo font. I TTF restano nel repository solo
 come sorgente riproducibile della generazione.
 
 ---
@@ -172,8 +172,9 @@ come sorgente riproducibile della generazione.
 ## 4. Foto demo dell'app — CC0 1.0
 
 Le due foto demo incluse nell'app (`apps/galleria/resources/photos/demo_1.raw6`, `demo_1.raw1`,
-`demo_2.raw6`, `demo_2.raw1`) derivano da due immagini in **CC0 1.0** (Creative Commons Zero:
-rinuncia al diritto d'autore, **nessun obbligo di attribuzione**) prese da Wikimedia Commons:
+`demo_1.raw6r`, `demo_2.raw6`, `demo_2.raw1`, `demo_2.raw6r`) derivano da due immagini in
+**CC0 1.0** (Creative Commons Zero: rinuncia al diritto d'autore, **nessun obbligo di
+attribuzione**) prese da Wikimedia Commons:
 
 | | `demo_1` (scura) | `demo_2` (chiara) |
 |---|---|---|
@@ -238,7 +239,8 @@ sotto **CC-BY-SA-4.0**.
   scelte in S9); le schermate della config page senza miniature (`rev19_page_slow_4foto.png`, i quattro
   `s10_page_*` e i due `s11_page_*`, che mostrano solo nomi di file e segnaposto grigi); i quindici
   `s18_*` del 24/12/2026 (foto demo **CC0 1.0**, foto sintetiche o segnaposto grigi e, in
-  `s18_pagina_duo_scollegato_it.png`, tre miniature sintetiche).
+  `s18_pagina_duo_scollegato_it.png`, tre miniature sintetiche); i sei `s21_gabbro_*` del 26/12/2026
+  (foto demo **CC0 1.0** o foto sintetiche del gate).
 - `rev19_watch_francois_3d.png` (fotografia personale dell'autore) è stato **rimosso dal repository e
   dalla sua storia** il 05/09/2026: non c'è più nemmeno come oggetto git irraggiungibile.
 - Nella **storia git**: le versioni precedenti di `apps/galleria/resources/photos/demo_*` e di

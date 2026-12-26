@@ -23,7 +23,7 @@ ImageMagick **non** è installato.
 | `palette/` | Palette ufficiale a 64 colori Pebble (`.gif`, `.act`, `.pal`) — §6 |
 | `test/` | SVG di prova e output PDC generato — §7 |
 | `setup-env.sh`, `pebble-env.sh`, `qemu-pebble-wrapper` | Installazione e caricamento dell'ambiente SDK Pebble in user space — §8 |
-| `photo_prep.py` | Foto → `raw6`/`raw1` per la watchface Galleria (Pillow, dithering FS/Bayer/Atkinson) — §9 |
+| `photo_prep.py` | Foto → `raw6`/`raw1` e, su richiesta, `raw6r` (schermo rotondo) per la watchface Galleria (Pillow, dithering FS/Bayer/Atkinson) — §9 |
 | `gen_digits.py` | Cifre grandi come **strip PNG** (sprite) + `src/c/digit_metrics.h` (+ le **maschere** `src/pkjs/digit_masks.js` per l'anteprima della config page, S12) per Galleria (freetype-py + Pillow) — §10 |
 | `galleria_devserver.py` | **Dev server** di Galleria: in emulatore fa le veci della config page del telefono (solo stdlib) — §11 |
 | `galleria_browser.py` | **Firefox headless** via WebDriver (solo stdlib): pilota la config page di Galleria per il gate S6 — §12 |
@@ -36,8 +36,9 @@ ImageMagick **non** è installato.
 | `galleria_gloss_check.py` | **Tripwire del glossario** di Galleria: la tabella di `docs/design/galleria-s10-i18n.md` §3 contro `apps/galleria/i18n/messages.json` (solo stdlib, UX-4/D132) — §19 |
 | `pbw_info.py` | **Timbro SDK, firmware minimo, manifest, permessi, piattaforme, versione e UUID** di un `.pbw`, con attese che fanno fallire la CI e la checklist di pubblicazione (solo stdlib, D165) — §20 |
 | `pebble-tool-constraints.txt` | **Vincoli delle dipendenze** di pebble-tool 5.5.1 (le versioni verificate dal gate del 24/12/2026), usati da `setup-env.sh` e dalla CI (D164) — §21 |
-| `gate/` | **Gate ripetibile** di Galleria in emulatore: scatti, log, heap, aspetti foto per foto (`looks_parse.py`, AF) e flussi del «telefono finto» prima e dopo un cambio, più l'avvio di un firmware più nuovo di quello dell'SDK (S20) — §22 |
+| `gate/` | **Gate ripetibile** di Galleria in emulatore: scatti, log, heap, aspetti foto per foto (`looks_parse.py`, AF) e flussi del «telefono finto» prima e dopo un cambio, più l'avvio di un firmware più nuovo di quello dell'SDK (S20) e, da S21, il collaudo del Pebble Round 2 e il confronto del codice macchina — §22 |
 | `galleria_csp_check.py` | **Config page sotto la CSP dell'app Pebble** (manifest 2): la pagina vera in Firefox headless con e senza CSP, stesso ritorno e stessi screenshot (solo stdlib + `galleria_browser.py`, S20/D196) — §23 |
+| `round_geom.py`, `gen_round_table.py` | **Geometria dello schermo rotondo** del Pebble Round 2 (tabella permanente delle righe del cerchio) e generatore di `apps/galleria/src/c/round_table.h` (solo stdlib, S21/D227) — §24 |
 
 ---
 
@@ -381,13 +382,15 @@ Dettagli di `setup-env.sh`:
 
 ## 9. `photo_prep.py` – foto per Galleria
 
-Converte una foto qualsiasi nei due formati raw della watchface **Galleria**
-(`apps/galleria`, specifica in `apps/galleria/src/c/photo_codec.h`):
+Converte una foto qualsiasi nei tre formati raw della watchface **Galleria**
+(`apps/galleria`, specifica in `apps/galleria/src/c/photo_codec.h`). Di serie scrive i primi due; il terzo, per
+lo schermo rotondo del Pebble Round 2 (S21), solo se chiesto con `--formats`:
 
 | Formato | Piattaforma | Contenuto | Byte |
 |---|---|---|---|
 | `.raw6` | `emery` 200×228 | indice di palette `r2<<4\|g2<<2\|b2` (0..63), 4 px in 3 byte MSB-first, riga 150 B | 34.200 |
 | `.raw1` | `flint` 144×168 | `GBitmapFormat1BitPalette` MSB-first (pixel `x` nel bit `0x80 >> (x & 7)`), 1 = bianco, riga 18 B | 3.024 |
+| `.raw6r` | `gabbro` 260×260 rotondo | gli stessi gruppi del `raw6` (4 px in 3 byte), ma di ogni riga solo le colonne dentro il cerchio (§24), una riga dopo l'altra; definizione in `docs/design/galleria-s21-round2.md` §3 | 40.680 |
 
 Dipendenze: **solo stdlib + Pillow 12.1.1** (già nel Python di sistema). Niente numpy: i loop girano
 su liste piatte di interi (~0,2 s per foto; la LUT `--sunlight` aggiunge 0,2 s una volta sola).
@@ -397,10 +400,15 @@ su liste piatte di interi (~0,2 s per foto; la LUT `--sunlight` aggiunge 0,2 s u
 ```bash
 # le due foto demo del repo (CC0, S9-prep 05/09/2026; comandi esatti e provenienza in apps/galleria/resources/photos/README.md)
 python3 tools/photo_prep.py --out apps/galleria/resources/photos --name demo_1 \
-        --preview --preview-dir ~/galleria-gate/s9/final_prev --stats ~/galleria-gate/s9/src/d10_lauklines.jpg
+        --preview --preview-dir ~/galleria-gate/s21-2026-12-26/demo/final_prev --stats \
+        ~/galleria-gate/s21-2026-12-26/demo/originali/d10_lauklines.jpg
+
+# la stessa demo per lo schermo rotondo (S21): solo il .raw6r, ritaglio quadrato; raw6 e raw1 non si toccano
+python3 tools/photo_prep.py --formats raw6r --crop 1750,0,4000,4000 --out apps/galleria/resources/photos \
+        --name demo_1 --stats ~/galleria-gate/s21-2026-12-26/demo/originali/d10_lauklines.jpg
 
 # più foto in un colpo: il nome viene dal file (niente --name). Due input con lo stesso
-# basename (a/foto.png e b/foto.jpg) darebbero gli stessi .raw6/.raw1: il tool rifiuta ed esce 1
+# basename (a/foto.png e b/foto.jpg) darebbero gli stessi file raw: il tool rifiuta ed esce 1
 # PRIMA di scrivere qualsiasi file, invece di sovrascrivere in silenzio.
 python3 tools/photo_prep.py --out /tmp/prep --preview foto1.jpg foto2.png
 
@@ -414,20 +422,21 @@ python3 tools/photo_prep.py --selftest
 
 | Opzione | Effetto |
 |---|---|
-| `--out DIR` | cartella dei `.raw6`/`.raw1` (default: cartella corrente) |
+| `--out DIR` | cartella dei file raw (default: cartella corrente) |
+| `--formats F[,F]` | **S21**: quali file scrivere fra `raw6`, `raw1`, `raw6r` (default `raw6,raw1`: chi non usa l'opzione non vede differenze). `raw6r` da solo non tocca gli altri due; un nome sconosciuto è un errore |
 | `--name NOME` | nome base dei file; ammesso solo con **un** input |
 | | *(senza `--name` il nome viene dal basename dell'input; due input che darebbero lo stesso nome sono un errore, exit 1)* |
-| `--crop X,Y,W,H` | ritaglio in pixel sorgente; rapporto forzato a 200:228 riducendo il lato lungo, ricentrato |
+| `--crop X,Y,W,H` | ritaglio in pixel sorgente; rapporto forzato a 200:228 riducendo il lato lungo, ricentrato. Per il `raw6r` il rapporto è 1:1 e il quadrato si prende dal rettangolo **chiesto**, non da quello già ridotto a 200:228. Un `--crop` solo vale per tutti i formati della stessa esecuzione |
 | `--gamma G` `--lift L` | LUT di tono per il MiP: `t[i] = round(255·(min(1, L + (1−L)·i/255))^G)`; default `1.0` / `0` = identità. `G` dev'essere > 0 e `L` in 0..1: valori fuori intervallo — **`nan` compreso** — escono con un messaggio, non con un traceback |
-| `--dither fs\|bayer\|none` | dithering emery (default `fs`, serpentine) |
+| `--dither fs\|bayer\|none` | dithering a colori, `raw6` e `raw6r` (default `fs`, serpentine) |
 | `--bw-dither fs\|atkinson\|none` | dithering flint (default `fs`); Atkinson dà più contrasto e brucia le luci |
 | `--sunlight` | quantizza nello **spazio della resa** del pannello (LUT 32³): colori più fedeli, decisione D6 → default OFF **nel tool** (resta opt-in qui; la casella omonima della config page nasce **spuntata** dal 19/09/2026, S14/D138, che rovescia D6) |
-| `--preview` `--preview-dir DIR` | `<nome>_emery_x2.png` e `<nome>_flint_x2.png` (ricostruite con la resa sunlight, ×2 NEAREST) |
-| `--emit-idx` | scrive anche `<nome>.idx`, 1 byte per pixel (indici 0..63) |
-| `--stats` | previsione del colore del testo con la regola di `apps/galleria/src/c/luma.h`; senza `--band-h` copre la fascia del layout A (106 px emery / 76 flint) **e**, sotto, la stessa fascia ancorata al fondo dello schermo (S14/D136 «Ora in basso»: `y 122..227` su emery, `y 92..167` su flint). Contorno **dal 15 % in su** di pixel in conflitto (S14/D140: confronto `>=`, non più `>`) |
-| `--band-h E[,F]` | altezza della fascia di `--stats` in px (default `106,76`): `228,168` = layout B a tutto schermo, `78,52` = riga singola sotto Quick View, `110` = layout A con content size ExtraLarge (un valore solo ⇒ flint resta 76) |
+| `--preview` `--preview-dir DIR` | `<nome>_emery_x2.png` e `<nome>_flint_x2.png` (ricostruite con la resa sunlight, ×2 NEAREST); con il `raw6r` anche `<nome>_round_x2.png`, 520×520, dove fuori dal cerchio i pixel sono a un quarto della luce |
+| `--emit-idx` | scrive anche `<nome>.idx`, 1 byte per pixel (indici 0..63); per il `raw6r` il file è `<nome>.ridx`, 67.600 B (il quadrato 260×260 intero) |
+| `--stats` | previsione del colore del testo con la regola di `apps/galleria/src/c/luma.h`; senza `--band-h` copre la fascia del layout A (106 px emery / 76 flint) **e**, sotto, la stessa fascia ancorata al fondo dello schermo (S14/D136 «Ora in basso»: `y 122..227` su emery, `y 92..167` su flint). Contorno **dal 15 % in su** di pixel in conflitto (S14/D140: confronto `>=`, non più `>`). Per il `raw6r` conta i **soli pixel visibili** (`y 0..105` e `y 154..259` con i default) |
+| `--band-h E[,F[,T]]` | altezza della fascia di `--stats` in px per emery, flint e tondo (default `106,76,106`): `228,168` (tondo `260`) = layout B a tutto schermo, `78,52` = riga singola sotto Quick View, `110` = layout A con content size ExtraLarge (un valore solo ⇒ flint resta 76 e il tondo 106) |
 | `--fixture DIR` | scrive `rt.idx`, `rt.raw6`, `rt.bits`, `rt.raw1`, `rt_meta.h` ed esce |
-| `--selftest` | autotest (pack6/unpack6, pack1, CRC32, tabelle, determinismo del dithering) ed esce |
+| `--selftest` | autotest (pack6/unpack6, pack1, formato rotondo, CRC32, tabelle, determinismo del dithering) ed esce |
 
 Stampa sempre, per ogni foto: rettangoli di crop, dimensioni dei raw, **CRC32** (`zlib.crc32`) e
 numero di colori usati; con `--stats` anche `bad_white`/`bad_black`/Y medio e il colore di testo
@@ -437,22 +446,27 @@ previsto sulla fascia dell'ora (campionamento 1 px su 2). Prima vengono le due r
 La riga in basso però si decide **per piattaforma** (`stats_rows`): c'è solo dove sotto la fascia
 resta spazio. Con i default le righe sono quindi **quattro**; con `--band-h 228` sono **tre** (su
 emery la fascia è già tutto lo schermo, su flint no); con `--band-h 228,168` sono **due**. Le altre
-fasce si chiedono con `--band-h EMERY[,FLINT]` (i quattro casi sono nella tabella delle opzioni qui
-sopra): sostituisce le due costanti sia nel conteggio sia nella riga stampata (`fascia y Y0..Y1`).
-`--band-h` tocca **solo** le statistiche: i `.raw6`/`.raw1` e i loro CRC32 non cambiano.
+fasce si chiedono con `--band-h EMERY[,FLINT[,TONDO]]` (i casi sono nella tabella delle opzioni qui
+sopra): sostituisce le costanti sia nel conteggio sia nella riga stampata (`fascia y Y0..Y1`).
+`--band-h` tocca **solo** le statistiche: i file raw e i loro CRC32 non cambiano.
+Con il `raw6r` si aggiungono la riga `round …` e, in fondo, le sue righe `stats round` (una in alto e, se
+sotto resta spazio, una in basso). La fascia di 106 righe è quella che l'orologio usa oggi, con la
+geometria del Time 2: quando l'ora entrerà nel cerchio (blocco 3) va cambiata `ROUND_BAND_H` nel tool.
 
 Chi importa il tool come **modulo** chiede la stessa cosa da sé: da S14 `stats_emery(idx, w, band_h,
 y0=0)` e `stats_flint(bits, w, band_h, y0=0)` prendono l'origine `y0` della fascia (0 = in alto,
 122 su emery e 92 su flint = «Ora in basso») e campionano da `y0` a `y0 + band_h` a passi di 2, come
-il C; `stats_rows(band_e, band_f)` ritorna le coppie `(piattaforma, y0)` che `--stats` stampa. È
+il C; `stats_rows(band_e, band_f)` ritorna le coppie `(piattaforma, y0)` che `--stats` stampa;
+per il tondo (S21) ci sono `stats_round(idx, band_h, y0=0)` e `round_stats_rows(band_r)`. È
 così che `apps/galleria/test/gen_preview_fixture.py` calcola il luma della fascia bassa per la
 fixture dell'anteprima, senza duplicare la regola.
 
 La regola dell'**alone** (contorno di contrasto) è `bad_pct >= 15 %`: dal 15 % in su di pixel in
 conflitto con il colore scelto il testo prende il contorno. Il confronto è **non stretto** da
 S14/D140 (prima era `> 15 %`, e le card `c7b`/`c8a`/`c8b` al 15 % esatto risultavano illeggibili sul
-vetro). Le copie della regola — `apps/galleria/src/c/luma.c`, `src/c/ui_time.c`,
-`src/pkjs/config/preview.js`, questo tool e l'oracolo di `gen_test_cards.py` (§17) — devono cambiare
+vetro). Le **sette** copie della regola — `apps/galleria/src/c/luma.c` (due: 8 bit e, da S21, raw6r),
+`src/c/ui_time.c`, `src/pkjs/config/preview.js`, questo tool, l'oracolo di `gen_test_cards.py` (§17) e, da
+S21, `tools/gate/round_parse.py` (`L_ALONE`, con le altre soglie della luma) — devono cambiare
 **insieme**, e **nessun test le confronta fra loro**: si pinnano una per una.
 `apps/galleria/test/test_luma.c` tiene il confine 14/15 di `luma.c`, `test_preview.js` quello di
 `preview.js`, `apps/galleria/test/test_cards.py` quelli di `gen_test_cards.py` **e** di questo tool
@@ -471,7 +485,12 @@ emery:  open + exif_transpose + RGB → crop 200:228 → LANCZOS 200×228 → LU
 flint:  sotto-rettangolo 144:168 CENTRATO nel crop di emery → LANCZOS 144×168
         → grigio Rec.709 intero ((54R + 183G + 19B) >> 8) → LUT di tono → 1 bit (soglia 2048)
         → pack1 MSB-first
+gabbro: quadrato 1:1 dentro il rettangolo CHIESTO → LANCZOS 260×260 → LUT di tono per canale
+        → dithering sull'INTERO quadrato, come emery → si impacchettano le sole colonne memorizzate
 ```
+
+Nel ramo di gabbro non si maschera nulla prima del dithering (D226): cambierebbero i pixel visibili e il
+CRC. I 680 pixel memorizzati ma fuori dal cerchio portano quindi il valore vero del dithering.
 
 È la trascrizione **fedele** della pipeline JavaScript di
 `docs/ricerca/galleria/05-colore-quantizzazione.md` §1.3–1.5 e §2, perché in S6 la pagina di
@@ -488,6 +507,9 @@ round trip Python ↔ JS è verificato da `apps/galleria/test/test_pipeline.js` 
 `apps/galleria/test/gen_page_fixture.py` (che importa **questo** tool come modulo, senza Pillow).
 **Ogni modifica a `photo_prep.py` va replicata in `pipeline.js`** — e viceversa: altrimenti la
 stessa foto darebbe due `raw6` diversi, quindi due `photo_id`, fra telefono e dev server.
+**Eccezione voluta (S21)**: il `raw6r` oggi esiste solo in Python. `pipeline.js` non ha il ramo rotondo
+e la config page non lo produce: arriva con il blocco 4, e dovrà dare gli stessi byte di questo tool. Fino
+ad allora la differenza fra i due file, su questo punto, non è un errore da correggere.
 
 La tabella `SUN_RGB[64]` (resa reale dei 64 colori, quella che si vede in un `pebble screenshot`) è
 copiata dal dict `mapping` di `_correct_colours` in
@@ -509,10 +531,11 @@ l'implementazione in C (round trip fra i due linguaggi):
 | `rt.raw6` | `pack6(rt.idx)`, 360 B |
 | `rt.bits` | 24×8 = 192 pixel 0/1, 1 byte/px: riga 0 tutta 1, riga 1 tutta 0, poi `((x·7 + y·3) % 5) < 2` |
 | `rt.raw1` | `pack1(rt.bits)`, 3 B/riga, 24 B |
-| `rt_meta.h` | `RT_W`, `RT_H`, `RT_RAW6_LEN`, `RT_RAW6_CRC32`, `RT1_W`, `RT1_H`, `RT_RAW1_LEN`, `RT_RAW1_CRC32` |
+| `rt_meta.h` | `RT_W`, `RT_H`, `RT_RAW6_LEN`, `RT_RAW6_CRC32`, `RT1_W`, `RT1_H`, `RT_RAW1_LEN`, `RT_RAW1_CRC32`; da S21 anche `RTR_LEN`, `RTR_CRC32`, `RTR_VISIBLE_CRC32`, i numeri di una foto `raw6r` sintetica che non ha un file suo: il test in C la ricostruisce |
 
 I CRC32 in `rt_meta.h` sono `zlib.crc32` sui byte del file, cioè `crc32_update(0, dati, len)` di
-`apps/galleria/src/c/crc.c`.
+`apps/galleria/src/c/crc.c`. I tre valori `RTR_*` non si aggiornano mai: se cambiano, l'errore è nel
+codice o nella tabella del cerchio.
 
 `--fixture` è **riproducibile**: nessuno dei cinque file dipende dall'orologio o dai percorsi, quindi
 rigenerarli in un altro giorno o in un'altra cartella dà gli stessi byte. È quindi lecito usare
@@ -536,12 +559,13 @@ misurata, che due input omonimi vengano rifiutati e che `--gamma nan`/`--lift na
 Da **S14** anche il confine dell'alone in `_decide` (`bad_pct` 14 → niente contorno, 15 → contorno,
 in tutte e due le direzioni: è il pin di D140 su questo tool) e la fascia con `y0 > 0` — su
 un'immagine sintetica scura in alto e chiara in basso, `y0 0` dà BIANCO e `y0 122` dà NERO, con lo
-stesso numero di campioni: la fascia bassa non vede una riga di quella alta. Stampa
-`photo_prep selftest: N ok, M falliti` — oggi **65** — ed esce 0 se tutto passa, 1 altrimenti.
+stesso numero di campioni: la fascia bassa non vede una riga di quella alta. Da **S21** anche il
+`raw6r`: ritaglio, impacchettamento, luma sui soli pixel visibili, `--formats`. Stampa
+`photo_prep selftest: N ok, M falliti` — oggi **107** — ed esce 0 se tutto passa, 1 altrimenti.
 
 ### Foto demo
 
-`apps/galleria/resources/photos/demo_{1,2}.{raw6,raw1}` (provenienza, licenza, CRC32 e previsione del
+`apps/galleria/resources/photos/demo_{1,2}.{raw6,raw1,raw6r}` (provenienza, licenza, CRC32 e previsione del
 colore del testo in `apps/galleria/resources/photos/README.md`). Le anteprime PNG **non** stanno nel
 repo: generarle con `--preview --preview-dir` in una cartella temporanea.
 
@@ -1047,7 +1071,10 @@ python3 tools/galleria_devserver.py --album a.jpg --photo-prep-args="--sunlight"
 python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [1, 4, -1, -1]}'
 python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [-1, -1, -1, -1]}'
 
-# autotest di tutti gli endpoint (immagini sintetiche, nessuna rete esterna, < 5 s)
+# S21: album per il Pebble Round 2 (gabbro). Senza --formats il raw6r non viene servito
+python3 tools/galleria_devserver.py --formats raw6,raw1,raw6r --album a.jpg b.jpg
+
+# autotest di tutti gli endpoint (immagini sintetiche, nessuna rete esterna, pochi secondi)
 python3 tools/galleria_devserver.py --selftest
 
 # la pagina incorporata e i JSON SENZA avviare il server (test node della pagina)
@@ -1065,22 +1092,23 @@ pebble emu-app-config --emulator emery      # apre http://localhost:8765/config.
 |---|---|
 | `--port N` | porta di ascolto, **0..65535** (default **8765**, quella che il PKJS cerca; `0` = porta libera; fuori intervallo o non numerica = errore di argparse, non un traceback). Attenzione: `apps/galleria/src/pkjs/devserver.js` ha `http://localhost:8765` **cablato**, quindi con un'altra porta il percorso emulatore non funziona più (resta buona per aprire la pagina a mano nel browser) |
 | `--bind IND` | indirizzo di ascolto (default `127.0.0.1`: solo questo PC) |
-| `--album FOTO…` | foto del pool, **max 12**: ciascuna convertita in `raw6` (34.200 B) + `raw1` (3.024 B) + anteprime ×2. Si può anche omettere: il server parte con il pool vuoto (`photos: []`, `order: []`), utile per provare la pagina o il PKJS senza foto |
+| `--album FOTO…` | foto del pool, **max 12**: ciascuna convertita in `raw6` (34.200 B) + `raw1` (3.024 B) + anteprime ×2 e, solo con `raw6r` in `--formats`, anche in `raw6r` (40.680 B). Si può anche omettere: il server parte con il pool vuoto (`photos: []`, `order: []`), utile per provare la pagina o il PKJS senza foto |
+| `--formats F,F,…` | **S21/D232**: i formati serviti in `/state.json`, `/save.json` e `/photo/<k>.<formato>`, fra `raw6`, `raw1`, `raw6r` (default `raw6,raw1`: tutto come prima). Per il Pebble Round 2 serve `raw6,raw1,raw6r` (tre voci per foto: 36 con 12 foto) oppure `raw6r` da solo (12); se lo si dimentica, all'orologio rotondo non arriva nessuna foto. ⚠️ **Mai `raw6r` con il PKJS della 1.2.0 o della 1.3.0**: scartano le voci del formato 3 e accettano al più 24 voci (con tre formati e 12 foto ne tengono solo 8) |
 | `--slots k,k,…` | slot delle foto di `--album` (default `0,1,2,…`); valori 0..11, unici, tanti quante le foto |
 | `--order k,k,…` | ordine di rotazione (default: gli slot nell'ordine dato); slot senza foto o ripetuti = errore |
 | `--settings JSON` | impostazioni iniziali, anche **parziali**, sopra i default di `settings_set_defaults()` |
 | `--looks JSON` | **AF** (aspetto dell'ora foto per foto): `'{"<slot>": [layout, font, digit_style, text_color], …}'`, quattro interi, `−1` = «come le altre», altrimenti un valore di `--settings` (`layout` 0..2, `font` 0..5, `digit_style` 0..3, `text_color` 0..4). In `/state.json` diventa `looks: [{slot, photo_id, look}]`, slot crescenti; senza l'opzione, o con `{}`, la chiave non c'è. Vale come le altre opzioni del pool: torna autorità a ogni `ready`. ⚠️ **Riavviare il server senza `--looks` non toglie l'aspetto** (stesse foto = nessuna modifica): si toglie con `[-1, -1, -1, -1]`. Errore di riga di comando (uscita 2) senza `--album`, per uno slot senza foto o ripetuto e per un valore fuori intervallo. L'aspetto è della **foto**: se la pagina di prova ne mette un'altra in quello slot, la voce non esce più |
 | `--scenario …` | `photo` (default, nessun guasto) \| `seq` \| `dup` \| `crc` \| `interrupt` \| `none`: finisce in `hooks.scenario` e il PKJS lo usa per iniettare i guasti di S5a. Sono gli stessi del design §5.1; gli scenari `settings`/`order`/`delete` della fixture di S5a qui non servono come hook, si provano **davvero** cambiando impostazioni, ordine e foto dalla pagina (`POST /save`) |
 | `--open-ms N` | **v1.9**: mette `open_ms: N` (intero **0..65535**, come `HELLO.OPEN_MS` u16) in `hooks` di `/state.json`; `apps/galleria/src/pkjs/index.js` in modalità dev forza `hello.openMs = N` **prima del piano**, così la config page mostra l'avviso «Galleria si avvia lentamente» (riquadro `#slow`) anche in emulatore, dove l'apertura del file persist è istantanea. Senza l'opzione `hooks` non cambia (nessuna chiave `open_ms`). La soglia della pagina cresce con le **foto valide sull'orologio** (400 + 100 × n ms, n dallo snapshot dell'HELLO): con l'orologio vuoto basta `N > 400`, con 4 foto sincronizzate serve `N > 800` |
-| `--work DIR` | cartella dei `.raw6`/`.raw1`/anteprime (default: temporanea, **rimossa** all'uscita — sia con Ctrl-C sia con SIGTERM, cioè `kill`/`timeout`/`pkill`); una cartella non scrivibile è un errore che nomina `--work`, non la porta |
+| `--work DIR` | cartella dei file raw e delle anteprime (default: temporanea, **rimossa** all'uscita — sia con Ctrl-C sia con SIGTERM, cioè `kill`/`timeout`/`pkill`); una cartella non scrivibile è un errore che nomina `--work`, non la porta |
 | `--page FILE` | serve questo HTML su `/config.html` al posto della pagina incorporata (è così che S6 proverà la config page vera); file mancante o illeggibile all'avvio = errore con messaggio. Il file viene **riletto a ogni `GET /config.html`**: in S6 basta salvare e ricaricare il browser, senza riavviare il server (cioè senza riconvertire l'album, ~300 ms per foto). Se sparisce o diventa illeggibile a server acceso si continua a servire l'ultima copia buona, con un avviso su stderr |
 | `--page-dir DIR` | **config page vera (S6)**, esclusivo con `--page`: a ogni `GET /config.html` la pagina viene inlinata da `DIR` con `tools/build_config_page.py` (§13: `inline_page()`, importato pigramente dal `tools/` accanto), così si salva un file delle sorgenti e si ricarica il browser senza riavviare il server. Un errore di inlining (file mancante, `</script>` nel contenuto, pagina oltre 96 KB) è un **500** con il messaggio in chiaro nel corpo e una riga su stderr a **ogni** GET — niente «ultima copia buona», che nasconderebbe una pagina rotta proprio mentre la si scrive; gli avvisi non fatali del tool (attributi persi, ordine degli script, > 84 KB, `localStorage`) escono invece **una volta sola** per messaggio. La cartella viene riletta a ogni richiesta, ma `build_config_page.py` è importato una volta sola: modificare il **tool** richiede il riavvio del server. `DIR` inesistente o non una cartella = errore di argparse (uscita 2); `--dump-page` lo rispetta. Senza `--album` accende anche la modalità relay |
 | `--lang en\|it\|de\|fr\|es\|pt` | **S10 (D33)**, sei lingue da **S11 (D39)**: mette `lang: "<codice>"` in `hooks` di `/state.json`; `apps/galleria/src/pkjs/index.js` in modalità dev lo usa come **lingua automatica** della config page al posto di `Pebble.getActiveWatchInfo().language`, che in emulatore è sempre `en_US`. È un hook come `--open-ms`: uno stato con `hooks` e **senza** `lang` azzera l'hook (dev server riavviato senza il flag). L'elenco `PAGE_LANGS` è lo stesso — e nello stesso ordine — di `LANG_ORDER` in `index.js` e di `LANGS` in `config/page_core.js`; una lingua fuori elenco (`--lang ru`) è un errore di argparse. ⚠️ Da non confondere con l'**impostazione** `lang` (byte 13 del blob, 0..6), che è una voce di `--settings` (`--settings '{"lang": 3}'` = pagina e orologio forzati in tedesco, `6` = portoghese) |
 | `--relay` | **modalità relay (S6)**: nessun album sul server — `/state.json` diventa `{v:1, seq, settings?, hooks:{scenario, open_ms?}}`, **senza `full`**, che il PKJS applica come delta vuoto e quindi non cancella nulla. Le foto arrivano dalla config page con `POST /save` e restano nel `localStorage` del PKJS. Si accende da sé con `--page-dir` senza `--album`; **con `--album` è un errore** di riga di comando |
-| `--photo-prep-args "…"` | opzioni extra per `photo_prep.py`. **Serve la forma con l'uguale** (`--photo-prep-args="--sunlight"`): senza `=`, argparse scambierebbe `--sunlight` per una propria opzione |
+| `--photo-prep-args "…"` | opzioni extra per `photo_prep.py`. **Serve la forma con l'uguale** (`--photo-prep-args="--sunlight"`): senza `=`, argparse scambierebbe `--sunlight` per una propria opzione. `--formats` da qui è un errore: i formati si scelgono con l'opzione del server |
 | `--selftest` | autotest di tutti gli endpoint, poi esce (0/1) |
 | `--dump-page` | stampa su stdout la pagina di `/config.html` (quella incorporata, o il file di `--page`) ed esce **senza avviare il server**: è quello che usa `apps/galleria/test/test_devpage.js` per eseguire lo script della pagina sotto node |
-| `--dump-json pool\|state` | stampa su stdout `/pool.json` o `/state.json` costruiti dalle opzioni date (`--album`, `--slots`, `--order`, `--settings`, `--looks`, `--scenario`, `--open-ms`) ed esce senza avviare il server; con `--album` converte le foto (in una temporanea, rimossa subito) e su stdout esce **solo il JSON** (niente righe `pool[..]`); Ctrl-C o SIGTERM a metà conversione: uscita **1** con «interrotto: nessun JSON prodotto.» (nessun traceback), temporanea rimossa e `photo_prep` figlio ucciso — con `--work DIR` i raw restano invece nella cartella scelta, come per il server |
+| `--dump-json pool\|state` | stampa su stdout `/pool.json` o `/state.json` costruiti dalle opzioni date (`--album`, `--formats`, `--slots`, `--order`, `--settings`, `--looks`, `--scenario`, `--open-ms`) ed esce senza avviare il server; con `--album` converte le foto (in una temporanea, rimossa subito) e su stdout esce **solo il JSON** (niente righe `pool[..]`); Ctrl-C o SIGTERM a metà conversione: uscita **1** con «interrotto: nessun JSON prodotto.» (nessun traceback), temporanea rimossa e `photo_prep` figlio ucciso — con `--work DIR` i raw restano invece nella cartella scelta, come per il server |
 
 Campi di `--settings` (stessi intervalli di `settings_validate()` in `apps/galleria/src/c/settings.c`;
 un valore fuori intervallo è un **errore**, non viene sostituito in silenzio dal default):
@@ -1134,21 +1162,21 @@ stdout: `14:31:14.118  GET     /photo/0.raw6 -> 200  34200 B  0.2 ms`; anche que
 | `GET /config.html` | pagina di prova (o il file di `--page`), `text/html; charset=utf-8` |
 | `GET /state.json` | **pool** (`--album`, o server nudo): payload **completo** `{v:1, full:true, seq, settings?, order, deleted:[], photos:[…], hooks:{scenario, open_ms?}, looks?}` — `looks` solo con `--looks`; `settings` compare solo dopo `--settings` o un Save: senza, il PKJS (`album.settingsSet`) non sovrascrive le impostazioni dell'orologio, e da S18 prende le sue (vedi «Impostazioni: lo specchio e la fusione»). **Relay** (`--relay`, o `--page-dir` senza `--album`): `{v:1, seq, settings?, hooks:{scenario, open_ms?}}`, **senza `full`** e senza `photos`/`order`/`deleted`, così il PKJS lo applica come delta vuoto e non elimina nessuno slot |
 | `GET /save.json` | quello che il PKJS legge dopo un Save. Prima di ogni Save — e in modalità pool — è l'**alias** di `/state.json`, come in S5b; dopo un Save della **config page vera** è il payload che la pagina ha mandato, con `seq` e `hooks` aggiunti e **senza `full`** (il PKJS lo applica come delta). Un Save della pagina di prova azzera il payload tenuto da parte e riporta `/save.json` allo stato del server |
-| `GET /pool.json` | `{pool:[{i, name, photo_id, crc6, crc1, preview, preview_flint}…], slots_max:12, settings_defaults:{layout:0, …, interval_min:30, shake_next:1, info_row:15}}` — `settings_defaults` sono i **12** default di `settings_set_defaults()` (`digit_style` e `lang` compresi; unica fonte: `SETTINGS_SPEC`): la pagina li usa quando `state.json` non porta `settings` |
-| `GET /photo/<k>.raw6` \| `.raw1` | byte dello slot `k` (`application/octet-stream`); con `?b64=1` → **base64url senza padding** come testo. 404 se lo slot è vuoto |
-| `GET /preview/<i>.png` | anteprima ×2 (resa "come sul vetro") della foto `i` del **pool**; `?flint=1` = versione 1 bit |
+| `GET /pool.json` | `{pool:[{i, name, photo_id, crc6, crc1, preview, preview_flint}…], slots_max:12, settings_defaults:{layout:0, …, interval_min:30, shake_next:1, info_row:15}}`; con `raw6r` in `--formats` ogni foto ha anche `crc6r` e `preview_round` — `settings_defaults` sono i **12** default di `settings_set_defaults()` (`digit_style` e `lang` compresi; unica fonte: `SETTINGS_SPEC`): la pagina li usa quando `state.json` non porta `settings` |
+| `GET /photo/<k>.raw6` \| `.raw1` \| `.raw6r` | byte dello slot `k` (`application/octet-stream`); con `?b64=1` → **base64url senza padding** come testo. 404 se lo slot è vuoto o se il formato non è fra quelli di `--formats` |
+| `GET /preview/<i>.png` | anteprima ×2 (resa "come sul vetro") della foto `i` del **pool**; `?flint=1` = versione 1 bit; `?round=1` = quella rotonda, solo con `raw6r` in `--formats` (altrimenti 404) |
 | `POST /save` = `POST /state.json` | due corpi possibili, distinti dal campo **`deleted`** (vedi «Payload della config page vera» più sotto). **Pagina di prova**: corpo `{v?: 1, settings?, order?, photos?: [{slot, src}], scenario?}` → stato sostituito nei campi presenti, `seq + 1`, risposta `{"ok":true,"seq":N}`; errore → 400 `{"ok":false,"error":"…"}`. La validazione è severa allo stesso modo a **tutti e tre** i livelli: un campo sconosciuto in cima, dentro `settings` e dentro una voce di `photos` (che vuole esattamente `slot` e `src`) danno tutti e tre 400 (un refuso della pagina non deve diventare un save a metà); `{"v": true}` è 400 come `{"v": 2}`. Corpo senza `Content-Length` (`Transfer-Encoding: chunked`) → 411; `Content-Length` più grande del corpo davvero inviato → **408** dopo 15 s (`DevHandler.timeout`), senza lasciare il thread appeso; `Content-Length` assente, non numerico, negativo o oltre 8 MiB → **400**. In tutti e tre i casi (411, 408, 400) la risposta porta `Connection: close` e la connessione **si chiude**: il corpo non letto non deve diventare la "richiesta" successiva della keep-alive (prima, `{}` + `GET` sullo stesso socket dava un `501 Unsupported method ('{}GET')` e la `GET` non veniva mai servita); un client keep-alive (`http.client`, `curl`) riapre da sé alla richiesta dopo |
 | qualsiasi altro | 404 `{"ok":false,"error":"not found"}`; su un `POST` anche `Connection: close` (il corpo non viene letto) |
 
 Nei percorsi il numero è **canonico**: `/photo/0.raw6` sì, `/photo/00.raw6` no (404) — sono URL che
 genera il server, non testo scritto a mano. `?b64=1` accetta anche `1/true/yes/on` e il flag da solo
-(`?b64`); idem `?flint`.
+(`?b64`); idem `?flint` e `?round`.
 
-In `photos` c'è **una voce per formato**: lo stesso slot compare due volte, `fmt: 1` (raw6, emery) e
-`fmt: 2` (raw1, flint), con lo stesso `photo_id` e il `crc` (CRC-32 zlib, **senza segno**) del
-proprio formato; l'elenco è ordinato per slot crescente. `photo_id` = `crc32(raw6) & 0x7FFFFFFF`,
-mai 0 (resta sotto 2³¹ perché il JS maneggia gli interi come int32): è la stessa convenzione di
-`newPhotoId()` in `apps/galleria/src/pkjs/album.js` (che genera id già `& 0x7FFFFFFF`).
+In `photos` c'è **una voce per formato di `--formats`**: di serie lo stesso slot compare due volte,
+`fmt: 1` (raw6, emery) e `fmt: 2` (raw1, flint); con `raw6r` c'è anche `fmt: 3` (gabbro). Le voci di una
+foto hanno lo stesso `photo_id` e il `crc` (CRC-32 zlib, **senza segno**) del proprio formato; l'elenco è ordinato per slot crescente. `photo_id` = `crc32(raw6) & 0x7FFFFFFF`,
+mai 0, anche quando si serve il solo `raw6r` (resta sotto 2³¹ perché il JS maneggia gli interi come
+int32): è la stessa convenzione di `newPhotoId()` in `apps/galleria/src/pkjs/album.js` (che genera id già `& 0x7FFFFFFF`).
 Al posto di `data` c'è `url`, **relativo** alla base del server (`/photo/<slot>.<fmt>?b64=1`): il
 PKJS lo ricostruisce da `slot` + `fmt`, un altro consumatore deve premettere `http://<host>:<porta>`.
 Il payload si scarica **una foto per volta** con `GET …?b64=1` e si salva in `localStorage`, da lì in
@@ -1181,8 +1209,8 @@ sempre —; `photos` e, da AF, `looks` sono facoltativi e non è ammesso nient'a
 | `photos` | al più **12** voci, ognuna con **tutti** i campi `slot`, `photo_id`, `fmt`, `len`, `crc`, `data`, `name` (più `thumb`, facoltativo) |
 | `photos.slot` | 0..11, **unico** dentro `photos`; può però comparire anche in `deleted` (una foto nuova su uno slot appena eliminato nello stesso Save) |
 | `photos.photo_id` | intero 1..2³¹−1 |
-| `photos.fmt` + `len` | `1` = raw6 con `len` **34.200**, `2` = raw1 con `len` **3.024** |
-| `photos.data` | base64url **senza padding**, esattamente `ceil(len·4/3)` caratteri (45.600 per raw6, 4.032 per raw1), alfabeto `A-Z a-z 0-9 - _`, decodificabile a `len` byte |
+| `photos.fmt` + `len` | `1` = raw6 con `len` **34.200**, `2` = raw1 con `len` **3.024**; `3` = raw6r con `len` **40.680**, accettato solo se `--formats` elenca `raw6r` (la config page di oggi non lo manda: blocco 4). I formati 1 e 2 passano sempre |
+| `photos.data` | base64url **senza padding**, esattamente `ceil(len·4/3)` caratteri (45.600 per raw6, 4.032 per raw1, 54.240 per raw6r), alfabeto `A-Z a-z 0-9 - _`, decodificabile a `len` byte |
 | `photos.crc` | 0..2³²−1 e **uguale** allo `zlib.crc32` dei byte decodificati |
 | `photos.name` | stringa di **≤ 64** caratteri |
 | `photos.thumb` | facoltativa: stringa di **≤ 6.000** caratteri che inizia con `data:image/` |
@@ -1288,10 +1316,12 @@ ripetuto, `deleted`, `v`, `looks`, campo sconosciuto in cima o dentro una voce) 
 errori di riga di comando (`--page`, `--slots`, `--order`, `--looks`, `--port`, `--work`, `--dump-json`,
 `--relay` con `--album`, `--page-dir` inesistente), `--dump-page`/`--dump-json` in un sottoprocesso,
 la rilettura di `--page` e `--page-dir` a ogni richiesta (con il **500** in chiaro quando una
-sorgente sparisce) e la rimozione della temporanea su **SIGTERM**. Se `node` è nel `PATH` esegue
+sorgente sparisce), la rimozione della temporanea su **SIGTERM** e, da S21, `--formats`: di serie niente è
+cambiato, con `raw6r` ogni endpoint lo serve, e numeri, estensioni e lunghezze sono quelli di
+`apps/galleria/src/pkjs/formats.js`. Se `node` è nel `PATH` esegue
 anche la pagina incorporata sotto `vm` con un DOM finto, in tre varianti di `state.json`; senza
 `node` salta 27 casi, dicendolo (la stessa verifica, più estesa, sta in
-`apps/galleria/test/test_devpage.js`). Stampa `devserver selftest: N ok, M falliti` — oggi **306**
+`apps/galleria/test/test_devpage.js`). Stampa `devserver selftest: N ok, M falliti` — oggi **363**
 con `node`, in pochi secondi — ed esce 0/1. Lo esegue anche `make -C apps/galleria/test` (target
 `devtest`), come `pyselftest` per `photo_prep.py` (§9).
 
@@ -1597,7 +1627,8 @@ esegue `build_i18n.py --check` (§18, **per primo**: gli indici della pagina ven
 `build_config_page.py --check` e `test/gen_page_fixture.py --check`; da **S12** anche
 `gen_digits.py --check` con le opzioni canoniche e `--masks-js` (§10) e
 `test/gen_preview_fixture.py --check`. Da **UX-2** (D95) `gen_font_previews.py --check` **non**
-è più in `pagecheck`: quel tool non è più nella build (§14).
+è più in `pagecheck`: quel tool non è più nella build (§14). Da **S21** c'è anche
+`gen_round_table.py --check` (§24).
 
 ### Autotest (`--selftest`)
 
@@ -1935,9 +1966,10 @@ lo scrive sotto la tabella).
 discordanti** in ~2 s. Verifica **anche** che la copia di `LUMA_SUN` e delle 5 soglie dentro il tool
 coincida con `luma.c`/`luma.h`, e se divergono esce 1 dicendo quale: dopo una ritaratura delle soglie
 (O5) vanno aggiornate la copia nel tool **e** rigenerate card e tabella. Il test completo è
-`python3 apps/galleria/test/test_cards.py` (125 controlli: lancia da sé `--selftest` e `--check` in una
+`make -C apps/galleria/test cards` (128 controlli: lancia da sé `--selftest` e `--check` in una
 cartella temporanea, e si salta con un messaggio se Pillow manca; da S14 pinna anche la colonna
-«alone atteso» delle card al limite del 15 %, la propria e quella di `photo_prep.py`).
+«alone atteso» delle card al limite del 15 %, la propria e quella di
+`photo_prep.py`; da S21 prova anche la catena `raw6r` di `photo_prep.py`, dal PNG al file, contro un CRC-32 fissato: se quel numero cambia, è cambiato il formato).
 
 ### Come mandare le card all'orologio
 
@@ -2304,6 +2336,11 @@ stessa lista già interpretata, `usesPermissionsNull` dice se il campo c'è ma v
   dà `ignoto`, e con `--max-fw-min` un firmware ignoto è un'attesa non rispettata. Un SDK nuovo con un
   timbro nuovo vuole una riga nuova nella tabella `FW_MIN_BY_SDK_MINOR`.
 
+**Quante piattaforme aspettarsi** (S21): ramo `round2` = emery, flint, gabbro; `main` e la procedura di release =
+emery, flint, finché il Round 2 non esce; hello-emery e heapprobe = emery, flint sempre. Una build di Galleria dal ramo
+`round2` si controlla quindi con `--expect-platforms emery,flint,gabbro --expect-version 1.4.0`; con le attese di release a
+due piattaforme viene rifiutata, ed è voluto: ferma un pacchetto preso dal ramo sbagliato. Il tool conosceva già `gabbro`.
+
 Esempio reale (24/12/2026), sul file congelato della 1.2.0 (qui `~` sta per il percorso intero che il tool stampa):
 
 ```
@@ -2412,24 +2449,32 @@ screenshot. Istruzioni complete, variabili, limiti e lettura delle differenze: *
 | File | Ruolo |
 |---|---|
 | `gate_core.sh` | build delle tre app, scatti a ora fissa, heap, varianti di debug |
-| `gate_flows.sh` | flussi del «telefono finto»: sync, guasti, impostazioni, config page in Firefox, `localStorage`; lo aiutano `flows_parse.py` (lettura dei log), `gen_flow_photos.py` (quattro foto sintetiche) e `sigdfl.py` (Ctrl-C ai processi in background) |
-| `looks_parse.py` | criteri sui log del passo `looks` (AF: aspetto dell'ora foto per foto). Lo chiama `gate_core.sh`; a mano servono `heap CORSA PIATTAFORMA…` (memoria libera per disposizione) e `soglie CORSA PIATTAFORMA…` (soglie di D220); una riga `ok`/`KO` per criterio, uscita 0/1/2. `--selftest`: **55** prove, anche in `make -C apps/galleria/test pyselftest` |
+| `gate_flows.sh` | flussi del «telefono finto»: sync, guasti, impostazioni, config page in Firefox, `localStorage`; lo aiutano `flows_parse.py` (lettura dei log), `gen_flow_photos.py` (quattro foto sintetiche; con `--serie N` le foto di `gate_round.sh`) e `sigdfl.py` (Ctrl-C ai processi in background) |
+| `looks_parse.py` | criteri sui log del passo `looks` (AF: aspetto dell'ora foto per foto). Lo chiama `gate_core.sh`; a mano servono `heap CORSA PIATTAFORMA…` (memoria libera per disposizione) e `soglie CORSA PIATTAFORMA…` (soglie di D220 e, per `gabbro`, di D235); una riga `ok`/`KO` per criterio, uscita 0/1/2. `--selftest`: **60** prove, anche in `make -C apps/galleria/test pyselftest` |
+| `gate_round.sh` | S21: collaudo del Pebble Round 2 (`gabbro`): demo, pixel del framebuffer, 12 foto dal telefono finto, sostituzioni, riavvio, firmware più nuovo |
+| `round_parse.py` | S21: criteri di `gate_round.sh`; calcola in Python, dal file `raw6r`, che cosa deve dire la build di prova e giudica log e scatti. `--selftest`: **152** prove, in `pyselftest` |
+| `elf_equiv.py` | S21: prova che un cambio non tocca il codice macchina di una piattaforma, in pochi secondi e senza emulatore (`sezioni`, `confronta`, `neutra`, `equivalenza`). `--selftest`: **55** prove, in `pyselftest` |
 | `compare.py` | confronto fra due corse di `gate_core.sh` (Pillow) |
 | `fw_release.sh`, `ritardo.py` | QEMU dell'SDK con il firmware di una release di PebbleOS più nuova |
 
 ```bash
-# dalla radice del repo; s21a e s21f = etichette, cioè nomi di corsa mai usati prima
-tools/gate/gate_core.sh s21a all       # ~1 ora: 3.586 s (af2a, 25/12/2026), di cui 957 s il passo `looks`
-tools/gate/gate_flows.sh s21f          # ~15 min: 863 s (af2f, 25/12/2026), F9–F11 compresi
-python3 tools/gate/compare.py ~/galleria-gate/s20-2026-12-24/banco/s20b ~/galleria-gate/gate/s21a > ~/galleria-gate/gate/cmp.txt
+# dalla radice del repo; s22a, s22f e s22r = etichette, cioè nomi di corsa mai usati prima
+tools/gate/gate_core.sh s22a all       # ~1 ora: 3.586 s (af2a, 25/12/2026), di cui 957 s il passo `looks`
+tools/gate/gate_flows.sh s22f          # ~15 min: 863 s (af2f, 25/12/2026), F9–F11 compresi
+tools/gate/gate_round.sh s22r          # solo gabbro: un'etichetta sua, diversa dalle altre due
+python3 tools/gate/compare.py ~/galleria-gate/gate/af2a ~/galleria-gate/gate/s22a > ~/galleria-gate/gate/cmp.txt
 ```
 
+- **Le piattaforme di serie restano `emery flint`**, anche con tre piattaforme in `package.json`: `gabbro` ha
+  `gate_round.sh`. Prima corsa: `s21r` (26/12/2026), `ESITO: 0 problemi` in 1.244 s.
 - **Emulatore in esclusiva** e porta 8765 libera: gli script fanno `pebble kill` e `pebble wipe`. Lavorano su una
   copia delle app (solo il passo `tests` gira nel repo); le uscite vanno in `~/galleria-gate/gate/` (`GATE_ROOT`).
 - **Verde**: ultima riga `ESITO: 0 …` e uscita 0 per i due script; in `compare.py`, che esce con 0 anche se trova
   differenze, «Del gate … identici 72 su 72», «righe d'errore solo in …: 0», nessun avviso di build nuovo e, per l'heap, «con heap
   diverso: 0» a sorgenti C uguali oppure la stessa differenza per ogni disposizione se il C è cambiato; per i flussi, il
   `diff` dei due `SUMMARY.txt` senza le righe `#`, `F8` e, contro un riferimento che non li ha, `F9`–`F11` e `AF0`.
+- **Riferimenti della 1.3.0**, fuori dal repo: `~/galleria-gate/gate/af2a` (scatti) e `af2f` (flussi). Per il codice
+  macchina di emery e flint: `python3 tools/gate/elf_equiv.py confronta ~/galleria-gate/s21-2026-12-26/rif-130/apps/galleria/build apps/galleria/build`.
 - **Riferimenti della 1.2.0**, fuori dal repo: `~/galleria-gate/s20-2026-12-24/banco/s20b` (scatti) e `…/s20f` (flussi).
   Dove non ci sono, prima del cambio si fa una corsa sui sorgenti di partenza.
 - **Per fermarli**: `kill <PID dello script>`. Finiscono il comando in corso, chiudono log ed emulatori ed escono con
@@ -2437,6 +2482,8 @@ python3 tools/gate/compare.py ~/galleria-gate/s20-2026-12-24/banco/s20b ~/galler
 
 `fw_release.sh` avvia il QEMU dell'SDK con le immagini di una release e stampa i comandi `pebble … --qemu` da usare.
 Provato il 24/12/2026 con PebbleOS 4.48.3: emery e flint con Galleria, gabbro con la sola sonda di disegno.
+→ 26/12/2026 (S21): su gabbro, sempre con la 4.48.3, è girata anche Galleria, dai sorgenti del repo: le tre
+disposizioni con le sole foto demo, non la sync né il riavvio dal persist (passo R6 di `tools/gate/gate_round.sh`).
 
 ```bash
 gh release download v4.48.3 -R coredevices/PebbleOS -p 'sdkshell_qemu_emery*' -D ~/galleria-gate/fw-img/v4.48.3
@@ -2474,3 +2521,33 @@ Limiti: Firefox non è la WebView di Android; `--without blob:` esce con 0 (ripi
 vuoto, quindi niente URL da 12 foto; la chiusura `pebblejs://` è letta, non eseguita; iPhone non coperto. Decide la prova
 sul telefono (`docs/design/galleria-s20-prova-android.md`). CSP e guard sono quelli dell'app **2.2.0.5**: se l'app cambia,
 rileggere i due file nel tag nuovo e riallineare `MOBILEAPP_TAG`, `CSP` e `GUARD_SHA256` in testa allo script.
+
+---
+
+## 24. `round_geom.py` e `gen_round_table.py` – la geometria dello schermo rotondo (S21)
+
+Lo schermo del Pebble Round 2 (`gabbro`) è un quadrato 260×260 di cui si vede solo il cerchio. `round_geom.py` tiene la
+**tabella delle righe**: per ognuna delle prime 130, la prima colonna che si vede (le altre 130 sono speculari). È la
+**fonte unica** (D227): da qui nasce la copia in C e da qui la leggono `photo_prep.py` (§9) e `gate/round_parse.py`. È la
+maschera del firmware, uguale su 260 righe su 260 (PebbleOS 4.44.3, in emulatore).
+
+⚠️ **La tabella è permanente** dalla release del Round 2: decide quali pixel di una foto `raw6r` si memorizzano, e le foto
+già salvate su orologi e telefoni la danno per buona. Non si «aggiusta»: se un controllo fallisce, l'errore è altrove.
+
+Funzioni, tutte per riga `y`: `min_x`, `max_x` (colonne visibili), `x0` (prima colonna memorizzata), `stored_range` (le
+colonne memorizzate, come `range`), `groups` (gruppi da 4 pixel), `row_bytes`, `row_offset` (`row_offset(260)` = 40.680, la
+lunghezza della foto). Fuori da 0..259 alzano `ValueError`. Costanti: `SIDE` 260, `BYTES` 40.680, `VISIBLE` 53.560,
+`STORED` 54.240. `table_problems(tabella)` controlla una copia qualunque.
+
+`gen_round_table.py` scrive `apps/galleria/src/c/round_table.h`, che include solo `round_geom.c` e che **non si modifica a
+mano**.
+
+```bash
+python3 tools/gen_round_table.py               # riscrive round_table.h (se è già giusto non lo tocca)
+python3 tools/gen_round_table.py --check       # 0 se è uguale byte per byte, 1 e la prima riga diversa; dentro `pagecheck`
+python3 tools/gen_round_table.py --out FILE    # un altro file; vale anche con --check
+python3 tools/gen_round_table.py --selftest    # 15 controlli; dentro `pyselftest` (esegue anche quelli di round_geom.py)
+python3 tools/round_geom.py --selftest         # 31 controlli
+```
+
+Solo libreria standard. Formato e numeri: `docs/design/galleria-s21-round2.md` §3.

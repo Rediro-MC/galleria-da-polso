@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
 r"""photo_prep.py — v1 (S2, 27/08/2026): prepara le foto della watchface Galleria.
 
-Produce i due formati raw definiti in apps/galleria/src/c/photo_codec.h:
-  raw6  emery 200x228, 4 px -> 3 B (indice 0..63 = r2<<4|g2<<2|b2), riga 150 B, 34.200 B
-  raw1  flint 144x168, 1BitPalette MSB-first (1 = bianco), riga 18 B, 3.024 B
+Produce i formati raw definiti in apps/galleria/src/c/photo_codec.h; di serie i primi due, il terzo
+solo se chiesto con --formats:
+  raw6   emery 200x228, 4 px -> 3 B (indice 0..63 = r2<<4|g2<<2|b2), riga 150 B, 34.200 B
+  raw1   flint 144x168, 1BitPalette MSB-first (1 = bianco), riga 18 B, 3.024 B
+  raw6r  gabbro 260x260 rotondo (S21, docs/design/galleria-s21-round2.md §3): gli stessi gruppi da 3 B
+         del raw6, ma di ogni riga le sole colonne dentro il cerchio (tools/round_geom.py), 40.680 B
+
+raw6r (D226): ritaglio QUADRATO dentro il rettangolo chiesto (non dentro quello di emery), poi la stessa
+catena del raw6 sull'INTERO quadrato 260x260 e solo alla fine l'impacchettamento delle colonne
+memorizzate. Mai mascherare prima del dithering: cambierebbero i pixel visibili e il CRC. I 680 pixel
+memorizzati ma invisibili tengono il valore vero del dithering.
 
 La pipeline è la trascrizione FEDELE di quella JavaScript di
 docs/ricerca/galleria/05-colore-quantizzazione.md §1.3–1.5 e §2 (la pagina di configurazione di
@@ -13,19 +21,23 @@ q(v) = min(3, (v + 42) // 85), stessa LUT 32^3 per lo spazio "sunlight".
 Gli arrotondamenti che in JS sono Math.round (che arrotonda .5 verso +inf, non al pari come round()
 di Python) passano da _jsround(): non usare round() nei punti della pipeline.
 
-Dipendenze: solo stdlib + Pillow (12.1.1). Niente numpy: i loop sono in Python puro su liste piatte
+Dipendenze: solo stdlib + round_geom.py (qui accanto) + Pillow (12.1.1; --selftest e --fixture ne
+fanno a meno). Niente numpy: i loop sono in Python puro su liste piatte
 di interi: ~0,2 s per foto (45.600 px), +0,2 s una volta sola per la LUT di --sunlight.
 
 Uso tipico:
   python3 tools/photo_prep.py --out apps/galleria/resources/photos --name demo_1 \
           --preview --preview-dir /tmp/prep --stats foto.jpg
   python3 tools/photo_prep.py --stats --band-h 228,168 foto.jpg   # fascia = schermo intero (layout B)
+  python3 tools/photo_prep.py --formats raw6r --crop X,Y,L,L --stats foto.jpg   # solo <nome>.raw6r
 
 --stats prevede il colore del testo sulla sola fascia dinamica del layout A (106 px su emery,
 76 su flint) e, sotto, sulla STESSA fascia ancorata al fondo dello schermo (S14/D136 «Ora in
 basso»: y 122..227 su emery, 92..167 su flint). Per gli altri casi la fascia si passa con
---band-h EMERY[,FLINT]: 228,168 = layout B a tutto schermo, 78,52 = riga singola sotto Quick View,
-110 = layout A con content size ExtraLarge (solo emery: senza il secondo valore flint resta a 76).
+--band-h EMERY[,FLINT[,TONDO]]: 228,168 = layout B a tutto schermo, 78,52 = riga singola sotto Quick
+View, 110 = layout A con content size ExtraLarge (solo emery: senza gli altri valori flint resta a 76 e
+il tondo a 106). Sul tondo contano SOLO i pixel visibili, sulla griglia di luma_compute_raw6r: una riga
+su due da y0 e le colonne PARI fra min_x e 259 - min_x; 106,76,260 = schermo intero.
   python3 tools/photo_prep.py --fixture apps/galleria/test/fixtures   # fixture del test C
   python3 tools/photo_prep.py --selftest                              # autotest (make pyselftest)
 """
@@ -39,6 +51,8 @@ import sys
 import time
 import zlib
 
+import round_geom as rg     # geometria del cerchio 260x260; test_cards.py copia i due file insieme
+
 # ---------------------------------------------------------------- costanti ---
 
 TOOL_VERSION = 'v1'         # citata in rt_meta.h al posto della data (output riproducibile)
@@ -49,6 +63,10 @@ RAW6_BYTES = 34200          # photo_codec.h: RAW6_ROW_BYTES(150) * RAW6_H(228)
 RAW1_BYTES = 3024           # photo_codec.h: RAW1_ROW_BYTES(18)  * RAW1_H(168)
 EMERY_BAND_H = 106          # fascia dinamica del layout A: default di --band-h (design galleria §3.1)
 FLINT_BAND_H = 76           # idem su flint (§3.3); altre fasce: --band-h 228,168 / 78,52 / 110
+ROUND_BAND_H = 106          # idem su gabbro: fino al blocco 3 l'orologio usa la fascia di emery (D236)
+
+FORMATS = ('raw6', 'raw1', 'raw6r')     # estensioni dei file, nell'ordine in cui si scrivono
+DEFAULT_FORMATS = ('raw6', 'raw1')      # il raw6r solo su richiesta (specifica S21 §6)
 
 # Resa reale dei 64 colori sul pannello ("sunlight correction"), copiata dal dict `mapping` di
 # _correct_colours in pebble_tool/commands/screenshot.py: è esattamente ciò che si vede in un
@@ -86,6 +104,13 @@ LUMA_HALO_PCT = 15          # luma.h: dal 15 % di pixel in conflitto in su -> co
 # Fixture del test C (rt = round trip), vedi --fixture.
 RT_W, RT_H = 40, 12
 RT1_W, RT1_H = 24, 8
+
+# Valori attesi del raw6r (S21), verificati nel --selftest. I primi due sono anche nel test C (RTR_* di
+# rt_meta.h): foto sintetica dell'LCG, payload e pixel visibili espansi. Gli altri: gradiente 260x260, FS.
+RTR_CRC32_EXPECTED = 0x05F64C73
+RTR_VISIBLE_CRC32_EXPECTED = 0xF6AFB7CD
+RTR_FS_RAW_CRC32 = 0xB0E02306
+RTR_FS_SUN_CRC32 = 0x043351E5
 
 
 def _srgb_to_linear(c):
@@ -158,6 +183,39 @@ def unpack6(data, npix):
             if i < npix:
                 out[i] = v
                 i += 1
+    return bytes(out)
+
+
+def pack6r(idx):
+    """Indici 0..63 di un quadrato 260x260 -> raw6r: riga per riga pack6 delle sole colonne memorizzate."""
+    if len(idx) != rg.SIDE * rg.SIDE:
+        raise ValueError('pack6r: %d indici invece di %d' % (len(idx), rg.SIDE * rg.SIDE))
+    out = bytearray()
+    for y in range(rg.SIDE):
+        cols = rg.stored_range(y)
+        row = y * rg.SIDE
+        out += pack6(idx[row + cols[0]:row + cols[-1] + 1])
+    return bytes(out)
+
+
+def unpack6r(data):
+    """Inverso di pack6r: 67.600 indici, 0 dove il formato non memorizza nulla."""
+    if len(data) != rg.BYTES:
+        raise ValueError('unpack6r: %d byte invece di %d' % (len(data), rg.BYTES))
+    out = bytearray(rg.SIDE * rg.SIDE)
+    for y in range(rg.SIDE):
+        cols = rg.stored_range(y)
+        row = y * rg.SIDE
+        out[row + cols[0]:row + cols[-1] + 1] = unpack6(data[rg.row_offset(y):rg.row_offset(y + 1)], len(cols))
+    return bytes(out)
+
+
+def visible_indices(idx):
+    """I 53.560 indici visibili di un quadrato 260x260, riga per riga da min_x a max_x."""
+    out = bytearray()
+    for y in range(rg.SIDE):
+        row = y * rg.SIDE
+        out += idx[row + rg.min_x(y):row + rg.max_x(y) + 1]
     return bytes(out)
 
 
@@ -327,6 +385,12 @@ def dither_none(px, w, h, lut=None):
     return idx
 
 
+def dither_color(px, w, h, mode, lut=None):
+    """Il dithering a 64 colori scelto con --dither: lo stesso per raw6 e raw6r."""
+    fn = {'fs': dither_fs, 'bayer': dither_bayer, 'none': dither_none}[mode]
+    return fn(px, w, h, lut)
+
+
 # ----------------------------------------------------------- dithering 1 ----
 
 def to_gray16(px, w, h, tone):
@@ -420,20 +484,26 @@ def fit_rect(sw, sh, aw, ah):
     return max(1, min(w, sw)), max(1, min(h, sh))
 
 
-def crop_rect(sw, sh, arg):
-    """Rettangolo di crop per emery (rapporto 200:228). arg = None -> centrato e più grande
-    possibile; arg = (X, Y, W, H) in pixel sorgente -> ritagliato all'immagine, rapporto forzato
-    riducendo il lato lungo e ricentrato dentro il rettangolo chiesto."""
+def crop_rect(sw, sh, arg, aw=EMERY_W, ah=EMERY_H):
+    """Rettangolo di crop con rapporto aw:ah (di serie quello di emery, 200:228). arg = None ->
+    centrato e più grande possibile; arg = (X, Y, W, H) in pixel sorgente -> ritagliato
+    all'immagine, rapporto forzato riducendo il lato lungo e ricentrato dentro il rettangolo chiesto."""
     if arg is None:
-        w, h = fit_rect(sw, sh, EMERY_W, EMERY_H)
+        w, h = fit_rect(sw, sh, aw, ah)
         return (sw - w) // 2, (sh - h) // 2, w, h
     x, y, w, h = arg
     x = max(0, min(x, sw - 1))
     y = max(0, min(y, sh - 1))
     w = max(1, min(w, sw - x))
     h = max(1, min(h, sh - y))
-    fw, fh = fit_rect(w, h, EMERY_W, EMERY_H)
+    fw, fh = fit_rect(w, h, aw, ah)
     return x + (w - fw) // 2, y + (h - fh) // 2, fw, fh
+
+
+def round_rect(sw, sh, arg):
+    """Quadrato di crop per gabbro, preso dal rettangolo CHIESTO: dentro quello di emery (200:228)
+    si perderebbe il 12 % dell'altezza."""
+    return crop_rect(sw, sh, arg, 1, 1)
 
 
 def flint_rect(rect):
@@ -474,6 +544,23 @@ def stats_flint(bits, w, band_h, y0=0):
     return _decide(nw, nb, nw * 255 // tot if tot else 0, tot, halo_always=True)
 
 
+def stats_round(idx, band_h, y0=0):
+    """Come stats_emery su un quadrato 260x260, contando i soli pixel visibili: la griglia di
+    luma_compute_raw6r con band.x = 0 (righe y0, y0+2, ...; colonne pari fra min_x e 259 - min_x)."""
+    tot = nw = nb = acc = 0
+    for y in range(y0, min(y0 + band_h, rg.SIDE), 2):
+        row = y * rg.SIDE
+        for x in range((rg.min_x(y) + 1) & ~1, rg.max_x(y) + 1, 2):
+            yy = LUM_SUN[idx[row + x]]
+            acc += yy
+            tot += 1
+            if yy > LUMA_Y_WHITE_BAD:
+                nw += 1
+            elif yy < LUMA_Y_BLACK_BAD:
+                nb += 1
+    return _decide(nw, nb, acc // tot if tot else 0, tot, halo_always=False)
+
+
 def _decide(nw, nb, mean, tot, halo_always):
     """bad_white/bad_black in percentuale intera come in C; bianco se bad_white < bad_black,
     a parita' se Y medio < 46 (luma.h, nessuna isteresi: previsione a freddo). Contorno dal 15 %
@@ -505,6 +592,11 @@ def stats_rows(band_e, band_f):
     return rows
 
 
+def round_stats_rows(band_r):
+    """Le y0 delle righe di --stats sul tondo: in alto e, se sotto resta spazio, in basso."""
+    return [0] if band_r >= rg.SIDE else [0, rg.SIDE - band_r]
+
+
 # ----------------------------------------------------------- utilità I/O ----
 
 def _it(n):
@@ -527,16 +619,16 @@ def _safe_name(path):
     return ''.join(c if (c.isalnum() or c in '._-') else '_' for c in base) or 'foto'
 
 
-def output_names(paths, forced=None):
+def output_names(paths, forced=None, formats=DEFAULT_FORMATS):
     """(nomi, errore): nome base di uscita per ogni input. Errore se due input darebbero gli
-    stessi .raw6/.raw1 (finirebbero sovrascritti in silenzio), cfr. --name con più input."""
+    stessi file (finirebbero sovrascritti in silenzio), cfr. --name con più input."""
     names = [forced if forced else _safe_name(p) for p in paths]
     visti = {}
     for path, name in zip(paths, names):
         if name in visti:
-            return names, ('ERRORE: "%s" e "%s" scriverebbero gli stessi %s.raw6/%s.raw1: '
+            return names, ('ERRORE: "%s" e "%s" scriverebbero gli stessi %s: '
                            'rinomina un input, oppure elaborali uno alla volta con --name'
-                           % (visti[name], path, name, name))
+                           % (visti[name], path, '/'.join('%s.%s' % (name, f) for f in formats)))
         visti[name] = path
     return names, None
 
@@ -570,12 +662,31 @@ def _preview_flint(bits, path):
     img.resize((FLINT_W * 2, FLINT_H * 2), Image.Resampling.NEAREST).save(path)
 
 
+def _preview_round(idx, path):
+    """Il quadrato 260x260 x2: dentro il cerchio la resa del pannello, fuori gli stessi pixel a un
+    quarto della luce. Il bordo è quello della tabella, non un'ellisse disegnata."""
+    from PIL import Image
+    px = bytearray(rg.SIDE * rg.SIDE * 3)
+    p = 0
+    for y in range(rg.SIDE):
+        a, b = rg.min_x(y), rg.max_x(y)
+        for x in range(rg.SIDE):
+            rgb = SUN_RGB[idx[y * rg.SIDE + x]]
+            px[p:p + 3] = bytes(rgb) if a <= x <= b else bytes(c // 4 for c in rgb)
+            p += 3
+    img = Image.frombytes('RGB', (rg.SIDE, rg.SIDE), bytes(px))
+    img.resize((rg.SIDE * 2, rg.SIDE * 2), Image.Resampling.NEAREST).save(path)
+
+
 # -------------------------------------------------------------- pipeline ----
 
 def process(path, name, args):
-    """Converte una foto: scrive <name>.raw6 e <name>.raw1 (+ anteprime e .idx) e stampa il resoconto."""
+    """Converte una foto: scrive un <name>.<formato> per ogni voce di --formats (+ anteprime e .idx)
+    e stampa il resoconto."""
     from PIL import Image, ImageOps
     t0 = time.time()
+    formats = getattr(args, 'formats', None) or DEFAULT_FORMATS
+    do6, do1, do6r = (f in formats for f in FORMATS)
     src = Image.open(path)
     src = ImageOps.exif_transpose(src) or src
     src = src.convert('RGB')
@@ -583,83 +694,104 @@ def process(path, name, args):
 
     rect = crop_rect(sw, sh, args.crop)
     frect = flint_rect(rect)
+    rrect = round_rect(sw, sh, args.crop)
     tone = bytes(tone_lut(args.gamma, args.lift))
     lut = sun_lut() if args.sunlight else None
 
-    # --- emery: crop -> 200x228 LANCZOS -> LUT di tono per canale -> dithering -> pack6
-    ce = src.crop((rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]))
-    ce = ce.resize((EMERY_W, EMERY_H), Image.Resampling.LANCZOS)
-    px = ce.tobytes().translate(tone)
-    if args.dither == 'fs':
-        idx = dither_fs(px, EMERY_W, EMERY_H, lut)
-    elif args.dither == 'bayer':
-        idx = dither_bayer(px, EMERY_W, EMERY_H, lut)
-    else:
-        idx = dither_none(px, EMERY_W, EMERY_H, lut)
-    raw6 = pack6(idx)
+    def scaled(rc, w, h):
+        """Pixel RGB del ritaglio rc portato a w x h con LANCZOS."""
+        im = src.crop((rc[0], rc[1], rc[0] + rc[2], rc[1] + rc[3]))
+        return im.resize((w, h), Image.Resampling.LANCZOS).tobytes()
 
-    # --- flint: sotto-rettangolo 144:168 -> 144x168 LANCZOS -> grigio + tono -> 1 bit -> pack1
-    cf = src.crop((frect[0], frect[1], frect[0] + frect[2], frect[1] + frect[3]))
-    cf = cf.resize((FLINT_W, FLINT_H), Image.Resampling.LANCZOS)
-    gray = to_gray16(cf.tobytes(), FLINT_W, FLINT_H, tone)
-    if args.bw_dither == 'fs':
-        bits = dither1_fs(gray, FLINT_W, FLINT_H)
-    elif args.bw_dither == 'atkinson':
-        bits = dither1_atkinson(gray, FLINT_W, FLINT_H)
-    else:
-        bits = dither1_none(gray, FLINT_W, FLINT_H)
-    raw1 = pack1(bits, FLINT_W, FLINT_H)
+    out = []                # (formato, byte del file, lunghezza attesa)
+    if do6:                 # emery: crop -> 200x228 LANCZOS -> LUT di tono per canale -> dithering -> pack6
+        idx = dither_color(scaled(rect, EMERY_W, EMERY_H).translate(tone), EMERY_W, EMERY_H,
+                           args.dither, lut)
+        raw6 = pack6(idx)
+        out.append(('raw6', raw6, RAW6_BYTES))
+    if do1:                 # flint: sotto-rettangolo 144:168 -> 144x168 LANCZOS -> grigio + tono -> 1 bit -> pack1
+        gray = to_gray16(scaled(frect, FLINT_W, FLINT_H), FLINT_W, FLINT_H, tone)
+        if args.bw_dither == 'fs':
+            bits = dither1_fs(gray, FLINT_W, FLINT_H)
+        elif args.bw_dither == 'atkinson':
+            bits = dither1_atkinson(gray, FLINT_W, FLINT_H)
+        else:
+            bits = dither1_none(gray, FLINT_W, FLINT_H)
+        raw1 = pack1(bits, FLINT_W, FLINT_H)
+        out.append(('raw1', raw1, RAW1_BYTES))
+    if do6r:                # gabbro: quadrato -> 260x260 LANCZOS -> tono e dithering sull'INTERO quadrato -> pack6r
+        ridx = dither_color(scaled(rrect, rg.SIDE, rg.SIDE).translate(tone), rg.SIDE, rg.SIDE,
+                            args.dither, lut)
+        raw6r = pack6r(ridx)
+        out.append(('raw6r', raw6r, rg.BYTES))
 
     os.makedirs(args.out, exist_ok=True)
-    p6 = os.path.join(args.out, name + '.raw6')
-    p1 = os.path.join(args.out, name + '.raw1')
-    n6 = _write(p6, raw6)
-    n1 = _write(p1, raw1)
-    if n6 != RAW6_BYTES or n1 != RAW1_BYTES:
-        print('ERRORE: dimensioni inattese %d/%d (attese %d/%d)' % (n6, n1, RAW6_BYTES, RAW1_BYTES))
-        return False
+    for ext, data, expected in out:
+        if len(data) != expected:
+            print('ERRORE: %s.%s di %d byte (attesi %d)' % (name, ext, len(data), expected))
+            return False
+        _write(os.path.join(args.out, '%s.%s' % (name, ext)), data)
     if args.emit_idx:
-        _write(os.path.join(args.out, name + '.idx'), bytes(idx))
+        if do6:
+            _write(os.path.join(args.out, name + '.idx'), bytes(idx))
+        if do6r:
+            # estensione sua: "foto_round.idx" sarebbe anche l'indice emery di un input foto_round
+            _write(os.path.join(args.out, name + '.ridx'), bytes(ridx))
 
-    nwhite = sum(bits)
-    space = 'sunlight' if args.sunlight else 'raw'
+    crops = [(p, r) for p, r, wanted in (('emery', rect, do6), ('flint', frect, do1), ('round', rrect, do6r))
+             if wanted]
     print('%s  <-  %s  (%dx%d)' % (name, path, sw, sh))
-    print('  crop emery %d,%d %dx%d   flint %d,%d %dx%d   gamma %.2f  lift %.2f  spazio %s'
-          % (rect[0], rect[1], rect[2], rect[3], frect[0], frect[1], frect[2], frect[3],
-             args.gamma, args.lift, space))
-    print('  emery  %-14s %s B  CRC32 0x%08X  dither %-8s colori usati %d/64'
-          % (name + '.raw6', _it(n6), zlib.crc32(raw6), args.dither, len(set(idx))))
-    print('  flint  %-14s %s B   CRC32 0x%08X  dither %-8s bianchi %.1f %%'
-          % (name + '.raw1', _it(n1), zlib.crc32(raw1), args.bw_dither,
-             _pct(nwhite, FLINT_W * FLINT_H)))
+    print('  crop %s   gamma %.2f  lift %.2f  spazio %s'
+          % ('   '.join('%s %d,%d %dx%d' % ((p,) + tuple(r)) for p, r in crops),
+             args.gamma, args.lift, 'sunlight' if args.sunlight else 'raw'))
+    if do6:
+        print('  emery  %-14s %s B  CRC32 0x%08X  dither %-8s colori usati %d/64'
+              % (name + '.raw6', _it(len(raw6)), zlib.crc32(raw6), args.dither, len(set(idx))))
+    if do1:
+        print('  flint  %-14s %s B   CRC32 0x%08X  dither %-8s bianchi %.1f %%'
+              % (name + '.raw1', _it(len(raw1)), zlib.crc32(raw1), args.bw_dither,
+                 _pct(sum(bits), FLINT_W * FLINT_H)))
+    if do6r:
+        print('  round  %-14s %s B  CRC32 0x%08X  dither %-8s colori usati %d/64 (pixel visibili)'
+              % (name + '.raw6r', _it(len(raw6r)), zlib.crc32(raw6r), args.dither,
+                 len(set(visible_indices(ridx)))))
 
     if args.stats:
-        band_e, band_f = getattr(args, 'band_h', None) or (EMERY_BAND_H, FLINT_BAND_H)
+        band_e, band_f, band_r = getattr(args, 'band_h', None) or (EMERY_BAND_H, FLINT_BAND_H, ROUND_BAND_H)
         # Fascia in alto e, se resta spazio sotto di lei, la stessa fascia ancorata al fondo
         # (D136 «Ora in basso»: y0 = altezza - fascia, 122 su emery e 92 su flint con i default).
-        # La seconda riga si decide per piattaforma, vedi stats_rows.
+        # La seconda riga si decide per piattaforma, vedi stats_rows e round_stats_rows.
         for (plat, y0) in stats_rows(band_e, band_f):
-            if plat == 'emery':
+            if plat == 'emery' and do6:
                 se = stats_emery(idx, EMERY_W, band_e, y0)
                 print('  stats emery fascia y %d..%d (%d campioni): bad_white %d %%  bad_black %d %%  '
                       'Y medio %d  ->  testo %s, contorno %s'
                       % (y0, y0 + band_e - 1, se['samples'], se['bad_white'], se['bad_black'],
                          se['mean'], 'BIANCO' if se['white'] else 'NERO', 'SI' if se['halo'] else 'no'))
-            else:
+            elif plat == 'flint' and do1:
                 sf = stats_flint(bits, FLINT_W, band_f, y0)
                 print('  stats flint fascia y %d..%d (%d campioni): bianchi %d %%  neri %d %%  '
                       'Y medio %d  ->  testo %s, contorno %s'
                       % (y0, y0 + band_f - 1, sf['samples'], sf['bad_white'], sf['bad_black'],
                          sf['mean'], 'BIANCO' if sf['white'] else 'NERO', 'SI' if sf['halo'] else 'no'))
+        for y0 in round_stats_rows(band_r) if do6r else ():
+            sr = stats_round(ridx, band_r, y0)
+            print('  stats round fascia y %d..%d (%d campioni visibili): bad_white %d %%  bad_black %d %%  '
+                  'Y medio %d  ->  testo %s, contorno %s'
+                  % (y0, y0 + band_r - 1, sr['samples'], sr['bad_white'], sr['bad_black'],
+                     sr['mean'], 'BIANCO' if sr['white'] else 'NERO', 'SI' if sr['halo'] else 'no'))
 
     if args.preview:
         pdir = args.preview_dir or args.out
         os.makedirs(pdir, exist_ok=True)
-        pe = os.path.join(pdir, name + '_emery_x2.png')
-        pf = os.path.join(pdir, name + '_flint_x2.png')
-        _preview_emery(idx, pe)
-        _preview_flint(bits, pf)
-        print('  anteprime  %s   %s' % (pe, pf))
+        made = []
+        for wanted, suffix, draw, pixels in ((do6, '_emery_x2.png', _preview_emery, idx if do6 else None),
+                                             (do1, '_flint_x2.png', _preview_flint, bits if do1 else None),
+                                             (do6r, '_round_x2.png', _preview_round, ridx if do6r else None)):
+            if wanted:
+                made.append(os.path.join(pdir, name + suffix))
+                draw(pixels, made[-1])
+        print('  anteprime  %s' % '   '.join(made))
     print('  %.1f s' % (time.time() - t0))
     return True
 
@@ -696,8 +828,20 @@ def make_fixture_data():
     return bytes(idx), pack6(idx), bytes(bits), pack1(bits, RT1_W, RT1_H)
 
 
+def make_round_fixture():
+    """(idx, raw6r) della foto rotonda sintetica condivisa con il C: 67.600 indici, tutti dall'LCG con seme 1
+    (senza la rampa 0..63 di rt.idx). Nessun file: il test C rifà gli indici e confronta i CRC di rt_meta.h."""
+    idx = bytes(_lcg_indices(rg.SIDE * rg.SIDE))
+    return idx, pack6r(idx)
+
+
+def visible_crc(idx):
+    """CRC-32 dei 53.560 pixel visibili come GColor8 opachi (0xC0 | indice), riga per riga."""
+    return zlib.crc32(bytes(0xC0 | v for v in visible_indices(idx)))
+
+
 RT_META_TEMPLATE = """\
-/* rt_meta.h — metadati delle fixture del test host di photo_codec.c. FILE GENERATO: non
+/* rt_meta.h — metadati delle fixture dei test host di photo_codec.c e round_geom.c. FILE GENERATO: non
  * modificarlo a mano, si rigenera con photo_prep.py %s (dalla radice del repo)
  *   python3 tools/photo_prep.py --fixture apps/galleria/test/fixtures
  * Non contiene la data: rigenerandolo si deve riottenere lo stesso file byte per byte (cmp).
@@ -715,6 +859,11 @@ RT_META_TEMPLATE = """\
  *  rt.raw1  pack1(rt.bits): 1BitPalette MSB-first, pixel x nel bit 0x80 >> (x & 7) del byte x/8,
  *           riga (W+7)/8 = %d B, 1 = bianco.
  *
+ *  RTR_*    foto raw6r sintetica del Round 2 (S21), SENZA file: %d×%d indici dall'LCG qui sopra, x0 = 1, un
+ *           avanzamento per pixel, riga per riga e senza la rampa iniziale. Il test li rifà, li impacchetta con la
+ *           sua tabella (colonne x0(y)..259-x0(y) di ogni riga) e confronta lunghezza e CRC32 del payload;
+ *           RTR_VISIBLE_CRC32 è il CRC32 dei %d pixel visibili espansi (0xC0 | idx, da min_x a max_x).
+ *
  * I CRC32 sono zlib.crc32 sui byte del file, cioè crc32_update(0, dati, len) di src/c/crc.c. */
 #ifndef GALLERIA_RT_META_H
 #define GALLERIA_RT_META_H
@@ -729,6 +878,10 @@ RT_META_TEMPLATE = """\
 #define RT_RAW1_LEN     %d
 #define RT_RAW1_CRC32   0x%08Xu
 
+#define RTR_LEN %du
+#define RTR_CRC32 0x%08Xu
+#define RTR_VISIBLE_CRC32 0x%08Xu
+
 #endif /* GALLERIA_RT_META_H */
 """
 
@@ -739,7 +892,7 @@ def idx_pos_coverage(idx):
     return min(counts), max(counts)
 
 
-def render_rt_meta(idx, raw6, raw1):
+def render_rt_meta(idx, raw6, raw1, ridx, raw6r):
     """Testo di rt_meta.h. Dipende SOLO dalle fixture: nessuna data, nessun percorso assoluto,
     così `--fixture` in un altro giorno riproduce il file byte per byte (verificabile con cmp)."""
     lo, hi = idx_pos_coverage(idx)
@@ -747,25 +900,29 @@ def render_rt_meta(idx, raw6, raw1):
         TOOL_VERSION,
         RT_W, RT_H, RT_W * RT_H, lo, hi,
         RT1_W, RT1_H, RT1_W * RT1_H, (RT1_W + 7) // 8,
+        rg.SIDE, rg.SIDE, rg.VISIBLE,
         RT_W, RT_H, len(raw6), zlib.crc32(raw6),
-        RT1_W, RT1_H, len(raw1), zlib.crc32(raw1))
+        RT1_W, RT1_H, len(raw1), zlib.crc32(raw1),
+        len(raw6r), zlib.crc32(raw6r), visible_crc(ridx))
 
 
 def write_fixtures(dirpath):
     idx, raw6, bits, raw1 = make_fixture_data()
+    ridx, raw6r = make_round_fixture()
     os.makedirs(dirpath, exist_ok=True)
     _write(os.path.join(dirpath, 'rt.idx'), idx)
     _write(os.path.join(dirpath, 'rt.raw6'), raw6)
     _write(os.path.join(dirpath, 'rt.bits'), bits)
     _write(os.path.join(dirpath, 'rt.raw1'), raw1)
     with open(os.path.join(dirpath, 'rt_meta.h'), 'w') as f:
-        f.write(render_rt_meta(idx, raw6, raw1))
+        f.write(render_rt_meta(idx, raw6, raw1, ridx, raw6r))
     print('fixture in %s:' % dirpath)
     print('  rt.idx   %5d B  (%dx%d indici 0..63)' % (len(idx), RT_W, RT_H))
     print('  rt.raw6  %5d B  CRC32 0x%08X' % (len(raw6), zlib.crc32(raw6)))
     print('  rt.bits  %5d B  (%dx%d pixel 0/1)' % (len(bits), RT1_W, RT1_H))
     print('  rt.raw1  %5d B  CRC32 0x%08X' % (len(raw1), zlib.crc32(raw1)))
-    print('  rt_meta.h')
+    print('  rt_meta.h        (con la foto rotonda sintetica: %d B, CRC32 0x%08X, visibili 0x%08X)'
+          % (len(raw6r), zlib.crc32(raw6r), visible_crc(ridx)))
     return True
 
 
@@ -827,14 +984,15 @@ def selftest():
 
     # --- rt_meta.h: riproducibile (niente data) e coerente con le fixture
     idx, raw6, _, raw1 = make_fixture_data()
-    meta = render_rt_meta(idx, raw6, raw1)
-    t.check(meta == render_rt_meta(idx, raw6, raw1), 'render_rt_meta deterministico')
+    ridx, raw6r = make_round_fixture()
+    meta = render_rt_meta(idx, raw6, raw1, ridx, raw6r)
+    t.check(meta == render_rt_meta(idx, raw6, raw1, ridx, raw6r), 'render_rt_meta deterministico')
     t.check(re.search(r'\d{1,2}/\d{1,2}/\d{4}', meta) is None,
             'rt_meta.h non contiene una data (sarebbe un diff spurio a ogni rigenerazione)')
     orig_strftime = time.strftime
     try:      # nessun campo deve venire dall'orologio
         time.strftime = lambda *a, **k: 'DATA-FINTA'
-        t.check(render_rt_meta(idx, raw6, raw1) == meta, 'render_rt_meta non usa time.strftime')
+        t.check(render_rt_meta(idx, raw6, raw1, ridx, raw6r) == meta, 'render_rt_meta non usa time.strftime')
     finally:
         time.strftime = orig_strftime
     t.check(('0x%08Xu' % zlib.crc32(raw6)) in meta and ('0x%08Xu' % zlib.crc32(raw1)) in meta,
@@ -934,6 +1092,83 @@ def selftest():
     t.check(stats_rows(EMERY_BAND_H, FLINT_H) == [('emery', 0), ('flint', 0), ('emery', 122)],
             '--stats --band-h 106,168 (gen_test_cards emery): la riga in basso e solo di emery')
 
+    # --- raw6r (S21): valori ATTESI scritti qui, gli stessi che confronta il test C (RTR_* di rt_meta.h)
+    side = rg.SIDE
+    t.check(not rg.table_problems(), 'round_geom: tabella del cerchio (%s)' % '; '.join(rg.table_problems()[:2]))
+    t.check(len(raw6r) == 40680, 'raw6r: 40.680 B (ha dato %d)' % len(raw6r))
+    t.check(zlib.crc32(raw6r) == RTR_CRC32_EXPECTED,
+            'raw6r della foto sintetica: CRC32 0x%08X (ha dato 0x%08X)' % (RTR_CRC32_EXPECTED, zlib.crc32(raw6r)))
+    t.check(len(visible_indices(ridx)) == 53560 and visible_crc(ridx) == RTR_VISIBLE_CRC32_EXPECTED,
+            'raw6r: CRC32 dei 53.560 visibili 0x%08X (ha dato 0x%08X)'
+            % (RTR_VISIBLE_CRC32_EXPECTED, visible_crc(ridx)))
+    t.check(all('#define %s %s\n' % d in meta for d in (('RTR_LEN', '40680u'),
+                                                        ('RTR_CRC32', '0x%08Xu' % RTR_CRC32_EXPECTED),
+                                                        ('RTR_VISIBLE_CRC32', '0x%08Xu' % RTR_VISIBLE_CRC32_EXPECTED))),
+            'rt_meta.h riporta lunghezza e CRC32 della foto rotonda')
+    back = unpack6r(raw6r)
+    t.check(all(back[y * side + x] == (ridx[y * side + x] if x in rg.stored_range(y) else 0)
+                for y in range(side) for x in range(side)),
+            'unpack6r(pack6r()): colonne memorizzate identiche, le altre a 0')
+    t.check(raw6r[:27] == pack6(ridx[112:148]) and raw6r[27:27 + 39] == pack6(ridx[260 + 104:260 + 156]),
+            'raw6r: riga 0 = colonne 112..147 (27 B), riga 1 = colonne 104..155 (39 B)')
+    for bad, fn in ((bytes(200 * 228), pack6r), (bytes(34200), unpack6r)):
+        try:
+            fn(bad)
+            t.check(False, '%s: misura sbagliata accettata' % fn.__name__)
+        except ValueError:
+            t.check(True, '%s: misura sbagliata rifiutata' % fn.__name__)
+
+    # --- ritaglio quadrato: dal rettangolo chiesto, non da quello di emery
+    t.check(round_rect(6000, 4000, (1750, 0, 4000, 4000)) == (1750, 0, 4000, 4000), 'round_rect: quadrato intatto')
+    t.check(round_rect(6000, 4000, None) == (1000, 0, 4000, 4000), 'round_rect: centrato, orizzontale')
+    t.check(round_rect(1000, 1500, None) == (0, 250, 1000, 1000), 'round_rect: centrato, verticale')
+    t.check(round_rect(2000, 2000, (100, 200, 1000, 600)) == (300, 200, 600, 600),
+            'round_rect: quadrato ricentrato dentro il rettangolo chiesto')
+    t.check(crop_rect(6000, 4000, None) == (1246, 0, 3508, 4000), 'crop_rect: emery invariato')
+
+    # --- stats sul tondo: la griglia di luma_compute_raw6r, solo i visibili
+    ext = bytearray([63]) * (side * side)           # tutto bianco, poi il cerchio nero
+    for y in range(side):
+        ext[y * side + rg.min_x(y):y * side + rg.max_x(y) + 1] = bytes(rg.max_x(y) - rg.min_x(y) + 1)
+    for band, y0, n in ((260, 0, 13390), (147, 0, 7836), (147, 113, 7836), (106, 0, 5111), (106, 154, 5167)):
+        sr = stats_round(ext, band, y0)
+        t.check(sr['samples'] == n and sr['bad_white'] == 0 and sr['bad_black'] == 100 and sr['white'] is True,
+                'stats_round %d da y %d: %d campioni, il bianco fuori dal cerchio non si vede (ha dato %d, %d %%)'
+                % (band, y0, n, sr['samples'], sr['bad_white']))
+        # lo stesso conto fatto a mano sugli indici sintetici, pixel per pixel
+        lum = [LUM_SUN[ridx[y * side + x]] for y in range(y0, y0 + band) if (y - y0) % 2 == 0
+               for x in range(0, side, 2) if rg.min_x(y) <= x <= rg.max_x(y)]
+        t.check(stats_round(ridx, band, y0)
+                == _decide(sum(v > 77 for v in lum), sum(v < 25 for v in lum), sum(lum) // len(lum), len(lum), False),
+                'stats_round %d da y %d = conteggio ingenuo dei visibili' % (band, y0))
+    odd = bytearray(side * side)
+    for y in range(side):
+        for x in range(1, side, 2):
+            odd[y * side + x] = 63
+    t.check(stats_round(odd, side)['bad_white'] == 0, 'stats_round: contano le sole colonne pari')
+    t.check(round_stats_rows(106) == [0, 154] and round_stats_rows(147) == [0, 113]
+            and round_stats_rows(260) == [0], '--stats tondo: in alto e in basso, una riga sola a schermo intero')
+
+    # --- opzioni: di serie tutto come prima del raw6r
+    t.check(_parse_formats('raw6,raw1') == DEFAULT_FORMATS == ('raw6', 'raw1'), '--formats di serie raw6,raw1')
+    t.check(_parse_formats('raw6r, raw6,raw6r') == ('raw6', 'raw6r'), '--formats: ordine fisso, doppioni tolti')
+    for bad in ('', 'raw6,', 'raw7', 'RAW6R'):
+        try:
+            _parse_formats(bad)
+            t.check(False, '--formats %r accettato' % bad)
+        except argparse.ArgumentTypeError:
+            t.check(True, '--formats %r rifiutato' % bad)
+    t.check(_parse_band_h('110') == (110, 76, 106) and _parse_band_h('228,168') == (228, 168, 106)
+            and _parse_band_h('106,76,260') == (106, 76, 260), '--band-h: uno, due o tre valori')
+    for bad in ('229', '106,169', '106,76,261', '106,76,0', '1,2,3,4', '106,76,'):
+        try:
+            _parse_band_h(bad)
+            t.check(False, '--band-h %r accettato' % bad)
+        except argparse.ArgumentTypeError:
+            t.check(True, '--band-h %r rifiutato' % bad)
+    err = output_names(['a/foto.png', 'b/foto.jpg'], None, ('raw6r',))[1] or ''
+    t.check('foto.raw6r' in err and 'raw1' not in err, 'output_names: nomina i file dei formati chiesti')
+
     # --- tabelle
     t.check(tuple(LUM_SUN) == LUM_SUN_EXPECTED, 'LUM_SUN uguale a LUMA_SUN[] di luma.c')
     t.check(len(SUN_RGB) == 64 and SUN_RGB[0] == (0, 0, 0) and SUN_RGB[63] == (255, 255, 255),
@@ -950,15 +1185,18 @@ def selftest():
             '_jsround = Math.round di JS')
 
     # --- Floyd-Steinberg deterministico su un gradiente sintetico
+    def gradient(w, h):
+        px = bytearray(w * h * 3)
+        for y in range(h):
+            for x in range(w):
+                p = (y * w + x) * 3
+                px[p] = x * 255 // (w - 1)
+                px[p + 1] = y * 255 // (h - 1)
+                px[p + 2] = (x + y) * 255 // (w + h - 2)
+        return bytes(px)
+
     w, h = EMERY_W, EMERY_H
-    px = bytearray(w * h * 3)
-    for y in range(h):
-        for x in range(w):
-            p = (y * w + x) * 3
-            px[p] = x * 255 // (w - 1)
-            px[p + 1] = y * 255 // (h - 1)
-            px[p + 2] = (x + y) * 255 // (w + h - 2)
-    px = bytes(px)
+    px = gradient(w, h)
     a = pack6(dither_fs(px, w, h, None))
     b = pack6(dither_fs(px, w, h, None))
     t.check(a == b, 'FS raw deterministico')
@@ -971,6 +1209,11 @@ def selftest():
     t.check(b1 == b2, 'FS 1 bit deterministico')
     at = pack1(dither1_atkinson(list(g), w, h), w, h)
     t.check(at != b1, 'Atkinson diverso da FS')
+    # la catena del raw6r sull'INTERO quadrato, senza Pillow: valori attesi, non solo stampati
+    rpx = gradient(side, side)
+    for what, table, want in (('raw', None, RTR_FS_RAW_CRC32), ('sunlight', sun_lut(), RTR_FS_SUN_CRC32)):
+        got = zlib.crc32(pack6r(dither_color(rpx, side, side, 'fs', table)))
+        t.check(got == want, 'raw6r del gradiente 260x260, FS %s: CRC32 0x%08X (ha dato 0x%08X)' % (what, want, got))
     print('sha256 gradiente 200x228: FS raw      %s' % hashlib.sha256(a).hexdigest())
     print('                          FS sunlight %s' % hashlib.sha256(s).hexdigest())
     print('                          FS 1 bit    %s' % hashlib.sha256(b1).hexdigest())
@@ -995,55 +1238,67 @@ def _parse_crop(s):
     return tuple(v)
 
 
-def _parse_band_h(spec):
-    """--band-h EMERY[,FLINT]: altezza della fascia su cui --stats prevede il colore del testo."""
+def _parse_formats(spec):
+    """--formats: voci di FORMATS separate da virgole -> tupla nell'ordine di FORMATS, senza doppioni."""
     parts = [p.strip() for p in str(spec).split(',')]
-    if len(parts) > 2 or any(p == '' for p in parts):
-        raise argparse.ArgumentTypeError('formato atteso EMERY[,FLINT] (es. 106,76 oppure 110)')
+    for p in parts:
+        if p not in FORMATS:
+            raise argparse.ArgumentTypeError('formato %r sconosciuto: voci ammesse %s' % (p, ', '.join(FORMATS)))
+    return tuple(f for f in FORMATS if f in parts)
+
+
+def _parse_band_h(spec):
+    """--band-h EMERY[,FLINT[,TONDO]]: altezza della fascia su cui --stats prevede il colore del testo."""
+    fields = (('EMERY', EMERY_H, EMERY_BAND_H), ('FLINT', FLINT_H, FLINT_BAND_H), ('TONDO', rg.SIDE, ROUND_BAND_H))
+    parts = [p.strip() for p in str(spec).split(',')]
+    if len(parts) > len(fields) or any(p == '' for p in parts):
+        raise argparse.ArgumentTypeError('formato atteso EMERY[,FLINT[,TONDO]] (es. 106,76 oppure 110)')
     try:
         v = [int(p) for p in parts]
     except ValueError:
-        raise argparse.ArgumentTypeError('EMERY e FLINT devono essere interi')
-    if len(v) == 1:
-        v.append(FLINT_BAND_H)
-    if not 1 <= v[0] <= EMERY_H:
-        raise argparse.ArgumentTypeError('EMERY fuori intervallo 1..%d' % EMERY_H)
-    if not 1 <= v[1] <= FLINT_H:
-        raise argparse.ArgumentTypeError('FLINT fuori intervallo 1..%d' % FLINT_H)
-    return (v[0], v[1])
+        raise argparse.ArgumentTypeError('EMERY, FLINT e TONDO devono essere interi')
+    v += [default for _, _, default in fields[len(v):]]
+    for n, (label, top, _) in zip(v, fields):
+        if not 1 <= n <= top:
+            raise argparse.ArgumentTypeError('%s fuori intervallo 1..%d' % (label, top))
+    return tuple(v)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description='Prepara foto raw6 (emery 200x228) e raw1 (flint 144x168) per Galleria.',
+        description='Prepara foto raw6 (emery 200x228), raw1 (flint 144x168) e, su richiesta, raw6r '
+                    '(gabbro 260x260 rotondo) per Galleria.',
         epilog='Formati: apps/galleria/src/c/photo_codec.h. Pipeline: '
                'docs/ricerca/galleria/05-colore-quantizzazione.md §1.3–1.5 e §2.')
     ap.add_argument('inputs', nargs='*', metavar='FOTO', help='immagini sorgente (jpg/png/...)')
-    ap.add_argument('--out', default='.', metavar='DIR', help='cartella dei .raw6/.raw1 (default: .)')
+    ap.add_argument('--out', default='.', metavar='DIR', help='cartella dei file raw (default: .)')
+    ap.add_argument('--formats', type=_parse_formats, default=DEFAULT_FORMATS, metavar='F[,F]',
+                    help='formati da scrivere fra %s (default %s)' % (', '.join(FORMATS), ','.join(DEFAULT_FORMATS)))
     ap.add_argument('--name', metavar='NOME', help='nome base dei file (solo con un input)')
     ap.add_argument('--crop', type=_parse_crop, metavar='X,Y,W,H',
-                    help='ritaglio in pixel sorgente; il rapporto viene forzato a 200:228')
+                    help='ritaglio in pixel sorgente; il rapporto viene forzato a 200:228 '
+                         '(raw6r: 1:1, sempre dentro il rettangolo chiesto)')
     ap.add_argument('--gamma', type=float, default=1.0, metavar='G', help='LUT di tono (default 1.0)')
     ap.add_argument('--lift', type=float, default=0.0, metavar='L',
                     help='sollevamento dei neri 0..1 (default 0)')
     ap.add_argument('--dither', choices=('fs', 'bayer', 'none'), default='fs',
-                    help='dithering emery (default fs)')
+                    help='dithering a colori, emery e tondo (default fs)')
     ap.add_argument('--bw-dither', choices=('fs', 'atkinson', 'none'), default='fs',
                     help='dithering flint (default fs)')
     ap.add_argument('--sunlight', action='store_true',
                     help='quantizza nello spazio della resa del pannello (LUT 32^3)')
     ap.add_argument('--preview', action='store_true', help='scrive le anteprime PNG x2')
     ap.add_argument('--preview-dir', metavar='DIR', help='cartella delle anteprime (default: --out)')
-    ap.add_argument('--emit-idx', action='store_true', help='scrive anche <nome>.idx (1 byte/px)')
+    ap.add_argument('--emit-idx', action='store_true', help='scrive anche <nome>.idx (1 byte/px; per il raw6r <nome>.ridx, 260x260)')
     ap.add_argument('--stats', action='store_true',
                     help='previsione del colore del testo con la regola di luma.h (fascia del '
                          'layout A, vedi --band-h)')
-    ap.add_argument('--band-h', type=_parse_band_h, default=(EMERY_BAND_H, FLINT_BAND_H),
-                    metavar='EMERY[,FLINT]',
-                    help='altezza della fascia di --stats in px (default %d,%d = layout A); '
-                         '228,168 = layout B a tutto schermo, 78,52 = riga singola sotto Quick '
-                         'View, 110 = layout A con content size ExtraLarge (flint resta %d)'
-                         % (EMERY_BAND_H, FLINT_BAND_H, FLINT_BAND_H))
+    ap.add_argument('--band-h', type=_parse_band_h, default=(EMERY_BAND_H, FLINT_BAND_H, ROUND_BAND_H),
+                    metavar='EMERY[,FLINT[,TONDO]]',
+                    help='altezza della fascia di --stats in px (default %d,%d,%d = layout A); '
+                         '228,168,260 = schermo intero (layout B), 78,52 = riga singola sotto Quick '
+                         'View, 110 = layout A con content size ExtraLarge (gli altri restano %d e %d)'
+                         % (EMERY_BAND_H, FLINT_BAND_H, ROUND_BAND_H, FLINT_BAND_H, ROUND_BAND_H))
     ap.add_argument('--fixture', metavar='DIR', help='scrive le fixture del test C e esce')
     ap.add_argument('--selftest', action='store_true', help='autotest del tool e esce')
     args = ap.parse_args(argv)
@@ -1062,7 +1317,7 @@ def main(argv=None):
     if err:
         print(err)
         return 1
-    names, err = output_names(args.inputs, args.name)
+    names, err = output_names(args.inputs, args.name, args.formats)
     if err:
         print(err)
         return 1

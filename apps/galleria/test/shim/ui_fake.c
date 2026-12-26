@@ -122,8 +122,13 @@ void ui_time_set_sync_progress(uint8_t index, uint8_t count) {
 /* ---- hook ---- */
 
 void shim_ui_reset(void) {
+#if defined(PBL_ROUND)
+  s_fmt = PHOTO_FMT_RAW6_ROUND_260;
+  s_size = GSize(260, 260);
+#else
   s_fmt = PHOTO_FMT_RAW6_200x228;
   s_size = GSize(RAW6_W, RAW6_H);
+#endif
   s_loaded = false;
   s_fail_mask = 0;
   s_resource_ok = true;

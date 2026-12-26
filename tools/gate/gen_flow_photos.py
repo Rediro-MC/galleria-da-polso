@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""gen_flow_photos.py OUTDIR — quattro foto sintetiche DETERMINISTICHE (1200x900 PNG) per gate_flows.sh.
+"""gen_flow_photos.py OUTDIR [--serie N] — foto sintetiche DETERMINISTICHE (1200x900 PNG) per il gate.
+
+Senza opzioni: le quattro foto di gate_flows.sh. Con --serie N (1-99), INVECE di quelle: serie_00.png … serie_<N-1>.png per
+gate_round.sh (S21), disegnate a turno dalle stesse quattro funzioni con i semi 1101, 1102, …: tutte diverse.
 
 Seme fisso, solo Pillow (python3 di sistema), nessuna rete. Le foto vengono scritte UNA volta:
 se un file esiste gia' non viene toccato (cosi' due corse usano gli stessi byte).
@@ -87,10 +90,18 @@ def photo3(rng):
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else '.'
-    os.makedirs(out, exist_ok=True)
+    args = sys.argv[1:]
     gens = [('flow_0_notte.png', photo0, 1001), ('flow_1_sabbia.png', photo1, 1002),
             ('flow_2_strisce.png', photo2, 1003), ('flow_3_fasce.png', photo3, 1004)]
+    if '--serie' in args:
+        k = args.index('--serie')
+        n = args[k + 1] if len(args) > k + 1 else ''
+        if not n.isdigit() or not 1 <= int(n) <= 99:
+            sys.exit('gen_flow_photos.py: --serie vuole un numero da 1 a 99')
+        del args[k:k + 2]
+        gens = [('serie_%02d.png' % i, (photo0, photo1, photo2, photo3)[i % 4], 1101 + i) for i in range(int(n))]
+    out = args[0] if args else '.'
+    os.makedirs(out, exist_ok=True)
     for name, fn, seed in gens:
         path = os.path.join(out, name)
         if os.path.exists(path):

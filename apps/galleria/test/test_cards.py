@@ -3,7 +3,8 @@
 docs/design/galleria-s8-hardware.md §2.5). Esegue `--selftest` e `--check` in una cartella
 temporanea e controlla il risultato riga per riga: le card devono realizzare DAVVERO la condizione
 di apps/galleria/src/c/luma.h che dichiarano, e la previsione di tools/photo_prep.py deve
-coincidere con l'atteso (è il test della card, non del C).
+coincidere con l'atteso (è il test della card, non del C). In coda, la catena raw6r di
+photo_prep.py (S21): sta qui perché è il test che lancia già quel tool con Pillow.
 
 Gira con cwd = apps/galleria/test (come tutti i test della cartella); il tool sta in
 ../../../tools/. Serve Pillow: se manca, il test lo dice ed esce 0 (come `jstest` senza node).
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 
 TOOL = os.path.join('..', '..', '..', 'tools', 'gen_test_cards.py')
 PHOTO_PREP = os.path.join('..', '..', '..', 'tools', 'photo_prep.py')
@@ -74,12 +76,13 @@ def tail(out, n=25):
 
 def mutated_tool(tmp):
     """Copia del tool con LUMA_HALO_PCT alterato, in una finta radice di repo (apps/ in symlink,
-    photo_prep.py copiato) cosi' che REPO_ROOT del tool punti li'. None se non si puo' creare."""
+    photo_prep.py e il round_geom.py che importa copiati) cosi' che REPO_ROOT del tool punti li'. None se non si puo' creare."""
     try:
         root = os.path.join(tmp, 'repo')
         os.makedirs(os.path.join(root, 'tools'))
         os.symlink(os.path.join(REPO, 'apps'), os.path.join(root, 'apps'))
-        shutil.copy(PHOTO_PREP, os.path.join(root, 'tools', 'photo_prep.py'))
+        for src in (PHOTO_PREP, os.path.join(os.path.dirname(PHOTO_PREP), 'round_geom.py')):
+            shutil.copy(src, os.path.join(root, 'tools'))
         src = open(TOOL, encoding='utf-8').read()
         old = 'LUMA_HALO_PCT = 15'
         if src.count(old) != 1:
@@ -90,6 +93,37 @@ def mutated_tool(tmp):
         return dst
     except (OSError, NotImplementedError):
         return None
+
+
+# S21: CRC-32 del raw6r della foto sintetica di check_raw6r. photo_prep.py e' il riferimento byte per
+# byte del formato: se cambia questo numero e' cambiato il formato, non il test.
+RAW6R_CRC = 0xF95288A8
+
+
+def check_raw6r(tmp, Image):
+    """La catena raw6r intera (ritaglio, tono, LUT sunlight, dithering, pack) dalla riga di comando.
+    Il ritaglio e' gia' 260x260: LANCZOS non ricampiona e il CRC non dipende da Pillow."""
+    img = Image.new('RGB', (300, 400))
+    img.putdata([((7 * x + y) % 256, 5 * y % 256, x * y % 256) for y in range(400) for x in range(300)])
+    foto = [os.path.join(tmp, n) for n in ('p.png', 'p_round.png')]
+    for path in foto:
+        img.save(path)
+    out = os.path.join(tmp, 'raw6r')
+    p = subprocess.run([sys.executable, PHOTO_PREP, '--formats', 'raw6,raw6r', '--emit-idx', '--out', out,
+                        '--crop', '20,30,260,260', '--sunlight', '--lift', '0.1', '--gamma', '0.8'] + foto,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    check(p.returncode == 0, 'photo_prep.py raw6r esce 0 (ha dato %d)\n%s'
+          % (p.returncode, tail(p.stdout.decode('utf-8', 'replace'))))
+    if p.returncode:
+        return
+    with open(os.path.join(out, 'p.raw6r'), 'rb') as f:
+        crc = zlib.crc32(f.read())
+    check(crc == RAW6R_CRC, 'photo_prep.py: p.raw6r CRC 0x%08X (atteso 0x%08X)' % (crc, RAW6R_CRC))
+    # due input con nomi "vicini": nessun file di --emit-idx ne sovrascrive un altro
+    files = {n: os.path.getsize(os.path.join(out, n)) for n in os.listdir(out)}
+    check(files == {n + e: size for n in ('p', 'p_round') for e, size in
+                    (('.raw6', 34200), ('.raw6r', 40680), ('.idx', 45600), ('.ridx', 67600))},
+          'photo_prep.py --emit-idx: otto file, nessuno sovrascritto (ha dato %s)' % sorted(files.items()))
 
 
 def main():
@@ -232,6 +266,9 @@ def main():
         rc, out = run('--out', os.path.join(blocco, 'cards'))
         check(rc == 2 and 'ERRORE' in out and 'Traceback' not in out,
               '--out impossibile: exit 2 con messaggio (ha dato %d)\n%s' % (rc, tail(out)))
+
+        # --- 8. S21: la catena raw6r di photo_prep.py
+        check_raw6r(tmp, Image)
 
     print('test_cards: %d ok, %d falliti' % (ok, failed))
     return 1 if failed else 0

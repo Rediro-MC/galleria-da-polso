@@ -1,4 +1,4 @@
-/* rt_meta.h — metadati delle fixture del test host di photo_codec.c. FILE GENERATO: non
+/* rt_meta.h — metadati delle fixture dei test host di photo_codec.c e round_geom.c. FILE GENERATO: non
  * modificarlo a mano, si rigenera con photo_prep.py v1 (dalla radice del repo)
  *   python3 tools/photo_prep.py --fixture apps/galleria/test/fixtures
  * Non contiene la data: rigenerandolo si deve riottenere lo stesso file byte per byte (cmp).
@@ -16,6 +16,11 @@
  *  rt.raw1  pack1(rt.bits): 1BitPalette MSB-first, pixel x nel bit 0x80 >> (x & 7) del byte x/8,
  *           riga (W+7)/8 = 3 B, 1 = bianco.
  *
+ *  RTR_*    foto raw6r sintetica del Round 2 (S21), SENZA file: 260×260 indici dall'LCG qui sopra, x0 = 1, un
+ *           avanzamento per pixel, riga per riga e senza la rampa iniziale. Il test li rifà, li impacchetta con la
+ *           sua tabella (colonne x0(y)..259-x0(y) di ogni riga) e confronta lunghezza e CRC32 del payload;
+ *           RTR_VISIBLE_CRC32 è il CRC32 dei 53560 pixel visibili espansi (0xC0 | idx, da min_x a max_x).
+ *
  * I CRC32 sono zlib.crc32 sui byte del file, cioè crc32_update(0, dati, len) di src/c/crc.c. */
 #ifndef GALLERIA_RT_META_H
 #define GALLERIA_RT_META_H
@@ -29,5 +34,9 @@
 #define RT1_H           8
 #define RT_RAW1_LEN     24
 #define RT_RAW1_CRC32   0x0F739D89u
+
+#define RTR_LEN 40680u
+#define RTR_CRC32 0x05F64C73u
+#define RTR_VISIBLE_CRC32 0xF6AFB7CDu
 
 #endif /* GALLERIA_RT_META_H */

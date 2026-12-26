@@ -4,14 +4,15 @@ Screenshot dell'emulatore, della config page (Firefox headless) e — per
 `s8_02_emery_a_anton_reale.png` — del Pebble Time 2 reale, raccolti gate per gate: `s1_*`, `s2_*`,
 `s3_*`, `s4_*`, `s5a_*`, `s5b_*`, `s6_*`, `s7_*`, `s8perf_*`, `s8stile_*`, `s8_02_…_reale`, `s9_*`,
 `rev19_*`, `s10_*`, `s11_*`, `s12_*`, `s13_ux_before_*`, `s13_ux3_*`, `s13_ux4_*`, `store040_*`
-(18/09/2026, non da un gate), `s14_*`, `store100_flint_*` (20/09/2026, non da un gate), `s18_*` (24/12/2026). Servono da prova visiva delle sessioni descritte in
+(18/09/2026, non da un gate), `s14_*`, `store100_flint_*` (20/09/2026, non da un gate), `s18_*` (24/12/2026), `s21_gabbro_*` (26/12/2026). Servono da prova visiva delle sessioni descritte in
 `../../../apps/galleria/PIANO.md` e nei documenti di design accanto a questa cartella; non entrano nel
 `.pbw`; **otto** di essi (elenco in `../../../apps/galleria/store/README.md`: quattro `s9_emery_*`, uno
 `store040_emery_*` e — dal 20/09/2026 — i tre `store100_flint_*`) sono le sorgenti degli asset dello store. Al 17/09/2026 erano **169 PNG** per
 5.658.891 B; al 19/09/2026 erano **171** per 5.681.308 B (5,4 MiB) con i due `store040_*` e, con i
 **13 `s14_*`** del gate di S14 (19/09/2026 sera), sono **184** per **6.152.180 B** (5,9 MiB); con i **3
 `store100_flint_*`** del 20/09/2026 sono **187** per **6.163.702 B**; con i **15 `s18_*`** dei collaudi di S18
-(24/12/2026) sono **202** per **6.695.048 B** (6,4 MiB).
+(24/12/2026) sono **202** per **6.695.048 B** (6,4 MiB); con i **6 `s21_gabbro_*`** di S21 (26/12/2026, ramo `round2`)
+sono **208** per **6.838.996 B** (6,5 MiB).
 
 ## Politica della cartella (dal 17/09/2026)
 
@@ -45,6 +46,7 @@ leggeri e sono la prova visiva dei gate S1–S9.
 | `store040_*` (2) | sorgenti degli screenshot extra dello store (18/09/2026; `store040_flint_*` fino al 19/09/2026): layout B in emulatore, build 0.4.0 | foto demo dell'app → **CC0 1.0** |
 | `store100_flint_*` (3) | sorgenti dei tre screenshot flint dello store dal 20/09/2026 (emulatore, build 1.0.0, candidata al posto di `demo_2.raw1`): `_l2_onda` «Ora in basso», `_a_terra` «Ora in alto», `_l2_gabbiano` «Ora in basso» | **non** le demo: *The Great Wave off Kanagawa* (ristampa, **pubblico dominio**), *Waning crescent earth seen from the moon* (Apollo 17, **NASA/PD**), *Sunrise seagull silhouette* di Alex Wigan (Unsplash, **CC0**); provenienza in `../../../apps/galleria/store/README.md` |
 | `s18_*` (15) | collaudi di **S18** (24/12/2026, versione 1.1.0): 10 scatti dell'orologio (9 emery, 1 flint) e 5 della config page (elenco qui sotto) | orologio: foto demo dell'app → **CC0 1.0**, oppure foto **sintetiche** generate per i collaudi (cerchi, strisce, triangoli); pagine: segnaposto grigi o miniature sintetiche |
+| `s21_gabbro_*` (6) | collaudo di **S21** (26/12/2026, versione 1.4.0 in lavorazione, ramo `round2`): la foto sul **Pebble Round 2** in emulatore (elenco qui sotto) | foto demo dell'app → **CC0 1.0**, oppure foto **sintetiche** del gate (`tools/gate/gen_flow_photos.py`) |
 
 I **nomi di file** che si leggono nelle tessere degli screenshot `s13_*` (`IMG_20260905_181233.jpg`,
 `vacanze_mare_2026.jpg`, `Screenshot_2026-09-01.png`) sono **inventati dagli script del gate**
@@ -106,6 +108,28 @@ collaudo, con la data finta «Sat 21 Nov»; in `s18_pagina_duo_scollegato_it.png
 disco) con nomi inventati (`spiaggia.jpg`, `montagna.jpg`, `gatto.jpg`); nelle altre pagine nessuna foto. **Nessuna foto
 personale** e nessuna immagine CC-BY-SA in questo set.
 
+## I sei `s21_gabbro_*` (collaudo di S21, 26/12/2026)
+
+Emulatore `gabbro` (Pebble Round 2, 260×260 rotondo) con l'SDK 4.44, versione 1.4.0 in lavorazione sul ramo `round2`; non vengono
+da un orologio vero. Decisioni in `../galleria-s21-round2.md` §1 (**D223–D237**), gate in §8.2 dello stesso documento. Provenienza:
+corsa `s21r` di `tools/gate/gate_round.sh` (0 problemi), file in `~/galleria-gate/gate/s21r/`, fuori dal repo.
+
+**Che cosa guardare**: la foto, che deve riempire il cerchio. L'ora è ancora dove sta sul Pebble Time 2, quindi **fuori posto**: il
+cerchio ne taglia dei pezzi. È atteso, lo sistema il blocco 3. I pixel di bordo non si giudicano da qui: il tool ritaglia gli
+scatti con una maschera sua, un po' più stretta del cerchio vero.
+
+| File | Che cosa mostra |
+|---|---|
+| `s21_gabbro_d1.png` | demo 2 (Bryce Canyon), «Ora in alto» con Anton, la disposizione di serie: il cerchio taglia in alto la prima e l'ultima cifra; passi e data arrivano al bordo |
+| `s21_gabbro_b_anton.png` | demo 2, «Ora grande» con Anton: le quattro cifre si leggono intere, un po' a sinistra del centro |
+| `s21_gabbro_l2_anton.png` | demo 2, «Ora in basso» con Anton: il cerchio taglia in basso la prima e l'ultima cifra, e ai lati i passi e la data |
+| `s21_gabbro_qv.png` | demo 2, «Ora in alto» con la Quick View aperta: il riquadro, bianco e azzurro, copre le righe 161–219 e sotto si vede ancora la foto |
+| `s21_gabbro_sync12.png` | una foto **sintetica** del gate (cielo notturno con dischi chiari), dopo l'invio di 12 foto dal telefono finto; ora in bianco |
+| `s21_gabbro_riavvio.png` | lo stesso album dopo il riavvio, con il server che forniva le foto spento: la foto è riletta dalla memoria dell'orologio. **Byte per byte uguale** a `s21_gabbro_sync12.png` (doppione voluto: è la prova) |
+
+**Foto**: nei primi quattro la demo 2 dell'app, CC0 (Bryce Canyon dopo la neve), nel ritaglio quadrato di D233; negli ultimi due una
+foto **sintetica** disegnata dagli script del gate. **Nessuna foto personale** e nessuna immagine CC-BY-SA in questo set.
+
 ## Licenza delle immagini
 
 Il codice del repository è **MIT** (`../../../LICENSE`), ma **alcuni di questi PNG no**.
@@ -130,7 +154,7 @@ sintetica), le schermate della config page senza miniature (per esempio `rev19_p
 quattro `s10_page_*` e i due `s11_page_*`), gli `s9_*`, gli scatti dell'orologio di `s10_*`/`s11_*`, i
 quattro `s13_ux*_emu_*`, i **tredici `s14_*`** del 19/09/2026 (gate di S14: orologio con le demo, pagina con
 `demo1.jpg` ricavata dalla demo_1), i **quindici `s18_*`** del 24/12/2026 (demo CC0, oppure foto e miniature sintetiche
-generate dagli script del collaudo) e i due `store040_*` del 18/09/2026 (sorgenti degli screenshot extra dello
+generate dagli script del collaudo), i **sei `s21_gabbro_*`** del 26/12/2026 (demo CC0 o foto sintetiche del gate) e i due `store040_*` del 18/09/2026 (sorgenti degli screenshot extra dello
 store: layout B in emulatore con la build 0.4.0, elenco in `../../../apps/galleria/store/README.md`) —
 tutte foto demo e candidate **CC0 1.0**, o figure sintetiche — e i tre `store100_flint_*` (20/09/2026: due foto di pubblico dominio e
 una CC0, vedi `../../../apps/galleria/store/README.md`). Il file `rev19_watch_francois_3d.png`, l'unica fotografia

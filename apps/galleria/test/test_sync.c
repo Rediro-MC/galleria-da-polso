@@ -58,11 +58,22 @@ static int g_ok, g_fail;
 
 #define QUOTA_OK      (1024u * 1024u)        /* 1 MiB: album abilitato (GAL_MIN_QUOTA) */
 #define QUOTA_BAD     4096u                  /* album disabilitato */
+#if defined(PBL_ROUND)                       /* S21: la stessa suite con il formato nativo del Round 2, raw6r (test_sync_round) */
+#define FMT_RAW6      PHOTO_FMT_RAW6_ROUND_260   /* «nativo», qui e sotto */
+#define PHOTO_LEN     40680u
+#define PHOTO_CHUNKS  159                    /* 158 x 256 + 232 */
+#define LAST_CHUNK_N  232
+#define PHOTO_MSGS    10                     /* 9 x 4.096 + 3.816 */
+#define GAP_N         "sync: gap n=9 "       /* intervalli fra i 10 PHOTO_DATA di una foto */
+#else
 #define FMT_RAW6      PHOTO_FMT_RAW6_200x228
-#define FMT_RAW1      PHOTO_FMT_RAW1_144x168
 #define PHOTO_LEN     ((uint32_t)RAW6_BYTES) /* 34.200 */
 #define PHOTO_CHUNKS  134                    /* 133 x 256 + 152 */
 #define LAST_CHUNK_N  152
+#define PHOTO_MSGS    9                      /* 8 x 4.096 + 1.432 */
+#define GAP_N         "sync: gap n=8 "       /* intervalli fra i 9 PHOTO_DATA di una foto */
+#endif
+#define FMT_RAW1      PHOTO_FMT_RAW1_144x168
 #define MAX_CHUNK     4096u                  /* SYNC_MAX_CHUNK_BYTES */
 #define INBOX_MAX_STD 8200u                  /* app Core / emulatore */
 #define OVERHEAD      41u                    /* dict_calc_buffer_size(4, 4, 4, 4, 0) */
@@ -336,7 +347,7 @@ static void test_init_sizes(void) {
   CHECK_EQ(dict_calc_buffer_size(10, (size_t)1, (size_t)1, (size_t)1, (size_t)2, (size_t)2, (size_t)2,
                                  (size_t)SYNC_SLOTS_BYTES, (size_t)sizeof(GalSettings), (size_t)GAL_LOOKS_BYTES,
                                  (size_t)1), 185u);
-  /* inbox: overhead (41) + slack (16) + chunk di piattaforma (4.096) = 4.153 su emery */
+  /* inbox: overhead (41) + slack (16) + chunk di piattaforma (4.096) = 4.153 su emery e sul Round 2 (S21) */
   CHECK_EQ(dict_calc_buffer_size(4, (size_t)4, (size_t)4, (size_t)4, (size_t)0), OVERHEAD);
   CHECK_EQ(shim_am_inbox_size(), INBOX_EMERY);
   CHECK_EQ(shim_am_inbox_size(), 4153u);
@@ -1276,7 +1287,7 @@ static void test_hold_during_sync(void) {
   model_focus(true);
   CHECK_EQ(shim_ui_total_calls(), 0);        /* F1: congelato */
 
-  /* i 9 PHOTO_DATA non producono risposte e non toccano la UI */
+  /* i 9 PHOTO_DATA (raw6r 10) non producono risposte e non toccano la UI */
   int data_msgs = 0;
   for (uint32_t off = 0; off < PHOTO_LEN; off += MAX_CHUNK) {
     const uint32_t rem = PHOTO_LEN - off;
@@ -1286,7 +1297,7 @@ static void test_hold_during_sync(void) {
     CHECK_EQ(shim_am_sent_count(), sent);    /* nessuno STATUS per chunk */
     data_msgs++;
   }
-  CHECK_EQ(data_msgs, 9);                    /* 8 x 4.096 + 1.432 */
+  CHECK_EQ(data_msgs, PHOTO_MSGS);
   CHECK_EQ(shim_ui_total_calls(), 0);
 
   /* PHOTO_END: commit, ma il modello resta congelato (siamo ancora in SYNCING) */
@@ -2053,9 +2064,9 @@ static void test_two_photos(void) {
   sync_request(2);
   ack_all();
   const int msgs_a = send_photo(0, 0xF001u, g_photo, g_crc_a, (uint16_t)MAX_CHUNK);
-  CHECK_EQ(msgs_a, 9);
+  CHECK_EQ(msgs_a, PHOTO_MSGS);
   const int msgs_b = send_photo(1, 0xF002u, g_photo2, g_crc_b, (uint16_t)MAX_CHUNK);
-  CHECK_EQ(msgs_b, 9);
+  CHECK_EQ(msgs_b, PHOTO_MSGS);
   CHECK_EQ(storage_valid_slots(), 2);
   CHECK_EQ(storage_manifest()->slots[0].crc32, g_crc_a);
   CHECK_EQ(storage_manifest()->slots[1].crc32, g_crc_b);
@@ -2095,9 +2106,9 @@ static void test_gap_once(void) {
   shim_set_time_step_ms(10);                 /* orologio finto che avanza: intervalli > 0 */
   sync_request(1);
   ack_all();
-  CHECK_EQ(send_photo(0, 0xF001u, g_photo, g_crc_a, (uint16_t)MAX_CHUNK), 9);
+  CHECK_EQ(send_photo(0, 0xF001u, g_photo, g_crc_a, (uint16_t)MAX_CHUNK), PHOTO_MSGS);
   CHECK_EQ(shim_log_find("sync: gap"), 1);
-  CHECK(shim_log_find_last("sync: gap n=8 ") != NULL);   /* 9 PHOTO_DATA -> 8 intervalli */
+  CHECK(shim_log_find_last(GAP_N) != NULL);  /* un intervallo in meno dei PHOTO_DATA */
   CHECK_EQ(shim_log_find("sync: end"), 1);
   in_msg(SYNC_MSG_SYNC_DONE);
   CHECK(deliver());
@@ -2123,9 +2134,9 @@ static void test_gap_once(void) {
   CHECK_EQ(shim_log_find("sync: gap"), 1);
 
   /* la seconda foto produce la sua riga (statistiche azzerate al PHOTO_BEGIN) */
-  CHECK_EQ(send_photo(1, 0xF002u, g_photo2, g_crc_b, (uint16_t)MAX_CHUNK), 9);
+  CHECK_EQ(send_photo(1, 0xF002u, g_photo2, g_crc_b, (uint16_t)MAX_CHUNK), PHOTO_MSGS);
   CHECK_EQ(shim_log_find("sync: gap"), 2);
-  CHECK(shim_log_find_last("sync: gap n=8 ") != NULL);
+  CHECK(shim_log_find_last(GAP_N) != NULL);
   in_msg(SYNC_MSG_SYNC_DONE);
   CHECK(deliver());
   CHECK_EQ(storage_valid_slots(), 2);
@@ -2630,6 +2641,7 @@ static void run(const char *name, void (*fn)(void)) {
 }
 
 int main(void) {
+  setvbuf(stdout, NULL, _IOLBF, 0);          /* anche su una pipe (CI): se il test cade, le righe FAIL sono gia' uscite */
   shim_set_log(getenv("GALLERIA_TEST_VERBOSE") != NULL);
   fill_photos();
   run("init_sizes",          test_init_sizes);

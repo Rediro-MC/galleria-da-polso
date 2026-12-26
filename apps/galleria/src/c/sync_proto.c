@@ -103,9 +103,9 @@ static SyncAction prv_hello(SyncOut *out) {
 }
 
 /* Stima di occupazione del file persist dopo questa foto ≤ SYNC_QUOTA_PCT % della quota
- * (revisione S4: la quota va controllata in PHOTO_BEGIN, prima di trasferire 34 KB). Con i formati
- * v1 (≤ 34.200 B → ≤ 436 KB per 12 slot) e la quota minima di 1 MiB per l'album (786 KB ammessi)
- * il ramo NO_SPACE non è raggiungibile (test host S5a): è la rete di sicurezza per formati futuri
+ * (revisione S4: la quota va controllata in PHOTO_BEGIN, prima di trasferire la foto). Con i formati v1 (≤ 34.200 B → ≤ 436 KB
+ * per 12 slot), con il raw6r del Round 2 (40.680 B → 519 KB, S21) e la quota minima di 1 MiB per l'album (786 KB ammessi)
+ * il ramo NO_SPACE non è raggiungibile (test host S5a e S21): è la rete di sicurezza per formati futuri
  * fino a 64 KB − 1 per slot (length è un uint16 dal record AF: 12 × 65.535 = 786 KB) o per un GAL_MAX_SLOTS più alto. */
 static bool prv_quota_ok(uint8_t slot, uint32_t length) {
   const GalManifest *m = storage_manifest();
@@ -113,7 +113,7 @@ static bool prv_quota_ok(uint8_t slot, uint32_t length) {
                              + ((m->slots[slot].state == GAL_SLOT_VALID) ? 0u : 1u);
   const uint32_t chunks = (length + GAL_CHUNK_BYTES - 1) / GAL_CHUNK_BYTES;
   const uint32_t per_slot = length + chunks * SYNC_KEY_OVERHEAD;
-  const uint32_t est = slots_after * per_slot;               /* ≤ 12 × 36.344: nessun overflow */
+  const uint32_t est = slots_after * per_slot;               /* ≤ 12 × 43.224 (raw6r, S21): nessun overflow */
   const uint32_t allowed = storage_quota() / 100u * SYNC_QUOTA_PCT;
   return est <= allowed;
 }

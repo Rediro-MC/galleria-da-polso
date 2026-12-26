@@ -18,7 +18,8 @@
  *
  * Prestazioni: tabella di lookup costruita una volta al caricamento del modulo e cicli
  * piatti con indice (niente push, niente concatenazione di stringhe in un accumulatore):
- * una foto raw6 (34.200 B / 45.600 caratteri) si decodifica in pochi ms anche sul telefono.
+ * una foto raw6 (34.200 B / 45.600 caratteri) si decodifica in pochi ms anche sul telefono; la piu'
+ * grande e' la raw6r del Round 2 (S21: 40.680 B / 54.240 caratteri).
  */
 
 var ENC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';

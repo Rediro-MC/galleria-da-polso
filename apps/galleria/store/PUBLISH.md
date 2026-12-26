@@ -4,12 +4,13 @@
 sezione «Dal blocco 1 (S20): release 1.2.0», subito dopo i record. Prova con l'app installata dallo store: fatta su
 Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò che è stato visto (nel record).
 
-**Nei sorgenti: la 1.3.0** (aspetto dell'ora foto per foto; numero deciso dall'utente, D222), su GitHub dal 26/12/2026 e **non
+**Nei sorgenti di `main`: la 1.3.0** (aspetto dell'ora foto per foto; numero deciso dall'utente, D222), su GitHub dal 26/12/2026 e **non
 pubblicata**. La procedura di «Dal blocco 1 (S20): release 1.2.0» resta il modello, ma va prima riscritta con i valori della 1.3.0:
 file congelato e riga `SHA=` nuovi, `--expect-version` e `--version`, note `store/release_notes_1.3.0.txt` (da scrivere, solo in
 inglese), numero e testo di `store/description.txt`; i confronti con il tag `v1.1.0` lì attesi vuoti non valgono più, perché cambiano
 C, pagina e PKJS. Prima serve la prova con «Galleria Test» (D193, D197). Che cosa succede a chi torna indietro: «Nota per la 1.3.0»,
-in fondo a «Ritorno indietro (dalla 1.2.0)».
+in fondo a «Ritorno indietro (dalla 1.2.0)». → 26/12/2026 (S21): sul ramo `round2` i sorgenti sono quelli della 1.4.0, in lavorazione; da lì
+non si pubblica («Nota per la 1.4.0», nello stesso punto).
 
 > **RELEASE 1.2.0 PUBBLICATA il 24/12/2026 alle 23:36 locali** (API `published_date` 2026-12-24T22:36:37 UTC), su richiesta
 > dell'utente («publish direttamente su pebble store, facciamo la prova direttamente con app installata da store»): ha scelto di
@@ -431,6 +432,22 @@ Visto in emulatore il 25/12/2026, due volte (flussi F11.4 e F11.5 del gate; emer
 provato su un orologio vero né con un telefono che non ha impostazioni sue. La stessa cosa vale per la 1.1.0, e quindi per la release
 del punto 2, perché ha lo stesso C della 1.2.0, e per la 1.0.0 della misura di emergenza, che legge il file allo stesso modo
 (dedotto, non provato). Chi decide il «Mark Draft» di quella release deve saperlo.
+
+**Nota per la 1.4.0, in lavorazione sul ramo `round2`** (Pebble Round 2; numero deciso dall'utente il 26/12/2026, D223; **non pubblicata**)
+— scritta il 26/12/2026 (S21, `../../../docs/design/galleria-s21-round2.md` §5 e §9). Non riguarda la 1.2.0 online né la 1.3.0.
+
+- **Da dove si pubblica**: finché il Round 2 non esce, la release si fa **da `main`**, con le attese a due piattaforme
+  (`--expect-platforms emery,flint`). Un `.pbw` costruito dal ramo `round2` ha tre piattaforme (emery, flint, gabbro) e quel controllo lo
+  **rifiuta**: è voluto, non va «corretto». Il controllo vale solo sul file: `pebble publish` senza `--pbw` ricompila e pubblica i sorgenti del
+  ramo su cui ci si trova.
+- **Che cosa si perde tornando alla 1.3.0 o alla 1.2.0** con foto del Round 2 nell'album del telefono: le foto che hanno solo il
+  formato del Round 2 (`raw6r`) spariscono dall'album alla prima scrittura. I loro dati restano nella memoria del telefono (54.240
+  caratteri a foto), mai letti né mandati, finché quello slot non riceve un altro `raw6r`: una foto in un altro formato, o
+  l'eliminazione, li lascia lì. Le foto che hanno anche il formato del Time 2 o del 2 Duo restano. Provato solo sul PC.
+- **Chi ha un Time 2 o un 2 Duo** non perde altro per colpa della 1.4.0: per quegli orologi il codice è quello della 1.3.0. Tornando
+  alla 1.2.0 vale la nota qui sopra.
+- **Numero**: ora che 1.4.0 è del Round 2, una correzione urgente dopo la 1.3.0, o la release del punto 2, non ha un numero libero nella
+  forma `major.minor.0`: o il Round 2 slitta di uno, o si decide diversamente. Lo decide l'utente, se e quando serve.
 
 ---
 

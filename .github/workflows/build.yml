@@ -4,6 +4,9 @@
 # permessi (Galleria il solo Health, le altre app nessuno); per Galleria anche l'UUID dello store (D201). Un passo a parte
 # vale per ogni app: chi legge dati di salute con health_service_*, nell'app o nel worker, deve avere manifest 2 e
 # dichiarare Health. Artefatti .pbw per app; test host di Galleria.
+# S21 (26/12/2026, ramo round2): Galleria ha TRE piattaforme, emery, flint e gabbro (Pebble Round 2). Su main restano due
+# finché il Round 2 non esce, e la procedura di release (apps/galleria/store/PUBLISH.md) ne pretende due: un .pbw di questo ramo
+# lì viene rifiutato, ed è voluto. hello-emery e heapprobe restano a due.
 # Prima esecuzione al primo push su GitHub (30/08/2026). Questo file è l'unica fonte della CI: PIANO-SVILUPPO-PEBBLE.md §5.7 ci rimanda e non duplica più lo YAML.
 name: build
 on:
@@ -66,7 +69,8 @@ jobs:
             *)    echo "nessuna attesa per l'SDK $SDK in build.yml"; exit 1 ;;
           esac
           case "$APP" in
-            galleria)              expect+=(--expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint
+            # S21: tre piattaforme scritte a mano, non lette da package.json: se gabbro sparisce il passo deve fallire.
+            galleria)              expect+=(--expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint,gabbro
                                             --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4) ;;   # UUID immutabile (D201)
             hello-emery|heapprobe) expect+=(--expect-manifest 2 --expect-permissions none --expect-platforms emery,flint) ;;
             *)                     echo "nessuna attesa per l'app $APP in build.yml"; exit 1 ;;
@@ -97,9 +101,22 @@ jobs:
       - name: Screenshot emery (headless, best effort)
         working-directory: apps/${{ matrix.app }}
         continue-on-error: true
+        timeout-minutes: 5
         run: |
           pebble install --emulator emery --vnc
           pebble screenshot --emulator emery --vnc --no-open emery.png
+          pebble kill
+      - name: Screenshot gabbro di Galleria (headless, best effort)
+        # Passo a parte: se cade quello di emery, questo gira lo stesso. Lo scatto è ritagliato sul cerchio dal tool: non prova
+        # che la foto sia esatta al pixel (lo fanno i test host e tools/gate/gate_round.sh).
+        if: matrix.app == 'galleria'
+        working-directory: apps/${{ matrix.app }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pebble kill || true
+          pebble install --emulator gabbro --vnc
+          pebble screenshot --emulator gabbro --vnc --no-open gabbro.png
           pebble kill
       - uses: actions/upload-artifact@v4
         with:
@@ -109,11 +126,13 @@ jobs:
             apps/${{ matrix.app }}/build.log
             apps/${{ matrix.app }}/pbw_info.txt
             apps/${{ matrix.app }}/emery.png
+            apps/${{ matrix.app }}/gabbro.png
           if-no-files-found: warn
 
   galleria-host-tests:
     # Test host di apps/galleria/test: C (gcc), node (PKJS, config page), Python (tool, dev server, dbm.dumb, pbw_info.py),
-    # più i controlli dei file generati (config_page.js, i18n.js, fixture). Nessun SDK necessario.
+    # più i controlli dei file generati (config_page.js, i18n.js, fixture; S21: round_table.h, le righe del cerchio).
+    # Nessun SDK necessario.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

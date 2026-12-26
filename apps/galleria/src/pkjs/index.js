@@ -340,7 +340,8 @@ Pebble.addEventListener('ready', function () {
  * Lo stato (album.state() + piattaforma/formato/tetto) viaggia nell'HASH dell'URL come base64url
  * dei byte UTF-8 del JSON: identico sul telefono (data: URL con la pagina inlinata da config_page.js)
  * e in emulatore (pagina servita dal dev server; `pebble emu-app-config` aggiunge ?return_to=
- * prima dell'hash). La pagina produce sempre e solo il formato dell'orologio collegato (fmt).
+ * prima dell'hash). La pagina produce sempre e solo il formato dell'orologio collegato (fmt; per un
+ * Pebble Round 2 ancora il raw6 del Time 2, fino al blocco 4: vedi pageFmt).
  * S12/D44: sul telefono la PAGINA viaggia in base64 standard (`;base64,`) invece del
  * percent-encoding — 1,333 caratteri per byte invece di 1,659 — e l'hash resta base64url.
  * Ripiego, se una WebView non aprisse la forma base64: rimettere questa riga sola
@@ -465,7 +466,8 @@ function masksModule() {
   return MASKS;
 }
 
-/* Sottoinsieme del modulo per l'hash: { v, <piattaforma>: { <font>: { a|b: { …metriche, glyphs } } } }. */
+/* Sottoinsieme del modulo per l'hash: { v, <piattaforma>: { <font>: { a|b: { …metriche, glyphs } } } }.
+ * `fmt` = quello di pageFmt: con un Round 2 (gabbro) e' 1, quindi maschere emery, fino al blocco 4. */
 function previewMasks(fmt) {
   var m = masksModule(), plat = (fmt === 2) ? 'flint' : 'emery', src, dst, out;
   var fonts = 0, glyphs = 0, widths = 0, bits = 0, fname, sname, font, size, sz, g, ch, i, k;
@@ -529,7 +531,10 @@ function previewMasks(fmt) {
 }
 
 /* Formato della pagina: vince l'orologio COLLEGATO (revisione S6 #5: con due orologi lo snapshot
- * dell'ultimo HELLO puo' essere dell'altro); lo snapshot serve solo se la piattaforma non e' nota. */
+ * dell'ultimo HELLO puo' essere dell'altro); lo snapshot serve solo se la piattaforma non e' nota.
+ * Pebble Round 2 (`gabbro`, formato nativo 3; S21): la pagina non lo conosce ancora, quindi fino al blocco 4 riceve 1,
+ * come lo snapshot con formato 3 a orologio scollegato. Limite voluto: si apre con il ritaglio del Time 2 e le foto
+ * aggiunte da li' (raw6) restano nell'album ma non vanno a quell'orologio. */
 function pageFmt(platform, watch) {
   if (platform === 'flint') { return 2; }
   if (platform !== 'unknown') { return 1; }

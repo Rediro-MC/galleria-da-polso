@@ -1,6 +1,6 @@
-/* ui_photo.c — vedi ui_photo.h. Regole: un solo bitmap grande allocato in init() (regola 13),
- * nessun buffer di staging (la risorsa viene letta nella coda del bitmap e decodificata in place),
- * nessuna allocazione in update_proc (regola 3). */
+/* ui_photo.c — vedi ui_photo.h. Schermi RETTANGOLARI: il rotondo è in ui_photo_rnd.c. Un solo bitmap grande allocato in init()
+ * (regola 13), nessun buffer di staging (risorsa letta nella coda del bitmap e decodificata in place), niente alloc in update_proc. */
+#if !defined(PBL_ROUND)
 #include <pebble.h>
 #include "ui_photo.h"
 #include "photo_codec.h"
@@ -262,3 +262,4 @@ GSize ui_photo_size(void) {
   }
   return gbitmap_get_bounds(s_bmp).size;
 }
+#endif /* !PBL_ROUND */

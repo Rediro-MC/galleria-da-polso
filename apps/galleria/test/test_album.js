@@ -27,8 +27,10 @@
  * vie, pageShownSettings e gli slot alti; i blob sono costruiti nel test, non con settingsBytes().
  * AF (D205-D209): la sezione 13 pinna l'aspetto dell'ora per foto: tre stati di `look`, chi decide ogni parola
  * della tabella, snapshot dopo gli esiti, pagePhotos().
+ * S21 (D231): la sezione 14 pinna il formato 3, raw6r: andata e ritorno, album misto a tre formati, sostituzione,
+ * eliminazione, rollback, un formato corrotto e gli altri buoni, aspetti, due orologi. Il resto sta in test_formats.js.
  * Mutation testing: GAL_ALBUM=/percorso/album.js sostituisce il modulo sotto test (la copia mutata va
- * in una cartella con accanto b64.js e crc.js, p.es. `cp -r src/pkjs /tmp/mut && sed -i ... /tmp/mut/album.js
+ * in una cartella con accanto b64.js, crc.js e formats.js, p.es. `cp -r src/pkjs /tmp/mut && sed -i ... /tmp/mut/album.js
  * && GAL_ALBUM=/tmp/mut/album.js NODE_PATH=shim node test/test_album.js`): il test DEVE diventare rosso.
  */
 
@@ -216,7 +218,7 @@ function pcrc(a, k, f) { var p = a.data.photos[k]; return (p && p.fmts[f]) ? p.f
 function pfmts(a, k) {
   var p = a.data.photos[k], out = {}, f;
   if (!p) { return null; }
-  for (f = 1; f <= 2; f++) {
+  for (f = 1; f <= 3; f++) {               /* S21: anche il raw6r, o un formato di troppo non si vedrebbe */
     if (p.fmts[f]) { out[f] = { len: p.fmts[f].len, crc: p.fmts[f].crc }; }
   }
   return out;
@@ -833,7 +835,7 @@ function entryB(slot, id, fmt, over) {
     ['slot "3"', entry('3', 1, 1)],
     ['slot 1.5', entry(1.5, 1, 1)],
     ['slot assente', entry(undefined, 1, 1)],
-    ['fmt 3', entry(5, 1, 1, { fmt: 3 })],
+    ['fmt 99', entry(5, 1, 1, { fmt: 99 })],                    /* S21: 3 e' diventato un formato vero (raw6r) */
     ['fmt 0', entry(5, 1, 1, { fmt: 0 })],
     ['fmt "1"', entry(5, 1, 1, { fmt: '1' })],
     ['len sbagliata', entry(5, 1, 1, { len: 34199 })],
@@ -1035,12 +1037,12 @@ function entryB(slot, id, fmt, over) {
   eq(a.applyPayload({ v: 1, photos: {} }, {}).errors.length, 1, 'photos oggetto: un errore, nessun danno');
   eq(a.applyPayload({ v: 1, deleted: 'x', order: 'y' }, {}).errors.length, 0, 'deleted/order non array: ignorati');
   (function () {
-    /* 25 voci: solo le prime 24 vengono lette (una per formato × 12 slot) + un errore (album a parte) */
+    /* 37 voci: solo le prime 36 vengono lette (una per formato × 12 slot, S21: tre formati) + un errore (album a parte) */
     var f3 = freshAlbum(), a3 = f3.a, many = [], k;
-    for (k = 0; k < 25; k++) { many.push(entry(k % 12, 0x9000 + (k % 12), (k < 12) ? 1 : 2)); }
+    for (k = 0; k < 37; k++) { many.push(entry(k % 12, 0x9000 + (k % 12), (k < 12) ? 1 : 2)); }
     var rr = a3.applyPayload({ v: 1, photos: many }, {});
-    check(rr.errors.length >= 1 && /24/.test(rr.errors.join(' ')), 'oltre 24 voci: errore esplicito');
-    eq(a3.count(), 12, '12 foto registrate dalle prime 24 voci');
+    check(rr.errors.length >= 1 && /al piu' 36/.test(rr.errors.join(' ')), 'oltre 36 voci: errore esplicito');
+    eq(a3.count(), 12, '12 foto registrate dalle prime 36 voci');
   })();
   (function () {
     /* data con lunghezza sbagliata non viene nemmeno decodificata */
@@ -1150,7 +1152,7 @@ function threePhotos(st) {
   /* voce dello slot 3 rotta per ciascun gate (prima e dopo la decodifica): slot elencato → foto 3
    * (id, crc e payload) e slot 0/7 conservati, nessun errore "saltate", nessuna eliminazione */
   var broken = [
-    ['fmt 3',           { slot: 3, photo_id: 2, fmt: 3, len: LEN6, crc: C6, data: R6 }, /foto 1: fmt 3 non valido/],
+    ['fmt 99',          { slot: 3, photo_id: 2, fmt: 99, len: LEN6, crc: C6, data: R6 }, /foto 1: fmt 99 non valido/],
     ['len 34199',       entry(3, 2, 1, { len: 34199 }),                                /slot 3: len 34199 non valida/],
     ['crc mancante',    { slot: 3, photo_id: 2, fmt: 1, len: LEN6, data: R6 },         /slot 3: crc mancante/],
     ['data corta',      entry(3, 2, 1, { data: R6.slice(0, 100) }),                    /slot 3 fmt 1: data di 100 caratteri/],
@@ -1206,46 +1208,45 @@ function threePhotos(st) {
 })();
 
 (function () {
-  /* 25 voci (una di troppo, solo slot 3 e 5): stato completo non affidabile → gli slot 0/7 non
-   * elencati restano; le 24 voci lette si applicano (3 sostituita, 5 nuova) */
+  /* 37 voci (una di troppo, solo slot 3 e 5): stato completo non affidabile → gli slot 0/7 non
+   * elencati restano; le 36 voci lette si applicano (3 sostituita, 5 nuova) */
   var st = memStorage(), a = threePhotos(st), many = [], i;
-  for (i = 0; i < 25; i++) {
+  for (i = 0; i < 37; i++) {
     many.push({ slot: (i % 2) ? 5 : 3, photo_id: (i % 2) ? 105 : 103, fmt: 1, len: LEN6, crc: 1, url: 'x' });
   }
   var r = a.applyPayload({ v: 1, photos: many }, { full: true, allowUrl: true });
-  eq(r.ok, true, '25 voci full: ok');
-  check(hasErr(r, 'photos: 25 voci, al piu\' 24'), '25 voci full: errore "al piu\' 24"');
-  check(hasErr(r, SKIPPED), '25 voci full: errore "saltate"');
-  eq(r.errors.length, 2, '25 voci full: due errori');
-  eq(a.count(), 4, '25 voci full: 0 e 7 conservati, 3 sostituita, 5 nuova');
-  eq(pid(a, 0), 1, '25 voci full: slot 0 conservato');
-  eq(pid(a, 7), 3, '25 voci full: slot 7 conservato');
-  eq(pid(a, 3), 103, '25 voci full: slot 3 sostituito');
-  eq(pid(a, 5), 105, '25 voci full: slot 5 nuovo');
-  eqJson(r.added.slice().sort(), [3, 5], '25 voci full: added [3,5]');
-  eqJson(r.deleted, [], '25 voci full: nessuna eliminazione');
-  eqJson(a.data.deleted, [], '25 voci full: nessuna eliminazione pendente');
-  eq(st.has(PKEY(3, 1)), false, '25 voci full: payload della vecchia 3 rimosso (voce dev senza data)');
+  eq(r.ok, true, '37 voci full: ok');
+  check(hasErr(r, 'photos: 37 voci, al piu\' 36'), '37 voci full: errore "al piu\' 36"');
+  check(hasErr(r, SKIPPED), '37 voci full: errore "saltate"');
+  eq(r.errors.length, 2, '37 voci full: due errori');
+  eq(a.count(), 4, '37 voci full: 0 e 7 conservati, 3 sostituita, 5 nuova');
+  eq(pid(a, 0), 1, '37 voci full: slot 0 conservato');
+  eq(pid(a, 7), 3, '37 voci full: slot 7 conservato');
+  eq(pid(a, 3), 103, '37 voci full: slot 3 sostituito');
+  eq(pid(a, 5), 105, '37 voci full: slot 5 nuovo');
+  eqJson(r.added.slice().sort(), [3, 5], '37 voci full: added [3,5]');
+  eqJson(r.deleted, [], '37 voci full: nessuna eliminazione');
+  eqJson(a.data.deleted, [], '37 voci full: nessuna eliminazione pendente');
+  eq(st.has(PKEY(3, 1)), false, '37 voci full: payload della vecchia 3 rimosso (voce dev senza data)');
 })();
 
 (function () {
-  /* 24 voci tutte rotte ma con slot valido: elencato, niente "saltate"; oltre 24 voci rotte: fullUnsafe
-   * (MAX_ERRORS=32 non è raggiungibile con 24 voci: al più 25 errori prima delle eliminazioni) */
+  /* 36 voci tutte rotte ma con slot valido: elencato, niente "saltate"; oltre 36 voci rotte: fullUnsafe
+   * (MAX_ERRORS=40 non è raggiungibile con 36 voci: al più 37 errori prima delle eliminazioni) */
   var st = memStorage(), a = threePhotos(st), many = [], i;
-  for (i = 0; i < 24; i++) { many.push(entry(3, 2, 1, { len: 1 })); }   /* 24 voci rotte con slot valido */
+  for (i = 0; i < 36; i++) { many.push(entry(3, 2, 1, { len: 1 })); }   /* 36 voci rotte con slot valido */
   var r = a.applyPayload({ v: 1, photos: many }, { full: true });
-  eq(r.errors.length, 24, 'voci tutte rotte: 24 errori');
+  eq(r.errors.length, 36, 'voci tutte rotte: 36 errori');
   check(!hasErr(r, SKIPPED), 'voci tutte rotte (slot valido): slot elencato, niente "saltate"');
   eq(pid(a, 3), 2, 'voci tutte rotte (slot valido): foto 3 conservata');
   eq(st.mem[PKEY(3, 1)], R6, 'voci tutte rotte (slot valido): payload 3 intatto');
   eqJson(r.deleted.slice().sort(), [0, 7], 'voci tutte rotte (slot valido): stato completo affidabile → 0/7 non elencati eliminati');
   eq(a.count(), 1, 'voci tutte rotte (slot valido): resta la 3');
   var st2 = memStorage(), a2 = threePhotos(st2), many2 = [], j;
-  for (j = 0; j < 24; j++) { many2.push({ slot: 3, fmt: 3, len: 1 }); }
-  for (j = 0; j < 9; j++) { many2.push({ slot: 3, fmt: 3, len: 1 }); }    /* 33 > MAX_PHOTO_ENTRIES → fullUnsafe */
+  for (j = 0; j < 37; j++) { many2.push({ slot: 3, fmt: 99, len: 1 }); }   /* 37 > MAX_PHOTO_ENTRIES → fullUnsafe */
   var r2 = a2.applyPayload({ v: 1, photos: many2 }, { full: true });
-  eq(a2.count(), 3, '33 voci: nessuna eliminazione');
-  check(hasErr(r2, SKIPPED), '33 voci: "saltate"');
+  eq(a2.count(), 3, '37 voci: nessuna eliminazione');
+  check(hasErr(r2, SKIPPED), '37 voci: "saltate"');
 })();
 
 (function () {
@@ -1271,7 +1272,7 @@ function threePhotos(st) {
 (function () {
   /* delta: deleted [3] + voce rotta nello slot 3 → slot "elencato": non si elimina (lato prudente) */
   var st = memStorage(), a = threePhotos(st);
-  var r = a.applyPayload({ v: 1, deleted: [3], photos: [{ slot: 3, photo_id: 2, fmt: 3, len: 1, crc: 1 }] }, {});
+  var r = a.applyPayload({ v: 1, deleted: [3], photos: [{ slot: 3, photo_id: 2, fmt: 99, len: 1, crc: 1 }] }, {});
   eq(r.ok, true, 'delta voce rotta + deleted [3]: ok');
   eq(r.errors.length, 1, 'delta voce rotta + deleted [3]: un errore');
   eq(r.changed, false, 'delta voce rotta + deleted [3]: nessuna modifica');
@@ -3406,6 +3407,354 @@ var NONE = [-1, -1, -1, -1];
   eqJson(shownLook(two, 0), [1, 4, 2, -1], 'e la sua pagina mostra la scelta del primo');
   save(two, { looks: [lk(0, 1, [0, -1, -1, -1])] });
   eqJson([link(two), w[0], link(two), link(one), w[0], link(one)], [1, 1, 0, 1, 0x76, 0], 'due scelte: vince l\'ultimo che si collega, senza cicli');
+})();
+
+/* ============================================================ 14. S21/D231: formato 3 (raw6r, Pebble Round 2) */
+
+sec('14. S21/D231: formato 3 (raw6r, Pebble Round 2)');
+
+/* Elenco dei formati, gemelli, ritorno a una versione vecchia e confronto con la 1.3.0: test_formats.js. */
+var R3 = fixture.raw6r.b64, C3 = fixture.raw6r.crc >>> 0, LEN3 = 40680;
+var bytes3b = b64.decode(R3); bytes3b[LEN3 - 1] ^= 1;                       /* l'ultimo byte: chi leggesse solo 34.200 B non lo vedrebbe */
+var R3b = b64.encode(bytes3b), C3b = crcm.crc32(bytes3b) >>> 0;
+var ALL3 = [[1, LEN6, C6, R6], [2, LEN1, C1, R1], [3, LEN3, C3, R3]], ALL3B = [[1, LEN6, C6b, R6b], [2, LEN1, C1b, R1b], [3, LEN3, C3b, R3b]];
+
+/* Voce del formato f; `b` = la "foto B". */
+function e3(slot, id, f, b, over) {
+  var t = (b ? ALL3B : ALL3)[f - 1], e = { slot: slot, photo_id: id, fmt: f, len: t[1], crc: t[2], data: t[3] }, k;
+  for (k in (over || {})) { e[k] = over[k]; }
+  return e;
+}
+/* Album con una foto (id 1) nello slot 0 nei formati `fs` ('13' = raw6 + raw6r), chiamate registrate da qui in poi. */
+function withFmts(fs, storeOpts) {
+  var f = freshAlbum(storeOpts), rm = f.st.removeItem, set = f.st.setItem;
+  f.a.applyPayload({ v: 1, photos: fs.split('').map(function (x) { return e3(0, 1, +x); }) }, {});
+  f.calls = [];
+  f.st.removeItem = function (k) { f.calls.push('del ' + k.replace('galleria.v1.', '')); rm(k); };
+  f.st.setItem = function (k, v) { f.calls.push('set ' + k.replace('galleria.v1.', '')); set(k, v); };
+  f.dels = function () { return f.calls.filter(function (c) { return /^del/.test(c); }).map(function (c) { return c.slice(4); }).join(' '); };
+  f.keys = function () { return f.st.keys().filter(function (k) { return /\.p\d+\.\d$/.test(k); }).map(function (k) { return k.replace('galleria.v1.', ''); }).join(' '); };
+  return f;
+}
+function fmtsOf(a, k) { var p = a.data.photos[k]; return p ? Object.keys(p.fmts).join('') : null; }
+function brief(a) { return a.summary().split(' ordine')[0]; }
+/* L'album ricaricato dal disco e' lo stesso */
+function reread(f, what) { eq(JSON.stringify(new Album(f.st, log).state().photos), JSON.stringify(f.a.state().photos), what + ': riletto identico'); }
+
+(function () {
+  /* andata e ritorno: 54.240 caratteri in p<k>.3, riletti da un album nuovo con byte e CRC giusti */
+  var f = freshAlbum(), a = f.a, r = a.applyPayload({ v: 1, photos: [e3(4, 0x44, 3, false, { name: 'tonda.jpg' })] }, {}), got = null, pl;
+  eqJson([r.ok, r.changed, r.added, r.errors], [true, true, [4], []], 'raw6r: registrata');
+  eq(R3.length, 54240, 'raw6r: 54.240 caratteri');
+  eqJson(f.st.keys(), ['galleria.v1.album', 'galleria.v1.p4.3'], 'raw6r: chiavi scritte');
+  eq(f.st.mem[PKEY(4, 3)], R3, 'raw6r: payload tale e quale');
+  eqJson(pfmts(a, 4), { 3: { len: LEN3, crc: C3 } }, 'raw6r: metadati');
+  eq(brief(a), '1 foto [4:R]', 'raw6r: riepilogo');
+  eq(JSON.parse(f.st.mem[Album.KEY]).v, 1, 'raw6r: la versione dell\'album resta 1');
+  a = new Album(f.st, log);
+  f.st.resetReads();
+  pl = a.plan(hello({ format: 3 }));
+  eq(f.st.payloadReads(), 0, 'raw6r: il piano non legge i payload');
+  eqJson(pl.photos.map(function (p) { return [p.slot, p.photoId, p.format, p.length, p.crc, p.name]; }), [[4, 0x44, 3, LEN3, C3, 'tonda.jpg']], 'raw6r: voce del piano');
+  pl.photos.forEach(function (p) { p.load(function (err, b) { got = err || b; }); });
+  check(got && got.length === LEN3 && crcm.crc32(got) === C3 && got[0] === b64.decode(R3)[0] && got[LEN3 - 1] === b64.decode(R3)[LEN3 - 1], 'raw6r: 40.680 byte giusti da load()');
+  /* foto raw6r su un orologio di formato 1 o 2, foto raw6 su un orologio 3: nessun invio, foto intatta */
+  [1, 2].forEach(function (x) { eq(a.plan(hello({ format: x })).photos.length, 0, 'raw6r su un orologio di formato ' + x + ': nessun invio'); });
+  a.applyPayload({ v: 1, photos: [e3(5, 0x55, 1)] }, {});
+  var n0 = LOGS.length;
+  eqJson(planSlots(a.plan(hello({ format: 3 }))), [4], 'raw6 su un orologio di formato 3: nessun invio');
+  check(logsSince(n0).indexOf('[album] slot 5: nessun payload nel formato 3 dell\'orologio (da rifare il ritaglio)') >= 0, 'raw6 su un orologio 3: riga di log');
+  eq(a.count(), 2, 'e nessuna foto si perde');
+  /* gia' sull'orologio con lo stesso CRC: non riparte; con il CRC del raw6 si' */
+  a.applyPayload({ v: 1, photos: [e3(4, 0x44, 1)] }, {});
+  eq(a.plan(hello({ format: 3, valid: [[4, C3]] })).photos.length, 0, 'raw6r gia\' sull\'orologio: niente');
+  eq(a.plan(hello({ format: 3, valid: [[4, C6]] })).photos.length, 1, 'orologio 3 con un altro CRC: riparte');
+  eq(a.data.watch.format, 3, 'lo snapshot ricorda il formato 3');
+})();
+
+(function () {
+  /* voci raw6r rotte: ognuna un errore, la foto che c'era resta */
+  var f = withFmts('3'), a = f.a, cut = R3.slice(0, -1), r;
+  [[{ len: LEN6 }, 'slot 0: len 34200 non valida per fmt 3'], [{ len: LEN3 + 3 }, 'slot 0: len 40683 non valida per fmt 3'], [{ crc: undefined }, 'slot 0: crc mancante'],
+   [{ data: cut }, 'slot 0 fmt 3: data di 54239 caratteri'], [{ data: R3 + 'AAAAAAAAA' }, 'slot 0 fmt 3: data di 54249 caratteri'], [{ data: R3 + 'AAAA' }, 'slot 0 fmt 3: lunghezza 40683 invece di 40680'],
+   [{ data: R6, len: LEN3 }, 'slot 0 fmt 3: data di 45600 caratteri'], [{ crc: C3b }, 'slot 0 fmt 3: crc 0x' + C3.toString(16) + ' invece di 0x' + C3b.toString(16)],
+   [{ data: undefined }, 'slot 0 fmt 3: senza data'], [{ fmt: '3' }, 'foto 0: fmt 3 non valido'], [{ fmt: 4 }, 'foto 0: fmt 4 non valido']
+  ].forEach(function (t) {
+    r = a.applyPayload({ v: 1, photos: [e3(0, 2, 3, false, t[0])] }, {});
+    eqJson(r.errors, [t[1]], 'voce raw6r rotta');
+    check(!r.changed && pid(a, 0) === 1 && f.st.mem[PKEY(0, 3)] === R3, 'voce raw6r rotta (' + t[1] + '): la foto che c\'era resta');
+  });
+  /* un raw6 dichiarato come formato 3 con la lunghezza di un raw6r, e viceversa: mai byte di un formato sotto il nome di un altro */
+  r = a.applyPayload({ v: 1, photos: [{ slot: 1, photo_id: 5, fmt: 1, len: LEN6, crc: C3, data: R3 }] }, {});
+  eqJson([r.errors.length, a.count()], [1, 1], 'raw6r dichiarato raw6: rifiutato');
+})();
+
+(function () {
+  /* album misto: 12 foto x 3 formati = 36 voci, 0 errori; il piano manda ogni volta le 12 foto del formato dell'orologio */
+  function many() { var out = [], k, f; for (k = 0; k < 12; k++) { for (f = 1; f <= 3; f++) { out.push(e3(k, 100 + k, f)); } } return out; }
+  var f = freshAlbum(), a = f.a, r = a.applyPayload({ v: 1, photos: many() }, { full: true }), total = 0, writes, k;
+  eqJson([r.ok, r.errors, a.count()], [true, [], 12], '36 voci: nessun errore, 12 foto');
+  eq(brief(a), '12 foto [0:61R 1:61R 2:61R 3:61R 4:61R 5:61R 6:61R 7:61R 8:61R 9:61R 10:61R 11:61R]', '36 voci: riepilogo');
+  eq(f.st.keys().length, 37, '36 voci: 36 payload + album');
+  f.st.keys().forEach(function (key) { if (key !== Album.KEY) { total += f.st.mem[key].length; } });
+  eq(total, 12 * (45600 + 4032 + 54240), '36 voci: caratteri di payload');
+  a = new Album(f.st, log);
+  f.st.resetReads();
+  ALL3.forEach(function (t) {
+    var pl = a.plan(hello({ format: t[0] })), good = 0;
+    eq(pl.photos.length, 12, 'album misto, orologio ' + t[0] + ': 12 foto');
+    check(pl.photos.every(function (p) { return p.format === t[0] && p.length === t[1] && p.crc === t[2]; }), 'album misto, orologio ' + t[0] + ': formato, lunghezza e CRC suoi');
+    eq(f.st.payloadReads(), 0, 'album misto, orologio ' + t[0] + ': nessun payload letto dal piano');
+    pl.photos.forEach(function (p) { p.load(function (err, b) { if (!err && b.length === t[1] && crcm.crc32(b) === t[2]) { good++; } }); });
+    eq(good, 12, 'album misto, orologio ' + t[0] + ': 12 payload giusti');
+    f.st.resetReads();
+  });
+  /* di nuovo lo stesso stato completo: idempotente, nessun payload riscritto o tolto */
+  writes = f.st.sets; k = f.st.removes;
+  r = a.applyPayload({ v: 1, photos: many() }, { full: true });
+  eqJson([r.changed, r.errors, f.st.sets - writes, f.st.removes - k], [false, [], 1, 0], '36 voci di nuovo: solo il JSON, nessuna rimozione');
+  /* la 37a: letta fino alla 36, stato completo inaffidabile, nessuna eliminazione implicita */
+  a.applyPayload({ v: 1, deleted: [11] }, {});
+  r = a.applyPayload({ v: 1, photos: many().slice(0, 33).concat([e3(3, 103, 1), e3(3, 103, 2), e3(3, 103, 3), e3(11, 111, 3)]) }, { full: true });
+  eqJson(r.errors, ['photos: 37 voci, al piu\' 36', SKIPPED], '37 voci: errori');
+  eqJson([a.data.photos[11], a.count()], [null, 11], '37 voci: la 37a non si legge');
+  r = a.applyPayload({ v: 1, photos: many().slice(3, 36).concat([e3(3, 103, 1), e3(3, 103, 2), e3(3, 103, 3), e3(5, 105, 1)]) }, { full: true });
+  eqJson([r.deleted, pid(a, 0)], [[], 100], '37 voci senza lo slot 0: non viene eliminato');
+  /* 36 voci raw6r rotte: gli errori non interrompono il payload (tetto 40) */
+  r = a.applyPayload({ v: 1, photos: many().map(function (e) { e.crc = 1; e.photo_id = 9; return e; }) }, { full: true });
+  eq(r.errors.length, 36, '36 voci rotte: 36 errori, letto fino in fondo');
+  eq(a.count(), 12, '36 voci rotte: l\'album resta');
+  /* e nemmeno con la 37a voce, che aggiunge un errore suo: il tetto degli errori sta sopra quello delle voci */
+  r = a.applyPayload({ v: 1, photos: many().concat(e3(0, 1, 3)).map(function (e) { e.crc = 1; e.photo_id = 9; return e; }) }, {});
+  eqJson([r.errors.length, hasErr(r, 'troppi errori')], [37, false], '37 voci rotte: 36 lette, 37 errori, mai interrotto');
+})();
+
+(function () {
+  /* foto sostituita o eliminata: quali payload si tolgono, e in che ordine (D231, regola a) */
+  function run(have, photos, exp, keysAfter, what, payload) {
+    var f = withFmts(have), p = payload || { v: 1, photos: photos }, r = f.a.applyPayload(p, { allowUrl: true });
+    eqJson([r.ok, r.errors], [true, []], what + ': ok');
+    eq(f.dels(), exp, what + ': rimozioni');
+    eq(f.keys(), keysAfter, what + ': chiavi rimaste');
+    check(f.calls.indexOf('set album') >= 0 && f.calls.slice(0, f.calls.indexOf('set album')).every(function (c) { return /^set/.test(c); }), what + ': rimozioni solo dopo il JSON');
+    reread(f, what);
+    return f;
+  }
+  var url = { data: undefined, url: '/x' };
+  /* raw6r fra i metadati: si toglie */
+  run('13', [e3(0, 2, 1, true)], 'p0.2 p0.3', 'p0.1', 'raw6+raw6r → raw6');
+  run('13', [e3(0, 2, 3, true)], 'p0.1 p0.2', 'p0.3', 'raw6+raw6r → raw6r');
+  run('123', [e3(0, 2, 2, true)], 'p0.1 p0.3', 'p0.2', 'tre formati → raw1');
+  run('123', [e3(0, 2, 1, true), e3(0, 2, 3, true)], 'p0.2', 'p0.1 p0.3', 'tre formati → raw6 + raw6r');
+  run('123', [e3(0, 2, 3, true), e3(0, 2, 1, true), e3(0, 2, 2, true)], '', 'p0.1 p0.2 p0.3', 'tre formati → tre formati');
+  run('3', [e3(0, 2, 1)], 'p0.2 p0.3', 'p0.1', 'solo raw6r → raw6');
+  run('13', [e3(0, 2, 1), e3(0, 3, 3), e3(0, 4, 2)], 'p0.1 p0.3', 'p0.2', 'tre foto di fila nello stesso slot: nessun orfano');
+  run('13', [e3(0, 2, 3, true, url)], 'p0.3 p0.1 p0.2', '', 'raw6+raw6r → raw6r da scaricare (dev)');
+  /* raw6r NON fra i metadati: la sua chiave non si tocca (Time 2 e Duo come nella 1.3.0) */
+  run('1', [e3(0, 2, 1, true)], 'p0.2', 'p0.1', 'raw6 → raw6: nessuna chiamata su p0.3');
+  run('12', [e3(0, 2, 2, true)], 'p0.1', 'p0.2', 'raw6+raw1 → raw1');
+  run('1', [e3(0, 2, 3)], 'p0.1 p0.2', 'p0.3', 'raw6 → raw6r');
+  run('1', null, 'p0.1 p0.2', '', 'eliminata una foto raw6', { v: 1, deleted: [0] });
+  run('13', null, 'p0.1 p0.2 p0.3', '', 'eliminata una foto raw6+raw6r', { v: 1, deleted: [0] });
+  run('3', null, 'p0.1 p0.2 p0.3', '', 'eliminata una foto solo raw6r', { v: 1, deleted: [0] });
+  /* raw6r fra i metadati ma con `stored` falso (dev, o il loader che ha scritto i byte e non il JSON): si toglie lo stesso */
+  var f = freshAlbum(), a = f.a;
+  a.applyPayload({ v: 1, photos: [e3(0, 1, 1), e3(0, 1, 3, false, url)] }, { allowUrl: true });
+  eq(pstored(a, 0, 3), false, 'raw6r da scaricare: stored falso');
+  a.setLoader(function (slot, x, cb) { cb(null, R3); });
+  f.st.failPattern = ALBUM_RE;
+  loadCrc(a.plan(hello({ format: 3 })));                                    /* p0.3 scritto, JSON no */
+  f.st.failPattern = null;
+  eqJson([/"3":\{[^}]*"stored":false/.test(f.st.mem[Album.KEY]), f.st.has(PKEY(0, 3))], [true, true], 'raw6r scritto dal loader ma non segnato su disco');
+  a = new Album(f.st, log);
+  a.applyPayload({ v: 1, photos: [e3(0, 2, 1, true)] }, {});
+  eq(f.st.has(PKEY(0, 3)), false, 'foto sostituita: il raw6r non segnato non resta orfano');
+  /* stesso id con un formato in piu' o un altro ritaglio: gli altri formati restano */
+  f = withFmts('1');
+  var r = f.a.applyPayload({ v: 1, photos: [e3(0, 1, 3)] }, {});
+  eqJson([r.added, r.updated, fmtsOf(f.a, 0), f.dels(), f.keys()], [[], [0], '13', '', 'p0.1 p0.3'], 'raw6r aggiunto alla stessa foto');
+  r = f.a.applyPayload({ v: 1, photos: [e3(0, 1, 3, true)] }, {});
+  eqJson([r.updated, pcrc(f.a, 0, 3), pcrc(f.a, 0, 1), f.dels()], [[0], C3b, C6, ''], 'raw6r rifatto: il raw6 resta');
+  /* reset: toglie tutto cio' che c'e' */
+  f = withFmts('123'); f.a.reset();
+  eqJson(f.st.keys(), [], 'reset: storage vuoto');
+})();
+
+(function () {
+  /* scritture che falliscono */
+  function fails(have, re, photos, errs, keep, what) {
+    var f = withFmts(have), before = JSON.stringify(f.st.mem), r;
+    f.st.failPattern = re;
+    r = f.a.applyPayload({ v: 1, photos: photos }, {});
+    f.st.failPattern = null;
+    eqJson(r.errors, errs, what + ': errori');
+    if (keep) { eqJson([r.ok, r.changed, r.added, r.updated], [false, false, [], []], what + ': esito'); }
+    ['p0.1', 'p0.2', 'p0.3'].forEach(function (k) { if (keep || re.test('galleria.v1.' + k)) { eq(f.st.mem['galleria.v1.' + k], JSON.parse(before)['galleria.v1.' + k], what + ': ' + k + ' come prima'); } });
+    if (keep) { eq(f.st.mem[Album.KEY], JSON.parse(before)[Album.KEY], what + ': JSON come prima'); }
+    reread(f, what);
+    return f;
+  }
+  var f;
+  /* JSON dell'album non scritto: tornano i byte di tutti e tre, qualunque cosa si stesse mettendo */
+  fails('123', ALBUM_RE, [e3(0, 2, 1, true), e3(0, 2, 2, true), e3(0, 2, 3, true)], [ROLLED_BACK], true, 'JSON fallito, tre formati sostituiti');
+  fails('123', ALBUM_RE, [e3(0, 2, 3, true)], [ROLLED_BACK], true, 'JSON fallito, raw6r al posto di tre formati');
+  fails('13', ALBUM_RE, [e3(0, 2, 1, true), e3(0, 3, 3, true), e3(0, 3, 2, true)], [ROLLED_BACK], true, 'JSON fallito, due foto di fila');
+  fails('1', ALBUM_RE, [e3(0, 1, 3)], [ROLLED_BACK], true, 'JSON fallito, raw6r aggiunto alla stessa foto');
+  fails('3', ALBUM_RE, [e3(0, 1, 3, true)], [ROLLED_BACK], true, 'JSON fallito, raw6r rifatto');
+  /* quota sul solo raw6r */
+  f = fails('3', /\.p0\.3$/, [e3(0, 2, 3, true)], ['slot 0 fmt 3: quota, foto non registrata'], false, 'quota sul raw6r');
+  eqJson([pid(f.a, 0), pcrc(f.a, 0, 3)], [1, C3], 'quota sul raw6r: resta la foto di prima');
+  /* quota sul terzo formato di una foto nuova: la foto resta con i due riusciti, il raw6r della VECCHIA se ne va */
+  f = withFmts('123'); f.st.failPattern = /\.p0\.3$/;
+  var r = f.a.applyPayload({ v: 1, photos: [e3(0, 2, 1, true), e3(0, 2, 2, true), e3(0, 2, 3, true)] }, {});
+  eqJson([r.ok, r.errors, pid(f.a, 0), fmtsOf(f.a, 0), f.keys()], [true, ['slot 0 fmt 3: quota, foto non registrata'], 2, '12', 'p0.1 p0.2'], 'quota sul terzo formato');
+  reread(f, 'quota sul terzo formato');
+  /* foto eliminata ma JSON fallito: nessuna rimozione */
+  f = withFmts('13'); f.st.failPattern = ALBUM_RE;
+  r = f.a.applyPayload({ v: 1, deleted: [0] }, {});
+  eqJson([r.ok, r.deleted, f.dels(), f.keys(), pid(f.a, 0)], [false, [], '', 'p0.1 p0.3', 1], 'eliminazione con il JSON fallito: resta tutto');
+})();
+
+(function () {
+  /* un formato corrotto (o sparito), gli altri buoni: la foto resta finche' ne ha uno; l'orologio dell'altro formato la riceve */
+  function bad(st, k, x) { st.mem[PKEY(0, x)] = k === 'sparito' ? undefined : corruptB64(st.mem[PKEY(0, x)] || 'AAAA'); if (k === 'sparito') { delete st.mem[PKEY(0, x)]; } }
+  [['13', 1, '3'], ['13', 3, '1'], ['23', 3, '2'], ['23', 2, '3'], ['123', 3, '12'], ['123', 1, '23']].forEach(function (t) {
+    ['corrotto', 'sparito'].forEach(function (how) {
+      var f = withFmts(t[0]), what = 'formati ' + t[0] + ', ' + t[1] + ' ' + how, left = +t[2].charAt(0), got;
+      bad(f.st, how, t[1]);
+      got = loadCrc(f.a.plan(hello({ format: t[1] })));
+      eq(got, 'ERR payload ' + (how === 'sparito' ? 'assente' : 'corrotto'), what + ': load');
+      eqJson([f.a.count(), fmtsOf(f.a, 0), f.dels(), f.a.data.order], [1, t[2], 'p0.' + t[1], [0]], what + ': la foto resta con gli altri');
+      reread(f, what);
+      eq(f.a.plan(hello({ format: t[1] })).photos.length, 0, what + ': non si ripianifica');
+      eq(loadCrc(f.a.plan(hello({ format: left }))), ALL3[left - 1][2], what + ': il formato ' + left + ' parte ancora');
+      if (t[2].length === 1) {
+        bad(f.st, how, left);
+        loadCrc(f.a.plan(hello({ format: left })));
+        eqJson([f.a.count(), f.a.data.order, f.keys()], [0, [], ''], what + ': persi tutti: foto tolta');
+        reread(f, what + ', persi tutti');
+      }
+    });
+  });
+  /* con il loader del dev server il raw6r si riscarica: metadati conservati */
+  var f = withFmts('13'), n = 0;
+  bad(f.st, 'corrotto', 3);
+  f.a.setLoader(function (slot, x, cb) { n++; eqJson([slot, x], [0, 3], 'loader: slot e formato'); cb(null, R3); });
+  eq(loadCrc(f.a.plan(hello({ format: 3 }))), 'ERR payload corrotto', 'raw6r corrotto in dev');
+  eqJson([fmtsOf(f.a, 0), pstored(f.a, 0, 3)], ['13', false], 'raw6r corrotto in dev: da riscaricare');
+  eq(loadCrc(f.a.plan(hello({ format: 3 }))), C3, 'raw6r corrotto in dev: riscaricato');
+  eqJson([n, pstored(f.a, 0, 3), f.st.mem[PKEY(0, 3)] === R3], [1, true, true], 'raw6r corrotto in dev: salvato');
+})();
+
+(function () {
+  /* rilettura: un raw6r su disco senza `stored` si sonda una volta (tre esiti); con metadati rotti sparisce solo lui */
+  function photo(fm) { var p = rec(7, C6); p.fmts[1].stored = true; p.fmts[3] = fm; return p; }
+  var good = { len: LEN3, crc: C3 }, s, a;
+  s = storedAlbum({ photos: [photo(good)], order: [0] }); s.st.mem[PKEY(0, 3)] = R3; a = s.load();
+  eqJson([pstored(a, 0, 3), s.st.readsOf(PKEY(0, 3)), s.st.readsOf(PKEY(0, 1))], [true, 1, 0], 'raw6r senza stored: sondato, c\'e\'');
+  check(/"3":\{[^}]*"stored":true/.test(s.st.mem[Album.KEY]), 'raw6r senza stored: esito scritto');
+  s = storedAlbum({ photos: [photo(good)], order: [0] }); a = s.load();
+  eq(pstored(a, 0, 3), false, 'raw6r senza stored: sondato, non c\'e\'');
+  s = storedAlbum({ photos: [photo(good)], order: [0] }); s.st.mem[PKEY(0, 3)] = R3; throwOnPayloads(s.st, true); a = s.load();
+  eq(pstored(a, 0, 3), null, 'raw6r senza stored: lettura che lancia, da riprovare');
+  throwOnPayloads(s.st, false);
+  eqJson([loadCrc(a.plan(hello({ format: 3 }))), pstored(a, 0, 3)], [C3, true], 'raw6r senza stored: deciso dal piano');
+  [{ len: LEN6, crc: C3 }, { len: LEN3 }, { len: LEN3, crc: 'x' }, null, 7].forEach(function (b) {
+    a = storedAlbum({ photos: [photo(b)], order: [0] }).load();
+    eq(fmtsOf(a, 0), '1', 'raw6r su disco non valido ' + JSON.stringify(b) + ': la foto resta con il raw6');
+  });
+  s = storedAlbum({ photos: [{ id: 7, name: '', fmts: { 4: good, 99: good, '03': good } }], order: [0] }).load();
+  eq(s.count(), 0, 'solo formati ignoti: nessuna foto');
+  s = storedAlbum({ photos: [{ id: 7, name: '', fmts: { 3: { len: LEN3, crc: C3 | 0, stored: true }, 4: good } }], order: [0] }).load();
+  eqJson(pfmts(s, 0), { 3: { len: LEN3, crc: C3 } }, 'solo raw6r (CRC con segno) + formato ignoto: resta il raw6r');
+  check(!!s.data.photos[0] && !('4' in s.data.photos[0].fmts), 'il formato ignoto non entra');
+})();
+
+(function () {
+  /* aspetti per foto con il raw6r: parola nel piano per la foto nuova, tabella (MSG 13) per quella gia' sull'orologio */
+  var f = freshAlbum(), a = f.a, pl, L = [1, 4, 2, -1], L2 = [2, 3, -1, -1];
+  save(a, { photos: [e3(0, 1, 1), e3(0, 1, 3), e3(2, 3, 3, true), e3(5, 6, 1)], looks: [lk(0, 1, L), lk(2, 3, L2), lk(5, 6, L)] });
+  pl = a.plan(lhello(ZERO12, { format: 3 }));
+  eqJson([planSlots(pl), phLook(pl, 0), phLook(pl, 2), pl.looks], [[0, 2], 0x76, 0x13, null], 'raw6r nuove: parola nel PHOTO_BEGIN, nessuna tabella');
+  if (pl.photos[0]) { a.onPhotoResult(pl.photos[0], true, 'OK'); }
+  eqJson([a.data.watch.looks[0], a.data.watch.slots[0].crc], [0x76, C3], 'esito: snapshot con il CRC del raw6r');
+  pl = a.plan(lhello(words({ 0: 5, 2: 0x13, 7: 0x8E }), { format: 3, valid: [[0, C3], [2, C3b], [7, 99]] }));
+  eqJson([planSlots(pl), pl.looks], [[], le(words({ 0: 0x76, 2: 0x13, 7: 0x8E }))], 'raw6r gia\' sull\'orologio: tabella, le altre parole rispecchiate');
+  pl = a.plan(lhello(words({ 0: 0x76, 2: 0x13 }), { format: 3, valid: [[0, C3], [2, C3b]] }));
+  eqJson([planSlots(pl), pl.looks], [[], null], 'raw6r con la parola giusta: silenzio');
+  /* sul Round 2 lo slot 5 tiene una foto che il telefono ha solo in raw6: non si tocca, nemmeno la parola */
+  pl = a.plan(lhello(words({ 0: 0x76, 2: 0x13, 5: 1 }), { format: 3, valid: [[0, C3], [2, C3b], [5, C6]] }));
+  eqJson([planSlots(pl), pl.looks, pl.deletes], [[], null, []], 'foto senza raw6r: la parola dell\'orologio resta');
+  /* orologio 1.2.0-like (senza LOOKS): foto si', aspetti no */
+  pl = a.plan(lhello(undefined, { format: 3 }));
+  eqJson([planSlots(pl), phLook(pl, 0), pl.looks], [[0, 2], 0, null], 'HELLO senza LOOKS: parola 0');
+  /* specchio per la pagina: vale il CRC del formato dello snapshot (3) */
+  f = freshAlbum(); a = f.a;
+  save(a, { photos: [e3(0, 1, 1), e3(0, 1, 3), e3(1, 2, 3)] });
+  a.plan(lhello(words({ 0: 0x76, 1: 0x13 }), { format: 3, valid: [[0, C3], [1, C3]] }));
+  eqJson([shownLook(a, 0), shownLook(a, 1)], [L, L2], 'pagePhotos: specchio dell\'orologio rotondo');
+  a.plan(lhello(words({ 0: 0x76 }), { format: 3, valid: [[0, C6]] }));
+  eq(shownLook(a, 0), undefined, 'pagePhotos: il CRC del raw6 non vale su un orologio 3');
+  check(!!a.data.photos[0] && !('look' in a.data.photos[0]), 'pagePhotos: lo specchio non entra nell\'album');
+})();
+
+(function () {
+  /* due orologi sullo stesso telefono, Time 2 e Round 2: ognuno riceve il suo formato e poi tace */
+  var f = freshAlbum(), a = f.a, pt2 = [[0, C6], [1, C6]], r2 = [[0, C3], [2, C3]], pl;
+  a.applyPayload({ v: 1, photos: [e3(0, 1, 1), e3(0, 1, 3), e3(1, 2, 1), e3(2, 3, 3)] }, {});
+  eqJson(planSlots(a.plan(hello({ format: 1 }))), [0, 1], 'Time 2: le sue due');
+  pl = a.plan(hello({ format: 3 }));
+  eqJson([planSlots(pl), pl.order], [[0, 2], [0, 1, 2, 255, 255, 255, 255, 255, 255, 255, 255, 255]], 'Round 2: le sue due, ordine completo');
+  a.onDone({ order: 'OK', deletes: [] });
+  [[1, pt2], [3, r2], [1, pt2], [3, r2]].forEach(function (t) {
+    pl = a.plan(hello({ format: t[0], valid: t[1], settingsCrc: 0x7EE7 }));
+    eqJson([pl.photos.length, pl.order, pl.deletes, pl.settings], [0, null, [], null], 'orologi alternati, formato ' + t[0] + ': niente da mandare');
+  });
+  eq(a.data.watch.format, 3, 'lo snapshot e\' dell\'ultimo');
+})();
+
+(function () {
+  /* slot alti (pagina aperta senza HELLO): i tre formati della stessa foto si spostano insieme */
+  var f = freshAlbum(), a = f.a, r;
+  r = a.applyPayload({ v: 1, photos: [e3(0, 1, 1), e3(0, 1, 2), e3(0, 1, 3), e3(1, 2, 3)], order: [1, 0], looks: [lk(1, 2, [2, -1, -1, -1])] }, { highSlots: true });
+  eqJson([r.ok, r.added, brief(a), a.data.order], [true, [11, 10], '2 foto [10:R 11:61R]', [10, 11]], 'slot alti con il raw6r');
+  eqJson(plook(a, 10), [2, -1, -1, -1], 'slot alti: l\'aspetto segue la foto raw6r');
+  eqJson(f.st.keys(), ['galleria.v1.album', 'galleria.v1.p10.3', 'galleria.v1.p11.1', 'galleria.v1.p11.2', 'galleria.v1.p11.3'], 'slot alti: chiavi');
+})();
+
+(function () {
+  /* le strade comuni ai formati, una per una sul raw6r */
+  var f = freshAlbum(), a = f.a, url = { data: undefined, url: '/x' }, n0 = LOGS.length, r, pl, late = [], got = null;
+  /* solo metadati e nessun loader: niente da mandare; poi arrivano i byte della stessa foto */
+  a.applyPayload({ v: 1, photos: [e3(0, 1, 3, false, url)] }, { allowUrl: true });
+  eq(a.plan(hello({ format: 3 })).photos.length, 0, 'raw6r mai scaricato e nessun loader: fuori dal piano');
+  check(logsSince(n0).indexOf('[album] slot 0: payload fmt 3 assente e nessun loader: saltata') >= 0, 'raw6r mai scaricato: riga di log');
+  r = a.applyPayload({ v: 1, photos: [e3(0, 1, 3)] }, {});
+  eqJson([r.ok, r.added, r.updated, pstored(a, 0, 3), loadCrc(a.plan(hello({ format: 3 })))], [true, [], [0], true, C3], 'stessi metadati, arrivano i byte: scritti e mandati');
+  reread(f, 'raw6r completato');
+  /* ritaglio rifatto (stesso id, altro CRC) fra il piano e l'invio: la foto salta e il raw6r nuovo non si tocca */
+  pl = a.plan(hello({ format: 3 }));
+  a.applyPayload({ v: 1, photos: [e3(0, 1, 3, true)] }, {});
+  eqJson([loadCrc(pl), pcrc(a, 0, 3), f.st.mem[PKEY(0, 3)] === R3b], ['ERR foto cambiata dopo il piano', C3b, true], 'raw6r rifatto dopo il piano');
+  eq(loadCrc(a.plan(hello({ format: 3 }))), C3b, 'raw6r rifatto: parte al piano dopo');
+  /* lo stesso mentre il dev server risponde: i byte vecchi non sovrascrivono i nuovi */
+  f = freshAlbum(); a = f.a;
+  a.applyPayload({ v: 1, photos: [e3(0, 1, 3, false, url)] }, { allowUrl: true });
+  a.setLoader(function (slot, x, cb) { late.push(cb); });
+  pl = a.plan(hello({ format: 3 }));
+  if (pl.photos[0]) { pl.photos[0].load(function (err) { got = err; }); }
+  a.applyPayload({ v: 1, photos: [e3(0, 1, 3, true)] }, {});
+  late.forEach(function (cb) { cb(null, R3); });
+  eqJson([late.length, got, f.st.mem[PKEY(0, 3)] === R3b, pstored(a, 0, 3)], [1, 'foto cambiata durante il caricamento', true, true], 'raw6r rifatto durante lo scarico');
+})();
+
+(function () {
+  /* slot alti: lo stesso tetto di voci di applyPayload, 36 e non piu' 24 */
+  function many(n) { var out = [], k, x; for (k = 0; k < n; k++) { for (x = 1; x <= 3; x++) { out.push(e3(k, 100 + k, x)); } } return out; }
+  function put(entries) { var a = freshAlbum().a, r = a.applyPayload({ v: 1, photos: entries }, { highSlots: true }); return [r.ok, r.errors.length, a.data.photos.map(function (p) { return p ? p.id - 100 : null; })]; }
+  eqJson(put(many(9)), [true, 0, [null, null, null, 8, 7, 6, 5, 4, 3, 2, 1, 0]], 'slot alti: 27 voci, nove foto spostate');
+  eqJson(put(many(12)), [true, 0, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]], 'slot alti: 36 voci, dodici foto spostate');
+  eqJson(put(many(12).concat(e3(0, 100, 1))), [true, 1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], 'slot alti: 37 voci, il payload resta com\'e\'');
 })();
 
 /* ============================================================ esito */

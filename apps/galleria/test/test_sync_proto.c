@@ -15,6 +15,7 @@
  * SYNC_DONE, timeout, SETTINGS, ALBUM_ORDER, ALBUM_DELETE, MSG ignoti, due foto + riavvio,
  * sostituzione interrotta. AF (D206-D208): ALBUM_LOOKS (MSG 13), LOOKS facoltativa nel PHOTO_BEGIN, HELLO.LOOKS (12
  * parole LE, NULL in ogni altro messaggio), nessuna eredita' dell'aspetto nella sostituzione dello stesso slot.
+ * S21: compilato anche con -DPBL_ROUND (test_sync_proto_round): stessi casi con il raw6r nativo, piu' raw6r_numbers.
  *
  * Ogni scenario riparte da zero (shim_persist_reset + storage_init + settings_init +
  * sync_proto_init): nessun test dipende dall'ordine di esecuzione. */
@@ -35,12 +36,43 @@ static int g_ok, g_fail;
 
 #define QUOTA_OK      (1024u * 1024u)        /* 1 MiB: album abilitato (GAL_MIN_QUOTA) */
 #define QUOTA_BAD     4096u                  /* fallback SDK < 4.17: album disabilitato */
+#if defined(PBL_ROUND)                       /* S21: la stessa suite con il formato nativo del Round 2, raw6r (test_sync_proto_round) */
+#define FMT_RAW6      PHOTO_FMT_RAW6_ROUND_260   /* «nativo», qui e sotto */
+#define FMT_OTHER     PHOTO_FMT_RAW6_200x228 /* il raw6 del Time 2: su questo orologio va rifiutato */
+#define OTHER_LEN     ((uint32_t)RAW6_BYTES)
+#define PHOTO_LEN     40680u
+#define PHOTO_CHUNKS  159                    /* 158 x 256 + 232 */
+#define LAST_CHUNK_N  232
+#define EST_SLOT      43224u                 /* 40.680 + 159 x 16 */
+#define EST_12        518688u
+#define QUOTA_LOW     691599u                /* la quota piu' alta che darebbe NO_SPACE con 12 foto: ne ammette 518.625 */
+#define QUOTA_LOW_OK  518625u
+#define QUOTA_NEXT_OK 518700u                /* ammessi con un byte di quota in piu' */
+#else
 #define FMT_RAW6      PHOTO_FMT_RAW6_200x228 /* formato nativo emery in questi test */
-#define FMT_RAW1      PHOTO_FMT_RAW1_144x168
+#define FMT_OTHER     PHOTO_FMT_RAW6_ROUND_260   /* 3, il raw6r del Round 2: fuori da li' e' un formato ignoto */
+#define OTHER_LEN     40680u
 #define PHOTO_LEN     ((uint32_t)RAW6_BYTES) /* 34.200 */
 #define PHOTO_CHUNKS  134                    /* 133 x 256 + 152 */
 #define LAST_CHUNK_N  152
+#define EST_SLOT      36344u                 /* 34.200 + 134 x 16 */
+#define EST_12        436128u
+#define QUOTA_LOW     581599u                /* la quota piu' alta che darebbe NO_SPACE con 12 foto: ne ammette 436.125 */
+#define QUOTA_LOW_OK  436125u
+#define QUOTA_NEXT_OK 436200u                /* ammessi con un byte di quota in piu' */
+#endif
+#define FMT_RAW1      PHOTO_FMT_RAW1_144x168
+#define TAIL_OFF      ((PHOTO_CHUNKS - 1u) * 256u)   /* offset dell'ultimo chunk: 34.048, raw6r 40.448 */
 #define MAX_CHUNK     4096                   /* SYNC_MAX_CHUNK_BYTES */
+
+/* ---- quota finta per il solo ramo NO_SPACE (0 = quella vera): il linker manda qui le chiamate a storage_quota() ---- */
+
+static uint32_t g_quota_fake;
+uint32_t __real_storage_quota(void);
+uint32_t __wrap_storage_quota(void);
+uint32_t __wrap_storage_quota(void) {
+  return g_quota_fake ? g_quota_fake : __real_storage_quota();
+}
 
 /* ---- ambiente (sync_env_*): stub che contano e registrano ---- */
 
@@ -822,7 +854,7 @@ static void test_begin_validation(void) {
   }
 
   /* formato diverso dal nativo (raw1 su una build emery), sconosciuto o assente-come-valore */
-  static const uint8_t bad_fmt[] = { PHOTO_FMT_NONE, FMT_RAW1, 3, 255 };
+  static const uint8_t bad_fmt[] = { PHOTO_FMT_NONE, FMT_RAW1, FMT_OTHER, 4, 255 };
   for (unsigned i = 0; i < sizeof(bad_fmt) / sizeof(bad_fmt[0]); i++) {
     SyncIn m = begin_in(3, 0x99u, bad_fmt[i], PHOTO_LEN, g_crc_a);
     CHECK_EQ(handle(&m), SYNC_ACT_SEND);
@@ -833,6 +865,11 @@ static void test_begin_validation(void) {
   SyncIn r1 = begin_in(3, 0x99u, FMT_RAW1, (uint32_t)RAW1_BYTES, g_crc_a);
   CHECK_EQ(handle(&r1), SYNC_ACT_SEND);
   CHECK_EQ(g_out.code, SYNC_CODE_BAD_FORMAT);
+  /* S21: idem la foto a 6 bit dell'altro schermo, con la SUA lunghezza: raw6r su emery, raw6 sul Round 2 */
+  SyncIn r3 = begin_in(3, 0x99u, FMT_OTHER, OTHER_LEN, g_crc_a);
+  CHECK_EQ(handle(&r3), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_BAD_FORMAT);
+  CHECK(!sync_proto_pending(NULL, NULL));
 
   /* lunghezza diversa da photo_format_length(nativo) */
   static const uint32_t bad_len[] = { 0u, 1u, PHOTO_LEN - 1u, PHOTO_LEN + 1u, 0xFFFFFFFFu,
@@ -894,19 +931,22 @@ static void test_begin_validation(void) {
 
 /* PHOTO_BEGIN: stima di occupazione (SYNC_QUOTA_PCT). */
 static void test_begin_quota(void) {
-  /* Aritmetica esatta della stima in prv_quota_ok(), con i numeri di emery/raw6. */
+  /* Aritmetica esatta della stima in prv_quota_ok(), con i numeri del formato nativo. */
   const uint32_t chunks   = (PHOTO_LEN + GAL_CHUNK_BYTES - 1u) / GAL_CHUNK_BYTES;
   const uint32_t per_slot = PHOTO_LEN + chunks * SYNC_KEY_OVERHEAD;
-  CHECK_EQ(chunks, 134);
-  CHECK_EQ(per_slot, 36344u);                          /* 34.200 + 134 x 16 */
-  CHECK_EQ((uint32_t)GAL_MAX_SLOTS * per_slot, 436128u); /* stima massima: 12 slot */
+  CHECK_EQ(chunks, PHOTO_CHUNKS);
+  CHECK_EQ(per_slot, EST_SLOT);
+  CHECK_EQ((uint32_t)GAL_MAX_SLOTS * per_slot, EST_12); /* stima massima: 12 slot */
   CHECK_EQ(GAL_MIN_QUOTA / 100u * SYNC_QUOTA_PCT, 786375u); /* consentito con la quota MINIMA */
-  /* Confine: la stima supera il consentito solo per quota/100*75 < 436.128, cioe' quota <= 581.599,
-   * MOLTO sotto GAL_MIN_QUOTA (1.048.576) sotto cui l'album e' gia' disabilitato. Il ramo NO_SPACE
-   * di PHOTO_BEGIN e' quindi IRRAGGIUNGIBILE: vedi il report (ambiguita' della specifica). */
-  CHECK_EQ(581599u / 100u * SYNC_QUOTA_PCT, 436125u);  /* < 436.128: sarebbe NO_SPACE */
-  CHECK_EQ(581600u / 100u * SYNC_QUOTA_PCT, 436200u);  /* >= 436.128: sarebbe OK */
-  CHECK(581599u < GAL_MIN_QUOTA);
+  /* Confine: la stima supera il consentito solo per quota/100*75 < 436.128, cioe' quota <= 581.599 (raw6r:
+   * 518.688 e 691.599), MOLTO sotto GAL_MIN_QUOTA (1.048.576) sotto cui l'album e' gia' disabilitato. Il ramo NO_SPACE
+   * di PHOTO_BEGIN e' quindi IRRAGGIUNGIBILE sull'orologio: fin qui e' solo aritmetica fra costanti, il ramo vero lo prova
+   * test_begin_no_space con una quota finta. */
+  CHECK_EQ(QUOTA_LOW / 100u * SYNC_QUOTA_PCT, QUOTA_LOW_OK);
+  CHECK_EQ((QUOTA_LOW + 1u) / 100u * SYNC_QUOTA_PCT, QUOTA_NEXT_OK);
+  CHECK(QUOTA_LOW_OK < EST_12);                        /* sarebbe NO_SPACE */
+  CHECK(QUOTA_NEXT_OK >= EST_12);                      /* sarebbe OK */
+  CHECK(QUOTA_LOW < GAL_MIN_QUOTA);
   CHECK((uint32_t)GAL_MAX_SLOTS * per_slot < GAL_MIN_QUOTA / 100u * SYNC_QUOTA_PCT);
 
   /* Caso peggiore reale: 11 slot pieni + 1 nuovo = 12 -> deve passare con la quota minima. */
@@ -920,7 +960,7 @@ static void test_begin_quota(void) {
   CHECK_EQ(storage_valid_slots(), GAL_MAX_SLOTS - 1);
   SyncIn b = begin_in(GAL_MAX_SLOTS - 1, 0x77u, FMT_RAW6, PHOTO_LEN, g_crc_a);
   CHECK_EQ(handle(&b), SYNC_ACT_SEND);
-  CHECK_EQ(g_out.code, SYNC_CODE_OK);        /* 12 x 36.344 = 436.128 <= 786.375 */
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);        /* 12 x 36.344 = 436.128 (raw6r 518.688) <= 786.375 */
 
   /* Slot gia' VALID sostituito: slots_after non cresce (12 slot pieni). */
   CHECK_EQ(storage_commit_slot(GAL_MAX_SLOTS - 1, FMT_RAW6, PHOTO_LEN, 0x1111u, 111u, GAL_LOOK_NONE), STORAGE_OK);
@@ -928,6 +968,41 @@ static void test_begin_quota(void) {
   SyncIn b2 = begin_in(0, 0x78u, FMT_RAW6, PHOTO_LEN, g_crc_a);
   CHECK_EQ(handle(&b2), SYNC_ACT_SEND);
   CHECK_EQ(g_out.code, SYNC_CODE_OK);
+}
+
+/* PHOTO_BEGIN: il ramo NO_SPACE. Con le quote vere non si raggiunge (test_begin_quota): qui storage_quota() mente a
+ * sync_proto.c, dopo che l'album e' stato abilitato (--wrap=storage_quota nel Makefile). */
+static void test_begin_no_space(void) {
+  fresh(GAL_MIN_QUOTA, MAX_CHUNK);
+  CHECK_EQ(sync_request(1), SYNC_ACT_SEND);
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS - 1; k++) {
+    CHECK_EQ(storage_commit_slot(k, FMT_RAW6, PHOTO_LEN, 0x1000u + k, 100u + k, GAL_LOOK_NONE), STORAGE_OK);
+  }
+  /* 11 foto + 1 nuova: rifiutata a QUOTA_LOW, accettata un byte piu' su. Il rifiuto non apre un trasferimento e non scrive. */
+  SyncIn b = begin_in(GAL_MAX_SLOTS - 1, 0x77u, FMT_RAW6, PHOTO_LEN, g_crc_a);
+  const int writes = shim_write_count();
+  g_quota_fake = QUOTA_LOW;
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_NO_SPACE);
+  CHECK_EQ(g_out.slot, GAL_MAX_SLOTS - 1);
+  CHECK(!sync_proto_pending(NULL, NULL));
+  CHECK_EQ(shim_write_count(), writes);
+  /* sostituirne una delle 11 non ne aggiunge: alla stessa quota passa */
+  SyncIn same = begin_in(0, 0x78u, FMT_RAW6, PHOTO_LEN, g_crc_a);
+  CHECK_EQ(handle(&same), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, PHOTO_LEN, 0x1000u, 100u, GAL_LOOK_NONE), STORAGE_OK);
+  g_quota_fake = QUOTA_LOW + 1u;
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  /* album pieno: la sostituzione rifiutata lascia al suo posto la foto di prima */
+  CHECK_EQ(storage_commit_slot(GAL_MAX_SLOTS - 1, FMT_RAW6, PHOTO_LEN, 0x1111u, 111u, GAL_LOOK_NONE), STORAGE_OK);
+  g_quota_fake = QUOTA_LOW;
+  CHECK_EQ(handle(&same), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_NO_SPACE);
+  CHECK_EQ(storage_valid_slots(), GAL_MAX_SLOTS);
+  CHECK_EQ(storage_manifest()->slots[0].photo_id, 100);
+  g_quota_fake = 0;
 }
 
 /* PHOTO_BEGIN: ripresa di un trasferimento interrotto. */
@@ -1128,18 +1203,19 @@ static void test_data_errors(void) {
   CHECK_EQ(shim_write_count(), w);
 
   /* --- offset + n > length --- */
-  /* porta next a 34.048 (133 chunk): 8 x 4096 + 1 x 1280 */
-  CHECK_EQ(send_all_data(2, g_photo, 8u * MAX_CHUNK, MAX_CHUNK), 0);   /* riparte da 0: duplicati */
-  SyncIn d1280 = data_in(2, 8u * MAX_CHUNK, g_photo + 8u * MAX_CHUNK, 1280);
-  CHECK_EQ(handle(&d1280), SYNC_ACT_NONE);
+  /* porta next a 34.048 (133 chunk): 8 x 4096 + 1 x 1280; raw6r a 40.448 (158 chunk): 9 x 4096 + 1 x 3584 */
+  const uint32_t whole = TAIL_OFF / MAX_CHUNK * MAX_CHUNK;
+  CHECK_EQ(send_all_data(2, g_photo, whole, MAX_CHUNK), 0);            /* riparte da 0: duplicati */
+  SyncIn drest = data_in(2, whole, g_photo + whole, (uint16_t)(TAIL_OFF - whole));
+  CHECK_EQ(handle(&drest), SYNC_ACT_NONE);
   CHECK(sync_proto_pending(NULL, &next));
-  CHECK_EQ(next, 34048u);
-  SyncIn dover = data_in(2, 34048u, g_photo + 34048u, 256);            /* 34.304 > 34.200 */
+  CHECK_EQ(next, TAIL_OFF);
+  SyncIn dover = data_in(2, TAIL_OFF, g_photo + TAIL_OFF, 256);          /* 34.304 > 34.200; 40.704 > 40.680 */
   CHECK_EQ(handle(&dover), SYNC_ACT_SEND);
   CHECK_EQ(g_out.code, SYNC_CODE_SEQ_ERR);
-  CHECK_EQ(g_out.offset, 34048u);
-  /* ultimo pezzo corretto: 152 B, non multiplo di 256 ma chiude la foto */
-  SyncIn dlast = data_in(2, 34048u, g_photo + 34048u, LAST_CHUNK_N);
+  CHECK_EQ(g_out.offset, TAIL_OFF);
+  /* ultimo pezzo corretto: 152 B (raw6r 232), non multiplo di 256 ma chiude la foto */
+  SyncIn dlast = data_in(2, TAIL_OFF, g_photo + TAIL_OFF, LAST_CHUNK_N);
   CHECK_EQ(handle(&dlast), SYNC_ACT_NONE);
   CHECK(sync_proto_pending(NULL, &next));
   CHECK_EQ(next, PHOTO_LEN);
@@ -1149,7 +1225,7 @@ static void test_data_errors(void) {
   CHECK_EQ(handle(&dtail), SYNC_ACT_SEND);
   CHECK_EQ(g_out.code, SYNC_CODE_SEQ_ERR);
   CHECK_EQ(g_out.offset, PHOTO_LEN);
-  CHECK_EQ(PHOTO_LEN % GAL_CHUNK_BYTES, 152);  /* 34.200 non e' multiplo di 256 */
+  CHECK_EQ(PHOTO_LEN % GAL_CHUNK_BYTES, LAST_CHUNK_N);  /* 34.200 e 40.680 non sono multipli di 256 */
 }
 
 /* PHOTO_DATA: sequenza corretta con pezzi da 4.096 / 512 / 256 B. */
@@ -2582,6 +2658,69 @@ static void test_hello_looks(void) {
   }
 }
 
+#if defined(PBL_ROUND)
+/* S21 (§3): i numeri del raw6r scritti per esteso, senza le macro della suite: 12 foto dal protocollo al persist con la quota
+ * minima, 10 messaggi da 4.096 B l'una (l'ultimo da 3.816), 159 chunk (l'ultimo da 232), poi riavvio, CRC sbagliato e
+ * sostituzione. */
+static void test_raw6r_numbers(void) {
+  CHECK_EQ(photo_format_length(3), 40680u);
+  CHECK_EQ(photo_format_length(1), 34200u);  /* gli altri formati restano noti: si rifiutano perche' non sono il nativo */
+  CHECK_EQ(photo_format_length(2), 3024u);
+  fresh(GAL_MIN_QUOTA, 4096);
+  CHECK_EQ(sync_request(12), SYNC_ACT_SEND);
+  for (uint8_t k = 0; k < 12; k++) {
+    const uint8_t *src = (k & 1) ? g_photo2 : g_photo;
+    SyncIn b = begin_in(k, 0x600u + k, 3, 40680u, (k & 1) ? g_crc_b : g_crc_a);
+    CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+    CHECK_EQ(g_out.code, SYNC_CODE_OK);
+    shim_reset_write_count();
+    for (int i = 0; i < 10; i++) {
+      SyncIn d = data_in(k, 4096u * (uint32_t)i, src + 4096 * i, i < 9 ? 4096 : 3816);
+      CHECK_EQ(handle(&d), SYNC_ACT_NONE);
+      CHECK_EQ(shim_write_count(), i < 9 ? 16 * (i + 1) : 159);
+    }
+    uint32_t next = 0;
+    CHECK(sync_proto_pending(NULL, &next));
+    CHECK_EQ(next, 40680u);
+    SyncIn e = end_in(k);
+    CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+    CHECK_EQ(g_out.code, SYNC_CODE_OK);
+    CHECK_EQ(g_out.offset, 40680u);
+  }
+  CHECK_EQ(storage_valid_slots(), 12);
+  CHECK_EQ(shim_key_count(), 12 * 159 + 2);  /* + schema e manifest */
+
+  CHECK(storage_init());                     /* riavvio */
+  CHECK_EQ(storage_valid_slots(), 12);
+  for (uint8_t k = 0; k < 12; k++) {
+    const GalSlotMeta *m = &storage_manifest()->slots[k];
+    CHECK_EQ(m->state, GAL_SLOT_VALID);
+    CHECK_EQ(m->format, 3);
+    CHECK_EQ(m->length, 40680u);
+    CHECK_EQ(m->crc32, (k & 1) ? g_crc_b : g_crc_a);
+    CHECK_EQ(shim_key_len(GAL_KEY_CHUNK(k, 157)), 256);
+    CHECK_EQ(shim_key_len(GAL_KEY_CHUNK(k, 158)), 232);
+    CHECK(!shim_key_exists(GAL_KEY_CHUNK(k, 159)));
+    check_chunks(k, (k & 1) ? g_photo2 : g_photo, 40680u, "raw6r dopo il riavvio");
+  }
+
+  /* CRC annunciato sbagliato: la foto non entra, e lo slot (dichiarato vuoto dal BEGIN) resta vuoto */
+  CHECK_EQ(sync_request(1), SYNC_ACT_SEND);
+  SyncIn b = begin_in(11, 0x700u, 3, 40680u, g_crc_a ^ 1u);
+  CHECK_EQ(handle(&b), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_OK);
+  CHECK_EQ(send_all_data(11, g_photo, 40680u, 4096), 0);
+  SyncIn e = end_in(11);
+  CHECK_EQ(handle(&e), SYNC_ACT_SEND);
+  CHECK_EQ(g_out.code, SYNC_CODE_CRC_ERR);
+  CHECK_EQ(storage_valid_slots(), 11);
+  /* la foto giusta lo riempie di nuovo, sulle stesse chiavi */
+  send_photo(11, 0x701u, g_photo, g_crc_a, 4096);
+  CHECK_EQ(storage_valid_slots(), 12);
+  CHECK_EQ(shim_key_count(), 12 * 159 + 2);
+}
+#endif
+
 /* ================================ main ================================ */
 
 static void run(const char *name, void (*fn)(void)) {
@@ -2591,6 +2730,7 @@ static void run(const char *name, void (*fn)(void)) {
 }
 
 int main(void) {
+  setvbuf(stdout, NULL, _IOLBF, 0);          /* anche su una pipe (CI): se il test cade, le righe FAIL sono gia' uscite */
   shim_set_log(getenv("GALLERIA_TEST_VERBOSE") != NULL);
   fill_photos();
   run("api_basics",          test_api_basics);
@@ -2600,6 +2740,7 @@ int main(void) {
   run("begin_count_k",       test_begin_count_k);
   run("begin_validation",    test_begin_validation);
   run("begin_quota",         test_begin_quota);
+  run("begin_no_space",      test_begin_no_space);
   run("begin_resume",        test_begin_resume);
   run("data_errors",         test_data_errors);
   run("data_ok",             test_data_ok);
@@ -2619,6 +2760,9 @@ int main(void) {
   run("begin_looks",         test_begin_looks);
   run("replace_no_inherit",  test_replace_no_inherit);
   run("hello_looks",         test_hello_looks);
+#if defined(PBL_ROUND)
+  run("raw6r_numbers",       test_raw6r_numbers);
+#endif
   printf("sync_proto: %d ok, %d falliti\n", g_ok, g_fail);
   return g_fail ? 1 : 0;
 }

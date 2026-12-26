@@ -15,7 +15,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Stato iniziale: raw6, 200×228, bitmap NON caricato, nessun guasto, contatori a zero. */
+/* Stato iniziale: raw6, 200×228 (con -DPBL_ROUND, S21: raw6r, 260×260), bitmap NON caricato, nessun guasto, contatori a zero. */
 void     shim_ui_reset(void);
 /* Azzera solo i contatori e gli "ultimi" (slot/generation/risorsa), non lo stato del bitmap. */
 void     shim_ui_reset_counters(void);

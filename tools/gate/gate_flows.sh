@@ -648,7 +648,7 @@ step_F8() {
     # se F1/F5 fa parte di questa corsa il suo log dev'essere nuovo; F8 da solo legge i log che trova
     case " $REQ " in *" ${id%%.*} "*) [ "$log" -nt "$STARTED" ] ;; esac && t=$(python3 "$PARSE" times "$log" 2>/dev/null)
     [ -n "$t" ] || { t="nolog"; rc=1; }
-    sum_line "F8.$plat" "$( [ "$t" = nolog ] && echo KO || echo OK )" "from=$id $t devserver_ms=$(grep -oE 'GET +/photo/[0-9]+\.raw[16]\?b64=1 -> 200 +[0-9]+ B +[0-9.]+ ms' "$LG/devserver_$dtag.log" 2>/dev/null | awk '{print $(NF-1)}' | paste -sd, -)"
+    sum_line "F8.$plat" "$( [ "$t" = nolog ] && echo KO || echo OK )" "from=$id $t devserver_ms=$(grep -oE 'GET +/photo/[0-9]+\.raw(6r|6|1)\?b64=1 -> 200 +[0-9]+ B +[0-9.]+ ms' "$LG/devserver_$dtag.log" 2>/dev/null | awk '{print $(NF-1)}' | paste -sd, -)"
   done
   return $rc
 }
@@ -863,6 +863,9 @@ cleanup() {
   say "=== fine gate_flows label=$L ($why) in $((SECONDS - T0)) s"
 }
 trap 'trap - INT TERM; say "interrotto"; cleanup interrotto; exit 130' INT TERM
+
+# caricato con il punto (`. gate_flows.sh <etichetta>`, lo fa gate_round.sh): solo le funzioni, nessun passo
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 # ---------------------------------------------------------------- main
 T0=$SECONDS

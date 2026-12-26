@@ -9,6 +9,7 @@
  * un vantaggio ≥ 10 punti (isteresi); a ogni foto nuova il chiamante fa luma_reset (decisione a
  * freddo); contorno se bad_pct ≥ 15 % (S14/D140: era > 15). flint (1BitPalette): bianco se la maggioranza dei pixel è
  * nera (stessa isteresi); contorno sempre; parità 50/50 → media 127 → nero.
+ * Round 2 (raw6r, S21): la regola di emery sui soli pixel dentro il cerchio (luma_compute_raw6r).
  * Fascia usata dall'app: tutta la fascia dinamica (cifre + riga info: 200×106, 110 con ExtraLarge,
  * 144×76 su flint). Campionamento 1 px su 2 in x e y (5.300 letture per 200×106): < 1 ms, una
  * volta per foto/fascia. */
@@ -52,5 +53,14 @@ void luma_compute_8bit(const uint8_t *data, uint16_t stride, LumaRect band, Luma
  * bad_white = % pixel bianchi, bad_black = % pixel neri, mean = bianchi × 255 / campioni,
  * halo sempre true (design §3.3), stessa isteresi. */
 void luma_compute_1bit(const uint8_t *data, uint16_t stride, LumaRect band, LumaResult *r);
+
+#if defined(PBL_ROUND)
+/* S21, schermo rotondo: photo = foto raw6r impacchettata (round_geom.h), band in coordinate dello schermo. Stessa
+ * regola e stesso campionamento di luma_compute_8bit (1 riga su 2 da band.y, 1 colonna su 2 da band.x, Y da
+ * LUMA_SUN, contorno a bad_pct ≥ 15 %), ma contano SOLO i pixel visibili: di ogni riga le colonne
+ * min_x..259 − min_x. band ritagliata dal chiamante a x, y ≥ 0; ciò che esce dallo schermo viene ignorato. Con
+ * band vuota, o tutta fuori dal cerchio, lascia r invariato e azzera solo bad_pct/halo, come le altre due. */
+void luma_compute_raw6r(const uint8_t *photo, LumaRect band, LumaResult *r);
+#endif
 
 #endif /* GALLERIA_LUMA_H */
