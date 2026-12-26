@@ -291,6 +291,7 @@ Build verde su emery, flint e gabbro; `make -C test` verde; `pbw_info.py` con `-
 | Telefono, formati 1 e 2 | confronto a caso con `album.js` della 1.3.0: oltre 90.000 operazioni, 0 differenze, sequenza delle chiamate allo storage compresa |
 | Revisione del C | cinque lenti e due scettici: nessun difetto di sostanza; tre ritocchi minori applicati |
 | CI in locale | verde in copia pulita: test host in ambiente povero (anche con Python 3.13), build e controlli del pacchetto per le tre app |
+| CI su GitHub | verde al primo giro sul ramo `round2`: commit `d560633`, run 51953981502, 4 job su 4, con i test con AddressSanitizer e lo scatto di gabbro |
 
 **Gate di gabbro** (`tools/gate/gate_round.sh s21r`, una corsa sola sui sorgenti del repo, PebbleOS 4.44.3 dell'SDK e, per
 R6, 4.48.3): **`ESITO: 0 problemi`** in 1.244 s (20 min 44 s).

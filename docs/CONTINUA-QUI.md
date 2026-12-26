@@ -58,8 +58,8 @@ hello-emery e heapprobe = emery, flint sempre.
   **Non provato**: un Round 2 vero (l'utente non lo ha, D184), quindi tempi di disegno, resa dello schermo, leggibilità al bordo, tempi di
   sync e consumo. **Decisioni**: D223 è dell'utente; **D224–D237 sono dell'orchestratore** e l'utente le può rovesciare. **Commit e push** del
   solo ramo (scelta dell'orchestratore, D224) a blocco finito, come chiesto dall'utente (D223). **CI**: provata in locale, in copia pulita, è verde (test host in
-  ambiente povero, anche con Python 3.13; build e controlli del pacchetto per le tre app). Il primo giro su GitHub per `round2` parte con il push
-  di questo commit: l'esito si legge con `gh run list --branch round2` e si registra nel commit successivo. Nessun tag, nessuna pubblicazione.
+  ambiente povero, anche con Python 3.13; build e controlli del pacchetto per le tre app). **Su GitHub**: commit `d560633` sul ramo `round2`, caricato su GitHub il 26/12/2026; **CI verde** (run 51953981502, 4 job su 4: anche i test con AddressSanitizer e lo scatto di gabbro, mai visti prima sui runner di GitHub).
+  Nessun tag, nessuna pubblicazione.
   Modelli secondo D172: Fable orchestra e ha scritto tutto il C dell'orologio, Opus il resto.
   Specifica: `docs/design/galleria-s21-round2.md`; dettaglio in `apps/galleria/PIANO.md` §4 «S21» e §7.1. Rapporti, fuori dal repo:
   `~/galleria-gate/s21-2026-12-26/`; corse del collaudo in `~/galleria-gate/gate/`.
@@ -383,7 +383,7 @@ hello-emery e heapprobe = emery, flint sempre.
   → 26/12/2026 (AF): gira sulla 1.3.0 dal push di quel giorno; l'esito si legge con `gh run list --branch main`.
   → 26/12/2026 (S21): sulla 1.3.0 è **verde**, run 51864183000, 4 job su 4 su `0ec5ac3`. Sul ramo `round2` la CI pretende Galleria a tre piattaforme
   (`emery,flint,gabbro`), con uno scatto di gabbro che può mancare senza far fallire la corsa. In locale, in copia pulita, è verde;
-  su GitHub il primo giro del ramo parte con il push del commit di S21: l'esito si legge con `gh run list --branch round2` e si registra nel commit successivo.
+  su GitHub il primo giro del ramo è **verde**: commit `d560633`, run 51953981502, 4 job su 4, con i test con AddressSanitizer e lo scatto di gabbro riusciti.
 
 ## Prossimo passo — blocco 3, l'ora dentro il cerchio; la 1.3.0 da provare e pubblicare
 
