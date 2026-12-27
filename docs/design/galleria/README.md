@@ -7,7 +7,7 @@ Screenshot dell'emulatore, della config page (Firefox headless) e — per
 (18/09/2026, non da un gate), `s14_*`, `store100_flint_*` (20/09/2026, non da un gate), `s18_*` (24/12/2026), `s21_gabbro_*` e `s22_gabbro_*` (26/12/2026), `s23_*` (27/12/2026). Servono da prova visiva delle sessioni descritte in
 `../../../apps/galleria/PIANO.md` e nei documenti di design accanto a questa cartella; non entrano nel
 `.pbw`; **otto** di essi (elenco in `../../../apps/galleria/store/README.md`: quattro `s9_emery_*`, uno
-`store040_emery_*` e — dal 20/09/2026 — i tre `store100_flint_*`) sono le sorgenti degli asset dello store. Al 17/09/2026 erano **169 PNG** per
+`store040_emery_*` e — dal 20/09/2026 — i tre `store100_flint_*`) sono le sorgenti degli asset dello store. → 27/12/2026 (S24, D282): **dodici**, con quattro `s22_gabbro_*` (`alto_demo1`, `grande_demo2`, `basso_demo2`, `grande_francois_3d`). Al 17/09/2026 erano **169 PNG** per
 5.658.891 B; al 19/09/2026 erano **171** per 5.681.308 B (5,4 MiB) con i due `store040_*` e, con i
 **13 `s14_*`** del gate di S14 (19/09/2026 sera), sono **184** per **6.152.180 B** (5,9 MiB); con i **3
 `store100_flint_*`** del 20/09/2026 sono **187** per **6.163.702 B**; con i **15 `s18_*`** dei collaudi di S18

@@ -7,6 +7,8 @@
 # S21 (26/12/2026, ramo round2): Galleria ha TRE piattaforme, emery, flint e gabbro (Pebble Round 2). Su main restano due
 # finché il Round 2 non esce, e la procedura di release (apps/galleria/store/PUBLISH.md) ne pretende due: un .pbw di questo ramo
 # lì viene rifiutato, ed è voluto. hello-emery e heapprobe restano a due.
+# → Le frasi «su main restano due» e «viene rifiutato» valevano fino a S24:
+# S24 (27/12/2026): round2 e' unito a main: Galleria ha tre piattaforme anche su main e nella procedura di release.
 # Prima esecuzione al primo push su GitHub (30/08/2026). Questo file è l'unica fonte della CI: PIANO-SVILUPPO-PEBBLE.md §5.7 ci rimanda e non duplica più lo YAML.
 name: build
 on:

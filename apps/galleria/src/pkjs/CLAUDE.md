@@ -6,10 +6,10 @@ test li dà `make -C test`; qui solo i principali, a S23 (27/12/2026): `test_pag
 (inlinato), `test_formats.js` **4.264**, `test_album.js` **2.682**, `test_sync_engine.js` **1.017**, `test_index_retry.js` **777**,
 `test_pipeline.js` **576**, `test_preview.js` **3.724** e `test_preview_oracle.js` **41** (nuovo, bersaglio `previewtest`).
 
-L'**aspetto dell'ora foto per foto** (AF, D205–D221, `docs/design/galleria-af-aspetto-per-foto.md` §3–§4) è la **1.3.0**, su `main` ma
+L'**aspetto dell'ora foto per foto** (AF, D205–D221, `docs/design/galleria-af-aspetto-per-foto.md` §3–§4) è la **1.3.0**, su `main` dentro la 1.4.0 ma
 **non ancora pubblicata**: la 1.2.0 online non ce l'ha. Le regole per non romperlo sono qui sotto, nelle voci «AF».
 
-Il **formato 3, raw6r**, cioè la foto del Pebble Round 2 (ramo `round2`), lo conoscono `album.js`, `devserver.js` e il motore di sync (S21, D231,
+Il **formato 3, raw6r**, cioè la foto del Pebble Round 2 (dalla 1.4.0), lo conoscono `album.js`, `devserver.js` e il motore di sync (S21, D231,
 `docs/design/galleria-s21-round2.md` §5) e, da S23, anche la pagina (D263–D277, `docs/design/galleria-s23-round2-pagina.md`). Tutto provato solo
 su PC e in emulatore. Regole nelle voci «S21» e «S23».
 

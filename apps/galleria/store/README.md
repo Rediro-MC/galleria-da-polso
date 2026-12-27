@@ -1,4 +1,4 @@
-# Asset per lo store — Galleria (S7 §2.12, sorgenti aggiornate in S9-prep, il 18-19/09/2026 e — flint — il 20/09/2026)
+# Asset per lo store — Galleria (S7 §2.12, sorgenti aggiornate in S9-prep, il 18-19/09/2026 e — flint — il 20/09/2026; gabbro il 27/12/2026)
 
 Immagini di presentazione dell'app (icone + screenshot) per la pubblicazione con
 `pebble publish`. **Generate**, mai ritoccate a mano: l'unica sorgente di verità è
@@ -15,7 +15,9 @@ l'emulatore sulla build 0.4.0. Quel settimo, `emery_screenshot_6.png` (layout B
 Staatliches trasparente da uno screenshot **S8-stile** del 04/09/2026, con una foto di
 prova **CC-BY-SA-4.0**), non è mai stato online ed è stato **tolto il 19/09/2026** su
 decisione dell'utente; dal 20/09/2026 i tre flint vengono da tre foto CC0/PD che non sono
-le demo (§«Foto degli screenshot flint»), le cinque emery restano demo CC0.
+le demo (§«Foto degli screenshot flint»), le cinque emery restano demo CC0. → 27/12/2026
+(S24, **D282**): si aggiungono i **quattro gabbro** (Pebble Round 2), scatti del collaudo di
+S22 in emulatore con le demo CC0 (§«Screenshot gabbro»).
 
 | Sorgente | Piattaforma | Dimensioni | Cosa ne esce |
 |---|---|---|---|
@@ -27,6 +29,10 @@ le demo (§«Foto degli screenshot flint»), le cinque emery restano demo CC0.
 | `../../../docs/design/galleria/store040_emery_b_anton_scura.png` (layout B «Ora grande», Anton pieno; emulatore, build 0.4.0 con `GALLERIA_DEBUG_LAYOUT=1`, 18/09/2026) | `emery` | 200x228 | `emery_screenshot_4.png` |
 | `../../../docs/design/galleria/s9_emery_b_francois_trasparente3d_chiara.png` (layout B, Francois One trasparente 3D su demo chiara) | `emery` | 200x228 | `emery_screenshot_5.png` |
 | `../../../docs/design/galleria/store100_flint_l2_gabbiano.png` (**20/09/2026**: «Ora in basso» sul gabbiano all'alba, Unsplash/CC0) | `flint` | 144x168 | `flint_screenshot_3.png` |
+| `../../../docs/design/galleria/s22_gabbro_alto_demo1.png` («Ora in alto», Anton, demo 1 aurora, testo bianco) | `gabbro` (Pebble Round 2) | 260x260 | `gabbro_screenshot_1.png` |
+| `../../../docs/design/galleria/s22_gabbro_grande_demo2.png` («Ora grande», Anton, demo 2 Bryce Canyon, testo nero) | `gabbro` | 260x260 | `gabbro_screenshot_2.png` |
+| `../../../docs/design/galleria/s22_gabbro_basso_demo2.png` («Ora in basso», Anton, demo 2, testo nero) | `gabbro` | 260x260 | `gabbro_screenshot_3.png` |
+| `../../../docs/design/galleria/s22_gabbro_grande_francois_3d.png` («Ora grande», Francois One trasparente 3D, demo 2) | `gabbro` | 260x260 | `gabbro_screenshot_4.png` |
 
 Le **icone** sono un ritaglio quadrato 200x200 dello screenshot emery, centrato
 verticalmente (`y` da 14 a 214, cioè `(228-200)/2`): comprende l'ora grande, la riga
@@ -34,7 +40,7 @@ di stato (batteria / passi / data) e la parte alta della foto. Il ritaglio viene
 ridimensionato con **LANCZOS** alle tre taglie richieste.
 
 Le due foto demo sono **CC0 1.0** (Wikimedia Commons, S9-prep): si possono usare senza
-problemi nelle immagini dello store (vale per i **cinque screenshot emery**; il settimo degli
+problemi nelle immagini dello store (vale per i **cinque screenshot emery** e, dal 27/12/2026, per i **quattro gabbro**; il settimo degli
 extra, `emery_screenshot_6.png` con foto CC-BY-SA-4.0, è stato tolto il 19/09/2026).
 Provenienza, autori e verifica della licenza in
 [`../resources/photos/README.md`](../resources/photos/README.md). I **tre screenshot flint**
@@ -78,6 +84,42 @@ pebble wipe && pebble install --emulator flint && pebble emu-steps 6532 --emulat
 I JPEG sorgente e i `.raw1` stanno nell'archivio locale `~/galleria-gate/bw/` (`src/`, `raw/`,
 `cands/*.json` con i metadati dell'API) e **non** entrano nel repo.
 
+## Screenshot gabbro (27/12/2026, S24, D282)
+
+Quattro scatti del collaudo di **S22** (26/12/2026), presi così come sono: corsa `s22r2` di
+`tools/gate/gate_round.sh`, **emulatore** `gabbro` con l'SDK 4.44 e PebbleOS 4.44.3, ore 10:08,
+6.532 passi, foto demo **CC0** nel ritaglio quadrato di D233. Non vengono da un Round 2 vero. Non
+sono stati rifatti perché da quel collaudo il C dell'orologio non è cambiato. Elenco del set:
+`docs/design/galleria/README.md`, «I quattordici `s22_gabbro_*`».
+
+**Angoli trasparenti**: lo schermo è tondo e `pebble screenshot` lascia trasparente ciò che sta fuori
+dal cerchio (14.504 pixel su 67.600 in ognuno dei quattro). I file restano così, in **RGBA**: convertiti
+in RGB come gli altri avrebbero gli angoli neri. Lo store conserva la trasparenza (visto su altre
+app); come la mostri l'app Pebble sul telefono non è verificato.
+
+## Caricamento e verifica (S24, D281)
+
+Gli screenshot si caricano **con la release 1.4.0**: un solo `pebble publish` con
+`--replace-screenshots` e l'insieme **completo** dei 12 file, nell'ordine emery, flint, gabbro. È il
+modo, dalla riga di comando, di togliere i tre flint vecchi. Che cosa cancella il flag lo decide il
+server: mai usarlo con una parte sola delle piattaforme (potrebbero sparire i cinque emery) e mai
+mandare i flint senza (si aggiungerebbero ai vecchi). Comando e record dell'esito: [`PUBLISH.md`](PUBLISH.md).
+
+Dopo il publish, in sola lettura:
+
+```bash
+. ~/ProgettiClaude/Pebble/tools/pebble-env.sh
+cd ~/ProgettiClaude/Pebble/apps/galleria
+pebble app-update | python3 -I store/verifica_screenshot.py store emery=5 flint=3 gabbro=4   # atteso: ESITO: 0 problemi
+python3 -I store/verifica_screenshot.py --selftest                                          # la logica, senza rete
+```
+
+`pebble app-update` va lanciato **senza opzioni**: così legge soltanto. La sua uscita contiene dati
+dell'account: non salvarla nel repo né incollarla altrove (`PUBLISH.md` la tiene in `~/galleria-gate/`, fuori
+dal repo); lo script non la stampa. Confronta numero, ordine, misura e pixel, con gli
+angoli composti su nero. Uscita 0 = tutto a posto; 1 = almeno un `KO` (le immagini possono comparire in
+ritardo: aspettare e rileggere); 2 = controllo non fatto (rete, scheda in un formato inatteso, file che manca).
+
 ## Rigenerazione
 
 ```bash
@@ -87,7 +129,9 @@ python3 store/make_assets.py --check     # verifica senza scrivere (exit 1 se qu
 ```
 
 Richiede solo la stdlib di Python 3 e **Pillow**. Lo script fallisce subito se una
-sorgente manca o non ha le dimensioni attese.
+sorgente manca o non ha le dimensioni attese. Dal 27/12/2026 (S24) `--check` fallisce anche se una
+piattaforma ha più di 5 screenshot, se in `store/` c'è un `*_screenshot_*.png` in più (un comando con un
+glob lo caricherebbe) o se un gabbro non è 260x260 con gli angoli trasparenti della sua sorgente.
 
 ## File prodotti
 
@@ -104,22 +148,31 @@ sorgente manca o non ha le dimensioni attese.
 | `emery_screenshot_4.png` | 200x228 | RGB | layout B «Ora grande», Anton pieno su aurora: **online al 19/09/2026**, dalla dashboard come sopra |
 | `emery_screenshot_5.png` | 200x228 | RGB | layout B, Francois One trasparente 3D su demo chiara: **online al 19/09/2026**, dalla dashboard come sopra |
 | `flint_screenshot_3.png` | 144x168 | RGB | **20/09/2026**: «Ora in basso» sul gabbiano all'alba; **da caricare dalla dashboard** al posto di quello online dal 19/09 (layout B su demo chiara) |
+| `gabbro_screenshot_1.png` | 260x260 | RGBA | **27/12/2026**: Pebble Round 2, «Ora in alto» sull'aurora; si carica con la release 1.4.0 |
+| `gabbro_screenshot_2.png` | 260x260 | RGBA | **27/12/2026**: «Ora grande», Anton, su Bryce Canyon; come sopra |
+| `gabbro_screenshot_3.png` | 260x260 | RGBA | **27/12/2026**: «Ora in basso» su Bryce Canyon; come sopra |
+| `gabbro_screenshot_4.png` | 260x260 | RGBA | **27/12/2026**: «Ora grande», Francois One trasparente 3D, su Bryce Canyon; come sopra |
 
 `store/` ha così **8 screenshot** (5 emery + 3 flint) + 3 icone. I 5 emery sono quelli online al
 19/09/2026; i 3 flint sono **nuovi dal 20/09/2026** e vanno caricati dalla dashboard (dalla CLI gli
 screenshot si sostituiscono solo dentro una release, `PUBLISH.md` §9): finché non lo sono, online
 restano i tre precedenti (demo Bryce Canyon, demo aurora, layout B su demo chiara).
+→ 27/12/2026 (S24): gli screenshot sono **12** (5 emery + 3 flint + 4 gabbro), più le 3 icone. I tre flint
+non sono mai stati caricati dalla dashboard: si caricano **con la release 1.4.0**, insieme ai gabbro (D281,
+§«Caricamento e verifica»); vale anche per le tre righe «da caricare dalla dashboard» della tabella. L'esito
+sta nel record della release in testa a [`PUBLISH.md`](PUBLISH.md).
 
 Gli screenshot conservano i pixel della sorgente in `docs/design/galleria/` (nessun
 ridimensionamento); l'unica differenza rispetto a quei file è la conversione da RGBA
-a **RGB** (canale alfa opaco e inutile, rimosso).
+a **RGB** (canale alfa opaco e inutile, rimosso). → 27/12/2026 (S24): i gabbro restano **RGBA**, con pixel e
+trasparenza identici alla sorgente.
 
 Le copie **online** non sono gli stessi file (verificato il 19/09/2026): lo store
 **ri-codifica tutti i PNG in modalità palette** — gli emery (13-18 KB contro i 37-59 KB
 del repo) con pochi pixel diversi (differenza media 0,04-0,14 su 255, 19-24 colori
 online), i flint (2,8-3,1 KB) pixel-identici a 2 colori —, quindi **nessuno è
 byte-identico**. `make_assets.py --check` confronta con i **file del repo**, non con lo
-store.
+store. → 27/12/2026 (S24): con lo store confronta `verifica_screenshot.py`.
 
 ### File di testo
 
@@ -132,6 +185,10 @@ Non sono generati: si scrivono a mano, solo in **inglese** e solo **ASCII**, e h
 | `release_notes_1.2.0.txt` | 251 | note della **1.2.0**, **pubblicate il 24/12/2026** (S20; record in testa a `PUBLISH.md`) |
 | `release_notes_1.1.0.txt` | 658 | note della **1.1.0**, **pubblicate il 24/12/2026** (record in testa a `PUBLISH.md`) |
 | `release_notes_1.0.0.txt`, `release_notes_0.4.0.txt`, `release_notes_0.2.0.txt`, `release_notes_0.1.0.txt` | 506, 697, 473, 522 | pubblicate con le rispettive release |
+
+→ 27/12/2026 (S24, **D283**): con la **1.4.0** `description.txt` passa al testo nuovo (1.073 caratteri con il newline
+finale) e si aggiunge `release_notes_1.4.0.txt` (749). Testi pronti, non ancora usati: l'esito sta nel record della release
+in testa a `PUBLISH.md`.
 
 ### Nome degli screenshot
 
@@ -167,6 +224,9 @@ pebble publish \
   --icon-large  store/icon_144.png \
   --screenshots store/emery_screenshot_1.png store/flint_screenshot_1.png
 ```
+
+→ 27/12/2026 (S24): è un esempio della prima release. Per la 1.4.0 i file sono tutti e 12, con
+`--replace-screenshots` (§«Caricamento e verifica»).
 
 Il **comando completo** per S9 (nome, versione, descrizione, release notes, `--source`,
 `--non-interactive`, `--no-gif-all-platforms`) e i prerequisiti stanno in

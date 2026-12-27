@@ -12,12 +12,12 @@ solo** (bianco o nero, in base alla foto).
 > un'installazione esistente, l'iPhone e il Pebble 2 Duo. Le novità della 1.1.0 sono qui sotto; serve
 > **PebbleOS 4.44.3 o più recente** («Requisiti»).
 >
-> Sul ramo git `main` i sorgenti sono quelli della **1.3.0**, **non pubblicata**: ha una funzione in più,
+> La **1.3.0** non è mai stata pubblicata: ha una funzione in più,
 > l'**aspetto dell'ora foto per foto** (25/12/2026). Qui sotto è segnata «dalla 1.3.0», ma chi usa lo store
 > la vedrà con la **1.4.0**: la prossima release è una sola (decisione dell'utente, **D247**).
 >
-> Sul ramo `round2`, cioè questo, i sorgenti sono quelli della **1.4.0**, **in lavorazione e non pubblicata**
-> (27/12/2026): la 1.3.0 più il **Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori). Ci sono la foto,
+> Sul ramo git `main` i sorgenti sono quelli della **1.4.0**, **non ancora pubblicata** (27/12/2026, S24: unito il
+> ramo `round2`; l'esito della release starà in testa a `store/PUBLISH.md`): la 1.3.0 più il **Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori). Ci sono la foto,
 > l'ora dentro il cerchio nelle tre disposizioni e la pagina delle impostazioni, provate **solo in emulatore**
 > e sul PC: nessun Round 2 vero («Limiti noti»). Chi ha un Pebble Time 2 o un Pebble 2 Duo non vede differenze
 > sull'orologio rispetto alla 1.3.0; nella pagina cambiano l'«Aiuto», che non ha più l'avviso di avvio lento, e
@@ -77,9 +77,9 @@ rifacimento (`s10_page_*.png`, `s11_page_es_settings.png`, `s11_page_pt_settings
 ## Requisiti
 
 - **Orologio**: Pebble Time 2 (`emery`) oppure Pebble 2 Duo (`flint`), gli unici due della versione nello
-  store. Le piattaforme compilate sono in `targetPlatforms` di `package.json`: ramo `round2` = emery, flint,
-  gabbro; `main` e la procedura di release = emery, flint, finché il Round 2 non esce. La build per `gabbro`
-  è completa ma non pubblicata, e provata solo in emulatore.
+  store. Le piattaforme compilate sono in `targetPlatforms` di `package.json`: emery, flint,
+  gabbro, anche su `main` e nella procedura di release dal 27/12/2026 (S24). La build per `gabbro`
+  è completa ma non ancora pubblicata, e provata solo in emulatore.
 - **Firmware minimo**: dalla **1.1.0** serve **PebbleOS 4.44.3 o più recente**, perché da quella
   versione le release si compilano con l'SDK **4.44** (decisione **D168**). La **1.0.0**, la
   release precedente, gira da PebbleOS **4.32.0** in su: era compilata, come tutte le precedenti, con
@@ -405,7 +405,7 @@ impostazioni e tocca Salva.
 - **12 foto** al massimo **in tutto**, anche con più orologi sullo stesso telefono: chi ne ha 12 sul Pebble Time 2 e
   collega un Pebble Round 2 deve toglierne qualcuna per aggiungerne. Anche le **impostazioni generali** sono in
   comune.
-- **Un solo formato per orologio**: `raw6` per emery, `raw1` per flint, `raw6r` per gabbro (ramo `round2`). La
+- **Un solo formato per orologio**: `raw6` per emery, `raw1` per flint, `raw6r` per gabbro (dalla 1.4.0). La
   pagina invia solo il
   formato dell'orologio collegato: una foto caricata da un Pebble Time 2 non è pronta per un Pebble
   2 Duo (la tessera lo segnala con «da togliere e riaggiungere»; dalla 1.4.0 con «solo per Time 2»).
@@ -454,7 +454,7 @@ impostazioni e tocca Salva.
 - L'**aspetto foto per foto** (1.3.0) è provato solo in emulatore, sul PC e in Firefox: su
   un orologio o un telefono veri non è mai girato. Se la stessa foto ha aspetti diversi su due telefoni,
   vince l'ultimo che si collega.
-- Il **Pebble Round 2** (ramo `round2`, 1.4.0 in lavorazione) è completo sull'orologio e, dal 27/12/2026, nella pagina:
+- Il **Pebble Round 2** (dalla 1.4.0, non ancora pubblicata) è completo sull'orologio e, dal 27/12/2026, nella pagina:
   una foto aggiunta lì arriva all'orologio. Ma **vale solo per l'emulatore**: nessun Round 2 vero è mai stato
   provato, quindi resa dello schermo, leggibilità vicino al bordo, tempi e consumo non si conoscono. La pagina per
   il Round 2 si è vista solo in Firefox e in un motore WebKit da banco, mai dentro l'app Pebble di un telefono
@@ -585,7 +585,7 @@ Dietro l'**aspetto foto per foto** (1.3.0, 25/12/2026, non pubblicata: uscirà c
 - **Tornando alla 1.2.0** con almeno una foto con aspetto proprio l'album resta vuoto finché il telefono
   non rimanda le sue foto, e gli aspetti si perdono: `store/PUBLISH.md`, «Ritorno indietro».
 
-Dietro il **Pebble Round 2** (1.4.0, 26–27/12/2026, in lavorazione sul ramo `round2`, provata solo in
+Dietro il **Pebble Round 2** (1.4.0, 26–27/12/2026, nata sul ramo `round2` e ora su `main`, provata solo in
 emulatore; spec `../../docs/design/galleria-s21-round2.md` per la foto,
 `../../docs/design/galleria-s22-round2-ora.md` per l'ora e
 `../../docs/design/galleria-s23-round2-pagina.md` per la pagina):
@@ -625,13 +625,13 @@ pebble clean && pebble build 2>&1 | grep -A4 "MEMORY USAGE"   # SDK 4.44: svilup
 python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health \
   --expect-platforms emery,flint,gabbro --max-fw-min 4.44.3 \
   --expect-version 1.4.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 \
-  build/galleria.pbw                                         # controllo di SVILUPPO sul ramo round2: uscita 0
-# Il controllo di RELEASE è un altro (qui sotto): si fa da main, sul file congelato, con DUE piattaforme
+  build/galleria.pbw                                         # controllo di SVILUPPO: uscita 0
+# Il controllo di RELEASE ha le stesse attese (S24: tre piattaforme), ma si fa sul file congelato (qui sotto)
 
 pebble install --emulator emery --logs
 pebble screenshot --emulator emery --no-open shot_emery.png
 pebble install --emulator flint && pebble screenshot --emulator flint --no-open shot_flint.png
-pebble install --emulator gabbro && pebble screenshot --emulator gabbro --no-open shot_gabbro.png   # solo sul ramo round2: foto e ora dentro il cerchio
+pebble install --emulator gabbro && pebble screenshot --emulator gabbro --no-open shot_gabbro.png   # foto e ora dentro il cerchio
 
 make -C test                  # tutti i test host: C (gcc), node, selftest Python (uscita 0 in 184 s il 27/12/2026, S23; 29 bersagli C)
 make -C test ctest            # i soli test C, anche con -j8
@@ -659,10 +659,9 @@ python3 ../../tools/photo_prep.py --formats raw6r --out /tmp/prep --name prova -
 ```
 
 **Controllo di release.** Il comando qui sopra è quello di sviluppo e non basta per pubblicare: la release si fa
-**da `main`**, mai dal ramo `round2`, e sul file congelato fuori dal repo (`store/PUBLISH.md`). La prossima è
-la 1.4.0 (**D247**); la sua procedura, con le piattaforme da aspettarsi, si scrive nel blocco 5 del piano.
-Fino ad allora la procedura di release aspetta **due** piattaforme e rifiuta un pacchetto fatto dal ramo
-`round2`: è voluto.
+**da `main`** e sul file congelato fuori dal repo (`store/PUBLISH.md`). La prossima è
+la 1.4.0 (**D247**). Dal 27/12/2026 (S24, blocco 5) `round2` è unito a `main` e la procedura di release aspetta
+**tre** piattaforme: emery, flint, gabbro.
 
 ### Sull'orologio reale (S8)
 
@@ -720,9 +719,9 @@ che invecchiano.
 - **Codice dell'app**: **MIT** — decisione **U1** presa dall'autore il **05/09/2026**. Il testo integrale è in
   **`LICENSE`** nella radice del repository («Copyright (c) 2026 **Rediro**»); il repository
   (`https://github.com/Rediro-MC/galleria-da-polso`) è pubblico (decisione **U4**).
-- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.4.0** sul
-  ramo `round2` (Pebble Round 2, in lavorazione, non pubblicata), **1.3.0** su `main` (aspetto foto
-  per foto, non pubblicata: uscirà dentro la 1.4.0) e **1.2.0** nello store, pubblicata il **24/12/2026**
+- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.4.0** su
+  `main` (Pebble Round 2, non ancora pubblicata; dentro c'è la **1.3.0**, aspetto foto
+  per foto, mai uscita da sola) e **1.2.0** nello store, pubblicata il **24/12/2026**
   (stesso programma della 1.1.0, permessi nuovi); prima della 1.2.0 la **1.1.0**, dello stesso giorno (novità in «Che cosa cambia nella 1.1.0»), la **1.0.0** del
   **20/09/2026** (le cinque novità di **S14**: vedi «Dettagli tecnici») e la **0.4.0** del
   **18/09/2026** (spagnolo e portoghese più la pagina delle impostazioni rifatta;

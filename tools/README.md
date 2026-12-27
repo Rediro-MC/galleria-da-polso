@@ -2378,6 +2378,8 @@ stessa lista già interpretata, `usesPermissionsNull` dice se il campo c'è ma v
 emery, flint, finché il Round 2 non esce; hello-emery e heapprobe = emery, flint sempre. Una build di Galleria dal ramo
 `round2` si controlla quindi con `--expect-platforms emery,flint,gabbro --expect-version 1.4.0`; con le attese di release a
 due piattaforme viene rifiutata, ed è voluto: ferma un pacchetto preso dal ramo sbagliato. Il tool conosceva già `gabbro`.
+→ 27/12/2026 (S24): `round2` è unito a `main`: Galleria ha tre piattaforme anche su `main` e nella procedura di release, che ora
+aspetta `emery,flint,gabbro`. hello-emery e heapprobe restano a due.
 
 Esempio reale (24/12/2026), sul file congelato della 1.2.0 (qui `~` sta per il percorso intero che il tool stampa):
 

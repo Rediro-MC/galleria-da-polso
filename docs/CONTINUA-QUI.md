@@ -1,20 +1,35 @@
 # CONTINUA QUI — stato lavori progetto Pebble
 
-> **Aggiornato: 27/12/2026 (S23, blocco 4 del piano S19: la **pagina sul telefono** conosce il Pebble Round 2; due orologi sullo stesso
+> **Aggiornato: 27/12/2026, sera (S24, blocco 5: release 1.4.0 in corso).** L'utente ha chiesto commit su GitHub e release nello store.
+> - I blocchi 3 e 4 sono **committati** (`5d816b3`) e caricati su `round2`; `round2` è **unito a `main`** («Dove sta il lavoro»).
+> - Prima del commit, controllo sulle informazioni private: niente di privato fra i file caricati, quattro ritocchi.
+> - Rilettura dell'insieme prima della release: **via libera**, nessun rilievo sul codice.
+> - **La 1.4.0 NON è ancora pubblicata**: l'esito starà nel record della release, in testa a `apps/galleria/store/PUBLISH.md`.
+> - Vale ancora solo per emulatore e PC: nessun Round 2 vero è mai stato provato (D184, D242, D260).
+>
+> Decisioni di S24, le prime tre dell'utente, le altre dell'orchestratore:
+> - **D278**: commit e push dei blocchi 3 e 4, unione in `main`, release 1.4.0, caricamento degli screenshot flint rifatti il 20/09;
+> - **D279**: si pubblica senza la prova sul Pebble Time 2 con «Galleria Test»; si fa dopo, con l'app presa dallo store;
+> - **D280**: il trattino al posto dei passi alle 00:00 non si corregge in questa release;
+> - **D281**: screenshot dello store con `--replace-screenshots` e l'insieme completo, 12 file (5 emery, 3 flint, 4 gabbro);
+> - **D282**: quattro screenshot del Round 2, 260×260 con gli angoli trasparenti, presi dagli scatti di S22;
+> - **D283**: descrizione e note di rilascio in inglese, con «tested only in the emulator» per il Round 2.
+>
+> **Prima: 27/12/2026 (S23, blocco 4 del piano S19: la **pagina sul telefono** conosce il Pebble Round 2; due orologi sullo stesso
 > telefono; via l'avviso «si avvia lentamente». ✅ al banco, gate verde: test su PC, passi nuovi del collaudo e regressione finale in emulatore.
 > Il C dell'orologio non è cambiato.
 > ⚠️ **I blocchi 3 e 4 NON sono committati** (D241, dell'utente): stanno solo nell'albero di lavoro del ramo **`round2`**, sopra `453e160`;
 > prima di cambiare ramo leggere «Dove sta il lavoro». Vale solo per emulatore e PC: nessun Round 2 vero è mai stato provato (D184, D242, D260).
 > **Niente è pubblicato**: nello store c'è la 1.2.0. Uscirà una sola release, la **1.4.0** (D247).
-> Prossima cosa: il blocco 5, collaudo finale e release, quando l'utente lo chiede).**
+> Prossima cosa: il blocco 5, collaudo finale e release, quando l'utente lo chiede → 27/12/2026 (S24): blocchi 3 e 4 committati, blocco 5 in corso).**
 >
-> **Prima: 26/12/2026 (S22, blocco 3 del piano S19: l'**ora** dentro il cerchio del Pebble Round 2, nelle tre disposizioni; via la
+> **Prima di S23: 26/12/2026 (S22, blocco 3 del piano S19: l'**ora** dentro il cerchio del Pebble Round 2, nelle tre disposizioni; via la
 > conversione dei dati di settembre; prove di robustezza. ✅ al banco: collaudo in emulatore verde sul Round 2 (`s22r2`) e
 > regressione verde su Pebble Time 2 e Pebble 2 Duo. ⚠️ **Il lavoro NON è committato** (D241, dell'utente): sta solo nell'albero di lavoro del ramo
 > **`round2`**, sopra `453e160`; prima di cambiare ramo leggere «Dove sta il lavoro». Vale solo per l'emulatore: nessun Round 2 vero è mai
 > stato provato (D184, D242), e la pagina sul telefono non lo conosce ancora. **Niente è pubblicato**: nello store c'è la 1.2.0.
 > Uscirà una sola release, la **1.4.0** (D247): la 1.3.0 non esce da sola.
-> Prossima cosa: il blocco 4, la pagina sul telefono, quando l'utente lo chiede → 27/12/2026 (S23): fatto).**
+> Prossima cosa: il blocco 4, la pagina sul telefono, quando l'utente lo chiede → 27/12/2026 (S23): fatto; → (S24): committato).**
 >
 > **Prima ancora: 26/12/2026 (S21, blocco 2 del piano S19: la **foto** sul Pebble Round 2. ✅ al banco, collaudo in emulatore verde su tutte
 > e tre le piattaforme, sul ramo **`round2`**, versione in lavorazione **1.4.0** (D223, dell'utente). Vale solo per l'emulatore:
@@ -31,45 +46,18 @@
 
 ## Dove sta il lavoro: due rami git
 
-- **`round2`**: il lavoro sul Pebble Round 2, versione 1.4.0 (D224; nato da `0ec5ac3`, la 1.3.0). Lo stato più recente è qui.
-- **`main`**: la 1.3.0, che non uscirà da sola (D247). Lì i documenti non parlano dei blocchi 2, 3 e 4, e chi clona il repo si trova lì.
+- **`main`**: da S24 (27/12/2026) si lavora qui. Ha la **1.4.0**: dentro ci sono l'aspetto dell'ora foto per foto (la 1.3.0) e tutto il lavoro
+  sul Pebble Round 2 (blocchi 2, 3 e 4).
+- **`round2`**: unito a `main` il 27/12/2026 (D261, D278), senza un commit di unione: all'unione i due rami puntavano allo stesso commit, `5d816b3`. Resta allineato a
+  `main` e si può cancellare quando lo decide l'utente.
 
-⚠️ **27/12/2026 (S23): i blocchi 3 e 4 sono NON committati**, tutti e due nell'albero di lavoro di `round2` sopra il commit `453e160`: codice, test,
-strumenti e documenti, con diversi file nuovi che git non conosce ancora. L'utente vuole commit e push più avanti (**D241**). Fino ad allora:
+I blocchi 2, 3 e 4 sono tutti nei commit. Il push di `main` e la sua CI fanno parte della release in corso: l'esito starà nel record in testa a
+`apps/galleria/store/PUBLISH.md`.
 
-- **su GitHub i blocchi 3 e 4 non ci sono**: un clone di `round2` si ferma al blocco 2;
-- **non cambiare ramo**: git si rifiuta, oppure si porta dietro le modifiche nell'altro ramo. Per leggere un file di `main` basta
-  `git show main:<percorso>`;
-- **mai** `git restore`, `git checkout -- <file>`, `git reset --hard` o `git clean`: il lavoro non si recupera da git;
-- **copia di sicurezza** dell'albero di lavoro, fuori dal repo, con dentro i blocchi 3 e 4 (D274):
-  `~/galleria-gate/s23-2026-12-27/copia-albero-round2/` (27/12/2026, fatta dall'orchestratore dopo l'ultima modifica ai documenti;
-  ora esatta ed elenco dei file nel `LEGGIMI.txt` della copia). Quella di S22
-  (`~/galleria-gate/s22-2026-12-26/copia-albero-round2/`, D258) si ferma al blocco 3;
-- **chi farà il commit** (quando l'utente lo chiede) aggiunga con `git add` anche i **42 file nuovi** (`git status`, voci `??`):
-  - **14 del blocco 3**: in `apps/galleria/` `src/c/ui_time_rnd.h`, `src/c/gal_chk.c`, `src/c/gal_chk.h`, `test/test_ui_time.c` e, in `test/shim/`,
-    `gen_strip_ink.py`, `sysfont_metrics.h`, `sysfont_probe.txt`, `ui/pebble.h`, `ui_gfx_fake.c`, `ui_gfx_fake.h`; in `tools/`
-    `gen_sysfont_metrics.py`, `gate/foglio.py`, `gate/gen_tinte.py`; `docs/design/galleria-s22-round2-ora.md`;
-  - **4 del blocco 4**: `apps/galleria/test/preview_oracle.c`, `apps/galleria/test/test_preview_oracle.js`, `tools/gate/estrai_save.py`,
-    `docs/design/galleria-s23-round2-pagina.md`;
-  - **gli scatti** in `docs/design/galleria/`: 14 `s22_gabbro_*.png` e 10 `s23_*.png`.
+Storia: dal 26 al 27/12/2026 i blocchi 3 e 4 sono stati solo nell'albero di lavoro di `round2` (D241, dell'utente), con una copia di sicurezza fuori dal
+repo (`~/galleria-gate/s23-2026-12-27/copia-albero-round2/`, D274). Sono entrati tutti nel commit `5d816b3`.
 
-  Se manca uno dei file di codice la CI diventa rossa: per i due `gal_chk.*` solo grazie alle tre build di prova (**D259**), quindi anche
-  `.github/workflows/build.yml`, modificato in S22, deve entrare nel commit. Se mancano i due `.md` o gli scatti non se ne accorge nessuno. Un file **modificato**
-  lasciato indietro, invece, può non farsi notare: dopo il commit `git status` deve essere vuoto.
-
-A lavoro committato, e solo allora:
-
-```bash
-git switch round2      # il lavoro sul Round 2 (dopo un clone: la prima volta crea il ramo locale da origin)
-git switch main        # la 1.3.0
-```
-
-Prima di cambiare ramo l'albero deve essere pulito (`git status`). Dopo, rifare `pebble clean && pebble build`: `build/` non è in git e resta quella
-del ramo di prima. Le correzioni fatte su `main` si riportano su `round2`; l'unione di `round2` in `main` si fa a blocchi finiti, quando la chiede l'utente
-(**D261**).
-
-**Piattaforme**: ramo `round2` = emery, flint, gabbro; `main` e la procedura di release = emery, flint, finché il Round 2 non esce;
-hello-emery e heapprobe = emery, flint sempre. La prossima release, la 1.4.0, è a tre piattaforme e si fa da `main` dopo l'unione.
+**Piattaforme**: emery, flint, gabbro, anche su `main` e nella procedura di release; hello-emery e heapprobe = emery, flint sempre.
 
 ## Stato corrente
 
@@ -528,8 +516,20 @@ hello-emery e heapprobe = emery, flint sempre. La prossima release, la 1.4.0, è
   passi sono verdi. C'è un passo nuovo, tre build di prova di Galleria (**D259**), mai girato su GitHub.
   → 27/12/2026 (S23): nemmeno sul blocco 4 (niente push). `build.yml` non è cambiato in questo blocco: i controlli nuovi stanno dentro
   `make -C apps/galleria/test`, che la CI lancia già. In locale, su una copia pulita, i suoi passi sono verdi.
+  → 27/12/2026 (S24): push di `5d816b3` su `round2`; la CI è **verde**, run 52154662043, 4 job su 4.
 
 ## Prossimo passo — blocco 5, il collaudo finale e la release 1.4.0
+
+→ **27/12/2026 (S24): blocco 5 in corso**, su richiesta dell'utente (D278).
+- **Fatto**: commit e push dei blocchi 3 e 4 (`5d816b3`); unione di `round2` in `main`; rilettura dell'insieme, via libera. Il collaudo che vale è quello
+  finale di S23: i sorgenti sono gli stessi, al byte.
+- **Manca**: il publish della 1.4.0, solo dopo il push di `main` e la CI verde; le verifiche sullo store; il record della release in testa a
+  `apps/galleria/store/PUBLISH.md`; il tag `v1.4.0`.
+- **Punti «Aperti per l'utente»** qui sotto: **1 chiuso** (D278; le scelte dell'orchestratore restano rovesciabili); **3 chiuso** (D280: il trattino resta
+  com'è in questa release); **4 chiuso** (D279: si pubblica senza la prova, che si fa dopo con l'app presa dallo store); **2, 5 e 6 restano aperti**;
+  **7**: i tre `CLAUDE.md` sono entrati nel commit così com'erano a fine S23.
+
+Il testo che segue è quello di S23.
 
 **27/12/2026 (S23).** I blocchi 3 e 4 sono nell'albero di lavoro del ramo `round2`, non committati. Con il blocco 4 le funzioni del Round 2 ci sono
 tutte: foto, ora e pagina, provate solo in emulatore e su PC.
@@ -562,7 +562,7 @@ fuso) e D239 (via la conversione); 12 → D242; 13 → D243; 14 → D244; 15 →
 la 1.4.0 (D247). L'elenco di che cosa guardare al punto 2 serve ancora, per la prova breve della 1.4.0. Il punto 1 è rinviato (lettura
 da confermare, qui sopra). → 27/12/2026 (S23): del punto 1, la prima domanda è chiusa (D262, resta com'è); la seconda resta senza risposta e non blocca.
 
-Il commit e il push **della 1.3.0** sono fatti (`0ec5ac3`; i blocchi 3 e 4 invece no). L'elenco di allora:
+Il commit e il push **della 1.3.0** sono fatti (`0ec5ac3`; i blocchi 3 e 4 invece no → 27/12/2026 (S24): fatti anche quelli, `5d816b3`). L'elenco di allora:
 
 1. **Due domande per l'utente**, che non bloccano la release (oggi: solo le cifre, bordo generale):
    - nell'anteprima delle foto **già salvate** vanno bene solo le cifre su fondo neutro, o è meglio la miniatura ingrandita e sfocata,
@@ -746,7 +746,7 @@ vanno in `apps/galleria/PIANO.md` §8 e in `docs/design/galleria-s13-ux-casual.m
    `docs/design/galleria-af-aspetto-per-foto.md` (D205–D222, la 1.3.0); per il Pebble Round 2
    `docs/design/galleria-s21-round2.md` (D223–D237, la foto) e `docs/design/galleria-s22-round2-ora.md` (D238–D259, l'ora; da leggere
    prima di toccare `ui_time.c`, `ui_time_rnd.h` o `storage.c`) e `docs/design/galleria-s23-round2-pagina.md` (D260–D277, la pagina e i due
-   orologi; da leggere prima di toccare `album.js`, `index.js`, la pagina o l'anteprima), ramo `round2`; indice di tutte le specifiche in `docs/design/README.md`.
+   orologi; da leggere prima di toccare `album.js`, `index.js`, la pagina o l'anteprima), su `main` da S24; indice di tutte le specifiche in `docs/design/README.md`.
    Richiesta iniziale: `docs/design/galleria-richiesta-iniziale.txt`.
 4. `PIANO-SVILUPPO-PEBBLE.md` (§1 decisioni, §3 numeri, §7–§10 regole, §15 rischi aperti, §17 istruzioni) e
    `README.md` (§«Ripartire su un computer nuovo», §«Struttura»).
@@ -847,6 +847,7 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
 
 - **Dal blocco 4 (S23, 27/12/2026)**, elenco completo nella specifica `docs/design/galleria-s23-round2-pagina.md` §6.5 e §11:
   - **commit e push** dei blocchi 3 e 4 (D241): solo su richiesta dell'utente; intanto vale la copia di sicurezza («Dove sta il lavoro»);
+    → 27/12/2026 (S24): fatto, `5d816b3` su `round2` (D278);
   - **nessun Round 2 vero e nessun telefono vero**: la pagina con il Round 2 è provata solo in Firefox e in un motore WebKit da banco. In emulatore
     arriva dal dev server, non da un URL `data:` come sul telefono;
   - **lunghezza dell'URL**: su Time 2 e Round 2 è già ad album vuoto (212.275 e 212.276 caratteri) più lungo del massimo mai aperto su un telefono vero
@@ -859,6 +860,7 @@ hanno una voce propria in §8 (sono più vecchie della sezione).
   - quattro commenti del C citano ancora l'avviso tolto (`storage.c` due, `storage.h`, `sync_proto.c`): si riscrivono quando il C cambierà.
 - **Dal blocco 3 (S22, 26/12/2026)**, elenco completo in `apps/galleria/PIANO.md` §7.1:
   - **commit e push** (D241): solo su richiesta dell'utente; intanto vale la copia di sicurezza («Dove sta il lavoro»);
+    → 27/12/2026 (S24): fatto, `5d816b3` su `round2` (D278);
   - **nessun Round 2 vero** (D184, D242): il margine di 6 px dal bordo è una scelta prudente, non una misura del vetro;
   - **la pagina non conosce il Round 2** (blocco 4): niente foto dalla pagina e niente anteprima rotonda;
     → 27/12/2026 (S23): fatto;

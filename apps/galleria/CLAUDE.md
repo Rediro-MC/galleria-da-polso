@@ -1,12 +1,12 @@
 # CLAUDE.md — app **Galleria** (`apps/galleria`)
 
 Watchface per Pebble Time 2 (`emery`) + Pebble 2 Duo (`flint`): foto dal telefono a rotazione come sfondo,
-ora grande e nitida, colore testo automatico. Sul ramo git `round2` c'è anche il Pebble Round 2 (`gabbro`, 260×260 rotondo): la foto (blocco 2),
+ora grande e nitida, colore testo automatico. C'è anche il Pebble Round 2 (`gabbro`, 260×260 rotondo): la foto (blocco 2),
 l'ora (blocco 3, S22) e la pagina sul telefono (blocco 4, S23) ci sono, **solo in emulatore**. Valgono **tutte** le regole di
 `../../CLAUDE.md` (root); qui solo ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (sessione S22,
 26/12/2026: SDK 4.44, heap in emulatore con fw 4.44.3; in S23 il C non è cambiato)** e riguardano i sorgenti di questo ramo, la **1.4.0** in lavorazione. Il codice macchina
 di emery e flint **non è più** quello della **1.3.0** (aspetto dell'ora foto per foto, D222): cambia il solo `storage.c`, senza la conversione dei dati
-di settembre (D239, −632 B). La 1.3.0 è su `main`, su GitHub, **non pubblicata**, e non uscirà da sola: esce tutto con la 1.4.0 (D247).
+di settembre (D239, −632 B). Su `main` da S24 (27/12/2026) c'è la 1.4.0; la 1.3.0, **non pubblicata**, non uscirà da sola: esce tutto con la 1.4.0 (D247).
 Né lei né la 1.4.0 sono mai state provate su un orologio o un telefono veri. **Online c'è la 1.2.0**, senza gli aspetti per foto: il suo C è
 quello della 1.1.0 (D192); il 25/12/2026 la 1.1.0 e la 1.2.0 hanno girato sul Pebble Time 2 dell'utente, PebbleOS 4.48.3 e
 telefono Android, con una foto sola (che cosa si è visto e che cosa no è in fondo a questo file). La fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
@@ -34,7 +34,7 @@ telefono Android, con una foto sola (che cosa si è visto e che cosa no è in fo
 8. Per la **1.3.0** (aspetto dell'ora foto per foto: sessione AF, 25/12/2026, fuori dal piano S19 e prima del blocco 2; non pubblicata):
    `../../docs/design/galleria-af-aspetto-per-foto.md` (§1 decisioni D205–D222, §2 contratto C, §3 PKJS, §4 pagina, §5 prove, §7
    domande per l'utente). Da leggere prima di toccare persist, protocollo, `ui_time.c` o la sezione «Aspetto dell'ora» della pagina.
-9. Per il **blocco 2** (S21, 1.4.0 in lavorazione sul ramo `round2`: la foto sul Pebble Round 2):
+9. Per il **blocco 2** (S21, 1.4.0, nata sul ramo `round2` e da S24 su `main`: la foto sul Pebble Round 2):
    `../../docs/design/galleria-s21-round2.md` (§1 decisioni D223–D237, §3 formato raw6r, §4 orologio, §5 telefono, §8 gate e soglie, §9 che cosa manca).
 10. Per il **blocco 3** (S22, stesso ramo e stessa versione: l'ora dentro il cerchio, via la conversione dello schema 1, build di prova per la robustezza):
    `../../docs/design/galleria-s22-round2-ora.md` (§1 decisioni D238–D259, §3 geometria, §4 C e build di prova, §5 persist, §7 robustezza, §8 gate, §9 che
@@ -51,8 +51,8 @@ pebble build 2>&1 | grep -A4 "MEMORY USAGE"            # annotare in PIANO.md §
 pebble clean && pebble build                             # S18/D168: build di RELEASE = SDK attivo 4.44, senza GALLERIA_DEFINES, solo da `main`: controllo e passi in store/PUBLISH.md
 #   (S20/D192: si pubblica il file CONGELATO nato da questa build, con il suo SHA-256, senza ricompilare)
 python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint,gabbro --max-fw-min 4.44.3 --expect-version 1.4.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 build/galleria.pbw   # D170, D201, attese di S20: uscita 0
-#   questo è il controllo di SVILUPPO del ramo `round2` (1.4.0, D223). La RELEASE si fa da `main` (lì `package.json` dice 1.3.0, D222) con `--expect-platforms emery,flint`:
-#   un `.pbw` di questo ramo lì viene rifiutato, ed è voluto. La prossima release è la 1.4.0 (D247), dopo l'unione in `main`: lì l'attesa diventa `emery,flint,gabbro`
+#   questo è il controllo di SVILUPPO (1.4.0, D223). La RELEASE si fa da `main`, con le stesse attese (S24: `round2` è unito a `main`, `emery,flint,gabbro`),
+#   ma sul file congelato. La prossima release è la 1.4.0 (D247)
 pebble install --emulator emery --logs                   # emulatore fresco: la watchface parte
 pebble screenshot --emulator emery --no-open shot_emery.png
 pebble install --emulator flint && pebble screenshot --emulator flint --no-open shot_flint.png
@@ -195,10 +195,11 @@ python3 ../../tools/galleria_devserver.py --page-dir src/pkjs/config [--lang de]
 BROWSER=true pebble emu-app-config --emulator emery & python3 ../../tools/galleria_browser.py open-emu
 #   S6: Firefox headless via geckodriver (WebDriver stdlib): open-emu legge l'URL dal file ~/pebble-tool-emu-app-config-*.html; poi set-file/drag/
 #   wheel/click/set-value/screenshot/narrow URL 400/--script; foto SOTTO $HOME e FUORI dai dot-dir (~/galleria-gate/gate/photos/); --selftest = make -C test browsertest
-python3 store/make_assets.py [--check]                   # S7: icone 144/80/48 + 8 screenshot store da docs/design/galleria/ (s9_emery_a_anton_scura.png =
+python3 store/make_assets.py [--check]                   # S7: icone 144/80/48 + 12 screenshot store (5 emery, 3 flint, 4 gabbro) da docs/design/galleria/ (s9_emery_a_anton_scura.png =
 #   `emery_screenshot_1`, S9-prep; dal 18/09/2026 emery 2-5, sorgenti `SRC_EMERY_2`…`SRC_EMERY_5`; il settimo, emery_6 da s8stile_* CC-BY-SA, tolto il 19/09;
 #   **flint 1-3 dal 20/09/2026 = `store100_flint_*.png`**, tre foto CC0/PD scelte dall'utente che NON sono le demo dell'app — onda di Kanagawa,
-#   Terra dalla Luna, gabbiano —, provenienza in store/README.md; da caricare dalla dashboard); --check verde il 20/09/2026 con 8 + 3;
+#   Terra dalla Luna, gabbiano —, provenienza in store/README.md; S24: gabbro 1-4 = `s22_gabbro_*`, RGBA con gli angoli trasparenti, D282); si caricano con la
+#   release, `--replace-screenshots` e sempre l'insieme completo dei 12 file (D281);
 #   rigenerare dopo ogni gate che li cambia; nomi <piatt>_screenshot_N.png come vuole `pebble publish --screenshots`
 # --- S8: orologio REALE via telefono (runbook docs/design/galleria-s8-runbook-android.md; spec galleria-s8-hardware.md §2.1) ---
 pebble ping --phone <IP> [-vvv 2>&1 | grep -i watchversion]   # app Pebble: Settings→Connectivity→"Use LAN developer connection" ON + scheda orologio
@@ -221,13 +222,13 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 ```
 
 ## Vincoli specifici
-- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.4.0** sul ramo `round2` (**D223**,
-  decisa dall'utente il 26/12/2026; in lavorazione), **1.3.0** su `main` (**D222**, sua, stesso giorno: gli aspetti per foto; su GitHub, **non
-  nello store: non esce da sola**, D247); online c'è la **1.2.0**, S20/D194, dal 24/12/2026, senza gli aspetti per foto (storia e record delle release: solo `store/PUBLISH.md`, non copiarli
+- `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.4.0**, da S24 anche su `main` (**D223**,
+  decisa dall'utente il 26/12/2026); la **1.3.0** (**D222**, sua, stesso giorno: gli aspetti per foto) **non è
+  nello store: non esce da sola**, D247; online c'è la **1.2.0**, S20/D194, dal 24/12/2026, senza gli aspetti per foto (storia e record delle release: solo `store/PUBLISH.md`, non copiarli
   qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
   finisce in `companyName` del `.pbw`);
   licenza del codice **MIT** (`LICENSE` in radice, U1; terze parti in `THIRD-PARTY-NOTICES.md`); `watchface: true`;
-  `targetPlatforms`: ramo `round2` = emery, flint, gabbro; `main` e la procedura di release = emery, flint, finché il Round 2 non esce;
+  `targetPlatforms`: emery, flint, gabbro, anche su `main` e nella procedura di release (S24, 27/12/2026);
   `capabilities ["configurable","health"]`; `sdkVersion "3"` non toccare;
   **`"manifestVersion": 2`** e **`"usesPermissions": [{"name": "Health", "reason": "To show today's steps on the watchface"}]`**
   (S20: D182, che rovescia D163; motivo deciso dall'utente, D189), senza `required`: `Health` è l'unico permesso, e l'app Pebble
@@ -524,8 +525,8 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     mostra gli aspetti dell'ultimo `HELLO`; (f) un aspetto cambiato con un Salva a sync in corso arriva al giro dopo.
     **Di S22** (difetto vecchio, di emery e flint): in «Ora grande», durante una sync, la barra di «k/n» è tagliata di una riga in fondo allo schermo; `test_ui_time.c` lo
     ammette come noto. Da correggere quando il C dei due orologi cambierà di proposito.
-    **Di S23** (difetto vecchio, su tutti e tre gli orologi e anche nella 1.2.0): alle 00:00 i passi sono «-» fino alle 00:01, visto in emulatore su emery; lo decide il
-    blocco 5 (D273). Residui del telefono: specifica S23 §6.5 e §11.
+    **Di S23** (difetto vecchio, su tutti e tre gli orologi e anche nella 1.2.0): alle 00:00 i passi sono «-» fino alle 00:01, visto in emulatore su emery; non si
+    corregge nella 1.4.0 (D273, D280). Residui del telefono: specifica S23 §6.5 e §11.
   - **Insidie dell'emulatore (S18)**: per vedere «impostazioni allineate» su un telefono nuovo installare prima un'ALTRA
     watchface (altrimenti il PKJS di Galleria parte prima che `pebble install --logs` si attacchi); lo specchio resta nel
     `localStorage` di pypkjs fra una build e l'altra (serve un CRC diverso o `pebble wipe`); `settings: persist` non stampa

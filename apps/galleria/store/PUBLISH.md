@@ -3,6 +3,8 @@
 **Online: la 1.2.0**, pubblicata il 24/12/2026 alle 23:36 → record qui sotto; procedura eseguita, verifiche e ritorno indietro nella
 sezione «Dal blocco 1 (S20): release 1.2.0», subito dopo i record. Prova con l'app installata dallo store: fatta su
 Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò che è stato visto (nel record).
+→ 27/12/2026 (S24): la **candidata 1.4.0** è pronta, su richiesta dell'utente (**D278**), e **non è ancora pubblicata**. Il suo record si
+scrive qui, in testa al file, a publish avvenuto: finché non c'è, vale quello della 1.2.0.
 
 **Prossima release: la 1.4.0**, una sola, con dentro l'aspetto dell'ora foto per foto e il Pebble Round 2 (dell'utente, 26/12/2026:
 «uscirà tutto in un blocco solo la 1.4.0», **D247**). È in lavorazione sul ramo `round2`, da cui non si pubblica. La **1.3.0**, che è nei
@@ -15,6 +17,12 @@ con «Galleria Test» sul Time 2 (D193, D197) si chiede all'utente nel blocco 5.
 → 27/12/2026 (S23): anche il blocco 4, la pagina sul telefono per il Pebble Round 2, è fatto; niente è committato. L'utente ha confermato che non si
 usano tester (**D260**) e che `round2` si unisce a `main` a blocchi finiti (**D261**). Prossimo, su sua richiesta, il blocco 5: è lì che questa
 procedura si riscrive per la 1.4.0.
+→ 27/12/2026 (S24, blocco 5): i blocchi 3 e 4 sono committati (`5d816b3`) e `round2` è unito a `main` (D261, D278). La procedura riscritta è «Dal blocco 5
+(S24): release 1.4.0», subito dopo i record: per la 1.4.0 vale quella, non il modello della 1.2.0. Decisioni dell'utente: si esce **senza la prova sul
+telefono** con «Galleria Test» (**D279**, la deroga prevista da D197: la prova si fa dopo, con l'app dello store); il **trattino al posto dei passi alle 00:00
+non si corregge** in questa release (**D280**). Dell'orchestratore: 12 screenshot caricati insieme alla release, con `--replace-screenshots` (**D281**), quattro
+dei quali per il Pebble Round 2 (**D282**); testi della scheda e delle note pronti (**D283**, `LISTING.md` §2.3 e §3.S24). Chi torna indietro:
+«La 1.4.0 dà problemi», in testa a «Ritorno indietro (dalla 1.2.0)».
 
 > **RELEASE 1.2.0 PUBBLICATA il 24/12/2026 alle 23:36 locali** (API `published_date` 2026-12-24T22:36:37 UTC), su richiesta
 > dell'utente («publish direttamente su pebble store, facciamo la prova direttamente con app installata da store»): ha scelto di
@@ -168,6 +176,230 @@ procedura si riscrive per la 1.4.0.
 > `publish` ricompila sempre, vale la sezione qui sotto.
 
 ---
+
+## Dal blocco 5 (S24): release 1.4.0
+
+> **Scritta il 27/12/2026, non ancora eseguita**: l'esito starà nel record in testa al file. Vale per la 1.4.0 al posto della sezione «Dal blocco 1
+> (S20): release 1.2.0», che ne è il modello. È una release unica (**D247**): l'aspetto dell'ora foto per foto, il Pebble Round 2 e la pagina nuova. Si
+> pubblica da `main`, dopo l'unione di `round2` (**D261**), con le attese a **tre** piattaforme. Decisioni di questa sessione: dell'utente, **D278**
+> (commit, unione, release e screenshot flint), **D279** (niente prova sul telefono prima) e **D280** (il trattino alle 00:00 resta); dell'orchestratore,
+> **D281** e **D282** (screenshot) e **D283** (testi). Restano valide D168 (firmware minimo 4.44.3), D192 (file congelato) e D203 (blocco autosufficiente).
+
+**Condizioni**:
+
+- **richiesta esplicita dell'utente**: c'è (D278);
+- **prova sul telefono** con «Galleria Test»: **saltata per decisione dell'utente** (D279, deroga prevista da D197, come D204 per la 1.2.0). Si prova dopo,
+  con l'app presa dallo store;
+- **commit e push** di tutto su `main`, e **CI verde** su quel commit;
+- **sorgenti del commit uguali a quelli del file congelato**: nessuna differenza in `src/`, `resources/`, `package.json` e `wscript`. Se cambia un sorgente,
+  si rifanno file congelato e controlli.
+
+### Prima
+
+Si pubblica il **file congelato**, **senza ricompilare**: niente `pebble build` in questa procedura. I comandi si leggono uno per volta: se uno non dà l'esito
+scritto accanto, ci si ferma. Lo SHA-256 del file e il commit da cui è nato si scrivono **solo qui**, nelle righe `SHA140=` e `COSTRUITO_DA=` del blocco: il
+blocco del publish li legge da lì (finché dicevano `DA-SCRIVERE` si fermava da solo ai controlli 1 e 5; l'orchestratore le ha riempite a file congelato).
+
+```bash
+. ~/ProgettiClaude/Pebble/tools/pebble-env.sh && cd ~/ProgettiClaude/Pebble/apps/galleria   # il publish vuole la cartella del progetto
+REL=~/galleria-gate/s24-2026-12-27/release; PBW=$REL/galleria_1.4.0_candidato.pbw
+SHA140=9e81acb361b9ba09a4f1975b8a1c6f8be2ec37024aab84dec52d8bd6d70823f3   # SHA-256 del file congelato (27/12/2026 ore 19:50, 1.441.114 B): si scrive SOLO qui (il blocco del publish lo legge da questa riga)
+COSTRUITO_DA=5d816b3947868415da286ce4bfb096fc6492a105   # il commit dai cui sorgenti è nato il file congelato (albero pulito in src, resources, package.json, wscript)
+echo "$SHA140  $PBW" | sha256sum -c -              # atteso: OK, altrimenti fermarsi
+python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health \
+  --expect-platforms emery,flint,gabbro --max-fw-min 4.44.3 --expect-version 1.4.0 \
+  --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 "$PBW"   # uscita 0, altrimenti NON pubblicare
+unzip -p "$PBW" appinfo.json                       # uuid 6f2dd646-…, companyName Rediro, targetPlatforms emery, flint, gabbro
+#   (78b2285a-… sarebbe «Galleria Test», da NON pubblicare)
+git status --short                                 # atteso: vuoto (tutto committato)
+git diff --stat "$COSTRUITO_DA" HEAD -- src resources package.json wscript ':(exclude)src/pkjs/CLAUDE.md'   # atteso: vuoto (i sorgenti del
+#   commit = quelli del file congelato; src/pkjs/CLAUDE.md è un documento, non entra nel .pbw)
+gh run list --commit "$(git rev-parse HEAD)" --workflow build.yml   # atteso: completed, success
+make -C test && python3 store/make_assets.py --check             # 3 icone + 12 screenshot: tutti «ok»
+wc -m store/description.txt store/release_notes_1.4.0.txt        # 1073 e 749 (con il newline finale)
+LC_ALL=C grep -nP '[^\x00-\x7F]|"' store/description.txt store/release_notes_1.4.0.txt   # atteso: vuoto
+grep -c 'tested on Android' store/description.txt  # atteso 0: nessuna prova dal vivo prima dell'uscita (D279)
+grep -c 'tested only in the emulator' store/description.txt store/release_notes_1.4.0.txt   # atteso 1 e 1
+pebble login --status                              # account collegato (l'uscita contiene l'e-mail: non incollarla da nessuna parte)
+curl -sS "https://appstore-api.repebble.com/api/v1/apps/id/cdf80cc3bf6745b1a310e4c8?nc=$(date +%s)" > "$REL/prima.json"   # stato di PRIMA
+pebble app-update > "$REL/scheda_prima.json"       # sola lettura: la scheda lato sviluppatore, con gli screenshot di ogni piattaforma
+python3 -I store/verifica_screenshot.py "$PWD/store" emery=5 flint=3 < "$REL/scheda_prima.json"   # PRIMA del publish: emery «ok», flint «KO»
+#   (online ci sono ancora i tre flint vecchi: è giusto così; se gli emery NON sono «ok», fermarsi)
+```
+
+`scheda_prima.json` e, dopo, `scheda_dopo.json` contengono dati dell'account: restano nella cartella della release, fuori dal repo, e non si incollano da
+nessuna parte.
+
+### Pubblicazione (azioni pubbliche)
+
+Il blocco è **autosufficiente** (D203) e va lanciato intero: ridefinisce le variabili, ripete i controlli e si ferma al primo che fallisce, prima di
+pubblicare. Serve perché con `$PBW` vuota (per esempio in una shell nuova) `pebble publish --pbw ""` **non si ferma**: ricompila il progetto e pubblica la build
+nuova. Non ripete `make -C test`, che resta in «Prima».
+
+```bash
+( set -e -o pipefail
+  . ~/ProgettiClaude/Pebble/tools/pebble-env.sh; cd ~/ProgettiClaude/Pebble/apps/galleria
+  REL=~/galleria-gate/s24-2026-12-27/release; PBW=$REL/galleria_1.4.0_candidato.pbw
+  SHA=$(sed -n 's/^SHA140=\([^ ]*\).*/\1/p' store/PUBLISH.md)            # la riga SHA140= di «Prima», l'unica del file
+  DA=$(sed -n 's/^COSTRUITO_DA=\([^ ]*\).*/\1/p' store/PUBLISH.md)       # la riga COSTRUITO_DA= di «Prima», l'unica del file
+  UUID=6f2dd646-a76a-44ff-8719-b012d04c79a4
+  SHOTS=(store/emery_screenshot_{1..5}.png store/flint_screenshot_{1..3}.png store/gabbro_screenshot_{1..4}.png)
+  echo "1. SHA-256 del file congelato";  test "${#SHA}" = 64; echo "$SHA  $PBW" | sha256sum -c -
+  echo "2. attese del .pbw"
+  python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health \
+    --expect-platforms emery,flint,gabbro --max-fw-min 4.44.3 --expect-version 1.4.0 --expect-uuid $UUID "$PBW"
+  echo "3. UUID, letto anche a parte"
+  unzip -p "$PBW" appinfo.json | python3 -c "import json,sys; sys.exit(json.load(sys.stdin)['uuid'] != '$UUID')"
+  echo "4. note: ci sono, solo ASCII, nessuna virgoletta doppia"
+  python3 -c "t=open('store/release_notes_1.4.0.txt',encoding='ascii').read(); assert t.startswith('Galleria 1.4.0') and '\"' not in t"
+  echo "5. tutto committato e pushato; sorgenti uguali a quelli del file congelato"
+  test -z "$(git status --porcelain)"
+  git cat-file -e "$DA^{commit}"
+  git diff --quiet "$DA" HEAD -- src resources package.json wscript ':(exclude)src/pkjs/CLAUDE.md'   # il documento sotto src/ non entra nel .pbw
+  git merge-base --is-ancestor HEAD origin/main
+  echo "6. CI verde su questo commit"
+  test "$(gh run list --commit "$(git rev-parse HEAD)" --workflow build.yml --limit 1 --json conclusion --jq '.[0].conclusion')" = success
+  echo "7. stato di prima salvato";      test -s "$REL/prima.json"; test -s "$REL/scheda_prima.json"
+  echo "8. screenshot: 12 file, quelli attesi"
+  test "${#SHOTS[@]}" = 12; ls "${SHOTS[@]}" > /dev/null; python3 store/make_assets.py --check > /dev/null
+  echo "controlli passati: parte il publish"
+  pebble publish --pbw "$PBW" --non-interactive --no-gif-all-platforms --version 1.4.0 \
+    --release-notes "$(cat store/release_notes_1.4.0.txt)" \
+    --replace-screenshots --screenshots "${SHOTS[@]}" > publish_140.log 2>&1
+); echo "uscita $?"
+#   senza la riga «controlli passati» non è partito niente: si è fermato il controllo dell'ultimo numero stampato
+#   nel log: «PBW Version: 1.4.0», «Publish Version: 1.4.0», «Platforms: emery, flint, gabbro», «Resolved existing appstore app ID: cdf80cc3…»,
+#   «Release created successfully», «Uploaded screenshots: 12»; NESSUNA riga «Screenshot upload warnings» né «retrying upload without screenshots»
+```
+
+Che cosa fa ogni controllo:
+
+1. lo SHA-256 è scritto in «Prima» (64 caratteri) e il file è proprio quello;
+2. il `.pbw` ha timbro SDK 5.110, manifest 2, il solo permesso `Health`, le tre piattaforme, firmware minimo non oltre 4.44.3, versione 1.4.0 e UUID vero;
+3. l'UUID, letto una seconda volta senza `pbw_info.py`: ferma una «Galleria Test»;
+4. le note esistono, cominciano con «Galleria 1.4.0», sono ASCII e senza virgolette doppie;
+5. l'albero è pulito, il commit di `COSTRUITO_DA` esiste, i sorgenti di oggi sono gli stessi e il commit corrente è già su `origin/main`;
+6. l'ultima corsa della CI su questo commit è riuscita;
+7. lo stato di prima (API pubblica e scheda lato sviluppatore) è salvato: serve ai confronti dopo;
+8. gli screenshot sono 12, ci sono tutti e sono quelli che `make_assets.py` rigenera.
+
+Nel **log** (`publish_140.log`, ignorato da git) si guardano le righe elencate in fondo al blocco. L'uscita 0 **non basta**: resta 0 anche se gli screenshot non sono
+stati caricati, o solo in parte. Va bene solo con «Uploaded screenshots: 12» e senza «Screenshot upload warnings» né «retrying upload without screenshots».
+
+⚠️ **Avvisi**:
+
+- **un solo lancio**: l'invio non è idempotente. **Dopo un errore o un timeout non rilanciare**: prima `pebble app-update` senza opzioni (sola lettura) o l'API
+  pubblica con `?nc=<numero>` in coda, ogni volta un numero diverso (senza, risponde una cache). Se la 1.4.0 c'è, il publish è riuscito e si va avanti. Se
+  dopo qualche minuto non c'è, si conserva il log con un altro nome (un secondo lancio lo sovrascrive), si legge l'errore, si guarda la dashboard con l'utente e
+  si rilancia solo se lo decide lui;
+- **mai `-v`**: il token dell'account finirebbe nel log.
+
+**Perché `--replace-screenshots` con l'insieme completo (D281).** Online ci sono ancora i tre flint vecchi e dalla riga di comando questo è l'unico modo di toglierli:
+senza il flag i tre nuovi si aggiungerebbero (6 flint). Che cosa cancella il flag lo decide il server, e non si sa se vale per tutta la scheda o solo per le
+piattaforme inviate. Mandando **tutti** i 12 file (5 emery, 3 flint, 4 gabbro) il risultato è giusto in tutti e due i casi. **Mai il flag con una parte sola
+delle piattaforme**: potrebbero sparire gli screenshot delle altre. Un'altra app, Harbor Weather, ha fatto così il 07/12/2026 con 7 piattaforme e 35 file.
+Studio in sola lettura: `~/galleria-gate/s24-2026-12-27/wf/store-studio/RAPPORTO.md`.
+
+**Rischi che restano, e piano B**:
+
+| Che cosa può succedere | Come ci si accorge | Che cosa si fa |
+|---|---|---|
+| Uno o più file rifiutati, forse con i vecchi già tolti | «Screenshot upload warnings», un numero minore di 12, `KO` nel controllo del blocco qui sotto | piano B, per i soli file mancanti |
+| Il server risponde 400 sugli screenshot: la 1.4.0 esce lo stesso, con le immagini vecchie, nessuna per il Round 2 e **uscita 0** | «retrying upload without screenshots» | piano B; **non** ripubblicare |
+| Errore di rete o timeout (300 s): la release può essere uscita lo stesso | errore del tool, uscita diversa da 0 | leggere la scheda e l'API, come negli avvisi |
+| Screenshot che compaiono in ritardo (lo racconta un altro sviluppatore) | log a posto, ma il controllo dà `KO` | aspettare e rileggere, prima di toccare qualcosa |
+| Il flag non toglie i vecchi | 6 flint o 10 emery | togliere i vecchi dalla dashboard |
+
+**Piano B, dalla dashboard** (https://developer.repebble.com/dashboard, Galleria, «Edit»): lo fa l'utente. Prima si caricano i file nuovi, poi si tolgono i vecchi, controllando
+ogni volta quale piattaforma è selezionata; alla fine si rilancia il controllo del blocco qui sotto. **Mai una release in più solo per gli screenshot**: brucia un
+numero di versione. La sostituzione non si annulla dalla riga di comando: gli 8 screenshot online prima del publish sono copiati in
+`~/galleria-gate/s24-2026-12-27/wf/store-studio/online/`.
+
+### Subito dopo il publish
+
+La release c'è? E gli screenshot? Il controllo guarda, per ogni piattaforma, numero, ordine, misura e pixel (sola lettura):
+
+```bash
+. ~/ProgettiClaude/Pebble/tools/pebble-env.sh && cd ~/ProgettiClaude/Pebble/apps/galleria
+REL=~/galleria-gate/s24-2026-12-27/release
+grep -nE 'PBW Version|Publish Version|Platforms|Resolved existing|Release created|Uploaded screenshots|warnings|retrying' publish_140.log
+cp publish_140.log "$REL/"
+pebble app-update > "$REL/scheda_dopo.json"; echo "uscita $?"      # sola lettura
+python3 -I store/verifica_screenshot.py "$PWD/store" emery=5 flint=3 gabbro=4 < "$REL/scheda_dopo.json"   # atteso: versione 1.4.0, «ESITO: 0 problemi»
+```
+
+Se qui la versione non è la 1.4.0, ci si ferma: niente descrizione, e valgono gli avvisi qui sopra. Se la 1.4.0 c'è ma gli screenshot danno `KO`, si va avanti con la descrizione
+e si guarda la tabella dei rischi.
+
+### Descrizione
+
+Solo **dopo aver visto la 1.4.0**, perché il testo parla di quella; dalla stessa shell del blocco qui sopra (stessa cartella, stesso ambiente):
+
+```bash
+DESC=$(cat store/description.txt) && [ -s store/description.txt ] && [ "${#DESC}" -gt 1000 ] \
+  && grep -q 'Version 1.4.0' store/description.txt \
+  && pebble app-update --name Galleria --description "$DESC"
+```
+
+⚠️ Con le opzioni `pebble app-update` scrive **subito, senza conferma**, e una stringa vuota **svuoterebbe** il campo: da qui i controlli prima. `--name Galleria` sempre.
+Se il comando dà **401**, c'è il `PATCH` di §0.1. Il testo è in `LISTING.md` §2.3.
+
+### Verifiche dopo
+
+1. **API pubblica**, con il confronto qui sotto, dopo la descrizione: tutte le voci `OK`, uscita 0.
+2. **Pagina web** https://apps.rePebble.com/cdf80cc3bf6745b1a310e4c8: versione 1.4.0, riga **Permissions** con il solo Health, le tre piattaforme.
+3. **L'utente** apre la Galleria dello store sul telefono e guarda che **foto e impostazioni siano rimaste**. L'aggiornamento sopra un'installazione esistente non è mai stato
+   visto dal vivo, ed è anche la **prima prova dal vivo della 1.4.0** (D279): si guardi pure se la pagina delle impostazioni si apre, perché il suo indirizzo è più lungo di
+   qualunque altro mai aperto su un telefono vero. Prima, le foto originali a portata di mano; **non disinstallare** l'app, altrimenti l'aggiornamento non si vede. Modello:
+   `docs/design/galleria-s20-prova-android.md`, «Prova con l'app dello store» (i numeri di versione lì sono quelli della 1.2.0).
+4. **`battery_impact`**: si rilegge il **primo lunedì a partire dal 14° giorno** dall'uscita, poi **una volta al mese** (D190; `LISTING.md` §8). La data si calcola il giorno
+   della release e si scrive nel record e in `docs/CONTINUA-QUI.md`:
+   `python3 -c "import datetime as d; g=d.date.today()+d.timedelta(14); print(g+d.timedelta(-g.weekday()%7))"`.
+5. **Record** della release in testa a questo file, con l'esito degli screenshot; `LISTING.md` §1, §2.3, §3.S24 e §7; poi tag `v1.4.0`, sul commit dei sorgenti del file
+   congelato, e commit del record: tag e push solo se li ha chiesti l'utente.
+
+```bash
+cd ~/ProgettiClaude/Pebble/apps/galleria
+REL=~/galleria-gate/s24-2026-12-27/release; PBW=$REL/galleria_1.4.0_candidato.pbw
+curl -sS "https://appstore-api.repebble.com/api/v1/apps/id/cdf80cc3bf6745b1a310e4c8?nc=$(date +%s)" > "$REL/dopo.json"   # ?nc=: salta la cache
+curl -sSL -o "$REL/servito.pbw" "$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['data'][0]['latest_release']['pbw_file'])" "$REL/dopo.json")"
+python3 - "$REL/prima.json" "$REL/dopo.json" "$REL/servito.pbw" "$PBW" <<'PY'
+import json, sys
+p, d = (json.load(open(a))['data'][0] for a in sys.argv[1:3])
+servito, congelato = (open(a, 'rb').read() for a in sys.argv[3:5])
+testo = lambda n: open('store/' + n).read().rstrip('\n')
+desc, hw, r = testo('description.txt'), d['hardware_platforms'], d['latest_release']
+prima = [x['version'] for x in p['changelog']]
+perm = d['uses_permissions']
+comp = d.get('compatibility') or {}
+c = {'titolo': d['title'] == 'Galleria',
+     'descrizione': d['description'] == desc,
+     'descrizione per piattaforma': all(h['description'] == desc for h in hw),
+     'versione': r['version'] == '1.4.0',
+     'note': r['release_notes'] == testo('release_notes_1.4.0.txt'),
+     'changelog': [x['version'] for x in d['changelog']] == ([] if '1.4.0' in prima else ['1.4.0']) + prima,
+     'file servito = file congelato': servito == congelato,
+     'manifest_version 2': d['manifest_version'] == 2,
+     'permessi: solo Health': [x['name'] for x in perm] == ['Health'],
+     'motivo del permesso': [x.get('reason') for x in perm] == ["To show today's steps on the watchface"],
+     'piattaforme e timbro': sorted((h['name'], h['sdk_version']) for h in hw) == [('emery', '5.110'), ('flint', '5.110'), ('gabbro', '5.110')],
+     'gabbro compatibile': bool((comp.get('gabbro') or {}).get('supported')),
+     'emery e flint ancora compatibili': all((comp.get(k) or {}).get('supported') for k in ('emery', 'flint')),
+     'capabilities': sorted(d['capabilities']) == sorted(p['capabilities']),
+     'pagina delle impostazioni': r.get('settings_page_state') == 'no_page'}
+for k in 'id uuid type author category_id source visible list_image'.split():
+    c[k] = d[k] == p[k]
+for k, v in c.items():
+    print('OK' if v else 'NO', k)
+print('--', 'battery_impact:', d['battery_impact'], '| settings_page_state:', r.get('settings_page_state'),
+      '| screenshot_hardware:', d.get('screenshot_hardware'), '| screenshot_images:', len(d.get('screenshot_images') or []))
+sys.exit(not all(c.values()))
+PY
+```
+
+Gli **screenshot non si confrontano qui**: l'API pubblica ne dà una piattaforma per volta, con indirizzi che cambiano a ogni caricamento. Li controlla
+`store/verifica_screenshot.py` («Subito dopo il publish») sulla scheda lato sviluppatore; dopo 10 minuti si guarda anche l'API pubblica con `?hardware=emery&nc=<numero>`, poi con
+`flint` e `gabbro`: il campo `screenshot_hardware` deve essere uguale a quello chiesto (prima della release, chiedendo `gabbro` rispondeva con gli emery).
 
 ## Dal blocco 1 (S20): release 1.2.0
 
@@ -365,6 +597,23 @@ parte le foto originali.
 Azioni pubbliche: decide l'utente. Nessuna di queste vie è **mai stata provata per intero**: della seconda sono provati solo l'archivio
 dell'SDK e la build (24/12/2026, sotto «L'SDK 4.33.1»).
 
+**La 1.4.0 dà problemi** (→ 27/12/2026, S24; vale dopo la sua uscita; **mai provato**, la decide l'utente):
+
+1. **prima si leggono** le note per la 1.3.0 e per la 1.4.0, in fondo a questa sezione: dicono che cosa si perde;
+2. **«Mark Draft» dalla dashboard sulla sola release 1.4.0**: lo store torna a servire la **1.2.0**, e i telefoni la riprendono come al punto 1 dell'elenco qui sotto;
+3. si rimette la **descrizione della 1.2.0** (`LISTING.md` §2.2: variante B, **941 caratteri**) con `pebble app-update`. Il blocco «Descrizione» della 1.4.0 non va bene: vuole più di 1.000
+   caratteri e «Version 1.4.0», e non partirebbe, senza dirlo. Il testo si prende dal commit `16dfa97`, **non** dal tag `v1.2.0`, che ha ancora la variante A:
+
+   ```bash
+   . ~/ProgettiClaude/Pebble/tools/pebble-env.sh && cd ~/ProgettiClaude/Pebble/apps/galleria
+   DESC=$(git show 16dfa97:apps/galleria/store/description.txt) && [ "${#DESC}" = 941 ] \
+     && pebble app-update --name Galleria --description "$DESC"
+   ```
+
+4. gli **screenshot `gabbro` restano nella scheda**: si tolgono dalla dashboard.
+
+Le altre vie, scritte per la 1.2.0:
+
 1. **La 1.2.0 dà problemi → «Mark Draft»** sulla release 1.2.0, dalla dashboard (dalla CLI non si può). Lo store torna a servire la
    1.1.0 e i telefoni la riprendono alla sincronizzazione successiva, perché l'app confronta «versione diversa», non «più nuova»; foto e
    impostazioni restano. Dedotto dalla guida dello store e dal sorgente dell'app. Poi va rimessa la descrizione della 1.1.0
@@ -431,12 +680,18 @@ dell'SDK e la build (24/12/2026, sotto «L'SDK 4.33.1»).
   1.2.0 non riconosce quel record e lo ignora, senza cancellarlo. Quando il telefono si collega rimanda le **sue** foto e, se ne ha di
   proprie, le impostazioni. **Si perdono** tutti gli aspetti, anche nell'album del telefono, le foto messe da un altro telefono e le
   impostazioni di un telefono che non ne ha mai salvate di sue;
+  → 27/12/2026 (S24), più preciso, su due punti. (a) Gli aspetti spariscono dall'orologio alla prima foto o impostazione rimandata, ma **dall'album del telefono solo alla prima
+  scrittura** fatta dalla versione vecchia (un Salva; oppure il solo collegamento dell'orologio, se nell'album ci sono foto del Round 2 o se il telefono non ha impostazioni
+  sue; visto su PC): se torna la versione nuova prima di allora, il telefono li ha ancora e li rimanda. (b) Non si perdono solo le foto messe da
+  un altro telefono, ma **tutte quelle che stanno solo sull'orologio**, cioè che l'album di questo telefono non conosce;
 - se si torna alla versione nuova **prima** di una sincronizzazione, tutto è come prima.
 
 Visto in emulatore il 25/12/2026, due volte (flussi F11.4 e F11.5 del gate; emery: album vuoto, tre foto rimandate, aspetti persi); l'ultimo punto è provato solo sul PC. Mai
 provato su un orologio vero né con un telefono che non ha impostazioni sue. La stessa cosa vale per la 1.1.0, e quindi per la release
 del punto 2, perché ha lo stesso C della 1.2.0, e per la 1.0.0 della misura di emergenza, che legge il file allo stesso modo
 (dedotto, non provato). Chi decide il «Mark Draft» di quella release deve saperlo.
+→ 27/12/2026 (S24): provato **solo su PC**, con lo `storage.c` vero dei tag `v1.0.0`, `v1.1.0` e `v1.2.0`: tutti e tre ignorano il record con gli aspetti e lasciano il file com'è finché non
+scrivono.
 → 26/12/2026 (S22): l'aspetto per foto esce dentro la **1.4.0** (D247): questa nota vale quindi per chi torna indietro da quella.
 
 **Nota per la 1.4.0, in lavorazione sul ramo `round2`** (Pebble Round 2; numero deciso dall'utente il 26/12/2026, D223; **non pubblicata**)
@@ -450,12 +705,14 @@ del punto 2, perché ha lo stesso C della 1.2.0, e per la 1.0.0 della misura di 
   né si aspettano prove dal vivo per uscire (D245, dell'utente; che valga per il solo Round 2 è una lettura dell'orchestratore, da confermare
   → 27/12/2026 (S23): confermata, D260). La scheda
   dello store deve dirlo («tested only in the emulator»). La prova breve sul Time 2 con «Galleria Test» è un'altra cosa, e resta da chiedere.
+  → 27/12/2026 (S24): chiesta; l'utente ha deciso di uscire senza (**D279**). La scheda e le note della 1.4.0 dicono «tested only in the emulator» (D283).
 - **Dati di settembre**: la 1.4.0 non converte più i file dello schema 1, scritti solo dalle build di sviluppo di prima del 05/09/2026
   (D239). **Chi viene da una versione pubblicata non è toccato**: tutte, dalla 0.1.0, scrivono già lo schema 2 (verificato sui tag git).
 - **Da dove si pubblica**: **da `main`**, dopo l'unione di `round2` (quando, lo decide l'utente), con le attese a **tre** piattaforme
   (`--expect-platforms emery,flint,gabbro`; piano S19, passo 5.5). La procedura qui sopra ha ancora le attese della 1.2.0 (`emery,flint`) e
   fino ad allora **rifiuta** un `.pbw` costruito dal ramo `round2`: è voluto, si cambia nel blocco 5 e non prima. Il controllo vale solo sul
   file: `pebble publish` senza `--pbw` ricompila e pubblica i sorgenti del ramo su cui ci si trova.
+  → 27/12/2026 (S24): `round2` è unito a `main` e la procedura con le tre piattaforme è «Dal blocco 5 (S24): release 1.4.0»; quella della 1.2.0 resta com'era.
 - **Che cosa si perde tornando alla 1.3.0 o alla 1.2.0** con foto del Round 2 nell'album del telefono: le foto che hanno solo il
   formato del Round 2 (`raw6r`) spariscono dall'album alla prima scrittura. I loro dati restano nella memoria del telefono (54.240
   caratteri a foto), mai letti né mandati, finché quello slot non riceve un altro `raw6r`: una foto in un altro formato, o
@@ -468,6 +725,8 @@ del punto 2, perché ha lo stesso C della 1.2.0, e per la 1.0.0 della misura di 
 - **Se poi si riaggiorna** (S23): le foto rimaste sul Round 2 tornano nella pagina come «solo sull'orologio», cioè senza nome e senza miniatura, e non
   se ne possono cambiare posto né aspetto: si possono solo togliere. Qualcuna può non comparire, se il suo posto nell'album è occupato da una foto per un
   altro orologio: togliendo quella (che così sparisce anche dal **suo** orologio), salvando e riaprendo la pagina, compare.
+  → 27/12/2026 (S24), più preciso: tornano come «solo sull'orologio» **solo se nel frattempo la versione vecchia ha riscritto l'album** (basta che si sia collegato il Time 2, come detto sopra).
+  Se non l'ha fatto, l'album le ha ancora e tutto è come prima.
 - **Eliminazioni in attesa, con due orologi** (S23): le versioni vecchie non conoscono il campo `due` dell'album. Una foto tolta dalla pagina e non
   ancora tolta dall'orologio: se era per l'**ultimo** orologio visto, l'eliminazione la riceve il primo che si collega, anche se è l'altro; se era per un
   **altro**, si perde e la foto resta lì: dopo il riaggiornamento ricompare come «solo sull'orologio» e la ✕ la toglie. Con un orologio solo non cambia
@@ -479,6 +738,8 @@ del punto 2, perché ha lo stesso C della 1.2.0, e per la 1.0.0 della misura di 
 - **Numero**: la 1.3.0 non esce da sola (D247), ma quel numero è già nei sorgenti di `main`, e 1.4.0 è della prossima release. Quale numero
   dare a una correzione urgente prima della 1.4.0, o alla release del punto 2, **resta da decidere** con l'utente (forma `major.minor.0`, mai
   usato).
+- **Visto solo su PC, mai in emulatore né dal vivo** (→ 27/12/2026, S24): il ritorno alla 1.1.0 e alla 1.0.0; un album con **insieme** foto con un aspetto proprio e foto del Round 2; il ritorno
+  indietro del 2 Duo (in emulatore si è visto solo il Time 2, con la 1.2.0: `F11.4`, `F11.5`, `D5`, `D6`).
 
 ---
 
@@ -980,6 +1241,8 @@ versione del `.pbw` — e passato **anche** a `_upload_release` per un'app che e
   `store/README.md` §«Foto degli screenshot flint» — e **da caricare dalla dashboard** al posto dei tre online). Lo store **ri-codifica tutti i PNG in modalita' palette**: gli emery
   (13-18 KB contro i 37-59 KB del repo) hanno pochi pixel diversi (differenza media 0,04-0,14 su 255), i flint del 19/09/2026
   (2,8-3,1 KB contro 4-5,5 KB) restano **pixel-identici**; nessuno e' byte-identico al file del repo.
+- **Nota del 27/12/2026 (S24)**: i tre flint rifatti il 20/09/2026 **non** si caricano piu' dalla dashboard: partono con la **1.4.0**, non ancora pubblicata, insieme ai
+  cinque emery e a quattro `gabbro_screenshot_1..4.png` (260x260) nuovi: 12 file con `--replace-screenshots` (**D281**, **D282**; sezione «Dal blocco 5 (S24)»).
 
 **Icone [F]**
 

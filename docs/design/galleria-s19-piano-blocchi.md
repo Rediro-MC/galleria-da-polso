@@ -264,6 +264,7 @@ il blocco che le usa le prende, dopo le risposte dell'utente alle domande di §5
    correzione urgente. Nella procedura di release `--expect-platforms emery,flint` finché il Round 2 non esce.
    → 26/12/2026 (S21): il ramo è partito dal commit della 1.3.0, `0ec5ac3` (D224). Piattaforme: ramo `round2` = emery, flint, gabbro;
    `main` e la procedura di release = emery, flint, finché il Round 2 non esce; hello-emery e heapprobe = emery, flint sempre.
+   → 27/12/2026 (S24): `round2` è unito a `main` (D261, D278); Galleria = emery, flint, gabbro anche su `main` e nella procedura di release.
 5. **Copie dell'app per agenti e prove**: senza `build/` e senza `.lock-waf*`, e mai `pebble clean` in una copia (il
    24/12/2026 ha cancellato il `build/` dell'originale; rimesso il `.pbw` pubblicato).
 6. **Numeri di versione**: `major.minor.0`. Una correzione urgente dopo la 1.2.0 prende il numero successivo e la release
@@ -416,10 +417,24 @@ Altra domanda per l'utente in questo blocco: se correggere il trattino dei passi
 | 5.4 | Regole e documenti definitivi a tre piattaforme; `PIANO-SVILUPPO-PEBBLE.md` (il Round 2 da opzionale a dichiarato); ramo pronto per l'unione, che si fa con la release (5.5) | Opus |
 | 5.5 | **Release Round 2**, solo su richiesta: unione in `main`; build pulita congelata con il suo SHA-256; `pbw_info.py` con le attese di 1.10, ma `--expect-platforms emery,flint,gabbro` e il numero nuovo; UUID letto in `appinfo.json`; `publish --pbw` con note in inglese; dopo un errore guardare l'API prima di rilanciare; descrizione; verifica sull'API e sulla pagina web, anche per il Round 2 | Opus, su richiesta |
 
+→ 27/12/2026 (S24): blocco 5 in corso, chiesto dall'utente (**D278**). Passo per passo:
+- **5.1**: vale il collaudo finale di S23, fatto sui sorgenti definitivi (PebbleOS 4.44.3; su gabbro anche la 4.48.3, passo `R6`). In S24 si è
+  aggiunta la rilettura dell'insieme, con cinque lenti: **via libera**, nessun rilievo sul codice. Per emery e flint la prova sulla 4.48.3 è
+  quella di S20 (24/12, sorgenti della 1.2.0).
+- **5.2**: **saltato** per decisione dell'utente (**D279**): si pubblica senza la prova, che si fa dopo con l'app presa dallo store.
+- **5.3**: **D281** rovescia «mai `--replace-screenshots`». Quella riga pensava che i tre screenshot flint rifatti il 20/09 fossero già nello
+  store: non ci sono mai arrivati. Dalla riga di comando i tre vecchi si tolgono solo con quel flag; che cosa cancella esattamente lo decide il server,
+  quindi si manda l'insieme completo, 12 file (5 emery, 3 flint, 4 gabbro), mai una parte. Per il Round 2 quattro screenshot dagli scatti di
+  S22 (**D282**); descrizione e note con «tested only in the emulator» (**D283**).
+- **5.5**: **in corso**. `round2` è unito a `main`; la 1.4.0 non è ancora pubblicata. L'esito starà nel record in testa a
+  `apps/galleria/store/PUBLISH.md`.
+- Il trattino dei passi alle 00:00 (D273) non si corregge in questa release (**D280**).
+
 **Gate del blocco**: build e `make -C test` verdi sulle tre piattaforme; 72 scatti su 72 e 12 flussi su 12 su emery e flint; serie `gabbro`
 verde sui due firmware; nessun difetto aperto segnalato dai tester. **Gate della release**: prova 5.2 superata e domanda 15 soddisfatta
 (conferma di un tester oppure attesa scaduta).
 → 26/12/2026 (S22): le due condizioni sui tester cadono (D242, D245); resta la prova 5.2, da chiedere all'utente.
+→ 27/12/2026 (S24): cade anche la prova 5.2, per decisione dell'utente (D279).
 
 **Che cosa resta dichiarato anche dopo**: resa del vetro e dei colori, leggibilità al bordo, tempi di sync e di memoria,
 consumo, pagina con un Round 2 vero collegato. Solo un tester o un orologio possono chiuderli.

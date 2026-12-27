@@ -1,0 +1,6 @@
+Galleria 1.4.0 - runs on Pebble Round 2 (tested only in the emulator), and each photo can have its own clock look.
+- Pebble Round 2: the photo fills the round screen and the time stays inside the circle in all three layouts. The settings page shows the circle while you crop, and a round preview.
+- Look per photo: under Applies to, pick a photo and give it its own Layout, Font, Digit style and Time color. The rest stays like the others.
+- Different watch models on one phone: each photo is for the model you added it with. The 12-photo limit and the general settings are shared.
+- The slow start warning is gone. Help now warns that removing and reinstalling Galleria can delete the photos you added.
+- Needs PebbleOS 4.44.3 or newer, as before.
