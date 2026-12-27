@@ -24,7 +24,8 @@ Regole di inlining:
   * passo i18n (S10, D35): nell'HTML finito il NOME di ogni chiave di traduzione diventa il suo
     INDICE in `apps/galleria/i18n/messages.json` — nelle chiamate a T dei .js e negli attributi
     `data-i18n`/`data-i18n-title` del markup — cosi' l'artefatto non porta nessun testo e nessun
-    nome di chiave; una chiave che non esiste e' un errore; le chiavi devono coincidere con quelle
+    nome di chiave; una chiave che non esiste e' un errore, e lo e' anche una chiave di
+    messages.json che la pagina non usa mai (S23, D271); le chiavi devono coincidere con quelle
     di `src/pkjs/i18n.js` e le LINGUE (S11, D39) devono essere le stesse, e nello stesso ordine,
     in `src/pkjs/i18n.js`, in `LANGS` di `config/page_core.js` e in `LANG_ORDER` di `index.js`;
   * oltre 96 KB (98.304 B) di HTML inlinato = errore (obiettivo: < 84 KB, avviso oltre; il tetto
@@ -247,6 +248,55 @@ def _check_langs(pkjs_dir, module_text, module_path, warn):
                                  % (_short(path), len(names), len(langs)))
 
 
+# Per la guardia qui sotto: i pezzi della pagina inlinata e, dentro script e stili, cio' che puo'
+# nascondere o fingere un commento. Gli stili si leggono come gli script: non usano chiavi. Una regex
+# si riconosce da cio' che la precede: dopo un nome, una «)» o una «]» la barra e' una divisione.
+_PAGE_PART_RE = re.compile(r'<!--.*?-->|(<(script|style)\b[^>]*>)(.*?)(?=</\s*\2\b)', re.I | re.S)
+_JS_TOKEN_RE = re.compile(_JS_ANYSTR_RE.pattern + r'|(//[^\n]*|/\*.*?\*/)'
+                          r'|(?:[(,=:\[!&|?{;+\-*%~^<>]|\breturn\b)\s*'
+                          r'/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/', re.S)
+
+
+def _without_comments(html):
+    """La pagina inlinata senza commenti: <!-- --> nel markup, // e /* */ negli script e negli
+    stili. Al loro posto resta un commento vuoto, cosi' due pezzi di codice non si attaccano."""
+    def code(m):
+        return '/**/' if m.group(1) else m.group(0)
+
+    def part(m):
+        if m.group(1) is None:
+            return '<!---->'
+        return m.group(1) + _JS_TOKEN_RE.sub(code, m.group(3))
+
+    return _PAGE_PART_RE.sub(part, html)
+
+
+def _used_keys(html):
+    """Chiavi che la pagina usa davvero: nelle chiamate a T e negli attributi data-i18n, le stesse
+    forme che il passo i18n converte. Un nome citato solo in un commento non conta. Limiti: conta
+    invece una chiamata scritta dentro una stringa, o in una funzione che nessuno chiama. Una regex
+    subito dopo una «)» passa per una divisione: se per questo una chiave usata risultasse morta,
+    basta mettere la chiamata a T su una riga sua."""
+    text = _without_comments(html)
+    return (set(m.group(3) for m in _T_CALL_RE.finditer(text))
+            | set(m.group(2) for m in _I18N_ATTR_RE.finditer(text)))
+
+
+def _check_dead_keys(html, keys, messages):
+    """S23 (D271): una chiave del dizionario che la pagina non usa mai e' un errore. Viaggerebbe
+    nell'hash dell'URL in ogni lingua e nessun altro controllo la vedeva. I dizionari servono solo
+    alla pagina: il PKJS li spedisce e basta, e il dev server ha una pagina di prova sua."""
+    used = _used_keys(html)
+    dead = [k for k in keys if k not in used]
+    if dead:
+        raise PageBuildError('%s: %s mai: %s. Toglierla dal dizionario, oppure usarla con il nome '
+                             'scritto per intero (T(\'chiave\') o data-i18n="chiave"), poi rilanciare '
+                             'build_i18n.py (S23, D271)'
+                             % (_short(messages), 'una chiave che la pagina non usa' if len(dead) == 1
+                                else '%d chiavi che la pagina non usa' % len(dead),
+                                ', '.join('«%s»' % k for k in dead)))
+
+
 def i18n_pass(html, messages, warn=None):
     """(HTML con gli indici al posto dei nomi, quante sostituzioni). Se non c'e' niente da
     convertire torna l'HTML com'e' senza nemmeno aprire messages.json."""
@@ -272,6 +322,7 @@ def i18n_pass(html, messages, warn=None):
     out = _T_CALL_RE.sub(lambda m: m.group(1) + sub(m.group(3), html, m.start()), html)
     src = out                                     # gli indici sono piu' corti dei nomi: nuove posizioni
     out = _I18N_ATTR_RE.sub(lambda m: m.group(1) + sub(m.group(2), src, m.start()) + m.group(3), src)
+    _check_dead_keys(html, keys, messages)        # dopo: un nome sbagliato si segnala come tale
     return out, count[0]
 
 
@@ -1135,6 +1186,86 @@ def selftest():
         check('pagina senza chiavi: messages.json non serve',
               isinstance(inline_page(base, warn=lambda _m: None,
                                      messages=os.path.join(tmp, 'nessun_messaggio.json')), str))
+
+        # --- 10c-bis. S23 (D271): chiave del dizionario mai usata dalla pagina -> errore ---
+        msg3 = os.path.join(tmp, 'messages3.json')
+        with io.open(msg, encoding='utf-8') as fh:
+            _write_text(msg3, fh.read().rstrip().rstrip('}').rstrip()
+                        + ',\n  "tre": { "it": "Tre", "en": "Three", "de": "Drei", "fr": "Trois" }\n}\n')
+
+        def dead_case(name, js='', body='', strip=True):
+            """Pagina che usa uno e due, piu' `js`/`body`, con un dizionario di tre chiavi."""
+            d = _mkpage(os.path.join(tmp, name),
+                        html=_T_HTML.replace('<p id="p">Città — prova</p>',
+                                             '<p id="p" data-i18n="uno" data-i18n-title="due"></p>' + body),
+                        extra={'page.js': 'var GalPage = {};\n' + js + '\n'})
+            try:
+                inline_page(d, warn=lambda _m: None, messages=msg3, strip=strip)
+                return ''
+            except PageBuildError as exc:
+                return str(exc)
+
+        got = dead_case('dead')
+        check('chiave mai usata -> errore con il suo nome, e solo il suo',
+              '«tre»' in got and '«uno»' not in got and '«due»' not in got and 'messages3.json' in got, got)
+        for name, js, body in (
+                ('t', "var x = T('tre');", ''),
+                ('t_doppi', 'var x = T("tre", 1);', ''),
+                ('attr', '', '<b data-i18n="tre"></b>'),
+                ('attr_title', '', '<b data-i18n-title="tre"></b>'),
+                ('url', "var u = 'http://a/b', x = T('tre');", ''),
+                ('regex', "var x = /^a:\\/\\//.test(u) ? T('tre') : '';", ''),
+                ('commento_chiuso', "var x = /* nota */ T('tre'); // coda", ''),
+                ('regex_apice', "var x = /'/.test(u) + 'http://a' + T('tre');", ''),
+                ('regex_classe', "var x = u.replace(/[//]/g, '') + T('tre');", ''),
+                ('regex_classe_apice', "var x = /[/']/.test(u) + 'http://a' + T('tre');", ''),
+                ('regex_per', "var x = /a/*2 + T('tre');", ''),
+                ('regex_return', "function f(u) { return /'/.test(u) + 'http://a' + T('tre'); }", ''),
+                ('divisione', "var x = (a) / 2 + 'b/' + 'http://c' + T('tre'); // l'ora", ''),
+                ('divisione_indice', "var x = a[0] / 2 + 'b/' + 'http://c' + T('tre');", ''),
+                ('stringa_commento_html', "var s = '<!--', h = '<b data-i18n=\"tre\">';", ''),
+                ('stringa_commento_js', "var s = '/*', x = T('tre'), e = '*/';", ''),
+                ('dopo_commento_html', '', '<!-- nota --><b data-i18n="tre"></b>')):
+            got = dead_case('dead_ok_' + name, js, body)
+            check('chiave usata (%s): nessun falso allarme' % name, got == '', got)
+        for name, js, body in (
+                ('riga', "// T('tre')", ''),
+                ('coda', "var x = 1; // T('tre')", ''),
+                ('coda_blocco', "var x = 1; /* T('tre') */", ''),
+                ('html', '', '<!-- <b data-i18n="tre"></b> -->'),
+                ('html_t', '', "<!-- T('tre') -->"),
+                ('html_righe', '', '<!-- l\'ora\n<b data-i18n="tre"></b>\n-->'),
+                ('css', '', '<style>b{content:"/"} /* data-i18n="tre" */</style>'),
+                ('coda_attr', 'var x = 1; // data-i18n="tre"', ''),
+                ('coda_blocco_attr', 'var x = 1; /* data-i18n="tre" */', ''),
+                ('blocco_da_meta_riga', "var x = 1; /* nota\n T('tre')\n fine */", ''),
+                ('commento_nella_chiamata', "var x = T(/* nota */'tre');", ''),
+                ('altro_oggetto', "var x = obj.T('tre');", ''),
+                ('nome_in_variabile', "var k = 'tre', x = T(k);", '')):
+            got = dead_case('dead_ko_' + name, js, body)
+            check('chiave solo citata (%s): resta mai usata -> errore' % name, '«tre»' in got, got)
+        got = dead_case('dead_nostrip', "// T('tre')", strip=False)
+        check('lo stesso senza strip: il commento a riga intera non conta come uso', '«tre»' in got, got)
+        # il caso di D269: piu' chiavi tolte dalla pagina insieme, tutte nel messaggio
+        try:
+            inline_page(_mkpage(os.path.join(tmp, 'dead_due'),
+                                extra={'page.js': "var x = T('due');\n"}),
+                        warn=lambda _m: None, messages=msg3)
+            got = ''
+        except PageBuildError as exc:
+            got = str(exc)
+        check('due chiavi mai usate -> errore con il numero e tutti e due i nomi',
+              '2 chiavi' in got and '«uno», «tre»' in got and '«due»' not in got, got)
+        dead_dir, dead_out = os.path.join(tmp, 'dead'), os.path.join(tmp, 'dead_out.js')
+        _write_text(dead_out, 'vecchio\n')
+        for extra in ([], ['--check']):
+            code, text = cli(['--dir', dead_dir, '--messages', msg3, '--out', dead_out] + extra)
+            with io.open(dead_out, encoding='utf-8') as fh:
+                left = fh.read()
+            check('CLI %s: chiave mai usata -> 1, il nome nel messaggio, file non toccato'
+                  % (' '.join(extra) or 'senza opzioni'),
+                  code == 1 and '«tre»' in text and 'Traceback' not in text and left == 'vecchio\n',
+                  'code=%s %s' % (code, text.strip()))
 
         # --- 10d. S11 (D39): lingue allineate fra i18n.js, page_core.js e index.js ----
         def _mkapp(name, mod_langs, core_langs, order_langs, keys=('uno', 'due'),

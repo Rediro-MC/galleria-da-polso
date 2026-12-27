@@ -4,13 +4,17 @@
 sezione «Dal blocco 1 (S20): release 1.2.0», subito dopo i record. Prova con l'app installata dallo store: fatta su
 Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò che è stato visto (nel record).
 
-**Nei sorgenti di `main`: la 1.3.0** (aspetto dell'ora foto per foto; numero deciso dall'utente, D222), su GitHub dal 26/12/2026 e **non
-pubblicata**. La procedura di «Dal blocco 1 (S20): release 1.2.0» resta il modello, ma va prima riscritta con i valori della 1.3.0:
-file congelato e riga `SHA=` nuovi, `--expect-version` e `--version`, note `store/release_notes_1.3.0.txt` (da scrivere, solo in
-inglese), numero e testo di `store/description.txt`; i confronti con il tag `v1.1.0` lì attesi vuoti non valgono più, perché cambiano
-C, pagina e PKJS. Prima serve la prova con «Galleria Test» (D193, D197). Che cosa succede a chi torna indietro: «Nota per la 1.3.0»,
-in fondo a «Ritorno indietro (dalla 1.2.0)». → 26/12/2026 (S21): sul ramo `round2` i sorgenti sono quelli della 1.4.0, in lavorazione; da lì
-non si pubblica («Nota per la 1.4.0», nello stesso punto).
+**Prossima release: la 1.4.0**, una sola, con dentro l'aspetto dell'ora foto per foto e il Pebble Round 2 (dell'utente, 26/12/2026:
+«uscirà tutto in un blocco solo la 1.4.0», **D247**). È in lavorazione sul ramo `round2`, da cui non si pubblica. La **1.3.0**, che è nei
+sorgenti di `main` (D222), **non esce da sola**. La procedura di «Dal blocco 1 (S20): release 1.2.0» resta il modello, ma va prima
+riscritta con i valori della 1.4.0, nel blocco 5 del piano: file congelato e riga `SHA=` nuovi, `--expect-version` e `--version`,
+piattaforme attese, note `store/release_notes_1.4.0.txt` (da scrivere, solo in inglese, anche per l'aspetto per foto), numero e testo
+di `store/description.txt`; i confronti con il tag `v1.1.0` lì attesi vuoti non valgono più, perché cambiano C, pagina e PKJS. La prova
+con «Galleria Test» sul Time 2 (D193, D197) si chiede all'utente nel blocco 5. Che cosa succede a chi torna indietro: «Nota per la 1.3.0» e
+«Nota per la 1.4.0», in fondo a «Ritorno indietro (dalla 1.2.0)».
+→ 27/12/2026 (S23): anche il blocco 4, la pagina sul telefono per il Pebble Round 2, è fatto; niente è committato. L'utente ha confermato che non si
+usano tester (**D260**) e che `round2` si unisce a `main` a blocchi finiti (**D261**). Prossimo, su sua richiesta, il blocco 5: è lì che questa
+procedura si riscrive per la 1.4.0.
 
 > **RELEASE 1.2.0 PUBBLICATA il 24/12/2026 alle 23:36 locali** (API `published_date` 2026-12-24T22:36:37 UTC), su richiesta
 > dell'utente («publish direttamente su pebble store, facciamo la prova direttamente con app installata da store»): ha scelto di
@@ -370,7 +374,8 @@ dell'SDK e la build (24/12/2026, sotto «L'SDK 4.33.1»).
    vuole la 4.44.3.
 2. **Molti utenti fermi su PebbleOS 4.44.2 o precedenti → release nuova dal tag `v1.1.0` compilata con l'SDK 4.33.1** (firmware ≥
    4.32). Il numero deve essere **mai usato**, nella forma `major.minor.0`: **non** 1.2.0, che è di questa release (D194), e dal
-   26/12/2026 nemmeno 1.3.0 (aspetto per foto, D222); quello del Pebble Round 2 slitterebbe di uno. Passi:
+   26/12/2026 nemmeno 1.3.0 (aspetto per foto, D222); quello del Pebble Round 2 slitterebbe di uno. → 26/12/2026 (S22): la 1.3.0
+   non uscirà da sola (D247); quale numero dare a una correzione urgente resta da decidere con l'utente. Passi:
    1. estrarre **tutto** il tag in una copia fuori dal repo, senza toccare l'albero di lavoro: `C=~/galleria-gate/ritorno; mkdir -p "$C" &&
       git -C ~/ProgettiClaude/Pebble archive v1.1.0 | tar x -C "$C"` (da `apps/galleria`, senza `-C`, mancherebbero `tools/` e `docs/`);
    2. reinstallare l'SDK 4.33.1, tolto dal disco il 24/12/2026 (comandi qui sotto);
@@ -432,22 +437,48 @@ Visto in emulatore il 25/12/2026, due volte (flussi F11.4 e F11.5 del gate; emer
 provato su un orologio vero né con un telefono che non ha impostazioni sue. La stessa cosa vale per la 1.1.0, e quindi per la release
 del punto 2, perché ha lo stesso C della 1.2.0, e per la 1.0.0 della misura di emergenza, che legge il file allo stesso modo
 (dedotto, non provato). Chi decide il «Mark Draft» di quella release deve saperlo.
+→ 26/12/2026 (S22): l'aspetto per foto esce dentro la **1.4.0** (D247): questa nota vale quindi per chi torna indietro da quella.
 
 **Nota per la 1.4.0, in lavorazione sul ramo `round2`** (Pebble Round 2; numero deciso dall'utente il 26/12/2026, D223; **non pubblicata**)
-— scritta il 26/12/2026 (S21, `../../../docs/design/galleria-s21-round2.md` §5 e §9). Non riguarda la 1.2.0 online né la 1.3.0.
+— scritta il 26/12/2026 (S21, `../../../docs/design/galleria-s21-round2.md` §5 e §9), aggiornata lo stesso giorno con il blocco 3 (S22,
+`../../../docs/design/galleria-s22-round2-ora.md`). Non riguarda la 1.2.0 online. → 27/12/2026 (S23): aggiornata con il blocco 4
+(`../../../docs/design/galleria-s23-round2-pagina.md` §6.3 e §6.5).
 
-- **Da dove si pubblica**: finché il Round 2 non esce, la release si fa **da `main`**, con le attese a due piattaforme
-  (`--expect-platforms emery,flint`). Un `.pbw` costruito dal ramo `round2` ha tre piattaforme (emery, flint, gabbro) e quel controllo lo
-  **rifiuta**: è voluto, non va «corretto». Il controllo vale solo sul file: `pebble publish` senza `--pbw` ricompila e pubblica i sorgenti del
-  ramo su cui ci si trova.
+- **Che cosa contiene**: è una release unica, l'aspetto dell'ora foto per foto più il Pebble Round 2 (D247). → 27/12/2026 (S23): con il Round 2 arrivano anche la
+  sua pagina sul telefono, le foto legate al loro orologio (D243) e l'Aiuto nuovo, senza l'avviso «si avvia lentamente» (D244).
+- **Round 2 provato solo in emulatore**: nessun Round 2 vero è mai stato provato e, per scelta dell'utente, non si cercano tester (D242)
+  né si aspettano prove dal vivo per uscire (D245, dell'utente; che valga per il solo Round 2 è una lettura dell'orchestratore, da confermare
+  → 27/12/2026 (S23): confermata, D260). La scheda
+  dello store deve dirlo («tested only in the emulator»). La prova breve sul Time 2 con «Galleria Test» è un'altra cosa, e resta da chiedere.
+- **Dati di settembre**: la 1.4.0 non converte più i file dello schema 1, scritti solo dalle build di sviluppo di prima del 05/09/2026
+  (D239). **Chi viene da una versione pubblicata non è toccato**: tutte, dalla 0.1.0, scrivono già lo schema 2 (verificato sui tag git).
+- **Da dove si pubblica**: **da `main`**, dopo l'unione di `round2` (quando, lo decide l'utente), con le attese a **tre** piattaforme
+  (`--expect-platforms emery,flint,gabbro`; piano S19, passo 5.5). La procedura qui sopra ha ancora le attese della 1.2.0 (`emery,flint`) e
+  fino ad allora **rifiuta** un `.pbw` costruito dal ramo `round2`: è voluto, si cambia nel blocco 5 e non prima. Il controllo vale solo sul
+  file: `pebble publish` senza `--pbw` ricompila e pubblica i sorgenti del ramo su cui ci si trova.
 - **Che cosa si perde tornando alla 1.3.0 o alla 1.2.0** con foto del Round 2 nell'album del telefono: le foto che hanno solo il
   formato del Round 2 (`raw6r`) spariscono dall'album alla prima scrittura. I loro dati restano nella memoria del telefono (54.240
   caratteri a foto), mai letti né mandati, finché quello slot non riceve un altro `raw6r`: una foto in un altro formato, o
   l'eliminazione, li lascia lì. Le foto che hanno anche il formato del Time 2 o del 2 Duo restano. Provato solo sul PC.
-- **Chi ha un Time 2 o un 2 Duo** non perde altro per colpa della 1.4.0: per quegli orologi il codice è quello della 1.3.0. Tornando
-  alla 1.2.0 vale la nota qui sopra.
-- **Numero**: ora che 1.4.0 è del Round 2, una correzione urgente dopo la 1.3.0, o la release del punto 2, non ha un numero libero nella
-  forma `major.minor.0`: o il Round 2 slitta di uno, o si decide diversamente. Lo decide l'utente, se e quando serve.
+  → 27/12/2026 (S23): «alla prima scrittura» **non vuol dire a un Salva**: basta **collegare il Time 2**, perché la versione vecchia corregge
+  l'ordine e riscrive l'album. Spariscono anche le foto del Round 2 non ancora arrivate all'orologio. Con la pagina nuova ogni foto ha un formato
+  solo, quindi si perdono dall'album **tutte** quelle aggiunte con il Round 2. Con la 1.2.0 si è visto anche in emulatore (`s23d`, passo `D5`).
+- **Chi ha un Round 2 resta senza Galleria** (S23): la 1.2.0 e la 1.3.0 sono costruite solo per Time 2 e 2 Duo. Le foto già sull'orologio non le
+  cancella il telefono, ma che cosa faccia l'app Pebble con un orologio che perde la compatibilità non lo sappiamo.
+- **Se poi si riaggiorna** (S23): le foto rimaste sul Round 2 tornano nella pagina come «solo sull'orologio», cioè senza nome e senza miniatura, e non
+  se ne possono cambiare posto né aspetto: si possono solo togliere. Qualcuna può non comparire, se il suo posto nell'album è occupato da una foto per un
+  altro orologio: togliendo quella (che così sparisce anche dal **suo** orologio), salvando e riaprendo la pagina, compare.
+- **Eliminazioni in attesa, con due orologi** (S23): le versioni vecchie non conoscono il campo `due` dell'album. Una foto tolta dalla pagina e non
+  ancora tolta dall'orologio: se era per l'**ultimo** orologio visto, l'eliminazione la riceve il primo che si collega, anche se è l'altro; se era per un
+  **altro**, si perde e la foto resta lì: dopo il riaggiornamento ricompare come «solo sull'orologio» e la ✕ la toglie. Con un orologio solo non cambia
+  niente. Tutto questo è provato solo sul PC.
+- **Chi ha un Time 2 o un 2 Duo** non perde altro per colpa della 1.4.0: per quegli orologi il C è quello della 1.3.0 senza la conversione
+  dei dati di settembre. Tornando alla 1.2.0 vale la nota qui sopra. → 27/12/2026 (S23): nemmeno il blocco 4 tocca il C. Nessuna foto del Time 2 o del 2 Duo
+  si perde dall'album andando alla 1.2.0 o alla 1.3.0 e tornando avanti (provato sul PC; per la 1.2.0, con le foto del Time 2, anche in
+  emulatore: `s23d`, passi `D5` e `D6`); gli aspetti per foto seguono la nota per la 1.3.0.
+- **Numero**: la 1.3.0 non esce da sola (D247), ma quel numero è già nei sorgenti di `main`, e 1.4.0 è della prossima release. Quale numero
+  dare a una correzione urgente prima della 1.4.0, o alla release del punto 2, **resta da decidere** con l'utente (forma `major.minor.0`, mai
+  usato).
 
 ---
 

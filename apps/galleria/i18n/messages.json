@@ -9,7 +9,7 @@
   },
   "watch_unknown": {
     "it": "Orologio non collegato: foto {0}",
-    "en": "Watch not connected: photos {0}",
+    "en": "Watch not connected: {0} photos",
     "de": "Uhr nicht verbunden: Fotos {0}",
     "fr": "Montre non connectée : photos {0}",
     "es": "Reloj no conectado: fotos {0}",
@@ -17,7 +17,7 @@
   },
   "watch_fmt_color": {
     "it": "a colori",
-    "en": "in color",
+    "en": "color",
     "de": "in Farbe",
     "fr": "en couleur",
     "es": "en color",
@@ -25,7 +25,7 @@
   },
   "watch_fmt_bw": {
     "it": "in bianco e nero",
-    "en": "in black and white",
+    "en": "black and white",
     "de": "in Schwarzweiß",
     "fr": "en noir et blanc",
     "es": "en blanco y negro",
@@ -39,61 +39,21 @@
     "es": "Por enviar: {0} KB / {1} KB",
     "pt": "Para enviar: {0} KB / {1} KB"
   },
-  "slow_lead": {
-    "it": "Galleria ci mette {0} secondi ad avviarsi quando torni all'orologio. Non è un guasto: vedi Aiuto, in fondo alla pagina.",
-    "en": "Galleria takes {0} seconds to start when you go back to the watch. Nothing is broken: see Help, at the bottom of the page.",
-    "de": "Galleria braucht {0} Sekunden zum Starten, wenn du zur Uhr zurückkehrst. Das ist kein Defekt: Siehe Hilfe unten auf der Seite.",
-    "fr": "Galleria met {0} s à démarrer quand vous revenez à la montre. Ce n'est pas une panne : voir Aide, en bas de la page.",
-    "es": "Galleria tarda {0} segundos en iniciarse cuando vuelves al reloj. No es una avería: mira Ayuda, al final de la página.",
-    "pt": "Galleria leva {0} segundos para iniciar quando você volta ao relógio. Não é um defeito: veja Ajuda, no fim da página."
-  },
   "fix_lead": {
-    "it": "Se non basta, come ultima risorsa:",
-    "en": "If that does not help, as a last resort:",
-    "de": "Wenn das nicht hilft, als letzter Ausweg:",
-    "fr": "Si cela ne suffit pas, en dernier recours :",
-    "es": "Si no basta, como último recurso:",
-    "pt": "Se não resolver, como último recurso:"
-  },
-  "fix_step_1": {
-    "it": "apri l'app Pebble sul telefono",
-    "en": "open the Pebble app on your phone",
-    "de": "öffne die Pebble-App auf dem Telefon",
-    "fr": "ouvrez l'app Pebble sur votre téléphone",
-    "es": "abre la app Pebble en el teléfono",
-    "pt": "abra o app Pebble no telefone"
-  },
-  "fix_step_2": {
-    "it": "tocca Galleria nell'elenco delle app",
-    "en": "tap Galleria in the list of apps",
-    "de": "tippe in der Liste der Apps auf Galleria",
-    "fr": "appuyez sur Galleria dans la liste des apps",
-    "es": "toca Galleria en la lista de apps",
-    "pt": "toque em Galleria na lista de apps"
-  },
-  "fix_step_3": {
-    "it": "rimuovi Galleria dall'orologio (non aggiornarla)",
-    "en": "remove Galleria from the watch (do not update it)",
-    "de": "entferne Galleria von der Uhr (nicht aktualisieren)",
-    "fr": "retirez Galleria de la montre (ne la mettez pas à jour)",
-    "es": "quita Galleria del reloj (no la actualices)",
-    "pt": "remova Galleria do relógio (não atualize)"
-  },
-  "fix_step_4": {
-    "it": "reinstalla Galleria",
-    "en": "install Galleria again",
-    "de": "installiere Galleria erneut",
-    "fr": "réinstallez Galleria",
-    "es": "vuelve a instalar Galleria",
-    "pt": "instale Galleria de novo"
+    "it": "Se non basta, come ultima risorsa: nell'app Pebble rimuovi Galleria dall'orologio, poi installala di nuovo.",
+    "en": "If that does not help, as a last resort: in the Pebble app, remove Galleria from the watch, then install it again.",
+    "de": "Wenn das nicht hilft, als letzter Ausweg: Entferne Galleria in der Pebble-App von der Uhr und installiere Galleria dann erneut.",
+    "fr": "Si cela ne suffit pas, en dernier recours : dans l'app Pebble, retirez Galleria de la montre, puis réinstallez-la.",
+    "es": "Si no basta, como último recurso: en la app Pebble, quita Galleria del reloj y luego vuelve a instalarla.",
+    "pt": "Se não resolver, como último recurso: no app Pebble, remova Galleria do relógio e depois instale Galleria de novo."
   },
   "fix_tail": {
-    "it": "Le tue foto tornano da sole sull'orologio, se il telefono le ha ancora. Riapri questa pagina: se non ci sono più, aggiungile di nuovo, controlla le impostazioni e tocca Salva.",
-    "en": "Your photos come back to the watch on their own if the phone still has them. Open this page again: if they are gone, add them again, check the settings and tap Save.",
-    "de": "Deine Fotos kommen von allein auf die Uhr zurück, wenn das Telefon sie noch hat. Öffne diese Seite neu: Wenn sie nicht mehr da sind, füge sie erneut hinzu, prüfe die Einstellungen und tippe auf Speichern.",
-    "fr": "Vos photos reviennent toutes seules sur la montre si le téléphone les a encore. Rouvrez cette page : si elles n'y sont plus, ajoutez-les de nouveau, vérifiez les réglages et appuyez sur Enregistrer.",
-    "es": "Tus fotos vuelven solas al reloj si el teléfono todavía las tiene. Vuelve a abrir esta página: si ya no están, añádelas de nuevo, revisa los ajustes y toca Guardar.",
-    "pt": "Suas fotos voltam sozinhas para o relógio se o telefone ainda as tiver. Reabra esta página: se elas não estiverem mais lá, adicione-as de novo, confira as configurações e toque em Salvar."
+    "it": "Così si possono perdere le foto aggiunte in questa pagina, per tutti i tuoi orologi. Riaprila: se non ci sono più, aggiungile di nuovo, controlla le impostazioni e tocca Salva.",
+    "en": "This can delete the photos you added on this page, for all your watches. Open it again: if they are gone, add them again, check the settings and tap Save.",
+    "de": "Dabei können die auf dieser Seite hinzugefügten Fotos verloren gehen, und zwar für alle deine Uhren. Öffne die Seite neu: Wenn sie nicht mehr da sind, füge sie erneut hinzu, prüfe die Einstellungen und tippe auf Speichern.",
+    "fr": "Les photos ajoutées sur cette page peuvent alors être perdues, pour toutes vos montres. Rouvrez-la : si elles n'y sont plus, ajoutez-les de nouveau, vérifiez les réglages et appuyez sur Enregistrer.",
+    "es": "Así se pueden perder las fotos añadidas en esta página, para todos tus relojes. Vuelve a abrirla: si ya no están, añádelas de nuevo, revisa los ajustes y toca Guardar.",
+    "pt": "Isso pode apagar as fotos adicionadas nesta página, para todos os seus relógios. Reabra-a: se elas não estiverem mais lá, adicione-as de novo, confira as configurações e toque em Salvar."
   },
   "sec_help": {
     "it": "Aiuto",
@@ -104,20 +64,20 @@
     "pt": "Ajuda"
   },
   "help_btn": {
-    "it": "Galleria si avvia lentamente?",
-    "en": "Is Galleria slow to start?",
-    "de": "Startet Galleria langsam?",
-    "fr": "Galleria démarre lentement ?",
-    "es": "¿Galleria tarda en iniciarse?",
-    "pt": "Galleria inicia lentamente?"
+    "it": "Qualcosa non va?",
+    "en": "Something not right?",
+    "de": "Stimmt etwas nicht?",
+    "fr": "Quelque chose ne va pas ?",
+    "es": "¿Algo no va bien?",
+    "pt": "Algo não está certo?"
   },
   "help_why": {
-    "it": "L'orologio tiene al massimo {0} foto. Galleria vuole PebbleOS 4.44.3 o più recente: se l'orologio chiede un PebbleOS più nuovo, o se Galleria è lenta ad avviarsi, aggiorna PebbleOS dall'app Pebble.",
-    "en": "The watch holds up to {0} photos. Galleria needs PebbleOS 4.44.3 or newer: if the watch asks for a newer PebbleOS, or if Galleria is slow to start, update PebbleOS from the Pebble app.",
-    "de": "Die Uhr fasst höchstens {0} Fotos. Galleria braucht PebbleOS 4.44.3 oder neuer: Wenn die Uhr ein neueres PebbleOS verlangt oder Galleria langsam startet, aktualisiere PebbleOS über die Pebble-App.",
-    "fr": "La montre garde au maximum {0} photos. Galleria a besoin de PebbleOS 4.44.3 ou plus récent : si la montre demande une version plus récente de PebbleOS, ou si Galleria est lente à démarrer, mettez à jour PebbleOS depuis l'app Pebble.",
-    "es": "El reloj guarda como máximo {0} fotos. Galleria necesita PebbleOS 4.44.3 o más reciente: si el reloj pide un PebbleOS más nuevo, o si Galleria tarda en iniciarse, actualiza PebbleOS desde la app Pebble.",
-    "pt": "O relógio guarda no máximo {0} fotos. Galleria precisa do PebbleOS 4.44.3 ou mais recente: se o relógio pedir um PebbleOS mais novo, ou se Galleria iniciar lentamente, atualize o PebbleOS pelo app Pebble."
+    "it": "Puoi avere al massimo {0} foto in tutto, anche con più orologi. Galleria vuole PebbleOS 4.44.3 o più recente: se l'orologio chiede un PebbleOS più nuovo, aggiorna PebbleOS dall'app Pebble.",
+    "en": "You can have up to {0} photos in all, even with more than one watch. Galleria needs PebbleOS 4.44.3 or newer: if the watch asks for a newer PebbleOS, update PebbleOS from the Pebble app.",
+    "de": "Du kannst insgesamt höchstens {0} Fotos haben, auch mit mehreren Uhren. Galleria braucht PebbleOS 4.44.3 oder neuer: Wenn die Uhr ein neueres PebbleOS verlangt, aktualisiere PebbleOS über die Pebble-App.",
+    "fr": "Vous pouvez avoir au maximum {0} photos en tout, même avec plusieurs montres. Galleria a besoin de PebbleOS 4.44.3 ou plus récent : si la montre demande une version plus récente de PebbleOS, mettez à jour PebbleOS depuis l'app Pebble.",
+    "es": "Puedes tener como máximo {0} fotos en total, aunque uses varios relojes. Galleria necesita PebbleOS 4.44.3 o más reciente: si el reloj pide un PebbleOS más nuevo, actualiza PebbleOS desde la app Pebble.",
+    "pt": "Você pode ter no máximo {0} fotos no total, mesmo com mais de um relógio. Galleria precisa do PebbleOS 4.44.3 ou mais recente: se o relógio pedir um PebbleOS mais novo, atualize o PebbleOS pelo app Pebble."
   },
   "sec_photos": {
     "it": "Le tue foto",
@@ -192,12 +152,12 @@
     "pt": "ainda não está no relógio"
   },
   "badge_no_fmt": {
-    "it": "da togliere e riaggiungere",
-    "en": "remove it and add it again",
-    "de": "entfernen, neu hinzufügen",
-    "fr": "à retirer et rajouter",
-    "es": "quítala y añádela otra vez",
-    "pt": "remova e adicione de novo"
+    "it": "solo per {0}",
+    "en": "only for {0}",
+    "de": "nur für {0}",
+    "fr": "uniquement pour {0}",
+    "es": "solo para {0}",
+    "pt": "só para {0}"
   },
   "btn_up": {
     "it": "Sposta su",
@@ -1168,12 +1128,12 @@
     "pt": "Aqui você vê só a hora, com a aparência escolhida para todas as fotos: {0} tem aparência própria; no relógio a cor depende da foto"
   },
   "msg_alike_arm": {
-    "it": "Tocca di nuovo per dare lo stesso aspetto a tutte le foto",
-    "en": "Tap again to give all photos the same look",
-    "de": "Tippe erneut, um allen Fotos das gleiche Aussehen zu geben",
-    "fr": "Appuyez de nouveau pour donner le même aspect à toutes les photos",
-    "es": "Toca de nuevo para dar el mismo aspecto a todas las fotos",
-    "pt": "Toque de novo para dar a mesma aparência a todas as fotos"
+    "it": "Tocca di nuovo per dare lo stesso aspetto a tutte le foto di questo orologio",
+    "en": "Tap again to give all photos for this watch the same look",
+    "de": "Tippe erneut, um allen Fotos für diese Uhr das gleiche Aussehen zu geben",
+    "fr": "Appuyez de nouveau pour donner le même aspect à toutes les photos de cette montre",
+    "es": "Toca de nuevo para dar el mismo aspecto a todas las fotos de este reloj",
+    "pt": "Toque de novo para dar a mesma aparência a todas as fotos deste relógio"
   },
   "preview_cap_all": {
     "it": "L'aspetto vale per tutte le foto: per cambiarne una sola, sceglila in «{0}».",
@@ -1190,5 +1150,37 @@
     "fr": "Ces réglages s'appliquent à toutes les photos.",
     "es": "Estos ajustes se aplican a todas las fotos.",
     "pt": "Estas configurações valem para todas as fotos."
+  },
+  "help_steps": {
+    "it": "Se al posto dei passi resta «-», Galleria non può leggerli: apri Galleria nell'app Pebble e, nelle autorizzazioni, consenti i dati sulla salute.",
+    "en": "If “-” stays in place of the steps, Galleria can't read them: open Galleria in the Pebble app and, under permissions, allow health data.",
+    "de": "Wenn statt der Schritte „-“ stehen bleibt, kann Galleria sie nicht lesen: Öffne Galleria in der Pebble-App und erlaube bei den Berechtigungen die Gesundheitsdaten.",
+    "fr": "Si « - » reste à la place des pas, Galleria ne peut pas les lire : ouvrez Galleria dans l'app Pebble et, dans les autorisations, permettez l'accès aux données de santé.",
+    "es": "Si en lugar de los pasos sigue apareciendo «-», Galleria no puede leerlos: abre Galleria en la app Pebble y, en los permisos, permite los datos de salud.",
+    "pt": "Se no lugar dos passos continuar aparecendo «-», Galleria não consegue lê-los: abra Galleria no app Pebble e, nas permissões, permita os dados de saúde."
+  },
+  "watch_fmt_round": {
+    "it": "tonde a colori",
+    "en": "round color",
+    "de": "rund und in Farbe",
+    "fr": "rondes en couleur",
+    "es": "redondas en color",
+    "pt": "redondas em cores"
+  },
+  "msg_removed_other": {
+    "it": "Foto tolta: sparirà dal {0} quando salvi e lo ricolleghi",
+    "en": "Photo removed: it will disappear from the {0} when you save and reconnect that watch",
+    "de": "Foto entfernt: Es verschwindet vom {0}, wenn du speicherst und diese Uhr wieder verbindest",
+    "fr": "Photo retirée : elle disparaîtra du {0} quand vous enregistrerez, puis reconnecterez cette montre",
+    "es": "Foto quitada: desaparecerá del {0} cuando guardes y vuelvas a conectar ese reloj",
+    "pt": "Foto removida: ela some do {0} quando você salvar e reconectar esse relógio"
+  },
+  "photos_cap_other": {
+    "it": "{0} di {1} foto, nessuna per questo orologio, che intanto mostra 2 foto di esempio",
+    "en": "{0} of {1} photos, none for this watch: meanwhile it shows 2 sample photos",
+    "de": "{0} von {1} Fotos, keins für diese Uhr: Vorerst zeigt sie 2 Beispielfotos",
+    "fr": "{0} sur {1} photos, aucune pour cette montre : en attendant, elle affiche 2 photos d'exemple",
+    "es": "{0} de {1} fotos, ninguna para este reloj, que mientras tanto muestra 2 fotos de ejemplo",
+    "pt": "{0} de {1} fotos, nenhuma para este relógio: enquanto isso, ele mostra 2 fotos de exemplo"
   }
 }

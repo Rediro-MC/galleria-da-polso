@@ -1,5 +1,10 @@
 # Galleria — specifica S6: config page (crop, quantizzazione, anteprima, impostazioni)
 
+> → **27/12/2026 (S23, versione 1.4.0 in lavorazione, non pubblicata)**: l'avviso «si avvia lentamente» **non c'è più** (**D244**, **D269**). Tutto
+> ciò che qui sotto descrive `#slow`, `#slowLead`, `#slowFix`, `#slowHelpBtn`, la soglia `slowThresholdMs`, `slowSeconds`, `secondsText` e
+> l'opzione `--open-ms` del dev server è storia. `OPEN_MS` resta nel protocollo. L'Aiuto di oggi, l'editor e le tessere del Round 2 e le foto di un
+> altro orologio sono in `galleria-s23-round2-pagina.md` §4, §6 e §7.
+>
 > → **25/12/2026 (AF, versione 1.3.0, non ancora pubblicata)**: in «Aspetto dell'ora» c'è in più la riga «Vale per» (`#forRow`, `#s_for`)
 > e nel payload la chiave `looks`. Struttura in `galleria.md` §6, contratto e misure in `galleria-af-aspetto-per-foto.md` §4 e §9.2. Qui
 > sotto resta la pagina fino alla 1.2.0.
@@ -259,6 +264,8 @@ Screenshot da conservare in `docs/design/galleria/s6_*.png`.
 - Budget: HTML inlinato 58.684 B, modulo `config_page.js` 60.540 B (tetto 64 KB; lo strip dei commenti è obbligatorio).
 
 ## Revisione v1.9 (04/09/2026) — avviso di avvio lento del persist
+→ 27/12/2026 (S23): avviso e `--open-ms` **tolti** (D244, D269); vale `galleria-s23-round2-pagina.md` §7. Il testo qui sotto è storia.
+
 Contesto (misure S8 sull'orologio reale, `docs/design/galleria.md` §4): il firmware scandisce tutto il file persist a ogni apertura e non lo ripulisce finché non supera ~615 KB, quindi un file pieno di record morti porta l'avvio della watchface da ~0,3 s a 2–3 s. L'unico rimedio in mano all'utente è **rimuovere e reinstallare** Galleria dall'app Pebble (l'album resta nel telefono e le foto tornano da sole). L'orologio misura l'apertura e la manda nel `HELLO` come `OPEN_MS` (uint16 ms, 0 = non misurato; protocollo v1.9, `galleria.md` §5).
 - **PKJS**: `sync.js parseHello` legge `OPEN_MS` → `hello.openMs` (`null` se il campo manca = orologio vecchio, altrimenti `& 0xFFFF`) e lo logga nella riga dell'HELLO (`open=2150ms` / `open=-`); `album.plan()` lo salva nello snapshot `galleria.v1.watch` (`openMs`, `null` se non noto) e `album.state()` lo espone alla pagina insieme ad `at`. Uno snapshot scritto prima della v1.9 resta valido: `_loadWatch` normalizza il campo mancante a `null` (nessun avviso).
 - **Pagina**: `#slow` in cima (solo sopra `SLOW_OPEN_MS = 1000` ms — 🔁 **superato da D27**: la soglia è `slowThresholdMs(watch)` = 400 + 100 × n, e `SLOW_OPEN_MS` non esiste più) e `#help` in fondo (sempre); testo e soglia in §5. Riferimenti misurati: ~90 ms con 4 foto e file sano, ~400–800 ms con 12 foto sane, ~2.150 ms con il file gonfio: la soglia lascia fuori il caso normale con 12 foto.

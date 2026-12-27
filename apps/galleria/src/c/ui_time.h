@@ -68,7 +68,9 @@ void ui_time_lang_changed(void);
  * index 0 = sync finita: torna la riga normale. Layout A: nella riga info (icona 16 px, 20 con ExtraLarge,
  * 12 su flint). Layout B (R10, deroga a D13 per la sola durata della sync): icona 12 px + "k/n" in Gothic 14
  * Bold in basso a sinistra della fascia MM, 2 righe sotto il "PM"; niente in Quick View (riga singola);
- * index 0 → la fascia ridisegnata lo cancella. Ridisegna la sola fascia. Valida anche prima di ui_time_init. */
+ * index 0 → la fascia ridisegnata lo cancella. Ridisegna la sola fascia. Valida anche prima di ui_time_init.
+ * Schermo rotondo (S22): nel layout B icona e "k/n" stanno sotto i minuti, al centro, e «PM» a destra dei minuti, in
+ * cima (ui_time_rnd.h); nel layout A come sopra, con il margine della riga info del rotondo. */
 void ui_time_set_sync_progress(uint8_t index, uint8_t count);
 
 #endif /* GALLERIA_UI_TIME_H */

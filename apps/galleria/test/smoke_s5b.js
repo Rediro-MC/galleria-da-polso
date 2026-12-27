@@ -10,8 +10,8 @@
  * provider.onReadyFailed → scheduleRetry di index.js "nuovo tentativo fra 30 s (1)", timer da
  * 30 s compresso a 30 ms → sync riuscita → contatore azzerato). Le politiche di retry di
  * index.js nel dettaglio sono in test_index_retry.js.
- * Passo 11 (v1.9, perf 04/09): HELLO.OPEN_MS → snapshot dell'album → hash della config page →
- * page_core.slowSeconds (l'avviso di avvio lento che vedrebbe l'utente). */
+ * Passo 11 (v1.9, perf 04/09): HELLO.OPEN_MS → log e snapshot dell'album → hash della config page, dove la
+ * pagina non lo guarda più (S23/D244). */
 var FakeWatch = require('fakewatch');
 var FakePebble = require('fake_pebble');
 var b64 = require('../src/pkjs/b64');
@@ -317,8 +317,8 @@ steps.push(function (next) {
 });
 
 steps.push(function (next) {
-  /* 11. v1.9 (perf 04/09): HELLO.OPEN_MS -> snapshot dell'album -> hash della config page -> la
-   *     pagina (page_core, lo stesso codice che gira nella WebView) decide di mostrare l'avviso. */
+  /* 11. v1.9 (perf 04/09): HELLO.OPEN_MS -> log e snapshot dell'album -> hash della config page. Dalla S23 la
+   *     pagina (page_core, lo stesso codice che gira nella WebView) lo ignora: l'avviso non c'e' piu' (D244). */
   var l11 = logs.length;
   watch.openMs = 2150;                              /* orologio con il file persist gonfio */
   pebble.fire('ready');                             /* motore gia' avviato -> resync -> nuovo HELLO */
@@ -333,8 +333,8 @@ steps.push(function (next) {
           (st && st.watch && st.watch.openMs) + ')');
     core = require('../src/pkjs/config/page_core');
     dec = core.decodeState('#' + hash);
-    check(dec.watch && dec.watch.openMs === 2150, 'step11: la pagina rilegge openMs dall\'hash');
-    check(core.slowSeconds(dec.watch) === '2,2', 'step11: la pagina mostrerebbe l\'avviso "2,2 s"');
+    check(dec.ok && !!dec.watch && dec.watch.slots[3].state === 1, 'step11: la pagina rilegge lo snapshot dall\'hash');
+    check(!!dec.watch && dec.watch.openMs === undefined, 'step11: la pagina non guarda piu\' openMs (D244)');
     pebble.fire('webviewclosed', { response: '' });
     realSetTimeout(next, 50);
   }, 400);
@@ -362,23 +362,35 @@ steps.push(function (next) {
 });
 
 steps.push(function (next) {
-  /* 13. S21/D231: allo stesso telefono si collega un Pebble Round 2 (formato 3). Una foto raw6r con il suo aspetto dalla
-   *     pagina all'orologio; le foto solo raw6 dell'album restano sul telefono. */
-  var R = fixture.raw6r, n13 = watch.received.length;
+  /* 13. S21/D231, S23/D267: allo stesso telefono si collega un Pebble Round 2 (formato 3). La pagina si apre per lui, una foto
+   *     raw6r con il suo aspetto va dalla pagina all'orologio; la foto raw6 dell'album, che e' del Time 2, resta sul telefono. */
+  var R = fixture.raw6r, n13 = watch.received.length, l13 = logs.length;
   watch.wipe();
   watch.format = 3;
   pebble.watchInfo.platform = 'gabbro';
-  pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, order: [3, 5], looks: [{ slot: 5, photo_id: 0x5555, look: [2, 3, -1, -1] }],
-    photos: [{ slot: 5, photo_id: 0x5555, fmt: 3, len: 40680, crc: R.crc, data: R.b64, name: 'tonda' }] }) });
-  waitIdle(function (err) {
-    var got = watch.received.slice(n13);
-    check(!err, 'step13 idle');
-    check(watch.slots[5].state === 1 && (watch.slots[5].crc >>> 0) === (R.crc >>> 0) && watch.slots[5].look === 0x13, 'step13: raw6r e aspetto sull\'orologio');
-    check(crc.crc32(watch.buffers[5]) === (R.crc >>> 0) && watch.buffers[5].length === 40680, 'step13: 40.680 byte giusti');
-    check(countMsg(got, 6) === 10 && countMsg(got, 5) === 1, 'step13: un BEGIN e 10 PHOTO_DATA (got ' + countMsg(got, 5) + '/' + countMsg(got, 6) + ')');
-    check(watch.slots[3].state === 0 && hasLog('[album] slot 3: nessun payload nel formato 3 dell\'orologio (da rifare il ritaglio)'), 'step13: la foto solo raw6 non parte');
-    check(new Album(global.localStorage, function () {}).summary().indexOf('2 foto [3:6 5:R]') === 0, 'step13: album del telefono');
-    next();
+  pebble.fire('ready');
+  waitIdle(function () {
+    var url, st;
+    /* le impostazioni sono in comune (MSG 10); foto e ordine no */
+    check(watch.received.slice(n13).join(',') === '1,10', 'step13: al Round 2 solo le impostazioni (got ' + watch.received.slice(n13).join(',') + ')');
+    check(hasLog('[album] slot 3: foto per un altro orologio (non formato 3)', l13), 'step13: la foto solo raw6 non parte');
+    pebble.fire('showConfiguration');
+    url = pebble.opened[pebble.opened.length - 1] || '';
+    st = require('../src/pkjs/config/page_core').decodeState(url.slice(url.indexOf('#')));
+    check(st.platform + ' ' + st.fmt === 'gabbro 3' && !!st.watch, 'step13: la pagina si apre per il Round 2 (got ' + st.platform + ' ' + st.fmt + ')');
+    n13 = watch.received.length;
+    pebble.fire('webviewclosed', { response: JSON.stringify({ v: 1, order: [5, 3], looks: [{ slot: 5, photo_id: 0x5555, look: [2, 3, -1, -1] }],
+      photos: [{ slot: 5, photo_id: 0x5555, fmt: 3, len: 40680, crc: R.crc, data: R.b64, name: 'tonda' }] }) });
+    waitIdle(function (err) {
+      var got = watch.received.slice(n13);
+      check(!err, 'step13 idle');
+      check(watch.slots[5].state === 1 && (watch.slots[5].crc >>> 0) === (R.crc >>> 0) && watch.slots[5].look === 0x13, 'step13: raw6r e aspetto sull\'orologio');
+      check(crc.crc32(watch.buffers[5]) === (R.crc >>> 0) && watch.buffers[5].length === 40680, 'step13: 40.680 byte giusti');
+      check(countMsg(got, 6) === 10 && countMsg(got, 5) === 1, 'step13: un BEGIN e 10 PHOTO_DATA (got ' + countMsg(got, 5) + '/' + countMsg(got, 6) + ')');
+      check(watch.slots[3].state === 0, 'step13: e sul Round 2 c\'e\' solo lei');
+      check(new Album(global.localStorage, function () {}).summary().indexOf('2 foto [3:6 5:R]') === 0, 'step13: album del telefono');
+      next();
+    });
   });
 });
 

@@ -7,6 +7,7 @@
  * LOGV (solo GALLERIA_LOG_VERBOSE): diagnostica del gate — chunk, risorse, strip, bt.
  * LOGH (solo GALLERIA_DEBUG_HEAP): sonda dell'heap in un punto (services/unsub/qv/shake/sync_end).
  * TMR/TMR_MS (solo GALLERIA_DEBUG_TIMING): cronometri per le righe `init:`/`deinit:` di main.c (S8 perf).
+ * GALLERIA_DEBUG_CHK (S22): in fondo a questo file entra gal_chk.h, che avvolge le chiamate dell'SDK (NULLCHK, FAIL).
  * Build: GALLERIA_DEFINES="GALLERIA_LOG_VERBOSE=1 GALLERIA_DEBUG_HEAP=1 GALLERIA_DEBUG_TIMING=1" pebble build */
 #ifndef GALLERIA_GAL_LOG_H
 #define GALLERIA_GAL_LOG_H
@@ -41,6 +42,12 @@ static inline int gal_tmr_ms(const GalTmr *t) {
 #else
 #define TMR(name) ((void)0)
 #define TMR_MS(name) 0
+#endif
+
+/* S22 (D253): build di prova per la robustezza (puntatori nulli passati all'SDK, creazioni negate): gal_chk.h.
+ * Sta qui in fondo perché gal_log.h è l'ultimo #include di ogni file C che chiama l'SDK. */
+#if defined(GALLERIA_DEBUG_CHK) && GALLERIA_DEBUG_CHK
+#include "gal_chk.h"
 #endif
 
 #endif /* GALLERIA_GAL_LOG_H */

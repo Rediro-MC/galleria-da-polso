@@ -44,6 +44,12 @@ static inline uint16_t round_row_bytes(uint16_t y) {
   return (uint16_t)(3u * round_row_groups(y));
 }
 
+/* Rientro comune alle righe [y0, y1): il più grande min_x fra quelle righe. Le colonne visibili in TUTTE sono
+ * rientro .. ROUND_SIDE − 1 − rientro (S22: dove stanno le cifre, la riga info, AM/PM). Le righe fuori dallo schermo
+ * non contano; un intervallo vuoto, o tutto fuori, dà ROUND_HALF (nessuna colonna). Costo fisso: il cerchio si
+ * stringe allontanandosi dal centro, quindi il massimo sta a uno dei due estremi dell'intervallo. */
+uint8_t round_rows_inset(int16_t y0, int16_t y1);
+
 /* Byte che precedono la riga y dentro la foto: 0 per y = 0, ROUND_BYTES per y ≥ ROUND_SIDE. Somma le righe
  * precedenti (al più 260 passi): si chiama una volta per disegno o per calcolo, poi si avanza riga per riga. */
 uint32_t round_row_offset(uint16_t y);

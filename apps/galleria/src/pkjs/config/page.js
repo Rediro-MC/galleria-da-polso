@@ -7,7 +7,8 @@
  * UX-2 (D83): seconda eccezione, le due frasi dello stato mancante (#status e il rifiuto di
  * Salva). Li' il dizionario NON c'e' davvero — decodeState esce prima di leggere state.i18n —,
  * quindi una chiave sarebbe testo morto: stanno in inglese, cablate, col dettaglio nel title.
- * UX-2 (D99): «Pebble Time 2» e' un nome proprio, uguale in tutte le lingue: cablato anche lui.
+ * UX-2 (D99): «Pebble Time 2» e' un nome proprio, uguale in tutte le lingue: cablato anche lui, e
+ * da S23 cosi' «Pebble Round 2» e i nomi corti dei tre orologi (OTHER).
  * UX-3 (D116): terza eccezione, i quattro guasti del caricamento di un file e i tempi di
  * #etime: finiscono nel title di #msg (dettaglio tecnico che sul telefono non si legge) o in
  * una riga visibile solo sul dev server, quindi stanno in inglese e fuori dal dizionario. */
@@ -179,8 +180,8 @@
     /* D99: il Pebble Time 2 si chiama con il suo nome proprio, uguale in tutte le lingue e quindi
      * fuori dal dizionario (watch_emery non esiste piu'); per il Duo la chiave dice anche che lo
      * schermo e' in bianco e nero, e per un orologio sconosciuto resta la frase sul formato. */
-    el('watch').textContent = (p === 'emery') ? 'Pebble Time 2' : (p === 'flint') ? T('watch_flint')
-                              : T('watch_unknown', fmt === 2 ? T('watch_fmt_bw') : T('watch_fmt_color'));
+    el('watch').textContent = (p === 'emery') ? 'Pebble Time 2' : (p === 'gabbro') ? 'Pebble Round 2' : (p === 'flint') ? T('watch_flint')
+                              : T('watch_unknown', fmt === 2 ? T('watch_fmt_bw') : fmt === 3 ? T('watch_fmt_round') : T('watch_fmt_color'));
     showTone();
     helpTexts();
     /* D109/D107: i due testi che NON stanno nel markup — il pulsante «Aggiungi foto», che
@@ -255,8 +256,10 @@
     if (G.editorOpen) { o.push(['new', T('opt_for_this')]); }
     for (i = 0; i < G.tiles.length; i++) {
       t = G.tiles[i]; n = (t.name || '').replace(/(.)(?:\.(?:MP|PORTRAIT|NIGHT|COVER|ORIGINAL)(?:-\d+)?)*\.(?:jpe?g|png|webp|gif|hei[cf]|avif|bmp)$/i, '$1');
+      /* S23: una foto di un altro orologio qui non c'e', e «Stesso aspetto per tutte» non la tocca */
+      if (!t.hasFmt) { continue; }
       if (!forT && custom(t)) { own = true; }
-      if (G.editorOpen || t.kind === 'foreign' || !t.hasFmt) { continue; }
+      if (G.editorOpen || t.kind === 'foreign') { continue; }
       if (n.length > 9) { n = '\u2026' + n.slice(-8).replace(/^[\uDC00-\uDFFF]/, ''); }
       o.push([t.slot, T('tile_slot', i + 1) + (n ? ' \u00b7 ' + n : '')]);
     }
@@ -264,7 +267,7 @@
     el('s_for').value = !forT ? 'all' : forT === draft ? 'new' : String(forT.slot);
     own = own && o.length > 1;
     show(el('forRow'), o.length > 1);
-    if (th) { el('forThumb').src = th; }
+    if (th) { el('forThumb').src = th; el('forThumb').className = forT.rnd ? 'rnd' : ''; }
     show(el('forThumb'), !!th);
     /* con «tutte le foto» la riga avvisa che le scelte fatte per una sola foto non cambiano;
      * con una foto scelta «Altre impostazioni» dice che le sue voci restano di tutte (D205) */
@@ -304,7 +307,7 @@
       setMsg(T('msg_alike_arm'), 'warn'); msgIsArm = true;
       return;
     }
-    for (i = 0; i < l.length; i++) { if (l[i].look) { l[i].look = C.normLook(); } }
+    for (i = 0; i < l.length; i++) { if (l[i].look && (forT || l[i].hasFmt)) { l[i].look = C.normLook(); } }
     setFor(forT); updateKb();
   }
   /* LECO solo in layout A; stile cifre (D21, D26); voci assenti sul Duo (D86).
@@ -373,15 +376,21 @@
   /* -- tessere (#tiles): ▲ ▼ ✕ con id up_/down_/del_<slot> -- */
   function allDeleted() { return G.deleted.concat(G.state.deleted); }
   function idx(slot) { var i; for (i = 0; i < G.tiles.length; i++) { if (G.tiles[i].slot === slot) { return i; } } return -1; }
-  /* le estranee (foto solo sull'orologio) stanno sempre in coda: album.applyPayload ignora gli slot senza foto
-   * locale e plan() le accoda comunque, quindi un loro riordino andrebbe perso (#6) */
-  function nMovable() { var n = 0; while (n < G.tiles.length && G.tiles[n].kind !== 'foreign') { n++; } return n; }
+  /* S23 (D268): nome corto dell'orologio per cui e' una foto, per indice di formato: nel badge e nel
+   * messaggio dopo la ✕. Fra nome e numero uno spazio che non va a capo (U+00A0). */
+  var OTHER = ['', 'Time\u00a02', 'Duo', 'Round\u00a02'];
+  /* Si spostano solo le foto di QUESTO orologio, che stanno in testa. Le estranee (foto solo
+   * sull'orologio) stanno sempre in coda: album.applyPayload ignora gli slot senza foto locale e
+   * plan() le accoda comunque, quindi un loro riordino andrebbe perso (#6). Quelle di un altro
+   * orologio (hasFmt falso) stanno in mezzo e qui non girano: il loro ordine non si vedrebbe. */
+  function movable(t) { return t.hasFmt && t.kind !== 'foreign'; }
+  function nMovable() { var n = 0; while (n < G.tiles.length && movable(G.tiles[n])) { n++; } return n; }
   /* D111: quante foto sono state aggiunte ADESSO — sotto le due l'occhio non ha niente da scegliere */
   function nNew() { var n = 0, i; for (i = 0; i < G.tiles.length; i++) { if (G.tiles[i].kind === 'new') { n++; } } return n; }
   function insertTile(t) { G.tiles.splice(nMovable(), 0, t); }
   function tileNode(t, i, nm, nn) {
     /* AF: la cornice blu segue l'anteprima, quindi anche la foto scelta in «Vale per» */
-    var pv = t === pvTile(), d = mk('div', 'tile' + (t.kind === 'new' ? ' new' : '') + (pv && (forT || nn >= 2) ? ' pv' : ''));
+    var pv = t === pvTile(), d = mk('div', 'tile' + (t.kind === 'new' ? ' new' : '') + (t.hasFmt ? '' : ' other') + (pv && (forT || nn >= 2) ? ' pv' : ''));
     var img, nd, eye, x, meta = mk('div', 'meta'), btns = mk('div', 'tbtns');
     /* U-01: POSIZIONE visibile, non lo slot */
     var fo = t.kind === 'foreign', who = t.name || T('tile_slot', i + 1);
@@ -395,6 +404,7 @@
     d.id = 'tile_' + t.slot;
     /* U-01: il nome compare una volta sola, nella riga del nome */
     if (t.thumb) { img = mk('img', 'thumb'); img.src = t.thumb; img.alt = ''; } else { img = mk('div', 'thumb empty', ''); }
+    if (t.rnd) { img.className += ' rnd'; }
     d.appendChild(img);
     /* UX-3 rev (G19): uno zero-width space prima dell'ultimo punto rende la rottura preferita
      * «light_landscape» / «.jpg» invece di «light_landscap» / «e.jpg» (il CSS lascia la rottura
@@ -411,10 +421,10 @@
     if (fo) { badge(T('badge_foreign')); }
     if (custom(t)) { badge(T('badge_own_look')); }
     if (t.pending) { badge(T('badge_pending')); }
-    if (!t.hasFmt) { badge(T('badge_no_fmt'), 'warnb'); }
+    if (!t.hasFmt) { badge(T('badge_no_fmt', OTHER[t.fmt])); }
     d.appendChild(meta);
-    btn('up_', '▲', T('btn_up'), fo || i === 0, function () { moveTile(t.slot, -1); });
-    btn('down_', '▼', T('btn_down'), fo || i >= nm - 1, function () { moveTile(t.slot, 1); });
+    btn('up_', '▲', T('btn_up'), !movable(t) || i === 0, function () { moveTile(t.slot, -1); });
+    btn('down_', '▼', T('btn_down'), i >= nm - 1, function () { moveTile(t.slot, 1); });
     x = btn('del_', '✕', T('btn_delete'), false, function () { deleteTile(t.slot); });
     /* D110: la ✕ chiede conferma con se stessa. Armata cambia colore e aria-label, cosi' chi
      * legge lo schermo e chi lo ascolta sanno tutti e due che il tocco dopo toglie davvero. */
@@ -441,8 +451,8 @@
   function moveTile(slot, dir) {
     var i = idx(slot), j = i + dir, t;
     if (i < 0 || j < 0 || j >= G.tiles.length) { return; }
-    /* #6: le estranee non si spostano */
-    if (G.tiles[i].kind === 'foreign' || G.tiles[j].kind === 'foreign') { return; }
+    /* #6 e S23: le estranee e le foto di un altro orologio non si spostano e non si scavalcano */
+    if (!movable(G.tiles[i]) || !movable(G.tiles[j])) { return; }
     t = G.tiles[i]; G.tiles[i] = G.tiles[j]; G.tiles[j] = t;
     renderTiles(); updateKb();
     /* AF: la didascalia di una foto senza nome dice «Foto N», e N e' appena cambiato */
@@ -479,8 +489,8 @@
      * perche' poteva essere l'ultima con «Insieme all'ora» */
     if (forT === t) { setFor(null); }
     renderTiles(); updateKb(); applyRules();
-    /* #10 */
-    if (!G.overCap) { setMsg(t.kind === 'new' ? T('msg_new_dropped') : T('msg_removed')); }
+    /* #10; S23: una foto di un altro orologio sparisce da QUELLO, quando lo si ricollega */
+    if (!G.overCap) { setMsg(t.kind === 'new' ? T('msg_new_dropped') : t.hasFmt ? T('msg_removed') : T('msg_removed_other', OTHER[t.fmt])); }
   }
   function renderTiles() {
     var box = el('tiles'), i, n = G.tiles.length, nm = nMovable(), nn = nNew();
@@ -504,19 +514,30 @@
     a.disabled = dis; el('file').disabled = dis;
     setTxt('addHelp', full ? T('album_full', C.MAX_SLOTS) : cap ? T('cap_next_help') : T('add_help'));
   }
+  /* S23: lo snapshot c'e' e dice che questo orologio non ha nessuna foto vera */
+  function watchEmpty() {
+    var w = G.state.watch, k;
+    for (k = 0; w && k < C.MAX_SLOTS; k++) { if (w.slots[k].state === 1) { return false; } }
+    return !!w;
+  }
   /* Contatore e riga sull'ordine, sotto le tessere (D93).
    * - #photosCap: limite spiegato nella pagina (richiesta dell'utente, 05/09) — contatore, oppure,
    *   senza nemmeno una foto, la riga sulle due foto di esempio dell'orologio (D71/D77).
+   *   S23: anche con sole foto di un altro orologio questo mostra quelle di esempio, e il contatore lo
+   *   dice; ma solo se lo snapshot assicura che non ha foto sue (watchEmpty): una «solo sull'orologio»,
+   *   o una coperta (tiles.hid) che qui non ha tessera, gira davvero e la frase sarebbe falsa.
+   *   Per la stessa ragione, con una foto coperta anche l'elenco vuoto mostra il contatore.
    * - #photosHint: «▲ ▼ per cambiarlo» solo quando quell'ordine conta DAVVERO — almeno due foto
-   *   SPOSTABILI (nm, non n: le estranee stanno solo sull'orologio e hanno le frecce spente, quindi
-   *   con una foto tua e una estranea non c'e' nessun riordino da suggerire), ordine «come l'elenco»
+   *   SPOSTABILI (nm, non n: le estranee e le foto di un altro orologio hanno le frecce spente, quindi
+   *   con una foto tua e una di quelle non c'e' nessun riordino da suggerire), ordine «come l'elenco»
    *   (a caso l'ordine non si vede) e qualcosa che faccia cambiare foto (intervallo o scossa: senza
    *   nessuno dei due l'orologio resta sulla prima).
    * Dipende dalle impostazioni, quindi si rifa' anche da settingsChanged; mai da applyLang, che
    * gira prima che writeSettings abbia riempito le select (le leggerebbe vuote). */
   function updatePhotosCap() {
     var n = G.tiles.length, nm = nMovable(), st = readSettings();
-    el('photosCap').textContent = (n === 0) ? T('photos_cap_empty', C.MAX_SLOTS) : T('photos_cap', n, C.MAX_SLOTS);
+    el('photosCap').textContent = (n === 0 && !G.tiles.hid.length) ? T('photos_cap_empty', C.MAX_SLOTS)
+      : (nm === 0 && watchEmpty()) ? T('photos_cap_other', n, C.MAX_SLOTS) : T('photos_cap', n, C.MAX_SLOTS);
     show(el('photosHint'), nm >= 2 && st.order === 0 && (st.interval_min !== 0 || st.shake_next === 1));
   }
 
@@ -524,7 +545,7 @@
    * Mostra la foto con i PIXEL VERI e l'ora campione nel font, stile, layout, colore e contorno
    * delle impostazioni: il conto lo fa il motore puro GalPreview (preview.js), che porta in JS la
    * griglia e il luma dell'orologio. La pagina conosce i pixel solo delle foto aggiunte adesso
-   * (delle altre ha soltanto la miniatura): G.pixels tiene i raw6/raw1 per slot e G.pvSlot dice
+   * (delle altre ha soltanto la miniatura): G.pixels tiene i byte codificati per slot e G.pvSlot dice
    * quale mostrare — l'occhio (D47), che non si ricorda fra un'apertura e l'altra. */
   var PREVIEW_TIME = '12:34';
   function pvTime() { return G.state.preview_time || PREVIEW_TIME; }
@@ -629,8 +650,8 @@
       G.timing.renderMs = Math.round(now() - t0);
       cv.width = r.width; cv.height = r.height;
       /* D56/D92: grandezza naturale — il disegno resta a ×2 (backing) ma il canvas occupa i
-       * pixel dell'orologio, 200 px CSS su emery e 144 su flint: l'anteprima e' grande quanto
-       * l'orologio vero invece di essere il doppio. */
+       * pixel dell'orologio, 200 px CSS su emery, 144 su flint e 260 sul Round 2: l'anteprima e'
+       * grande quanto l'orologio vero invece di essere il doppio. */
       cv.style.width = (r.width / 2) + 'px';
       putRgba(ctx2d(cv, false), r.rgba, r.width, r.height);
       show(cv, true);
@@ -790,7 +811,7 @@
   }
   function putRgba(ctx, rgba, w, h) { var img = ctx.createImageData(w, h); img.data.set(rgba); ctx.putImageData(img, 0, 0); }
 
-  /* -- editor: vista (cornice fissa 200:228) -- */
+  /* -- editor: vista (cornice fissa: 200:228, quadrata per il Round 2) -- */
   function clampView() {
     ed.scale = Math.min(Math.max(ed.scale, ed.cover), ed.cover * 4);
     ed.tx = Math.min(0, Math.max(ed.Fw - ed.sw * ed.scale, ed.tx));
@@ -824,6 +845,18 @@
       ctx.lineWidth = 2; ctx.strokeStyle = '#000';
       if (ctx.setLineDash) { ctx.setLineDash([6, 4]); }
       ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+      if (ctx.setLineDash) { ctx.setLineDash([]); }
+    }
+    /* S23 (D265), Round 2: velo del colore di pagina fuori dal cerchio e cerchio tratteggiato. Il velo
+     * e' un tracciato solo, il cerchio in un verso e il rettangolo nell'altro: resta fuori cio' che
+     * sta dentro il cerchio. L'arco viene per primo, cosi' nessuna linea lo unisce al rettangolo. */
+    if (fmt === 3) {
+      r = ed.Fw / 2;
+      ctx.fillStyle = 'rgba(244,244,246,0.75)';
+      ctx.beginPath(); ctx.arc(r, r, r, 0, 2 * Math.PI, true); ctx.rect(0, 0, ed.Fw, ed.Fh); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#000';
+      if (ctx.setLineDash) { ctx.setLineDash([6, 4]); }
+      ctx.beginPath(); ctx.arc(r, r, r - 1, 0, 2 * Math.PI); ctx.stroke();
       if (ctx.setLineDash) { ctx.setLineDash([]); }
     }
   }
@@ -908,7 +941,9 @@
     var t0 = now(), s = ed.scale, r, ctx;
     /* #27: la codifica del ritaglio precedente non vale più */
     ed.last = null;
-    r = P.cropRect(ed.sw, ed.sh, [Math.round(-ed.tx / s), Math.round(-ed.ty / s), Math.round(ed.Fw / s), Math.round(ed.Fh / s)]);
+    r = [Math.round(-ed.tx / s), Math.round(-ed.ty / s), Math.round(ed.Fw / s), Math.round(ed.Fh / s)];
+    /* S23: senza 1, 1 il ritaglio tornerebbe 200:228 e la foto tonda uscirebbe schiacciata, senza errori */
+    r = (fmt === 3) ? P.cropRect(ed.sw, ed.sh, r, 1, 1) : P.cropRect(ed.sw, ed.sh, r);
     if (fmt === 2) { r = P.flintRect(r); }
     scratch[2] = scratch[2] || doc.createElement('canvas');
     ctx = downscale(ed.src, r.x, r.y, r.w, r.h, scratch[2], ed.w, ed.h);
@@ -917,8 +952,8 @@
     G.timing.resampleMs = Math.round(now() - t0);
   }
   function encodeNow() {
-    var t0 = now(), o = { gamma: +el('gamma').value || 1, lift: +el('lift').value || 0, dither: el('dither').value || 'fs', sunlight: fmt === 1 && !!el('sunlight').checked };
-    ed.last = (fmt === 2) ? P.encodeFlint(ed.rgb, o) : P.encodeEmery(ed.rgb, o);
+    var t0 = now(), o = { gamma: +el('gamma').value || 1, lift: +el('lift').value || 0, dither: el('dither').value || 'fs', sunlight: fmt !== 2 && !!el('sunlight').checked };
+    ed.last = (fmt === 2) ? P.encodeFlint(ed.rgb, o) : (fmt === 3) ? P.encodeRound(ed.rgb, o) : P.encodeEmery(ed.rgb, o);
     G.timing.encodeMs = Math.round(now() - t0);
     /* D105: sotto la cornice si vede la watchface, non il solo ritaglio */
     renderPreview();
@@ -927,13 +962,14 @@
   }
   /* solo per la miniatura: il canvas dell'editor passa da GalPreview come l'anteprima grande */
   function rgbaOf(r, sun, sc) { return (fmt === 2) ? P.preview1Rgba(r.bits, ed.w, ed.h, sc) : P.previewRgba(r.idx, ed.w, ed.h, sun, sc); }
-  /* miniatura 50×57 (colori sul vetro): JPEG 0,7 → 0,5 → 0,3, ≤ 6.000 car. o omessa */
+  /* miniatura 50×57 (colori sul vetro): JPEG 0,7 → 0,5 → 0,3, ≤ 6.000 car. o omessa. S23: per il Round 2
+   * 50×50 dal quadrato INTERO (r.idx ha anche gli angoli): tonda la fa il CSS, con la classe rnd */
   function makeThumb(r) {
-    var src = doc.createElement('canvas'), t = doc.createElement('canvas'), tc, q = [0.7, 0.5, 0.3], i, d;
+    var src = doc.createElement('canvas'), t = doc.createElement('canvas'), tc, q = [0.7, 0.5, 0.3], th = (fmt === 3) ? 50 : 57, i, d;
     src.width = ed.w; src.height = ed.h;
     putRgba(ctx2d(src, false), rgbaOf(r, true, 1), ed.w, ed.h);
-    t.width = 50; t.height = 57; tc = ctx2d(t, false); prep(tc, 50, 57);
-    tc.drawImage(src, 0, 0, ed.w, ed.h, 0, 0, 50, 57);
+    t.width = 50; t.height = th; tc = ctx2d(t, false); prep(tc, 50, th);
+    tc.drawImage(src, 0, 0, ed.w, ed.h, 0, 0, 50, th);
     for (i = 0; i < q.length; i++) {
       d = t.toDataURL('image/jpeg', q[i]);
       if (typeof d !== 'string' || d.indexOf('data:image/jpeg') !== 0) { return C.thumbFits(d) ? d : null; }
@@ -987,7 +1023,7 @@
     });
   }
   function startEditor(img) {
-    var t0 = now(), f, c, wrap, cv, pv, cw, hl;
+    var t0 = now(), f, c, wrap, cv, pv, cw, hl, ah = (fmt === 3) ? 200 : 228;
     /* #12 */
     if (ed.bmp && ed.bmp !== img) { try { ed.bmp.close(); } catch (e) { /* niente */ } }
     ed.src = img; ed.sw = img.naturalWidth || img.width; ed.sh = img.naturalHeight || img.height;
@@ -1014,14 +1050,14 @@
      * e non supera l'altezza utile dello schermo meno cio' che le sta intorno (~220 px fra
      * intestazione, didascalie, zoom e footer fisso). Senza una misura — DOM finto, WebView che
      * non ha ancora impaginato — restano i 300 px di sempre. Si misura all'apertura e basta:
-     * nessun handler di resize sull'editor. */
+     * nessun handler di resize sull'editor. S23: il rapporto e' 200:ah, quadrato per il Round 2. */
     cw = (wrap && wrap.clientWidth > 0) ? wrap.clientWidth - 56 : 300;
-    hl = Math.floor(((root.innerHeight || 600) - 220) * 200 / 228);
-    ed.Fw = Math.max(120, Math.min(300, cw, hl)); ed.Fh = Math.round(ed.Fw * 228 / 200);
+    hl = Math.floor(((root.innerHeight || 600) - 220) * 200 / ah);
+    ed.Fw = Math.max(120, Math.min(300, cw, hl)); ed.Fh = Math.round(ed.Fw * ah / 200);
     cv = el('crop'); cv.width = ed.Fw; cv.height = ed.Fh; cv.style.width = ed.Fw + 'px'; cv.style.height = ed.Fh + 'px';
     /* D105: il canvas sotto la cornice e' l'anteprima della watchface e prende il posto di
      * quella grande (#wfPrev sparisce finche' l'editor e' aperto): backing a ×2, larghezza CSS
-     * pari ai pixel dell'orologio, 200 px su emery e 144 su flint. */
+     * pari ai pixel dell'orologio, 200 px su emery, 144 su flint, 260 sul Round 2. */
     pv = el('preview'); pv.width = ed.w * 2; pv.height = ed.h * 2; pv.style.width = ed.w + 'px';
     show(el('wfPrev'), false);
     setTxt('editPrevCap', T('edit_preview_cap'));
@@ -1077,13 +1113,13 @@
       entry = { slot: slot, photo_id: r.photo_id, fmt: fmt, len: r.len, crc: r.crc, data: P.b64url(r.raw), name: C.truncateName(ed.name) };
       if (th) { entry.thumb = th; }
       G.added.push(entry);
-      /* #6: prima delle estranee; #26: nome intero */
+      /* #6 e S23: dopo le foto di questo orologio, prima delle altre; #26: nome intero */
       /* AF (D219): l'aspetto provvisorio vale solo se in QUESTO momento «Vale per» dice «solo questa
        * foto»: con «tutte le foto» l'editor ha appena mostrato la foto con le generali, e cosi'
        * nasce, anche se prima si era scelto qualcosa per lei. E' voluto: non «recuperarlo» qui. */
       own = !!draft && forT === draft;
       t = { slot: slot, kind: 'new', id: r.photo_id, look: own ? draft.look : C.normLook(), look0: C.normLook(),
-            name: entry.name, thumb: th, hasFmt: true, pending: false, full: ed.name };
+            name: entry.name, thumb: th, hasFmt: true, fmt: fmt, rnd: fmt === 3, pending: false, full: ed.name };
       insertTile(t);
       if (own) { forT = t; }
       /* S12 D47: l'ultima aggiunta e' quella in anteprima */
@@ -1202,36 +1238,15 @@
     } catch (e) { setMsg(T('msg_err'), 'err', errText(e)); }
   }
 
-  /* -- avvio lento del persist (v1.9, perf 04/09) -- */
-  /* La procedura sta in UN POSTO SOLO (D81): la sezione #help, sempre disponibile. L'avviso
-   * #slow — che compare quando l'orologio ha misurato un'apertura del file persist oltre
-   * C.slowThresholdMs(), soglia che cresce col numero di foto — ha soltanto una frase e un
-   * pulsantino che porta li'. Il testo viene costruito nel DOM: nessuna duplicazione nell'HTML
-   * inlinato (tetto della pagina). */
-  function fixProcedure(box) {
-    var steps = [T('fix_step_1'), T('fix_step_2'), T('fix_step_3'), T('fix_step_4')], ol = mk('ol'), i;
-    box.textContent = '';
-    box.appendChild(mk('p', null, T('fix_lead')));
-    for (i = 0; i < steps.length; i++) { ol.appendChild(mk('li', null, steps[i])); }
-    box.appendChild(ol);
-    /* 05/09: niente promesse sulla frequenza (richiesta utente) */
-    box.appendChild(mk('p', null, T('fix_tail')));
-  }
+  /* -- toni e Aiuto -- */
   function showTone() { el('gammaVal').textContent = dec2(el('gamma').value); el('liftVal').textContent = dec2(el('lift').value); }
-  /* testi dell'avviso #slow e della sezione Aiuto: rifatti a ogni cambio di lingua.
-   * D81: nell'avviso c'e' la sola frase (#slowFix resta nel markup, vuoto: la procedura sta
-   * nell'Aiuto, dove il pulsantino #slowHelpBtn porta chi legge). */
-  function helpTexts() {
-    var sec = C.slowSeconds(G.state.watch, lang);
-    if (sec) { el('slowLead').textContent = T('slow_lead', sec); }
-    show(el('slow'), !!sec);
-    el('helpWhy').textContent = T('help_why', C.MAX_SLOTS);
-    fixProcedure(el('helpFix'));
-  }
+  /* Dell'Aiuto si scrive da qui solo help_why, che porta un numero; gli altri paragrafi (il trattino al posto
+   * dei passi, la reinstallazione come ultima risorsa) sono data-i18n e li riempie applyLang. */
+  function helpTexts() { el('helpWhy').textContent = T('help_why', C.MAX_SLOTS); }
   /* D88: due pannelli a fisarmonica con lo stesso meccanismo — l'Aiuto e «Altre impostazioni» —,
-   * il secondo con una freccia da girare (▾ chiuso, ▴ aperto). Torna setOpen(open), che serve ad
-   * aprirli da fuori senza un secondo giro di codice: l'Aiuto dal pulsantino dell'avviso di avvio
-   * lento, «Altre impostazioni» all'avvio quando dentro c'e' un valore non di fabbrica.
+   * il secondo con una freccia da girare (▾ chiuso, ▴ aperto). Torna setOpen(open), per aprirli da
+   * fuori senza un secondo giro di codice: «Altre impostazioni» all'avvio, quando dentro c'e' un
+   * valore non di fabbrica.
    * scroll = portare in vista il pannello aperto (#42: sotto l'Aiuto c'e' solo il footer fisso,
    * aperto non si vedrebbe; «Altre impostazioni» invece ha sotto tutta la pagina). */
   function initToggle(btnId, bodyId, scroll) {
@@ -1252,28 +1267,20 @@
 
   /* -- avvio -- */
   function init() {
-    var s = G.state = C.decodeState(String(loc().hash || '')), i, nv = root.navigator, setHelpOpen, setAdvOpen, advOpen;
+    var s = G.state = C.decodeState(String(loc().hash || '')), i, nv = root.navigator, setAdvOpen, advOpen;
     /* #4: iOS → 200 KB */
     s.cap_kb = C.capForUa(s.cap_kb, nv && nv.userAgent, nv);
-    fmt = s.fmt; ed.w = (fmt === 2) ? 144 : 200; ed.h = (fmt === 2) ? 168 : 228;
+    /* S23: il Duo e' fmt 2, tutto il resto e' a colori; «a colori» si chiede sempre con fmt !== 2 */
+    fmt = s.fmt; ed.w = [0, 200, 144, 260][fmt]; ed.h = [0, 228, 168, 260][fmt];
+    if (fmt === 3) { el('preview').className = el('wfPreview').className = 'rnd'; }
     G.tiles = C.buildTiles(s);
     /* S10: la lingua prima di ogni testo (applyLang riempie anche #dither e l'Aiuto) */
     langVal = s.settings.lang;
     applyLang();
-    setHelpOpen = initToggle('helpBtn', 'helpBody', true);
+    initToggle('helpBtn', 'helpBody', true);
     setAdvOpen = initToggle('advBtn', 'advBody', false);
     /* D114: «Regolazioni della foto», terzo pannello a fisarmonica */
     setEditAdvOpen = initToggle('editAdvBtn', 'editAdvBody', false);
-    /* D81: dall'avviso di avvio lento si arriva all'Aiuto con un tocco (niente href="#help":
-     * l'hash della pagina e' lo stato, riscriverlo la ricaricherebbe). */
-    on(el('slowHelpBtn'), 'click', function () {
-      setHelpOpen(true); scrollInto(el('help'));
-      /* G22: il fuoco segue lo scroll e finisce sul pulsante che porta aria-expanded="true",
-       * cosi' il Tab prosegue da li' e non torna in cima alla pagina. */
-      try { el('helpBtn').focus(); } catch (e) { /* niente */ }
-    });
-    /* D81: gia' aperto, ma senza scroll all'avvio */
-    if (C.slowSeconds(s.watch, lang)) { setHelpOpen(true); }
     /* D83: senza stato il dizionario non c'e' — riga in inglese cablata */
     if (!s.ok) {
       el('status').textContent = 'Settings not received: Save is disabled. Reopen the settings from the Pebble app.';
@@ -1295,7 +1302,7 @@
     advOpen = s.settings.clock_mode !== 0 || s.settings.leading_zero !== 0 || s.settings.outline !== 0 ||
               (el('infoRow').style.display !== 'none' && s.settings.info_row !== 15) || !s.ok;
     setAdvOpen(advOpen);
-    show(el('sunlightRow'), fmt === 1); show(el('previewModeRow'), fmt === 1);
+    show(el('sunlightRow'), fmt !== 2); show(el('previewModeRow'), fmt !== 2);
     /* D114: i tempi del ritaglio solo sul dev server */
     show(el('etime'), !!s.dev);
     renderTiles();

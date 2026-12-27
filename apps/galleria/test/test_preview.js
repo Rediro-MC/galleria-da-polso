@@ -4,12 +4,13 @@
  * preview.js e' il porting JS di ui_time.c (griglia e posizioni delle cifre), ui_digits.c (blit) e
  * luma.c (colore automatico) per l'anteprima "onesta" della config page. Qui si confronta con:
  *   - test/fixture_preview.js (generata da test/gen_preview_fixture.py con le funzioni di
- *     tools/gen_digits.py e tools/photo_prep.py): posizioni di "12:34" per 2 piattaforme x 5 font x
+ *     tools/gen_digits.py e tools/photo_prep.py): posizioni di "12:34" per 3 piattaforme x 5 font x
  *     3 layout (A in alto, B ora grande, C "ora in basso" di S14/D136), CRC32 della mappa di indici
  *     0..3 di ogni glifo ricostruita dalle maschere di src/pkjs/digit_masks.js, decisioni luma delle
  *     due foto demo sulle tre fasce (= resources/photos/README.md) e le due immagini sintetiche che
  *     pinnano il contorno al 15 % esatto (D140);
- *   - le foto demo vere (resources/photos/demo_*.raw6|raw1, lette con fs, CRC pinnati);
+ *   - le foto demo vere (resources/photos/demo_*.raw6|raw1|raw6r, lette con fs, CRC pinnati);
+ *   - per il Pebble Round 2 (S23, sezione 9) la tabella del cerchio e i raw6r di test/fixture_page.js;
  *   - casi sintetici scritti a mano (mappe 7x7 e 3x3, soglie di luma esatte, campionamento, isteresi,
  *     palette D21/D26 per stile e piattaforma, round trip unpack6/pack6 e unpack1/pack1, render).
  *
@@ -17,7 +18,8 @@
  * GAL_PREVIEW=/percorso/preview.js sostituisce il modulo sotto test: serve SOLO al mutation testing
  * di test/mutants_preview.js (`make -C test mutants`, fuori da `all` come browsertest: ogni mutante
  * di D48 viene applicato a una copia in test/build/ e questo test deve diventare rosso); la copia
- * trova GalPipeline nel globale, cosi' non le serve pipeline.js accanto. */
+ * trova GalPipeline nel globale, cosi' non le serve pipeline.js accanto. I pixel del disegno finito li
+ * confronta con il C vero test/test_preview_oracle.js. */
 
 var fs = require('fs');
 var path = require('path');
@@ -122,8 +124,11 @@ function countIdx(map, v) {
   return n;
 }
 
-/* il caso della fixture (piattaforma, font, layout 'A' | 'B' | 'C'): niente indici, che cambiano
- * a ogni layout nuovo */
+/* le strip del rotondo sono quelle a colori (digit_masks.js non ha una voce gabbro) */
+function masksOf(plat) { return M[plat === 'gabbro' ? 'emery' : plat]; }
+
+/* il caso della fixture (piattaforma, font, layout 'A' | 'B' | 'C') e la foto demo (piattaforma, nome):
+ * niente indici, che cambiano a ogni layout o piattaforma nuovi */
 function caseOf(plat, font, layout) {
   var i, c;
   for (i = 0; i < fx.cases.length; i++) {
@@ -131,6 +136,14 @@ function caseOf(plat, font, layout) {
     if (c.platform === plat && c.font === font && c.layout === layout) { return c; }
   }
   throw new Error('fixture ' + plat + ' ' + font + ' ' + layout);
+}
+function photoOf(plat, name) {
+  var i, p;
+  for (i = 0; i < fx.photos.length; i++) {
+    p = fx.photos[i];
+    if (p.platform === plat && p.name === name) { return p; }
+  }
+  throw new Error('fixture ' + plat + ' ' + name);
 }
 
 /* pixel RGB dell'RGBA scalato in (x, y) di schermo (angolo in alto a sinistra del blocco s x s) */
@@ -163,11 +176,11 @@ function findIdx(map, w, v) {
   eq(V.LUMA_Y_BLACK_BAD, fx.luma.black_bad, 'soglia nero 25');
   eq(V.LUMA_Y_CROSSOVER, fx.luma.crossover, 'crossover 46');
   eq(V.LUMA_HALO_PCT, fx.luma.halo_pct, 'contorno >= 15 % (D140)');
-  eq(fx.version, 'v2', 'fixture v2 (layout C, band_y, synth)');
+  eq(fx.version, 'v3', 'fixture v3 (gabbro, max_w)');
   eq(V.FIT_MARGIN, 2, 'FIT_MARGIN 2');
   eq(V.MAX_GLYPHS, 5, 'MAX_GLYPHS 5');
   eq(V.RING_GAPS.join(','), '2,1,0,-1', 'RING_GAPS');
-  ['emery', 'flint'].forEach(function (plat) {
+  ['emery', 'flint', 'gabbro'].forEach(function (plat) {
     var L = V.LAYOUT[plat], F = fx.layout[plat], k;
     for (k in F) {
       if (k === 'fmt' || k === 'band_a' || k === 'band_b' || k === 'band_c_y') { continue; }
@@ -180,7 +193,9 @@ function findIdx(map, w, v) {
   eq(V.layoutRows('raw6', 0, M.emery.anton, '1').lumaH, 106, "platformOf('raw6')");
   eq(V.layoutRows('raw1', 0, M.flint.anton, '1').lumaH, 76, "platformOf('raw1')");
   eq(V.layoutRows('flint', 0, M.flint.anton, '1').lumaH, 76, "platformOf('flint')");
-  expectError(function () { V.layoutRows(3, 0, M.emery.anton, '1'); }, 'platformOf(3)');
+  eq(V.layoutRows('raw6r', 0, M.emery.anton, '1').lumaH, 102, "platformOf('raw6r')");
+  eq(V.layoutRows(3, 0, M.emery.anton, '1').lumaH, 102, 'platformOf(3) = gabbro');
+  expectError(function () { V.layoutRows(4, 0, M.emery.anton, '1'); }, 'platformOf(4)');
   /* D136: isBottom riconosce il layout 2 nelle stesse forme lasche di isB (2, 'C', 'c') */
   eq(V.isBottom(2) + '/' + V.isBottom('C') + '/' + V.isBottom('c'), 'true/true/true', "isBottom: 2, 'C', 'c'");
   eq(V.isBottom(0) + '/' + V.isBottom(1) + '/' + V.isBottom('a') + '/' + V.isBottom('b') + '/' +
@@ -304,9 +319,9 @@ function findIdx(map, w, v) {
   eq(V.decodeMask(g)[8], 1, 'decodeMask w 9: pixel 8 nel secondo byte');
   eq(countIdx(V.decodeMask(g), 1), 1, 'decodeMask w 9: un solo pixel');
 
-  /* i 90 glifi della fixture: CRC della mappa e conteggi per indice */
+  /* i glifi della fixture: CRC della mappa e conteggi per indice */
   fx.cases.forEach(function (c) {
-    size = M[c.platform][c.font][c.size];
+    size = masksOf(c.platform)[c.font][c.size];
     c.rows.forEach(function (row) {
       row.glyphs.forEach(function (gl) {
         var m = V.glyphMap(size.glyphs[gl.ch], size.ring, size.shadow, size.strip_h);
@@ -319,7 +334,7 @@ function findIdx(map, w, v) {
       });
     });
   });
-  eq(cases, 140, '140 glifi nella fixture (20 casi A/C x 5 + 10 casi B x 4)');
+  eq(cases, 210, '210 glifi nella fixture (30 casi A/C x 5 + 15 casi B x 4)');
   /* su flint (S 0) nessun glifo ha l'indice 3 */
   for (i in M.flint) {
     if (Object.prototype.hasOwnProperty.call(M.flint, i)) {
@@ -333,10 +348,10 @@ function findIdx(map, w, v) {
 
 (function () {
   var n = 0, size, r, i, j, q, h, gl, rows, red, k, wide, lnum, lstr;
-  eq(fx.cases.length, 30, '30 casi nella fixture (2 piattaforme x 5 font x 3 layout)');
+  eq(fx.cases.length, 45, '45 casi nella fixture (3 piattaforme x 5 font x 3 layout)');
   fx.cases.forEach(function (c) {
-    size = M[c.platform][c.font][c.size];
-    r = V.layoutRows(c.fmt, c.layout, M[c.platform][c.font], fx.time);
+    size = masksOf(c.platform)[c.font][c.size];
+    r = V.layoutRows(c.fmt, c.layout, masksOf(c.platform)[c.font], fx.time);
     eq(r.lumaH, c.band_h, c.platform + ' ' + c.font + ' ' + c.layout + ': fascia di luma');
     eq(r.lumaY, c.band_y, c.platform + ' ' + c.font + ' ' + c.layout + ': origine della fascia');
     eq(r.size, c.size, c.platform + ' ' + c.layout + ': taglia');
@@ -362,24 +377,26 @@ function findIdx(map, w, v) {
     lstr = c.layout === 'B' ? 'b' : (c.layout === 'C' ? 'c' : 'a');
     eq(JSON.stringify(V.layoutRows(c.platform, lnum, size, fx.time).rows),
        JSON.stringify(r.rows), c.platform + ' ' + c.font + ' ' + c.layout + ': voce della taglia + fmt nome');
-    eq(JSON.stringify(V.layoutRows(c.platform === 'emery' ? 1 : 2, lstr, size, fx.time).rows),
+    eq(JSON.stringify(V.layoutRows({ emery: 1, flint: 2, gabbro: 3 }[c.platform], lstr, size, fx.time).rows),
        JSON.stringify(r.rows), c.platform + ' ' + c.font + ' ' + c.layout + ': fmt numerico');
   });
-  eq(n, 1000, '1.000 campi di posizione confrontati');
+  eq(n, 1500, '1.500 campi di posizione confrontati');
 
   /* D136 "ora in basso": la riga e' la A specchiata nel box del RIEMPIMENTO, cioe' identica in x e
-   * con il fondo del riempimento sempre a h - a_fill_y (219 su emery, 161 su flint) per tutti i
-   * font; i numeri sono quelli di S14 §2.3. */
+   * con il fondo del riempimento sempre a h - a_fill_y (219 su emery, 161 su flint; su gabbro 3 righe
+   * piu' su, 205) per tutti i font; i numeri sono quelli di S14 §2.3 e, per gabbro, di S22 §3. */
   [['emery', 'anton', 151, 153], ['emery', 'bebas', 151, 153], ['emery', 'barlow', 156, 158],
    ['emery', 'francois', 156, 158], ['emery', 'staatliches', 152, 154],
    ['flint', 'anton', 118, 119], ['flint', 'bebas', 118, 119], ['flint', 'barlow', 120, 121],
-   ['flint', 'francois', 119, 120], ['flint', 'staatliches', 118, 119]].forEach(function (t) {
-    var plat = t[0], f = t[1], L = V.LAYOUT[plat], sz = M[plat][f].a;
-    var a = V.layoutRows(plat, 0, M[plat][f], fx.time).rows[0];
-    var b = V.layoutRows(plat, 2, M[plat][f], fx.time).rows[0];
+   ['flint', 'francois', 119, 120], ['flint', 'staatliches', 118, 119],
+   ['gabbro', 'anton', 137, 139], ['gabbro', 'bebas', 137, 139], ['gabbro', 'barlow', 142, 144],
+   ['gabbro', 'francois', 142, 144], ['gabbro', 'staatliches', 138, 140]].forEach(function (t) {
+    var plat = t[0], f = t[1], L = V.LAYOUT[plat], sz = masksOf(plat)[f].a;
+    var a = V.layoutRows(plat, 0, masksOf(plat)[f], fx.time).rows[0];
+    var b = V.layoutRows(plat, 2, masksOf(plat)[f], fx.time).rows[0];
     eq(b.y, t[2], plat + ' ' + f + ' C: riga 0 della strip');
     eq(b.y + sz.ring, t[3], plat + ' ' + f + ' C: riga del riempimento');
-    eq(b.y + sz.ring + sz.digit_h, L.h - L.a_fill_y, plat + ' ' + f + ' C: fondo del riempimento');
+    eq(b.y + sz.ring + sz.digit_h, plat === 'gabbro' ? 205 : L.h - L.a_fill_y, plat + ' ' + f + ' C: fondo del riempimento');
     eq(JSON.stringify(b.glyphs), JSON.stringify(a.glyphs), plat + ' ' + f + ' C: glifi identici ad A (cambia solo la riga)');
     eq(b.total + '/' + b.x0 + '/' + b.ring_gap, a.total + '/' + a.x0 + '/' + a.ring_gap, plat + ' ' + f + ' C: stessa griglia di A');
     eq(a.y, L.a_fill_y - sz.ring, plat + ' ' + f + ' A: riga in alto invariata');
@@ -479,11 +496,12 @@ function findIdx(map, w, v) {
     var raw = readPhoto(p.file), px;
     eq(raw.length, p.bytes, p.file + ': byte');
     eqHex(P.crc32(raw), p.crc, p.file + ': CRC32');
-    px = (p.fmt === 'raw6') ? V.unpack6(raw, p.w, p.h) : V.unpack1(raw, p.w, p.h);
+    px = (p.fmt === 'raw6r') ? V.unpack6r(raw) : (p.fmt === 'raw6') ? V.unpack6(raw, p.w, p.h) : V.unpack1(raw, p.w, p.h);
+    function lumaOf(band) { return (p.fmt === 'raw1') ? V.luma1(px, p.w, p.h, band) : V.luma8(px, p.w, p.h, band, p.fmt === 'raw6r'); }
     p.bands.forEach(function (b) {
       /* la fascia in alto si passa come altezza, quella in basso (D136) come rettangolo da b.y */
       var band = b.y > 0 ? { x: 0, y: b.y, w: p.w, h: b.h } : b.h;
-      var lm = (p.fmt === 'raw6') ? V.luma8(px, p.w, p.h, band) : V.luma1(px, p.w, p.h, band);
+      var lm = lumaOf(band);
       var who = p.name + ' ' + p.platform + ' ' + b.layout;
       eq(lm.valid, true, who + ': valid');
       eq(lm.samples, b.samples, who + ': campioni');
@@ -494,17 +512,17 @@ function findIdx(map, w, v) {
       eq(lm.bad_pct, b.bad_pct, who + ': bad_pct');
       eq(lm.halo, b.halo, who + ': contorno');
       /* la fascia come rettangolo esplicito da' lo stesso risultato */
-      eq(JSON.stringify((p.fmt === 'raw6') ? V.luma8(px, p.w, p.h, { x: 0, y: b.y, w: p.w, h: b.h })
-                                           : V.luma1(px, p.w, p.h, { x: 0, y: b.y, w: p.w, h: b.h })),
+      eq(JSON.stringify(lumaOf({ x: 0, y: b.y, w: p.w, h: b.h })),
          JSON.stringify(lm), who + ': fascia come rettangolo');
     });
-    /* D136: la fascia in basso guarda pixel diversi da quella in alto (stesso numero di campioni) */
-    la = (p.fmt === 'raw6') ? V.luma8(px, p.w, p.h, p.bands[0].h) : V.luma1(px, p.w, p.h, p.bands[0].h);
+    /* D136: la fascia in basso guarda pixel diversi da quella in alto */
+    la = lumaOf({ x: 0, y: p.bands[0].y, w: p.w, h: p.bands[0].h });
     band = { x: 0, y: p.bands[2].y, w: p.w, h: p.bands[2].h };
-    lc = (p.fmt === 'raw6') ? V.luma8(px, p.w, p.h, band) : V.luma1(px, p.w, p.h, band);
-    eq(la.samples, lc.samples, p.name + ' ' + p.platform + ': stessi campioni in alto e in basso');
+    lc = lumaOf(band);
+    /* sul rotondo le due fasce non sono una lo specchio dell'altra riga per riga: campioni diversi */
+    if (p.fmt !== 'raw6r') { eq(la.samples, lc.samples, p.name + ' ' + p.platform + ': stessi campioni in alto e in basso'); }
     check(JSON.stringify(la) !== JSON.stringify(lc), p.name + ' ' + p.platform + ': luma della fascia in basso diversa da quella in alto');
-    eq(p.bands[2].y, p.h - p.bands[2].h, p.name + ' ' + p.platform + ': fascia in basso ancorata al fondo');
+    eq(p.bands[2].y, p.h - p.bands[2].h - fx.layout[p.platform].pad - fx.layout[p.platform].top, p.name + ' ' + p.platform + ': fascia in basso ancorata al fondo');
   });
 
   /* soglie esatte: Y 77 (indice 53) NON e' chiaro, Y 80 (10) si'; Y 25 (32) NON e' scuro, Y 14 (4) si' */
@@ -711,14 +729,14 @@ function findIdx(map, w, v) {
     return out;
   }
 
-  /* demo_1, anton, layout A, tutto auto: bianco senza contorno (fixture photos[0].bands[0]) */
+  /* demo_1, anton, layout A, tutto auto: bianco senza contorno (fixture, foto demo_1, fascia A) */
   r = V.render(opts({}));
   eq(r.width + 'x' + r.height, '400x456', 'render emery x2: 400x456');
   eq(r.rgba.length, 400 * 456 * 4, 'render: RGBA');
   eq(r.drawn, true, 'render: cifre disegnate');
   eq(r.notes.join(','), '', 'render: nessuna avvertenza');
   eq(r.lumaH, 106, 'render: fascia di luma A');
-  photo = fx.photos[0].bands[0];
+  photo = photoOf('emery', 'demo_1').bands[0];
   eq(r.luma.valid + '/' + r.luma.white + '/' + r.luma.bad_white + '/' + r.luma.bad_black + '/' + r.luma.mean + '/' + r.luma.halo,
      'true/' + photo.white + '/' + photo.bad_white + '/' + photo.bad_black + '/' + photo.mean + '/' + photo.halo, 'render: luma = fixture demo_1 A');
   eq(r.pal.light + '/' + r.pal.halo + '/' + r.pal.fgIdx, 'true/false/63', 'render: palette auto bianco senza contorno');
@@ -782,7 +800,7 @@ function findIdx(map, w, v) {
   eq(r.rows.length, 2, 'render B: due righe');
   eq(JSON.stringify(r.rows.map(function (rw) { return [rw.y, rw.x0, rw.total]; })),
      JSON.stringify(c.rows.map(function (rw) { return [rw.y, rw.x0, rw.total]; })), 'render B francois: righe = fixture');
-  photo = fx.photos[0].bands[1];
+  photo = photoOf('emery', 'demo_1').bands[1];
   eq(r.luma.bad_white + '/' + r.luma.bad_black + '/' + r.luma.mean, photo.bad_white + '/' + photo.bad_black + '/' + photo.mean, 'render B: luma demo_1 B');
   /* layout 2 "ora in basso" (D136): stessa riga di A specchiata in fondo, fascia di luma da 122 */
   r = V.render(opts({}, settings({ layout: 2 })));
@@ -792,11 +810,11 @@ function findIdx(map, w, v) {
   eq(r.rows[0].y, fxC.rows[0].y, 'render C: riga 151 = fixture');
   eq(JSON.stringify(r.rows[0].glyphs.map(function (g) { return [g.ch, g.x, g.adv, g.gx]; })),
      JSON.stringify(fxC.rows[0].glyphs.map(function (g) { return [g.ch, g.x, g.adv, g.gx]; })), 'render C: posizioni = fixture');
-  photo = fx.photos[0].bands[2];
+  photo = photoOf('emery', 'demo_1').bands[2];
   eq(r.luma.bad_white + '/' + r.luma.bad_black + '/' + r.luma.mean + '/' + r.luma.bad_pct + '/' + r.luma.halo,
      photo.bad_white + '/' + photo.bad_black + '/' + photo.mean + '/' + photo.bad_pct + '/' + photo.halo,
      'render C: luma demo_1 sulla fascia in basso');
-  check(r.luma.mean !== fx.photos[0].bands[0].mean, 'render C: luma diversa da quella della fascia in alto');
+  check(r.luma.mean !== photoOf('emery', 'demo_1').bands[0].mean, 'render C: luma diversa da quella della fascia in alto');
   /* i pixel: il riempimento del "2" e' bianco alla riga specchiata, e dove stava in "ora in alto"
    * ora c'e' la foto */
   pos = findIdx(map, gl2.w, 1);
@@ -812,7 +830,7 @@ function findIdx(map, w, v) {
   fxC = caseOf('flint', 'staatliches', 'C');
   eq(r.lumaH + '/' + r.lumaY, '76/92', 'render C flint: fascia 76 px da y 92');
   eq(r.rows[0].y, fxC.rows[0].y, 'render C flint: riga 118 = fixture');
-  photo = fx.photos[1].bands[2];
+  photo = photoOf('flint', 'demo_1').bands[2];
   eq(r.luma.bad_white + '/' + r.luma.mean + '/' + r.luma.white,
      photo.bad_white + '/' + photo.mean + '/' + photo.white, 'render C flint: luma demo_1 in basso');
   /* "ora grande" non si specchia mai: layout 1 resta con lumaY 0 (D136: bottom solo in A) */
@@ -882,7 +900,7 @@ function findIdx(map, w, v) {
   r = V.render(opts({ fmt: 2, w: 144, h: 168, raw: rawf2 }, settings({ font: 5, layout: 1, digit_style: 2 })));
   c = caseOf('flint', 'staatliches', 'B');
   eq(r.width + 'x' + r.height, '288x336', 'render flint x2');
-  photo = fx.photos[3].bands[1];
+  photo = photoOf('flint', 'demo_2').bands[1];
   eq(r.luma.white + '/' + r.luma.bad_white + '/' + r.luma.bad_black + '/' + r.luma.mean + '/' + r.luma.halo,
      photo.white + '/' + photo.bad_white + '/' + photo.bad_black + '/' + photo.mean + '/' + photo.halo, 'render flint: luma demo_2 B');
   eq(r.pal.light + '/' + r.pal.halo + '/' + r.pal.shadowIdx + '/' + r.pal.fillIdx + '/' + r.pal.ringIdx, 'false/true/null/null/0', 'render flint trasparente 3D: anello nero, niente ombra');
@@ -913,6 +931,116 @@ function findIdx(map, w, v) {
   /* w/h assenti: quelli della piattaforma */
   eq(V.render({ fmt: 2, raw: rawf1, settings: st0, masks: M }).width, 144, 'render senza w/h: 144');
   eq(V.render({ fmt: 1, raw: null, settings: null, masks: M }).width, 200, 'render senza impostazioni');
+}());
+
+/* ---------------------------------------------------------------- 9. Pebble Round 2 (S23) ---- */
+
+(function () {
+  var fp = require('./fixture_page'), S = 260, idx, raw, o, r, i, k, x, y, c, ph, rnd = lcg(3);
+  var t = new Uint8Array(fp.round_min_x), st = { layout: 0, font: 0, digit_style: 3, text_color: 0, outline: 1 };
+  /* il cerchio, letto dalla fixture (round_geom.py) e non da pipeline.js */
+  function minX(row) { return t[Math.min(row, S - 1 - row)]; }
+  function inside(col, row) { return col >= minX(row) && col <= S - 1 - minX(row); }
+
+  eq(t.length, 130, 'cerchio: 130 righe');
+  eqHex(P.crc32(t), fx.round.table_crc, 'cerchio: CRC32 delle 130 righe = round_geom.TABLE_CRC32');
+  eq(V.ROUND_MARGIN, fx.round.margin, 'ROUND_MARGIN = RND_DIGITS_MARGIN');
+
+  /* unpack6r: ogni pixel memorizzato al suo posto (immagine scritta riga per riga con pack6), 0 altrove */
+  idx = new Uint8Array(S * S); raw = new Uint8Array(40680); o = 0;
+  for (y = 0; y < S; y++) {
+    k = minX(y) & ~3;
+    for (x = k; x < S - k; x++) { idx[y * S + x] = rnd() & 63; }
+    c = P.pack6(idx.subarray(y * S + k, (y + 1) * S - k), S - 2 * k, 1);
+    raw.set(c, o); o += c.length;
+  }
+  eq(o, 40680, 'raw6r: 40.680 B');
+  eqBytes(V.unpack6r(raw), idx, 'unpack6r: indici al loro posto, 0 dove il formato non memorizza');
+  expectErrorMsg(function () { V.unpack6r(null); }, /^raw6r 0$/, 'unpack6r(null)');
+  expectErrorMsg(function () { V.unpack6r(new Uint8Array(40679)); }, /^raw6r 40679$/, 'unpack6r corto');
+  expectErrorMsg(function () { V.unpack6r(new Uint8Array(40683)); }, /^raw6r 40683$/, 'unpack6r lungo');
+  /* e contro photo_prep.unpack6r, sui raw6r di encodeRound (l'immagine e' img200 ripetuta, come in fixture_page) */
+  (function () {
+    var b = Buffer.from(fp.img200.b64, 'base64'), w = fp.img200.w, h = fp.img200.h, img = new Uint8Array(S * S * 3), n = 0, q;
+    for (y = 0; y < S; y++) { for (x = 0; x < S; x++) { for (q = 0; q < 3; q++) { img[n++] = b[((y % h) * w + x % w) * 3 + q]; } } }
+    fp.round_cases.forEach(function (rc) {
+      eqHex(P.crc32(V.unpack6r(P.encodeRound(img, rc).raw)), rc.unpacked_crc,
+            'unpack6r = photo_prep: ' + rc.dither + (rc.sunlight ? ' sunlight ' : ' ') + rc.gamma + '/' + rc.lift);
+    });
+    eq(fp.round_cases.length, 18, '18 raw6r riletti');
+  }());
+
+  /* luma: contano i soli pixel visibili. Bianco fuori dal cerchio e nero dentro -> nessun bianco visto */
+  for (i = 0; i < S * S; i++) { idx[i] = inside(i % S, (i / S) | 0) ? 0 : 63; }
+  r = V.luma8(idx, S, S, S, true);
+  eq(r.bad_white + '/' + r.bad_black + '/' + r.mean, '0/100/0', 'luma rotonda: fuori dal cerchio non conta');
+  eq(r.samples, 13390, 'luma rotonda: campioni su tutto il cerchio');
+  check(V.luma8(idx, S, S, S).bad_white > 15, 'la stessa immagine senza rnd: gli angoli conterebbero');
+
+  /* larghezza utile di ogni riga di cifre, e la griglia che ne esce */
+  fx.cases.forEach(function (q) {
+    var s = masksOf(q.platform)[q.font][q.size];
+    q.rows.forEach(function (w, j) {
+      var who = q.platform + ' ' + q.font + ' ' + q.layout + ' riga ' + j;
+      eq(V.rowMax(V.LAYOUT[q.platform], s, w.y), w.max_w, who + ': larghezza utile');
+      if (q.platform === 'gabbro') { check(w.total <= w.max_w - 4 && w.ring_gap === 2, who + ': ci sta con 2 px fra gli anelli'); }
+    });
+  });
+  /* contano le sole righe con inchiostro, 2R + digit_h + S: l'ultima e' quella dell'ombra (S22 §3) */
+  eq(V.rowMax(V.LAYOUT.gabbro, { ring: 2, digit_h: 94, shadow: 2 }, 134) + '/' + V.rowMax(V.LAYOUT.gabbro, { ring: 2, digit_h: 93, shadow: 2 }, 134),
+     (252 - 2 * minX(233)) + '/' + (252 - 2 * minX(232)), "rowMax: l'ultima riga e' quella dell'ombra");
+  /* una riga che non sta nella corda ma starebbe in 260 px: passi di riserva, centrata nello schermo intero */
+  r = V.layoutRows(3, 1, M.emery.barlow, '123:45').rows[0];
+  eq(r.ring_gap + '/' + r.total + '/' + r.x0, 'null/208/26', 'gabbro B barlow «123»: riserva, x0 26');
+  /* layoutRows usa la corda, e quella della riga giusta. Le ore vere ci stanno sempre con 2 px fra gli anelli: per vederlo servono
+   * un'ora finta (cinque zeri) o misure finte (senza anello e ombra le righe «in basso» sono un po' piu' larghe di quelle «in alto»;
+   * con Barlow i minuti di «Ora grande» sono piu' larghi delle ore) */
+  function griglia(q) { return q.ring_gap + '/' + q.total + '/' + q.x0; }
+  [0, 2].forEach(function (l) {
+    eq(griglia(V.layoutRows(3, l, M.emery.anton, '00000').rows[0]), 'null/200/30', 'gabbro layout ' + l + ' «00000»: riserva, la riga non sta nella corda');
+  });
+  o = JSON.parse(JSON.stringify(M.emery.anton.a));
+  o.ring = 0; o.shadow = 0; o.glyphs[':'].w = 26;
+  eq(griglia(V.layoutRows(3, 0, o, '12:34').rows[0]), '1/195/32', 'gabbro A, misure finte: corda delle righe in alto');
+  eq(griglia(V.layoutRows(3, 2, o, '12:34').rows[0]), '2/200/30', 'gabbro C, misure finte: corda delle righe in basso');
+  o = JSON.parse(JSON.stringify(M.emery.barlow.b));
+  o.glyphs['0'].w = 72;
+  r = V.layoutRows(3, 1, o, '12:34').rows;
+  eq(griglia(r[0]) + ' ' + griglia(r[1]), '0/148/56 1/150/55', 'gabbro B, misure finte: ore e minuti hanno ognuno la sua corda');
+
+  /* render: misure (w e h non contano), alfa, fascia, cifre */
+  ph = readPhoto('demo_1.raw6r');
+  [1, 2].forEach(function (s) {
+    [ph, null].forEach(function (p) {
+      var bad = 0, who = 'render gabbro x' + s + (p ? '' : ' senza foto');
+      r = V.render({ fmt: 3, w: 200, h: 228, raw: p, settings: st, masks: M, time: '12:34', scale: s });
+      eq(r.width + 'x' + r.height + '/' + r.rgba.length, 260 * s + 'x' + 260 * s + '/' + 270400 * s * s, who + ': misure');
+      for (i = 0; i < r.width * r.height; i++) {
+        if (r.rgba[i * 4 + 3] !== (inside(((i % r.width) / s) | 0, (((i / r.width) | 0) / s) | 0) ? 255 : 0)) { bad++; }
+      }
+      eq(bad, 0, who + ': alfa 255 dentro il cerchio, 0 fuori');
+      eq(r.drawn + '/' + r.notes.join(), 'true/' + (p ? '' : 'no_photo'), who + ': cifre disegnate');
+    });
+  });
+  c = caseOf('gabbro', 'anton', 'A');
+  r = V.render({ fmt: 3, raw: ph, settings: st, masks: { v: 1, emery: M.emery }, time: '12:34' });
+  eq(JSON.stringify(r.rows.map(function (w) { return [w.y, w.x0, w.total, w.glyphs.length]; })),
+     JSON.stringify(c.rows.map(function (w) { return [w.y, w.x0, w.total, w.glyphs.length]; })), 'render gabbro: righe = fixture, con le sole maschere di emery');
+  k = findIdx(V.glyphMap(M.emery.anton.a.glyphs['2'], 2, 2, 72), M.emery.anton.a.glyphs['2'].w, 1);
+  eqRgb(pixelAt(r, c.rows[0].glyphs[1].gx + k.x, c.rows[0].y + k.y, 1), [255, 255, 255], 'render gabbro: riempimento bianco');
+  eqRgb(pixelAt(r, 130, 250, 1), P.SUN_RGB[V.unpack6r(ph)[250 * S + 130]], 'render gabbro: sotto le cifre la foto');
+  [0, 1, 2].forEach(function (l) {
+    var b = photoOf('gabbro', 'demo_1').bands[l];
+    r = V.render({ fmt: 3, raw: ph, settings: { layout: l, font: 0 }, masks: M, time: '12:34' });
+    eq([r.lumaY, r.lumaH, r.luma.samples, r.luma.bad_white, r.luma.bad_black, r.luma.mean, r.luma.halo].join(),
+       [b.y, b.h, b.samples, b.bad_white, b.bad_black, b.mean, b.halo].join(), 'render gabbro layout ' + l + ': fascia e luma = photo_prep');
+    eq(b.y + '+' + b.h, ['47+102', '0+260', '108+102'][l], 'gabbro layout ' + l + ': fascia del colore (S22 §3)');
+  });
+  r = V.render({ fmt: 3, raw: ph, settings: { font: 3 }, masks: M });
+  eq(r.drawn + '/' + r.notes.join(), 'false/leco', 'render gabbro LECO: niente cifre');
+  eq(V.render({ fmt: 3, raw: ph, settings: { font: 3, layout: 1 }, masks: M }).drawn, true, 'render gabbro LECO in B: Anton');
+  eq(V.render({ fmt: 3, raw: ph, settings: st, masks: { v: 1, flint: M.flint } }).notes.join(), 'no_masks', 'render gabbro senza maschere di emery');
+  expectErrorMsg(function () { V.render({ fmt: 3, raw: readPhoto('demo_1.raw6'), settings: st, masks: M }); }, /^raw6r 34200$/, 'render gabbro con un raw6');
 }());
 
 /* ---------------------------------------------------------------- esito ---- */

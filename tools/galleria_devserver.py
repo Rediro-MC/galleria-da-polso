@@ -18,15 +18,12 @@ Endpoint (JSON UTF-8, `Cache-Control: no-store`, CORS `*`):
                                 inlinata da --page-dir (S6, build_config_page.py)
     GET  /state.json            modalita' pool (--album): payload completo {v, full, seq,
                                 settings?, order, deleted, photos: [una voce per FORMATO],
-                                hooks: {scenario, open_ms?, lang?}, looks?: [{slot, photo_id,
+                                hooks: {scenario, lang?}, looks?: [{slot, photo_id,
                                 look: [layout, font, digit_style, text_color]}]} (`looks`
                                 solo con --looks, AF: −1 = «come le altre»);  modalita' relay (S6,
                                 senza --album): {v, seq, settings?, hooks} SENZA `full`
-                                (delta vuoto: il PKJS non cancella niente).  `hooks.open_ms`
-                                (v1.9, --open-ms) fa forzare al PKJS HELLO.openMs prima del
-                                piano: serve a PROVARE l'avviso di avvio lento della config
-                                page, che in emulatore non scatterebbe mai; `hooks.lang`
-                                (S10, --lang; S11: sei lingue) gli fa forzare la lingua
+                                (delta vuoto: il PKJS non cancella niente).  `hooks.lang`
+                                (S10, --lang; S11: sei lingue) fa forzare al PKJS la lingua
                                 AUTOMATICA della pagina, che in emulatore sarebbe sempre en_US
     GET  /save.json             payload dell'ultimo Save della config page vera (senza
                                 `full`); prima di quello, alias di /state.json
@@ -45,7 +42,8 @@ Endpoint (JSON UTF-8, `Cache-Control: no-store`, CORS `*`):
                                 {v, settings (tutti i campi), order, deleted, photos?: [{slot,
                                 photo_id, fmt, len, crc, data, name, thumb?}],
                                 looks?: [{slot, photo_id, look}]} -> tenuto
-                                da parte per /save.json. In tutti e due: seq+1,
+                                da parte per /save.json; `fmt` 1, 2 e 3 passano sempre, anche
+                                senza --formats (S23/D270). In tutti e due: seq+1,
                                 {"ok": true, "seq": N} (campo sconosciuto a QUALSIASI
                                 livello: 400)
 
@@ -63,13 +61,10 @@ Uso:
     python3 tools/galleria_devserver.py --album a.jpg --settings '{"digit_style": 2, "font": 4}'
 
     # dall'altro terminale: apre la pagina nel browser con ?return_to=...
-    pebble emu-app-config --emulator emery
+    pebble emu-app-config --emulator emery        # o flint, o gabbro
 
     # S6: config page vera inlinata a ogni richiesta, nessun album (modalita' relay)
     python3 tools/galleria_devserver.py --page-dir apps/galleria/src/pkjs/config
-
-    # v1.9: la stessa cosa, ma con l'avviso "Galleria si avvia lentamente (2,2 s)" acceso
-    python3 tools/galleria_devserver.py --page-dir apps/galleria/src/pkjs/config --open-ms 2150
 
     # S10: pagina in tedesco "automatico" (lingua dell'orologio finta) e impostazione lang = fr
     python3 tools/galleria_devserver.py --album a.jpg --lang de
@@ -84,8 +79,9 @@ Uso:
     python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [1, 4, -1, -1]}'
     python3 tools/galleria_devserver.py --album a.jpg b.jpg --looks '{"1": [-1, -1, -1, -1]}'
 
-    # S21 (D232): Pebble Round 2 (gabbro). Il raw6r si serve solo se chiesto: senza --formats
-    # stato ed endpoint sono quelli di sempre, uguali per emery, flint e il PKJS della 1.2.0
+    # S21 (D232): Pebble Round 2 (gabbro). Il raw6r delle foto di --album si serve solo se chiesto:
+    # senza --formats stato ed endpoint sono quelli di sempre, uguali per emery, flint e il PKJS
+    # della 1.2.0. Con la config page vera (--page-dir, relay) --formats non serve (S23/D270)
     python3 tools/galleria_devserver.py --formats raw6,raw1,raw6r --album a.jpg b.jpg
     python3 tools/galleria_devserver.py --formats raw6r --album a.jpg b.jpg     # una voce per foto
 
@@ -142,6 +138,7 @@ FORMATS = (
     ('raw6r', FMT_RAW6R, RAW6R_BYTES, 'crc6r'),
 )
 FORMAT_NAMES = tuple(name for name, _f, _n, _c in FORMATS)
+FMT_TEXT = '1 = raw6 emery, 2 = raw1 flint, 3 = raw6r gabbro'      # nei messaggi
 # D232: di serie il raw6r NON c'e'. La 1.2.0 (flusso F11 del gate) scarterebbe ogni voce fmt 3
 # con un errore, e con piu' di 8 foto supererebbe le sue 24 voci per payload.
 DEFAULT_FORMATS = ('raw6', 'raw1')
@@ -372,17 +369,6 @@ def port_arg(text):
     return value
 
 
-def open_ms_arg(text):
-    """--open-ms: intero 0..65535 (uint16 come HELLO.OPEN_MS)."""
-    try:
-        value = int(text, 10)
-    except ValueError:
-        raise argparse.ArgumentTypeError('"%s" non è un numero intero' % text)
-    if not 0 <= value <= 65535:
-        raise argparse.ArgumentTypeError('%d fuori intervallo (0..65535 ms)' % value)
-    return value
-
-
 # ------------------------------------------- config page vera (S6, --page-dir) ---
 
 class PageInlineError(Exception):
@@ -522,11 +508,11 @@ def _page_slot_list(value, label):
     return list(value), None
 
 
-def _page_photo(entry, formats=DEFAULT_FORMATS):
+def _page_photo(entry):
     """Valida una voce di `photos` (S6 §3). Ritorna None oppure il messaggio d'errore.
 
-    `formats` = --formats. I formati 1 e 2 passano sempre (la config page manda quello che crede
-    dell'orologio, che non dipende da cosa serve il pool); il 3 solo se raw6r e' in elenco.
+    Tutti i formati di FORMATS passano sempre, qualunque sia --formats: la config page manda quello
+    dell'orologio collegato, che non dipende da cosa serve il pool (S23/D270, precisa D232).
     """
     if not isinstance(entry, dict):
         return 'photos: ogni voce è un oggetto'
@@ -548,9 +534,8 @@ def _page_photo(entry, formats=DEFAULT_FORMATS):
     if not 1 <= entry['photo_id'] <= 0x7FFFFFFF:
         return 'photos.photo_id: %d fuori intervallo (1..2^31-1)' % entry['photo_id']
     fmt = entry['fmt']
-    if fmt not in FMT_LEN or (fmt == FMT_RAW6R and 'raw6r' not in formats):
-        return 'photos.fmt: %d sconosciuto (1 = raw6 emery, 2 = raw1 flint%s)' % (
-            fmt, ', 3 = raw6r gabbro' if 'raw6r' in formats else '')
+    if fmt not in FMT_LEN:
+        return 'photos.fmt: %d sconosciuto (%s)' % (fmt, FMT_TEXT)
     if entry['len'] != FMT_LEN[fmt]:
         return 'photos.len: %d invece di %d (fmt %d)' % (entry['len'], FMT_LEN[fmt], fmt)
     if not 0 <= entry['crc'] <= 0xFFFFFFFF:
@@ -659,7 +644,7 @@ def empty_full_warning(relay, n_photos):
             '--relay']
 
 
-def validate_page_payload(body, formats=DEFAULT_FORMATS):
+def validate_page_payload(body):
     """Valida il payload della config page vera (S6 §3). (body, None) oppure (None, 'errore').
 
     Severa quanto quella della pagina di prova, e per gli stessi motivi: quel che passa di
@@ -700,7 +685,7 @@ def validate_page_payload(body, formats=DEFAULT_FORMATS):
         return None, 'photos: %d voci, il massimo è %d' % (len(photos), MAX_SLOTS)
     used = set()
     for entry in photos:
-        err = _page_photo(entry, formats)
+        err = _page_photo(entry)
         if err:
             return None, err
         # Uno slot appena eliminato puo' ospitare una foto nuova nello stesso Save (§3):
@@ -815,11 +800,12 @@ class DevState(object):
     """Stato del server (album, ordine, impostazioni, scenario), protetto da un Lock."""
 
     def __init__(self, pool, photos, order, settings, scenario, settings_set=False,
-                 relay=False, open_ms=None, lang=None, looks=None, formats=DEFAULT_FORMATS):
+                 relay=False, lang=None, looks=None, formats=DEFAULT_FORMATS):
         self.lock = threading.Lock()
         self.pool = pool                     # sola lettura dopo la costruzione
-        # --formats (D232): che cosa esce da /state.json, /save.json e /photo/. Se c'e' raw6r il
-        # pool va costruito con gli stessi formati.
+        # --formats (D232): che cosa esce da /state.json e /photo/, cioe' le foto del pool; le voci
+        # mandate dalla config page non c'entrano (D270). Se c'e' raw6r il pool va costruito con gli
+        # stessi formati.
         self.formats = tuple(formats)
         self.photos = list(photos)           # [{slot, src}] — src = indice nel pool
         self.order = list(order)             # [slot…]
@@ -828,11 +814,6 @@ class DevState(object):
         # altrimenti il PKJS (album.settingsSet) non deve sovrascrivere quelle dell'orologio (design §5.1).
         self.settings_set = bool(settings_set)
         self.scenario = scenario
-        # v1.9 (perf 04/09): hook dev-only per PROVARE l'avviso di avvio lento della config page.
-        # Lo stato che la pagina legge nasce nel PKJS (album.state() -> hash dell'URL), non qui:
-        # con --open-ms il PKJS forza HELLO.openMs a questo valore prima del piano (index.js, DEV).
-        # None = nessun hook (`hooks` resta {'scenario': …} come prima).
-        self.open_ms = None if open_ms is None else int(open_ms)
         # S10 (D33): hook dev-only per la LINGUA AUTOMATICA della config page. In emulatore la
         # lingua dell'orologio e' en_US e non si cambia, quindi `--lang de` e' l'unico modo di
         # vedere la pagina "in automatico" in tedesco (il PKJS lo usa al posto di
@@ -857,12 +838,9 @@ class DevState(object):
         return {entry['slot']: self.pool[entry['src']] for entry in self.photos}
 
     def _hooks(self):
-        """Hook per il PKJS: sempre `scenario`, `open_ms` (--open-ms) e `lang` (--lang) solo se
-        richiesti. Un hook assente non e' lo stesso di un hook a 0 / vuoto: il PKJS azzera il
-        proprio valore forzato quando l'hook manca (index.js, applyDevState)."""
+        """Hook per il PKJS: sempre `scenario`, `lang` (--lang) solo se richiesto: quando l'hook
+        manca il PKJS azzera il proprio valore forzato (index.js, applyDevState)."""
         hooks = {'scenario': self.scenario}
-        if self.open_ms is not None:
-            hooks['open_ms'] = self.open_ms
         if self.lang is not None:
             hooks['lang'] = self.lang
         return hooks
@@ -1052,7 +1030,7 @@ class DevState(object):
         Accettato anche in modalita' pool (comodo per i test): li' pero' /state.json resta
         il `full` dell'album di --album, che al riavvio del PKJS torna autorita' (README §11).
         """
-        payload, err = validate_page_payload(body, self.formats)
+        payload, err = validate_page_payload(body)
         if err:
             return None, err
         with self.lock:
@@ -2610,45 +2588,12 @@ def selftest():
                   and set(dj.get('settings', {})) == set(SETTINGS_ALLOWED)
                   and dj['settings']['layout'] == 1 and dj['hooks']['scenario'] == 'crc',
                   'rc=%s out=%s' % (rc, out.strip()[:90]))
-            # v1.9: --open-ms aggiunge SOLO l'hook open_ms (senza l'opzione `hooks` non cambia)
+            # S23/D269: --open-ms (l'hook dell'avviso di avvio lento, tolto con lui) non c'e' piu'.
             rc, out, err = run_cli(['--dump-json', 'state', '--relay', '--open-ms', '2150'])
-            try:
-                dj = json.loads(out)
-            except ValueError:
-                dj = None
-            check('--open-ms 2150: hooks = {scenario, open_ms}',
-                  rc == 0 and dj == {'v': 1, 'seq': 1, 'hooks': {'scenario': 'photo', 'open_ms': 2150}},
-                  'rc=%s out=%s' % (rc, out.strip()[:90]))
-            # 0 e' il caso limite: l'hook c'e' quando `open_ms is not None`, non quando e' vero
-            # (con `if self.open_ms:` sparirebbe proprio il caso «openMs 0 → nessun avviso»).
-            rc, out, err = run_cli(['--dump-json', 'state', '--relay', '--open-ms', '0'])
-            try:
-                dj = json.loads(out)
-            except ValueError:
-                dj = None
-            check('--open-ms 0: hooks = {scenario, open_ms: 0} (0 non e\' "hook assente")',
-                  rc == 0 and dj == {'v': 1, 'seq': 1, 'hooks': {'scenario': 'photo', 'open_ms': 0}},
-                  'rc=%s out=%s' % (rc, out.strip()[:90]))
-            rc, out, err = run_cli(['--dump-json', 'state', '--relay', '--open-ms', '99999'])
-            check('--open-ms fuori intervallo: errore, niente traceback',
-                  rc != 0 and 'Traceback' not in err, 'rc=%s err=%s' % (rc, err.strip()[:90]))
-            rc, out, err = run_cli(['--dump-json', 'state', '--relay', '--open-ms', 'abc'])
-            check('--open-ms non numerico: errore di argparse, niente traceback',
-                  rc != 0 and 'Traceback' not in err and 'intero' in err,
+            check('--open-ms: opzione tolta, errore di argparse senza traceback',
+                  rc == 2 and 'unrecognized arguments' in err and 'Traceback' not in err,
                   'rc=%s err=%s' % (rc, err.strip()[-90:]))
-            # ramo POOL (--album): il payload resta `full: true` e porta lo stesso hook
-            rc, out, err = run_cli(['--dump-json', 'state', '--album', paths[1], '--slots', '4',
-                                    '--open-ms', '90'])
-            try:
-                dj = json.loads(out)
-            except ValueError:
-                dj = None
-            check('--album --open-ms 90: payload full con hooks = {scenario, open_ms: 90}',
-                  rc == 0 and dj is not None and dj.get('full') is True
-                  and dj['hooks'] == {'scenario': 'photo', 'open_ms': 90}
-                  and len(dj['photos']) == 2 and dj['order'] == [4],
-                  'rc=%s out=%s' % (rc, out.strip()[:90]))
-            # S10 (D33): --lang e' un hook come open_ms — l'HOOK e' la lingua AUTOMATICA finta,
+            # S10 (D33): --lang e' un hook — l'HOOK e' la lingua AUTOMATICA finta,
             # l'IMPOSTAZIONE lang (byte 13 del blob) resta una voce di --settings: due cose diverse.
             rc, out, err = run_cli(['--dump-json', 'state', '--relay', '--lang', 'de'])
             try:
@@ -2657,16 +2602,6 @@ def selftest():
                 dj = None
             check('--lang de: hooks = {scenario, lang}',
                   rc == 0 and dj == {'v': 1, 'seq': 1, 'hooks': {'scenario': 'photo', 'lang': 'de'}},
-                  'rc=%s out=%s' % (rc, out.strip()[:90]))
-            rc, out, err = run_cli(['--dump-json', 'state', '--relay', '--lang', 'it',
-                                    '--open-ms', '2150'])
-            try:
-                dj = json.loads(out)
-            except ValueError:
-                dj = None
-            check('--lang it --open-ms 2150: i due hook convivono',
-                  rc == 0 and dj == {'v': 1, 'seq': 1,
-                                     'hooks': {'scenario': 'photo', 'open_ms': 2150, 'lang': 'it'}},
                   'rc=%s out=%s' % (rc, out.strip()[:90]))
             rc, out, err = run_cli(['--dump-json', 'state', '--relay'])
             try:
@@ -2705,7 +2640,8 @@ def selftest():
                 dj = None
             check('--album --lang fr: payload full con hooks = {scenario, lang: fr}',
                   rc == 0 and dj is not None and dj.get('full') is True
-                  and dj['hooks'] == {'scenario': 'photo', 'lang': 'fr'},
+                  and dj['hooks'] == {'scenario': 'photo', 'lang': 'fr'}
+                  and len(dj['photos']) == 2 and dj['order'] == [4],
                   'rc=%s out=%s' % (rc, out.strip()[:90]))
             # impostazione `lang` (D31/D39): 0..6 come SETTINGS_SPEC, 7 e' fuori intervallo
             rc, out, err = run_cli(['--dump-json', 'state', '--relay', '--settings', '{"lang": 4}'])
@@ -2873,15 +2809,15 @@ def selftest():
             check('relay: dopo il Save della pagina /state.json resta {v, seq, hooks} (seq 2)',
                   code == 200 and st6 == {'v': 1, 'seq': 2, 'hooks': {'scenario': 'photo'}}, str(st6))
 
-            # --- v1.9: un SERVER avviato con --open-ms 0 (F16) ---
+            # --- un SERVER avviato con un hook (F16; fino a S23 era --open-ms, ora --lang) ---
             # `save_dict()` e' l'altra strada che passa da `_hooks()`: e' quella che index.js
-            # rilegge in `webviewclosed`. Con `open_ms = 0` l'hook deve esserci lo stesso.
-            zero_state = DevState([], photos=[], order=[], settings=default_settings(),
-                                  scenario='photo', relay=True, open_ms=0)
-            zero_httpd = make_server(zero_state, PAGE_HTML, '127.0.0.1', 0, page_dir=page_dir)
-            zero_httpd.quiet = True
-            zport = zero_httpd.server_address[1]
-            zthread = threading.Thread(target=zero_httpd.serve_forever,
+            # rilegge in `webviewclosed`.
+            hook_state = DevState([], photos=[], order=[], settings=default_settings(),
+                                  scenario='photo', relay=True, lang='de')
+            hook_httpd = make_server(hook_state, PAGE_HTML, '127.0.0.1', 0, page_dir=page_dir)
+            hook_httpd.quiet = True
+            zport = hook_httpd.server_address[1]
+            zthread = threading.Thread(target=hook_httpd.serve_forever,
                                        kwargs={'poll_interval': 0.05})
             zthread.daemon = True
             zthread.start()
@@ -2902,22 +2838,22 @@ def selftest():
                         return stato, None
 
                 code, stz = zjson('GET', '/state.json')
-                check('--open-ms 0: /state.json manda hooks.open_ms = 0',
+                check('--lang de: /state.json manda hooks.lang = de',
                       code == 200 and stz == {'v': 1, 'seq': 1,
-                                              'hooks': {'scenario': 'photo', 'open_ms': 0}},
+                                              'hooks': {'scenario': 'photo', 'lang': 'de'}},
                       'code=%s %s' % (code, stz))
                 code, resz = zjson('POST', '/save', page_body())
-                check('--open-ms 0: POST /save della config page → 200 {ok, seq 2}',
+                check('--lang de: POST /save della config page → 200 {ok, seq 2}',
                       code == 200 and resz == {'ok': True, 'seq': 2}, str(resz))
                 code, svz = zjson('GET', '/save.json')
-                check('--open-ms 0: /save.json dopo il Save tiene hooks.open_ms = 0 '
+                check('--lang de: /save.json dopo il Save tiene hooks.lang = de '
                       '(e\' quello che index.js rilegge in webviewclosed)',
                       code == 200 and svz is not None and 'full' not in svz and svz['seq'] == 2
-                      and svz['hooks'] == {'scenario': 'photo', 'open_ms': 0}
+                      and svz['hooks'] == {'scenario': 'photo', 'lang': 'de'}
                       and svz['deleted'] == [0], str(svz)[:110])
             finally:
-                zero_httpd.shutdown()
-                zero_httpd.server_close()
+                hook_httpd.shutdown()
+                hook_httpd.server_close()
                 zthread.join(timeout=5)
             code, res = rjson('POST', '/save',
                               page_body(deleted=[3], order=[3], photos=[photo_entry(slot=3)]))
@@ -3126,7 +3062,7 @@ def selftest():
             relay_httpd.server_close()
             rthread.join(timeout=5)
 
-        # --- S21/D232: --formats, il raw6r del Pebble Round 2 solo se chiesto ---
+        # --- S21/D232: --formats, il raw6r delle foto di --album solo se chiesto ---
         check('di serie (raw6, raw1): photo_prep non scrive il raw6r, nessuna chiave rotonda nel pool',
               DEFAULT_FORMATS == ('raw6', 'raw1')
               and not [f for f in os.listdir(work) if f.endswith('.raw6r') or '_round' in f]
@@ -3241,7 +3177,7 @@ def selftest():
                       got == [rpool[0][k] for k in ('preview_emery', 'preview_flint', 'preview_round')]
                       and len(set(got)) == 3)
 
-                # Una voce fmt 3 gia' pronta, come la mandera' la config page del blocco 4
+                # Una voce fmt 3 gia' pronta, come la manda la config page
                 pronta = {'slot': 4, 'photo_id': 4242, 'fmt': FMT_RAW6R, 'len': RAW6R_BYTES,
                           'crc': rpool[0]['crc6r'], 'data': b64url(rpool[0]['raw6r']), 'name': 'tonda.jpg'}
                 corpo = {'v': 1, 'settings': default_settings(), 'order': [4], 'deleted': [],
@@ -3260,10 +3196,7 @@ def selftest():
                 check('--formats %s: una voce fmt 1 o 2 della pagina passa sempre' % nome,
                       validate_page_payload(dict(corpo, photos=[dict(
                           pronta, fmt=FMT_RAW1, len=RAW1_BYTES, crc=rpool[0]['crc1'],
-                          data=b64url(raw1v))]), formats)[1] is None)
-                err = validate_page_payload(corpo)[1]
-                check('di serie: la stessa voce fmt 3 è respinta con il messaggio di sempre',
-                      err == 'photos.fmt: 3 sconosciuto (1 = raw6 emery, 2 = raw1 flint)', str(err))
+                          data=b64url(raw1v))]))[1] is None)
 
                 # Save della pagina di prova: si torna al pool, sempre nei formati chiesti
                 code, res = fjson('/save', {'photos': [{'slot': 9, 'src': 1}], 'order': [9]})
@@ -3275,6 +3208,29 @@ def selftest():
                 rserver.shutdown()
                 rserver.server_close()
                 fthread.join(timeout=5)
+        # S23/D270: la pagina manda il formato dell'orologio collegato, quindi il 3 passa anche al
+        # server di serie (`httpd`, senza --formats), che pero' continua a non SERVIRE raw6r.
+        prima = get_json('/state.json')[2]
+        for fmt3, atteso in ((pronta, None), (dict(pronta, fmt=99), 'photos.fmt: 99 sconosciuto (%s)' % FMT_TEXT),
+                             (dict(pronta, fmt=0), 'photos.fmt: 0 sconosciuto (%s)' % FMT_TEXT),
+                             (dict(pronta, fmt=FMT_RAW6), 'photos.len: 40680 invece di 34200 (fmt 1)'),
+                             (dict(pronta, crc=pronta['crc'] ^ 1), 'photos.crc: dichiarato')):
+            code, _h, blob = req('POST', '/save', body=json.dumps(dict(corpo, photos=[fmt3])).encode('utf-8'),
+                                 headers={'Content-Type': 'application/json'})
+            res = json.loads(blob.decode('utf-8'))
+            if atteso is None:
+                check('di serie, senza --formats: POST /save con una voce fmt 3 → 200, /save.json la rende',
+                      code == 200 and res.get('ok') is True
+                      and get_json('/save.json')[2].get('photos') == [pronta], 'code=%s %s' % (code, res))
+            else:
+                check('di serie: voce della pagina con fmt %d non valida → 400 «%s»' % (fmt3['fmt'], atteso[:32]),
+                      code == 400 and res['error'].startswith(atteso), 'code=%s %s' % (code, res))
+        dopo = get_json('/state.json')[2]
+        check('di serie: dopo il Save con il fmt 3 /state.json è quello di prima (un solo seq in più)',
+              dopo == dict(prima, seq=prima['seq'] + 1)
+              and all(p['fmt'] in (FMT_RAW6, FMT_RAW1) for p in dopo['photos']), str(dopo)[:120])
+        check('di serie: anche dopo quel Save GET /photo/4.raw6r → 404 (D232)',
+              get_json('/photo/4.raw6r')[0] == 404)
         check('--formats raw6,raw1,raw6r: tolte le voci fmt 3, lo stato è quello di serie',
               solo_storici(servers[tre])
               == DevState(pool, base_photos, [0, 1, 2], default_settings(), 'photo').state_dict())
@@ -3466,6 +3422,32 @@ def selftest():
             if proc.stdout is not None:
                 proc.stdout.close()
 
+        # --- relay avviata come da riga di comando, senza --formats: che cosa dice all'avvio (D270) ---
+        for extra, relay in ((['--relay'], True), ([], False)):
+            proc = subprocess.Popen(me + ['--port', '0'] + extra, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, text=True)
+            try:
+                righe = []
+                for line in proc.stdout:
+                    righe.append(line)
+                    if 'Ctrl-C per fermare' in line:
+                        break
+                formati = [x for x in righe if 'formati accettati dalla config page' in x]
+                if relay:
+                    check('--relay: una riga all\'avvio con i tre formati accettati',
+                          len(formati) == 1 and all(p in formati[0] for p in     # a mano, non FMT_TEXT
+                                                    ('1 = raw6 emery', '2 = raw1 flint', '3 = raw6r gabbro')),
+                          ''.join(righe)[-300:])
+                else:
+                    check('senza --relay: niente riga dei formati accettati', formati == [] and righe != [])
+                check('%s: l\'avvio nomina emu-app-config e le tre piattaforme' % (extra or ['di serie'])[0],
+                      any('emu-app-config' in x and all(p in x for p in ('emery', 'flint', 'gabbro'))
+                          for x in righe), ''.join(righe)[-200:])
+            finally:
+                proc.terminate()
+                proc.wait(timeout=15)
+                proc.stdout.close()
+
     except Exception as exc:                                          # pragma: no cover
         import traceback
         traceback.print_exc()
@@ -3525,7 +3507,7 @@ def build_parser():
                "  %(prog)s --album a.jpg b.jpg --looks '{\"1\": [1, 4, -1, -1]}'   (AF: aspetto di una foto)\n"
                "  %(prog)s --formats raw6,raw1,raw6r --album a.jpg b.jpg   (S21: Pebble Round 2)\n"
                "  %(prog)s --selftest\n"
-               "Poi, da un altro terminale: pebble emu-app-config --emulator emery\n"
+               "Poi, da un altro terminale: pebble emu-app-config --emulator emery (o flint, gabbro)\n"
                "Documentazione: tools/README.md §11 · specifica: docs/design/galleria.md §5.1 e §6.",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--port', type=port_arg, default=8765, metavar='N',
@@ -3536,8 +3518,9 @@ def build_parser():
                     help='foto del pool (max %d): convertite con photo_prep.py in raw6 + raw1 '
                          '(e raw6r, se --formats lo elenca)' % MAX_SLOTS)
     ap.add_argument('--formats', type=formats_arg, default=DEFAULT_FORMATS, metavar='F,F,…',
-                    help='formati serviti in /state.json, /save.json e /photo/<k>.<formato>: %s '
-                         '(default: %s; raw6r = Pebble Round 2, solo se chiesto: S21/D232)'
+                    help='formati delle foto di --album serviti in /state.json e /photo/<k>.<formato>: %s '
+                         '(default: %s; raw6r = Pebble Round 2, solo se chiesto: S21/D232). Le foto '
+                         'mandate dalla config page passano in ogni formato (S23/D270)'
                          % (', '.join(FORMAT_NAMES), ','.join(DEFAULT_FORMATS)))
     ap.add_argument('--slots', metavar='k,k,…',
                     help='slot delle foto di --album (default: 0,1,2,… ; valori 0..%d, unici)' % (MAX_SLOTS - 1))
@@ -3553,10 +3536,6 @@ def build_parser():
                          'quattro −1 (riavviare senza --looks lo lascia com\'è)')
     ap.add_argument('--scenario', choices=SCENARIOS, default='photo',
                     help='guasto iniettato nella sync del PKJS (default: photo = nessun guasto)')
-    ap.add_argument('--open-ms', type=open_ms_arg, metavar='N',
-                    help='hook dev: HELLO.OPEN_MS finto (0..65535 ms) per provare l\'avviso di avvio '
-                         'lento della config page (il riquadro #slow scatta oltre una soglia '
-                         'proporzionale al numero di foto sull\'orologio; 0 = nessun avviso)')
     ap.add_argument('--lang', choices=PAGE_LANGS, metavar='|'.join(PAGE_LANGS),
                     help='hook dev: lingua AUTOMATICA finta della config page (S10/D33, S11/D39: '
                          'sei lingue), al posto di quella dell\'orologio, che in emulatore e\' '
@@ -3616,7 +3595,6 @@ def build_state(args, slots, order, settings, work, prep_args, verbose=True):
                     scenario=args.scenario,
                     settings_set=getattr(args, 'settings_set', bool(args.settings)),
                     relay=getattr(args, 'relay_mode', False),
-                    open_ms=getattr(args, 'open_ms', None),
                     lang=getattr(args, 'lang', None),
                     looks=getattr(args, 'looks_map', None),
                     formats=args.formats)
@@ -3805,6 +3783,7 @@ def main(argv=None):
                   'niente) · scenario %s · seq %d' % (args.scenario, state.seq))
             print('  le foto arrivano dalla config page (POST /save) e il PKJS le rilegge da '
                   '%s/save.json' % base)
+            print('  formati accettati dalla config page: %s' % FMT_TEXT)
         else:
             print('  %d foto negli slot %s · ordine %s · scenario %s · seq %d'
                   % (n, ','.join(str(s) for s in slots) or '—',
@@ -3820,7 +3799,7 @@ def main(argv=None):
                 sys.stderr.write('attenzione: server senza --album e senza --relay: /state.json '
                                  '`full` con 0 foto svuota l\'album del PKJS (usare --relay)\n')
         print('  raw e anteprime in %s%s' % (work, ' (temporanea)' if temp_work else ''))
-        print("in un altro terminale:  pebble emu-app-config --emulator emery")
+        print("in un altro terminale:  pebble emu-app-config --emulator emery   (o flint, gabbro)")
         print('Ctrl-C per fermare.')
         print('', flush=True)
         httpd.serve_forever(poll_interval=0.2)

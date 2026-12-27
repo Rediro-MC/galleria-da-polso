@@ -12,13 +12,16 @@ solo** (bianco o nero, in base alla foto).
 > un'installazione esistente, l'iPhone e il Pebble 2 Duo. Le novità della 1.1.0 sono qui sotto; serve
 > **PebbleOS 4.44.3 o più recente** («Requisiti»).
 >
-> Sul ramo git `main` i sorgenti sono quelli della **1.3.0**, **non ancora pubblicata** nello store: ha una
-> funzione in più, l'**aspetto dell'ora foto per foto** (25/12/2026). Qui sotto è segnata «dalla 1.3.0».
+> Sul ramo git `main` i sorgenti sono quelli della **1.3.0**, **non pubblicata**: ha una funzione in più,
+> l'**aspetto dell'ora foto per foto** (25/12/2026). Qui sotto è segnata «dalla 1.3.0», ma chi usa lo store
+> la vedrà con la **1.4.0**: la prossima release è una sola (decisione dell'utente, **D247**).
 >
 > Sul ramo `round2`, cioè questo, i sorgenti sono quelli della **1.4.0**, **in lavorazione e non pubblicata**
-> (26/12/2026): la 1.3.0 più il primo pezzo per il **Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori).
-> Per ora c'è **solo la foto**, vista **solo in emulatore**: l'ora è ancora fuori posto e la pagina delle
-> impostazioni non conosce quell'orologio («Limiti noti»). Su Pebble Time 2 e Pebble 2 Duo non cambia nulla.
+> (27/12/2026): la 1.3.0 più il **Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori). Ci sono la foto,
+> l'ora dentro il cerchio nelle tre disposizioni e la pagina delle impostazioni, provate **solo in emulatore**
+> e sul PC: nessun Round 2 vero («Limiti noti»). Chi ha un Pebble Time 2 o un Pebble 2 Duo non vede differenze
+> sull'orologio rispetto alla 1.3.0; nella pagina cambiano l'«Aiuto», che non ha più l'avviso di avvio lento, e
+> il modo di mostrare le foto di un altro orologio. Qui sotto è segnato «dalla 1.4.0».
 
 |  |  |
 |---|---|
@@ -76,7 +79,7 @@ rifacimento (`s10_page_*.png`, `s11_page_es_settings.png`, `s11_page_pt_settings
 - **Orologio**: Pebble Time 2 (`emery`) oppure Pebble 2 Duo (`flint`), gli unici due della versione nello
   store. Le piattaforme compilate sono in `targetPlatforms` di `package.json`: ramo `round2` = emery, flint,
   gabbro; `main` e la procedura di release = emery, flint, finché il Round 2 non esce. La build per `gabbro`
-  serve allo sviluppo, non è pronta all'uso.
+  è completa ma non pubblicata, e provata solo in emulatore.
 - **Firmware minimo**: dalla **1.1.0** serve **PebbleOS 4.44.3 o più recente**, perché da quella
   versione le release si compilano con l'SDK **4.44** (decisione **D168**). La **1.0.0**, la
   release precedente, gira da PebbleOS **4.32.0** in su: era compilata, come tutte le precedenti, con
@@ -110,7 +113,8 @@ rifacimento (`s10_page_*.png`, `s11_page_es_settings.png`, `s11_page_pt_settings
 
 Dall'app Pebble: l'orologio → **elenco delle app** → Galleria → ⚙ **Impostazioni**. Si apre una
 pagina in una colonna sola, intitolata **«Galleria»**, con sotto l'orologio collegato («Pebble
-Time 2», «Pebble 2 Duo · bianco e nero», oppure «Orologio non collegato: foto a colori»).
+Time 2», «Pebble 2 Duo · bianco e nero», dalla 1.4.0 «Pebble Round 2», oppure «Orologio non collegato: foto
+a colori»).
 Nell'ordine in cui la scorri:
 
 1. **Le tue foto** comincia con **Aggiungi foto**, in blu, che apre il selettore di file del
@@ -127,7 +131,8 @@ Nell'ordine in cui la scorri:
    frattempo la disarma: niente finestre di conferma e niente tempo che scade). La pagina risponde
    «Foto tolta: sparirà dall'orologio quando salvi»: dall'orologio la foto se ne va **al Salva**,
    come le aggiunte. Un badge dice se una foto è *da salvare*, *non è ancora sull'orologio*, *solo
-   sull'orologio* o *da togliere e riaggiungere*; quelle *solo sull'orologio* non si spostano. La
+   sull'orologio* o *da togliere e riaggiungere* (dalla 1.4.0 *solo per Time 2*, *Duo* o *Round 2*: vedi
+   «Due orologi sullo stesso telefono»); quelle *solo sull'orologio* non si spostano. La
    riga «Questo è l'ordine delle foto: ▲ ▼ per cambiarlo» compare quando c'è davvero da riordinare:
    almeno due foto spostabili, ordine «come l'elenco» e un cambio foto attivo. Subito sotto, nella
    stessa sezione, c'è **«Cambio foto»**: ogni quanto cambia, in che ordine e ☑ «Scuoti il polso per
@@ -136,7 +141,9 @@ Nell'ordine in cui la scorri:
 3. Scelta una foto si apre **«Ritaglio»**, subito sotto «Le tue foto»: in cima c'è il **nome del
    file** (le dimensioni in pixel restano nel suggerimento). La cornice è fissa nel rapporto dello
    schermo del **Pebble Time 2** (200:228); con un **Pebble 2 Duo** il rettangolo tratteggiato
-   144:168 dentro la cornice è **la parte che finisce sull'orologio** (il resto è velato). La
+   144:168 dentro la cornice è **la parte che finisce sull'orologio** (il resto è velato). Con un
+   **Pebble Round 2** (dalla 1.4.0) la cornice è quadrata e la parte che si vedrà è il **cerchio
+   tratteggiato**; anche l'anteprima e le miniature sono tonde. La
    cornice lascia una **corsia libera per lato**, così il pollice può scorrere la pagina senza
    trascinare la foto: sposti e ingrandisci la foto sotto la cornice (trascinamento, pinch,
    rotellina, slider, «Riparti da capo»). Sotto la cornice c'è l'**anteprima dell'orologio** (dal
@@ -145,7 +152,7 @@ Nell'ordine in cui la scorri:
    dell'orologio. Quello che si tocca di rado sta nel blocco **«Regolazioni della foto»**, chiuso:
    **Luminosità**, **Schiarisci le ombre**, **Sfumature** (Floyd–Steinberg; «Bayer 4×4» con le foto
    a colori oppure «Atkinson» sul Pebble 2 Duo; nessuna) e, **solo quando le foto vanno a colori**
-   (Pebble Time 2, oppure nessun orologio collegato), **«Ottimizza per lo schermo dell'orologio»**
+   (Pebble Time 2, Pebble Round 2, oppure orologio scollegato), **«Ottimizza per lo schermo dell'orologio»**
    e **«Colori»** («come sull'orologio» oppure «senza correzione»). Dal **19/09/2026 «Ottimizza» è
    spuntata di serie** (prima era spenta): vale per le **foto nuove**, quelle già sull'orologio non
    cambiano (vedi «Dettagli tecnici»). Se uno di quei valori non è più quello di fabbrica il blocco
@@ -182,7 +189,7 @@ Nell'ordine in cui la scorri:
    - **Tornare indietro**: con la foto scelta in «Vale per», **«Rimetti come le altre»** toglie le sue
      scelte con un tocco. Con «tutte le foto», **«Stesso aspetto per tutte»** le toglie a tutte e
      chiede **due tocchi**: al primo la pagina dice «Tocca di nuovo per dare lo stesso aspetto a tutte
-     le foto». I due pulsanti compaiono solo se c'è qualcosa da togliere, e il secondo non c'è mentre
+     le foto» (dalla 1.4.0 «… a tutte le foto di questo orologio»). I due pulsanti compaiono solo se c'è qualcosa da togliere, e il secondo non c'è mentre
      «Ritaglio» è aperto. Una foto tolta e aggiunta di nuovo riparte «come le altre», se mentre la
      aggiungi non le dai scelte sue.
    - **Resta uguale per tutte le foto**: bordo di contrasto, formato ora e zero davanti all'ora,
@@ -230,7 +237,7 @@ Nell'ordine in cui la scorri:
      continua a funzionare.
 
    Dal 13/09/2026 l'anteprima si vede a **grandezza naturale**: 200 px di larghezza su Pebble
-   Time 2, 144 su Pebble 2 Duo, cioè esattamente quanto misura lo schermo dell'orologio (il disegno
+   Time 2, 144 su Pebble 2 Duo, 260 su Pebble Round 2 (lì è tonda), cioè esattamente quanto misura lo schermo dell'orologio (il disegno
    interno è al doppio della risoluzione, così resta nitido anche sui telefoni ad alta densità). È
    quanto Galleria occupa davvero al polso, non un poster.
 6. In coda alle impostazioni, staccate da un filetto, ci sono la **«Lingua»** e il pulsante
@@ -243,9 +250,10 @@ Nell'ordine in cui la scorri:
    riuscita a leggere le impostazioni dell'orologio, il blocco si apre da solo.
 7. Poi c'è sempre la sezione **«Aiuto»**: una riga fissa che dice che cosa aspettarsi dopo Salva
    («Dopo Salva, le foto passano all'orologio una alla volta: l'orologio conta 1/3, 2/3… Tieni aperta
-   l'app Pebble fino alla fine») e, sotto, il pulsante ripiegato
-   **«Galleria si avvia lentamente?»**, che dice quale PebbleOS serve, consiglia di aggiornarlo e tiene
-   la procedura «rimuovi e reinstalla» come ultima risorsa — le stesse cose che trovi qui sotto.
+   l'app Pebble fino alla fine») e, sotto, un pulsante ripiegato. Dalla 1.4.0 si chiama **«Qualcosa non
+   va?»**: dice quante foto puoi avere e quale PebbleOS serve, che cosa fare se al posto dei passi resta «-» e,
+   come ultima risorsa, di rimuovere e reinstallare Galleria, con l'avviso che così si possono perdere le
+   foto. Fino alla 1.3.0 si chiama «Galleria si avvia lentamente?» e non parla dei passi.
 8. In fondo, sempre sotto il pollice, ci sono **due pulsanti**. **Salva** manda tutto all'orologio
    (sul telefono la pagina dice «Invio all'orologio…» e si chiude da sola). L'altro cambia nome
    secondo quello che hai fatto: **«Chiudi»** quando non c'è niente da perdere, **«Esci senza
@@ -264,7 +272,7 @@ segue la **lingua dell'orologio** (se è una di queste sei; altrimenti inglese),
 impostazioni» — permette di sceglierne una a mano: sono **7 voci**, «Automatica (orologio:
 Italiano)», «English», «Italiano», «Deutsch», «Français», «Español», «Português». Il
 cambio è **immediato**, senza ricaricare la pagina e senza passare dall'orologio: tutti e sei i
-dizionari (134 voci di testo per lingua nella 1.2.0, 149 nella 1.3.0) viaggiano
+dizionari (134 voci di testo per lingua nella 1.2.0, 149 nella 1.3.0, 148 nella 1.4.0) viaggiano
 nell'indirizzo della pagina.
 
 La stessa impostazione vale anche **sull'orologio**: con «Automatica» la data resta quella del
@@ -284,10 +292,24 @@ saltata è proprio l'ultima). Dopo Salva la pagina si chiude da sola e l'invio *
 Pebble: **lasciala aperta** finché il contatore non arriva a n/n — è quello che la pagina stessa ti
 ricorda dopo Salva.
 
-In cima alla pagina compare un **avviso** se l'orologio ha impiegato più del previsto ad avviarsi:
-la soglia cresce con il numero di foto che hai sull'orologio (0,4 s senza foto tue, più 0,1 s per
-foto: 1,6 s con 12 foto). Con il firmware richiesto dalla 1.1.0 non ci si aspetta di vederlo. Che cosa
-fare è scritto nella sezione «Aiuto» della pagina, e più in esteso qui sotto.
+L'**avviso di avvio lento** in cima alla pagina c'è solo fino alla 1.3.0; dalla 1.4.0 è tolto (decisione
+dell'utente, **D244**). Con il firmware richiesto dalla 1.1.0 non ci si aspetta di vederlo.
+
+### Due orologi sullo stesso telefono (dalla 1.4.0)
+
+Ogni foto vale per l'orologio con cui l'hai aggiunta (decisione dell'utente, **D243**).
+
+- Nell'elenco le foto di un altro orologio stanno **in fondo, spente**, con l'etichetta «solo per Time 2»,
+  «solo per Duo» o «solo per Round 2». Non si spostano, ma la ✕ funziona.
+- Se ne togli una, la pagina dice «Foto tolta: sparirà dal Time 2 quando salvi e lo ricolleghi»: se ne va dal
+  **suo** orologio la prossima volta che lo colleghi, anche se adesso è collegato l'altro.
+- I **12 posti sono in comune** fra tutti gli orologi, e anche le **impostazioni generali**: un Salva fatto con
+  un orologio le porta anche sull'altro.
+- Un orologio senza foto sue mostra le due foto di esempio, e la pagina lo dice: «3 di 12 foto, nessuna per questo
+  orologio, che intanto mostra 2 foto di esempio».
+- La pagina distingue i modelli, non i singoli orologi: due Pebble Time 2 per lei sono la stessa cosa.
+
+Provato in emulatore con un Pebble Time 2 e un Pebble Round 2; con il Pebble 2 Duo solo nei test su PC.
 
 ### Sull'orologio
 
@@ -343,9 +365,15 @@ fare è scritto nella sezione «Aiuto» della pagina, e più in esteso qui sotto
 - Senza foto tue l'orologio mostra le **2 foto di esempio** incluse nell'app (foto CC0, vedi
   «Licenze»): spariscono quando arriva la tua prima foto.
 
-### Galleria si avvia lentamente?
+### Qualcosa non va?
 
-Con **PebbleOS 4.44.3 o più recente**, cioè con il firmware che la 1.1.0 richiede, non dovrebbe
+È anche il nome del pulsante nella sezione «Aiuto» della pagina, dalla 1.4.0.
+
+**Al posto dei passi resta «-».** Galleria non può leggerli: apri Galleria nell'app Pebble e, nelle
+autorizzazioni, consenti i dati sulla salute («Requisiti», «Permessi»). Se il trattino c'è solo per un minuto a
+mezzanotte, è un difetto noto («Limiti noti»).
+
+**Galleria si avvia lentamente.** Con **PebbleOS 4.44.3 o più recente**, cioè con il firmware che la 1.1.0 richiede, non dovrebbe
 succedere. La lentezza veniva dal firmware: a ogni apertura l'orologio rileggeva tutto il file delle
 foto, compresi i dati vecchi delle foto sostituite, in un tempo che cresceva molto più in fretta del
 file. Il difetto è stato segnalato
@@ -367,21 +395,26 @@ quest'ordine:
       dell'app, una rimozione la cancella (il comando non si chiama allo stesso modo su iOS e Android);
    4. **reinstalla** Galleria.
 
-Dopo la reinstallazione le foto tornano da sole sull'orologio **se il telefono le ha ancora**. Riapri la
-pagina delle impostazioni: se non ci sono più, aggiungile di nuovo, controlla le impostazioni e tocca
-Salva.
-
-La pagina delle impostazioni se ne accorge da sola e te lo dice: l'avviso compare solo sopra una
-soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza foto tue, 1,6 s con
-12 foto).
+⚠️ **Così si possono perdere le foto aggiunte nella pagina, per tutti i tuoi orologi**: con l'app Pebble di oggi
+togliere Galleria svuota anche l'album sul telefono (letto nel sorgente dell'app e visto dal vivo il 25/12/2026,
+**D275**). Riapri la pagina delle impostazioni: se le foto non ci sono più, aggiungile di nuovo, controlla le
+impostazioni e tocca Salva.
 
 ## Limiti noti
 
-- **12 foto** al massimo.
-- **Un solo formato per orologio**: `raw6` per emery, `raw1` per flint, `raw6r` per gabbro (ramo `round2`; la
-  pagina non lo produce ancora). La pagina invia solo il
+- **12 foto** al massimo **in tutto**, anche con più orologi sullo stesso telefono: chi ne ha 12 sul Pebble Time 2 e
+  collega un Pebble Round 2 deve toglierne qualcuna per aggiungerne. Anche le **impostazioni generali** sono in
+  comune.
+- **Un solo formato per orologio**: `raw6` per emery, `raw1` per flint, `raw6r` per gabbro (ramo `round2`). La
+  pagina invia solo il
   formato dell'orologio collegato: una foto caricata da un Pebble Time 2 non è pronta per un Pebble
-  2 Duo (la tessera lo segnala con «da togliere e riaggiungere»).
+  2 Duo (la tessera lo segnala con «da togliere e riaggiungere»; dalla 1.4.0 con «solo per Time 2»).
+- **Una foto che gira sull'orologio ma non è nell'elenco** (rara): il suo posto è occupato, nell'elenco, da una foto
+  per un altro orologio. Non è persa. Per farla comparire: togli la foto che ne occupa il posto (sparirà anche dal
+  suo orologio), salva e riapri la pagina; compare come «solo sull'orologio» e si può togliere.
+- **Reinstallare Galleria può cancellare le foto** aggiunte nella pagina, per tutti gli orologi («Qualcosa non va?»).
+- **Alle 00:00 i passi sono «-» fino alle 00:01**: difetto vecchio, su tutti e tre gli orologi e anche nella 1.2.0
+  pubblicata. Visto in emulatore il 27/12/2026, mai guardato su un orologio vero; non ancora corretto (**D273**).
 - **iOS provato solo in parte** (06/09/2026, `../../docs/design/galleria-s8-risultati.md` §S8b): la
   pagina si apre in WKWebView (URL di 128–138 k caratteri, tetto riconosciuto a 200 KB) e una foto è
   arrivata sull'orologio, ma restano da fare il salvataggio con più foto, la prova con 12 foto, la
@@ -394,17 +427,20 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
   caratteri (⌈85.058 / 3⌉ × 4) — ma l'ordine di grandezza non cambia: i due totali
   restano da rimisurare al prossimo gate. Con la 1.1.0 la parte in base64 è di **113.304** caratteri; con
   3 foto l'indirizzo misura circa 202.000 caratteri su Pebble Time 2. Con la 1.3.0 (aspetto foto
-  per foto, 25/12/2026, non ancora pubblicata) la parte in base64 è di **121.064** caratteri e
+  per foto, 25/12/2026, non pubblicata) la parte in base64 è di **121.064** caratteri e
   l'indirizzo ad album vuoto di **207.624** su Pebble Time 2 e **183.957** su Pebble 2 Duo; un
   indirizzo così lungo non è mai stato provato su un iPhone, e su Android il massimo aperto davvero è
-  209.247 (19/09/2026). Vedi `PIANO.md` §7.
+  209.247 (19/09/2026). Con la 1.4.0 (27/12/2026, album vuoto e orologio già visto) è di **212.275** caratteri su
+  Pebble Time 2, **188.608** su Pebble 2 Duo e **212.276** su Pebble Round 2: sul primo e sull'ultimo supera quel
+  massimo già senza foto. Su iPhone, con il tetto di 200 KB, entrano 3 foto del Round 2 per Salva (4 del Time 2,
+  12 del Duo): è un calcolo, mai provato. Vedi `PIANO.md` §7.
 - **La memoria dell'app non si rimpicciolisce mai da sola**: eliminare o sostituire foto non libera
   spazio nel file dell'orologio (il firmware lo ricompatta solo quando è quasi pieno). Con PebbleOS
-  4.40.0 o più recente un file cresciuto non dovrebbe più rallentare l'avvio: vedi «Galleria si avvia
-  lentamente?».
+  4.40.0 o più recente un file cresciuto non dovrebbe più rallentare l'avvio: vedi «Qualcosa non va?».
 - **Un orologio, un telefono**: Galleria è pensata per un telefono per volta. Se due telefoni hanno
   **entrambi** salvato impostazioni proprie, vince l'ultimo che si collega; un telefono che non le ha mai
-  salvate prende invece quelle dell'orologio (dalla 1.1.0).
+  salvate prende invece quelle dell'orologio (dalla 1.1.0). Il caso opposto, più orologi e un telefono, è in
+  «Due orologi sullo stesso telefono».
 - **Pebble 2 Duo in francese**: con i passi a quattro cifre e la batteria al 100 % i nomi dei mesi più
   lunghi non entrano nella riga delle info, e la data si accorcia («Mer 30»).
 - Il salto di foto con la **scossa** non sopravvive al riavvio di Galleria (scelta voluta: vedi
@@ -418,10 +454,13 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
 - L'**aspetto foto per foto** (1.3.0) è provato solo in emulatore, sul PC e in Firefox: su
   un orologio o un telefono veri non è mai girato. Se la stessa foto ha aspetti diversi su due telefoni,
   vince l'ultimo che si collega.
-- Il **Pebble Round 2** (ramo `round2`, 1.4.0 in lavorazione) è a metà strada: nell'emulatore la foto riempie
-  il cerchio, arriva dal dev server e sopravvive al riavvio, ma le cifre e la riga delle info stanno dove
-  stanno sul Time 2 e il bordo le taglia (blocco 3 del piano). La pagina si apre con il ritaglio del Time 2 e
-  le foto aggiunte da lì **non arrivano all'orologio** (blocco 4). Nessun Round 2 vero è mai stato provato.
+- Il **Pebble Round 2** (ramo `round2`, 1.4.0 in lavorazione) è completo sull'orologio e, dal 27/12/2026, nella pagina:
+  una foto aggiunta lì arriva all'orologio. Ma **vale solo per l'emulatore**: nessun Round 2 vero è mai stato
+  provato, quindi resa dello schermo, leggibilità vicino al bordo, tempi e consumo non si conoscono. La pagina per
+  il Round 2 si è vista solo in Firefox e in un motore WebKit da banco, mai dentro l'app Pebble di un telefono
+  vero. Per scelta dell'utente si prova solo così, senza tester (**D242**, confermata da **D260**).
+- Se l'orologio **cambia fuso** di un numero intero di ore, l'ora vecchia può restare fino al minuto
+  successivo, al massimo 60 secondi (visto in emulatore; scelta dell'utente, **D240**).
 - La pagina delle impostazioni è in **sei lingue** (en/it/de/fr/es/pt), ma il **listing dello store**
   resta in inglese: lo store Pebble non è localizzato e, dal **18/09/2026**, anche le note di rilascio
   si scrivono solo in inglese (quelle della 0.2.0 e della 0.4.0, con una riga per lingua, restano come
@@ -434,32 +473,38 @@ soglia che **cresce con il numero di foto** che hai sull'orologio (0,4 s senza f
 ```
 src/c/         main.c, ui_time.c, ui_photo.c, ui_digits.c, model.c, storage.c, sync.c, settings.c
                ui_photo_rnd.c: la foto sullo schermo rotondo, al posto di ui_photo.c (S21)
+               ui_time_rnd.h: l'ora sullo schermo rotondo, un pezzo di ui_time.c (S22)
                logica pura senza pebble.h (testabile su host): timefmt.c, luma.c, crc.c,
                photo_codec.c, rotation.c, sync_proto.c, datefmt.c (data per lingua, S10+S11),
                round_geom.c (righe del cerchio e formato raw6r, S21; la tabella è in round_table.h,
                generato: mai a mano)
                + gal_types.h, settings.h, digit_metrics.h, look.h (aspetto per foto: una parola di
-               16 bit per slot)
+               16 bit per slot); gal_log.h (log) e gal_chk.h/.c (build di prova: puntatori nulli
+               passati all'SDK e creazioni fatte fallire apposta, S22)
 src/pkjs/      index.js (eventi Pebble, modalità dev, retry), album.js (album in localStorage e
                diff), sync.js (motore), devserver.js, crc.js, b64.js, formats.js (elenco unico
                dei formati delle foto, S21), config_page.js (generato),
                i18n.js (dizionari della pagina, generato), digit_masks.js (maschere delle cifre
                per l'anteprima, generato)
 i18n/          messages.json: i testi della config page in it/en/de/fr/es/pt (sorgente unica,
-               149 chiavi × 6 lingue) + README.md (formato, rigenerazione, regole del lessico)
+               148 chiavi × 6 lingue) + README.md (formato, rigenerazione, regole del lessico)
 src/pkjs/config/  sorgenti ES5 della config page: page.html, page.css, page_core.js, page.js,
-               pipeline.js (porting byte-esatto di tools/photo_prep.py),
-               preview.js (motore dell'anteprima: porting di ui_time.c/ui_digits.c/luma.c)
+               pipeline.js (porting byte-esatto di tools/photo_prep.py, dal S23 anche il raw6r),
+               preview.js (motore dell'anteprima: porting di ui_time.c, ui_time_rnd.h, ui_digits.c e luma.c)
 resources/     photos/ (2 demo raw6+raw1+raw6r), digits/ (strip PNG delle cifre), fonts/ (TTF sorgente,
                NON entrano nel .pbw)
 store/         quello che serve per pubblicare: icone 48/80/144 e screenshot emery/flint (generati
                da make_assets.py), description.txt, release_notes_*.txt, LISTING.md (il listing,
                con «affermazione → fonte») e PUBLISH.md (la ricetta di pebble publish)
-test/          test host in C (gcc) + test node + selftest Python; fixtures/ con i dati dei test,
+test/          test host in C (gcc) + test node + selftest Python; test_ui_time.c disegna l'ora su PC
+               con il C vero e controlla che stia nello schermo (S22); preview_oracle.c e
+               test_preview_oracle.js confrontano l'anteprima della pagina con quel C, pixel per
+               pixel (S23); fixtures/ con i dati dei test,
                fra cui logs/ (14 log veri di emulatore e orologio più due sintetici, per
                galleria_logstats.py)
 ../../tools/   photo_prep.py (foto → raw6/raw1/raw6r), gen_round_table.py e round_geom.py (righe del
-               cerchio → round_table.h), gen_digits.py (TTF → strip + digit_metrics.h + digit_masks.js),
+               cerchio → round_table.h), gen_sysfont_metrics.py (misure dei font di sistema per
+               test_ui_time.c), gen_digits.py (TTF → strip + digit_metrics.h + digit_masks.js),
                build_config_page.py (inlina la config page), build_i18n.py
                (messages.json → i18n.js + fixture), galleria_gloss_check.py (glossario ↔ dizionario),
                galleria_devserver.py (config page dell'emulatore), galleria_browser.py,
@@ -478,6 +523,8 @@ Documenti: `PIANO.md` (piano a sessioni, memoria in §5, problemi aperti in §7)
 `../../docs/design/galleria-s20-base-nuova-120.md` (la 1.2.0),
 `../../docs/design/galleria-af-aspetto-per-foto.md` (la 1.3.0, l'aspetto foto per foto, D205–D222),
 `../../docs/design/galleria-s21-round2.md` (la 1.4.0, la foto sul Pebble Round 2, D223–D237),
+`../../docs/design/galleria-s22-round2-ora.md` (la 1.4.0, l'ora dentro il cerchio, D238–D259),
+`../../docs/design/galleria-s23-round2-pagina.md` (la 1.4.0, la pagina per il Round 2 e i due orologi, D260–D277),
 `i18n/README.md`, `CLAUDE.md` (regole di lavoro sull'app).
 
 ### Dettagli tecnici
@@ -485,9 +532,9 @@ Documenti: `PIANO.md` (piano a sessioni, memoria in §5, problemi aperti in §7)
 Dietro le frasi di «Come si usa»: le altezze delle cifre (66/94 px su emery, 42/62 su flint) sono le
 righe disponibili al riempimento in `src/c/digit_metrics.h`, riempite per intero da Anton — Barlow
 Condensed e Francois One si fermano a 61 px con «Ora in alto» e «Ora in basso», e contorno e ombra
-sporgono di qualche pixel in più; l'avviso di avvio lento nasce dai millisecondi di apertura del
-file che l'orologio dichiara nel messaggio di saluto, con la soglia «0,4 s + 0,1 s per foto» di
-`src/pkjs/config/page_core.js`; i tempi di avvio misurati su un Pebble Time 2 sono in `PIANO.md`
+sporgono di qualche pixel in più; l'orologio dichiara ancora nel messaggio di saluto i millisecondi di
+apertura del file, ma dalla 1.4.0 finiscono solo nei log: l'avviso di avvio lento, che scattava sopra
+«0,4 s + 0,1 s per foto», non c'è più (**D269**); i tempi di avvio misurati su un Pebble Time 2 sono in `PIANO.md`
 §4, esito S8-perf (**2,7 s** su un file gonfio contro **0,31–0,36 s** dopo la reinstallazione, con
 PebbleOS 4.36.2, cioè prima della correzione del firmware).
 
@@ -512,7 +559,7 @@ Dietro le novità del **19/09/2026** (sessione S14, cinque feature per la v1.0; 
   **frecce del font** sono uscite (**D137**) e la pagina delle impostazioni ne è uscita più
   leggera: **85.058 B** inlinati, con l'avviso soft a 86.016 B e il tetto a 98.304 B (**84.977 B**
   con la 1.1.0 e la 1.2.0; **90.798 B** con l'aspetto foto per foto, sopra l'avviso, accettato con
-  la decisione **D212**, e **7.506 B** sotto il tetto).
+  la decisione **D212**, e **7.506 B** sotto il tetto; **93.085 B** con la 1.4.0, **5.219 B** sotto il tetto).
 
 Dietro le novità della **1.1.0** (`../../docs/design/galleria-s18-release-110.md`):
 
@@ -525,7 +572,7 @@ Dietro le novità della **1.1.0** (`../../docs/design/galleria-s18-release-110.m
 - **Batteria** (**D175**): l'orologio ridisegna la riga delle info solo se cambiano la percentuale o lo
   stato di carica.
 
-Dietro l'**aspetto foto per foto** (1.3.0, 25/12/2026, non ancora pubblicata; spec
+Dietro l'**aspetto foto per foto** (1.3.0, 25/12/2026, non pubblicata: uscirà con la 1.4.0; spec
 `../../docs/design/galleria-af-aspetto-per-foto.md`):
 
 - **Sull'orologio** ogni foto porta una parola di 16 bit (`src/c/look.h`, **D206**): quattro campi, uno
@@ -538,18 +585,33 @@ Dietro l'**aspetto foto per foto** (1.3.0, 25/12/2026, non ancora pubblicata; sp
 - **Tornando alla 1.2.0** con almeno una foto con aspetto proprio l'album resta vuoto finché il telefono
   non rimanda le sue foto, e gli aspetti si perdono: `store/PUBLISH.md`, «Ritorno indietro».
 
-Dietro la foto sul **Pebble Round 2** (1.4.0, 26/12/2026, in lavorazione sul ramo `round2`, provata solo in
-emulatore; spec `../../docs/design/galleria-s21-round2.md`):
+Dietro il **Pebble Round 2** (1.4.0, 26–27/12/2026, in lavorazione sul ramo `round2`, provata solo in
+emulatore; spec `../../docs/design/galleria-s21-round2.md` per la foto,
+`../../docs/design/galleria-s22-round2-ora.md` per l'ora e
+`../../docs/design/galleria-s23-round2-pagina.md` per la pagina):
 
 - **Formato `raw6r`** (**D226**): di ogni riga dello schermo si memorizzano solo le colonne dentro il cerchio,
   6 bit per pixel, **40.680 B** a foto contro i 34.200 del Time 2. La tabella delle righe (**D227**) ha una fonte
   sola, `../../tools/round_geom.py`, e dalla release del Round 2 non si potrà più cambiare.
 - **Sull'orologio** la foto resta a 6 bit anche in RAM e diventa a 8 bit solo mentre si disegna, otto righe per
-  volta (**D228**): una bitmap intera a 8 bit non lascerebbe memoria. Il codice nuovo non entra
-  nella build per emery e flint, il cui codice macchina è identico a quello della 1.3.0 (**D229**).
+  volta (**D228**): una bitmap intera a 8 bit non lascerebbe memoria.
+- **L'ora** (**D238**, **D248–D252**) usa le stesse cifre del Time 2, messe sulle righe dove il cerchio è
+  abbastanza largo; la riga delle info sta vicino al centro. Tutto ciò che si disegna resta ad almeno
+  **6 px dal bordo**: è una scelta prudente, non una misura del vetro. A 12 ore le cifre sono centrate da
+  sole e «AM»/«PM» sta alla loro destra. Con la Quick View «Ora in basso» si disegna come «Ora in alto».
+- **Il codice rotondo non cambia quello per emery e flint** (**D229**, **D250**). Rispetto alla 1.3.0 lì cambia
+  solo `storage.c`, senza la conversione dei dati delle build di sviluppo di inizio settembre (**D239**):
+  nessuna versione pubblicata li ha mai scritti.
 - **I tempi di disegno non sono mai stati misurati** su un orologio. Una prima misura si può fare già adesso sul
-  Pebble Time 2 con la sonda `drawprobe` (passo D di `../../docs/design/galleria-s20-prova-android.md`); un hook
-  dentro Galleria servirà per misurare il codice vero su un Round 2.
+  Pebble Time 2 con la sonda `drawprobe` (passo D di `../../docs/design/galleria-s20-prova-android.md`). Per
+  misurare il codice vero su un Round 2 servirebbe un hook dentro Galleria: non c'è, perché senza quell'orologio
+  e senza tester (**D242**) nessuno potrebbe usarlo.
+- **La pagina** (**D263–D266**) fa il `raw6r` con gli stessi byte di `photo_prep.py`, a parità di pixel 260×260 (il
+  ridimensionamento lo fa il browser). L'anteprima rotonda è uguale pixel per pixel al C vero compilato su PC: lo
+  controlla a ogni `make -C test` il bersaglio `previewtest`, per tutti e tre gli orologi.
+- **Due orologi** (**D243**, **D267**): l'album sul telefono resta uno. Un campo in più, `due`, ricorda per ogni modello
+  di orologio che cosa resta da dirgli: le foto da togliere e l'ordine. Chi ha un orologio solo vede il telefono
+  comportarsi come con la 1.3.0.
 
 ## Build, test, emulatore
 
@@ -569,20 +631,26 @@ python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-
 pebble install --emulator emery --logs
 pebble screenshot --emulator emery --no-open shot_emery.png
 pebble install --emulator flint && pebble screenshot --emulator flint --no-open shot_flint.png
-pebble install --emulator gabbro && pebble screenshot --emulator gabbro --no-open shot_gabbro.png   # solo sul ramo round2: la foto riempie il cerchio, l'ora è ancora fuori posto
+pebble install --emulator gabbro && pebble screenshot --emulator gabbro --no-open shot_gabbro.png   # solo sul ramo round2: foto e ora dentro il cerchio
 
-make -C test                  # tutti i test host: C (gcc), node, selftest Python (104 s a macchina scarica il 26/12/2026)
+make -C test                  # tutti i test host: C (gcc), node, selftest Python (uscita 0 in 184 s il 27/12/2026, S23; 29 bersagli C)
 make -C test ctest            # i soli test C, anche con -j8
-make -C test csptest          # config page con e senza la CSP dell'app Android, in Firefox headless (~15 s; la prima volta serve la rete; fuori da `make -C test`)
+make -C test previewtest      # l'anteprima della pagina contro il C vero, pixel per pixel, sui tre orologi (è già dentro `make -C test`)
+make -C test mutants          # 89 guasti voluti in preview.js e pipeline.js: i test li devono vedere tutti (~25 s; fuori da `make -C test`)
+make -C test csptest          # config page dei tre orologi con e senza la CSP dell'app Android, in Firefox headless (~28 s; la prima volta serve la rete; fuori da `make -C test`)
 ../../tools/gate/gate_core.sh prova1 all   # gate ripetibile: ~1 ora (3.586 s nella corsa af2a del 25/12/2026), emulatore in esclusiva, fa `pebble wipe`; prima leggere ../../tools/gate/README.md
-../../tools/gate/gate_round.sh prova2      # lo stesso per gabbro (gate_core.sh di serie prova emery e flint); stesse avvertenze
+../../tools/gate/gate_round.sh prova2      # lo stesso per gabbro, ~43 min (gate_core.sh di serie prova emery e flint); stesse avvertenze
+../../tools/gate/gate_round.sh prova3 RB   # robustezza: creazioni fatte fallire una per volta, sulle tre piattaforme
+../../tools/gate/gate_round.sh prova4 P1 P2 P3 P5 P4   # S23: foto dalla pagina vera al Round 2 (218 s). P, D e F6.flint girano solo se scritti nel comando
+../../tools/gate/gate_round.sh prova5 D0 D1 D2 D3 D4 D5 D6 D7 D8   # S23: un telefono e due orologi, insieme e in ordine (280 s)
+../../tools/gate/gate_flows.sh prova6 F6.flint         # S23: la pagina vera sul Pebble 2 Duo
 
 # config page in emulatore (dev server al posto della pagina data:)
 python3 ../../tools/galleria_devserver.py --page-dir src/pkjs/config
 BROWSER=true pebble emu-app-config --emulator emery &
 python3 ../../tools/galleria_browser.py open-emu     # Firefox headless via geckodriver
 
-# foto su gabbro in emulatore: solo dal dev server, e con --formats (la pagina non fa ancora il raw6r)
+# foto su gabbro in emulatore: dalla pagina (comandi qui sopra, con --emulator gabbro), oppure dal dev server con --formats
 python3 ../../tools/galleria_devserver.py --formats raw6,raw1,raw6r --album a.jpg b.jpg
 
 # preparare una foto a mano, senza telefono
@@ -590,16 +658,11 @@ python3 ../../tools/photo_prep.py --out resources/photos --name demo_1 --stats f
 python3 ../../tools/photo_prep.py --formats raw6r --out /tmp/prep --name prova --stats --preview foto.jpg   # schermo rotondo
 ```
 
-**Controllo di release.** La release si fa **da `main`**, mai dal ramo `round2`, e sul file congelato fuori dal
-repo (`store/PUBLISH.md`), con le **due** piattaforme di oggi. Un pacchetto fatto dal ramo `round2` qui viene
-rifiutato, ed è voluto: non aggiungere `gabbro` a questo comando finché il Round 2 non esce.
-
-```bash
-python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health \
-  --expect-platforms emery,flint --max-fw-min 4.44.3 \
-  --expect-version 1.3.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 \
-  <file congelato>.pbw                                       # uscita 0
-```
+**Controllo di release.** Il comando qui sopra è quello di sviluppo e non basta per pubblicare: la release si fa
+**da `main`**, mai dal ramo `round2`, e sul file congelato fuori dal repo (`store/PUBLISH.md`). La prossima è
+la 1.4.0 (**D247**); la sua procedura, con le piattaforme da aspettarsi, si scrive nel blocco 5 del piano.
+Fino ad allora la procedura di release aspetta **due** piattaforme e rifiuta un pacchetto fatto dal ramo
+`round2`: è voluto.
 
 ### Sull'orologio reale (S8)
 
@@ -658,8 +721,8 @@ che invecchiano.
   **`LICENSE`** nella radice del repository («Copyright (c) 2026 **Rediro**»); il repository
   (`https://github.com/Rediro-MC/galleria-da-polso`) è pubblico (decisione **U4**).
 - **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.4.0** sul
-  ramo `round2` (foto sul Pebble Round 2, in lavorazione, non pubblicata), **1.3.0** su `main` (aspetto foto
-  per foto, non ancora pubblicata) e **1.2.0** nello store, pubblicata il **24/12/2026**
+  ramo `round2` (Pebble Round 2, in lavorazione, non pubblicata), **1.3.0** su `main` (aspetto foto
+  per foto, non pubblicata: uscirà dentro la 1.4.0) e **1.2.0** nello store, pubblicata il **24/12/2026**
   (stesso programma della 1.1.0, permessi nuovi); prima della 1.2.0 la **1.1.0**, dello stesso giorno (novità in «Che cosa cambia nella 1.1.0»), la **1.0.0** del
   **20/09/2026** (le cinque novità di **S14**: vedi «Dettagli tecnici») e la **0.4.0** del
   **18/09/2026** (spagnolo e portoghese più la pagina delle impostazioni rifatta;

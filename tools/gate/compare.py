@@ -154,6 +154,7 @@ BAD = re.compile(r'App fault|\bERROR|\bWARN|ERRORE|FALLIT|fallit[oa]|rifiutat|no
                  r'ignored|disabled|senza colore|idle -> IDLE|digits: (?!strip=)|storage: write|Traceback|_ERR\b|BAD_FORMAT|'
                  r'NO_SPACE|NOT_SUPPORTED|code=[1-9]|bad=(?!0\b)[0-9a-f]+$|'
                  r'rejected|!= \d|chunk \d+ read|'
+                 r'NULLCHK \w|\bFAIL (?:n|io)=|'      # build di prova GALLERIA_DEBUG_CHK (gal_chk.c, S22): in un log normale non ci sono
                  # telefono: sync interrotte, album o payload persi, eccezioni prese
                  r'abbandon|nessuno STATUS|nessun HELLO|nessun evento per|non supporta|rinuncio|errore permanente|esiti falliti|'
                  r'non salvat|non scritta|non letta|non tolta|non serializzabile|non disponibile|corrotto|malformato|mancante|'

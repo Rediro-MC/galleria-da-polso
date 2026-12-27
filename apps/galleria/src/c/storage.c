@@ -10,9 +10,14 @@
  * vuoto, s_schema_ok alzato già in init (la prima scrittura non ripaga la ricerca della chiave 0),
  * nessuna scrittura in deinit (il flush scrive solo se ci sono impostazioni pendenti); lo shake
  * NON si persiste affatto (D19: solo RAM in model.c; storage_write_rotstate resta per i test).
- * Chiavi 2 e 10 dello schema 1 lette una volta sola per la migrazione e mai più (cancellarle
- * costerebbe una scansione ciascuna). Revisione 05/09: con l'album disabilitato il record scritto
- * conserva slot e ordine del file (s_backup), anche se in RAM sono azzerati. */
+ * Revisione 05/09: con l'album disabilitato il record scritto conserva slot e ordine del file
+ * (s_backup), anche se in RAM sono azzerati.
+ * S22 (D239, 26/12/2026): la conversione dei file dello schema 1 non c'è più. Lo schema 1 (manifest da
+ * 214 B, impostazioni nella chiave 10, shake nella chiave 2) l'hanno scritto solo le build di sviluppo
+ * di prima del 05/09/2026; nessuna versione pubblicata. Un file così oggi vale come un file senza
+ * record: `manifest size 214: ignored`, album vuoto, impostazioni di serie; alla prima scrittura la
+ * chiave 0 passa a 2 e il record da 234 B prende il posto di quello vecchio. Le chiavi 2 e 10 non si
+ * leggono, non si scrivono e non si cancellano più: restano riservate (gal_types.h). */
 #include <pebble.h>
 #include "storage.h"
 #include "look.h"
@@ -20,7 +25,7 @@
 #include "gal_log.h"
 
 static GalManifest s_manifest;            /* copia in RAM (234 B): slot, ordine, impostazioni, shake */
-static bool        s_manifest_loaded;     /* letto valido da persist (o migrato da schema 1) */
+static bool        s_manifest_loaded;     /* letto valido da persist (o scritto in questa esecuzione) */
 static bool        s_album_enabled;
 static uint32_t    s_quota;
 static bool        s_settings_dirty;      /* impostazioni cambiate: timer, oppure flush in deinit */
@@ -28,8 +33,8 @@ static bool        s_shake_dirty;         /* shake cambiato: solo timer (mai in 
 static AppTimer   *s_write_timer;         /* UN solo timer per entrambi (lo shim dei test ne ha uno) */
 static bool        s_schema_ok;           /* chiave 0 verificata/scritta in questa esecuzione */
 static GalManifest s_backup;              /* copia del manifest da ripristinare se la scrittura fallisce; in init è
-                                             il buffer di lettura (anche del V1: 214 ≤ 234 B) e, con l'album
-                                             disabilitato, l'immagine di slot/ordine da conservare nel record */
+                                             il buffer di lettura e, con l'album disabilitato, l'immagine di
+                                             slot/ordine da conservare nel record */
 static uint16_t    s_open_ms;             /* ms della prima chiamata persist (apertura del file da parte del
                                              firmware): misurata SEMPRE, va nel HELLO (OPEN_MS) per l'avviso
                                              "Galleria lenta" della config page */
@@ -38,18 +43,6 @@ static int         s_t_man_ms;            /* build M: ricerca del manifest */
 #endif
 
 /* ---- primitive ---- */
-
-static bool prv_read_blob(uint32_t key, void *buf, uint16_t size) {
-  if (!persist_exists(key)) {
-    return false;
-  }
-  if (persist_get_size(key) != (int)size) {
-    APP_LOG(APP_LOG_LEVEL_WARNING, "storage: key %u size %d != %u", (unsigned)key,
-            persist_get_size(key), (unsigned)size);
-    return false;
-  }
-  return persist_read_data(key, buf, size) == (int)size;
-}
 
 static StorageResult prv_write_blob(uint32_t key, const void *buf, uint16_t size) {
   const int r = persist_write_data(key, buf, size);
@@ -105,14 +98,14 @@ static bool prv_any_look(void) {
   return false;
 }
 
-/* Scrive il manifest corrente (senza controllare l'album: le impostazioni e lo shake si salvano
- * anche con l'album disabilitato). Il CRC delle impostazioni viene ricalcolato: è quello che
- * settings.c/sync.c espongono al telefono (HELLO.CRC), il manifest ha il suo. */
 static void prv_hide_slots(void) {
   memset(s_manifest.slots, 0, sizeof(s_manifest.slots));
   memset(s_manifest.order, GAL_SLOT_NONE, sizeof(s_manifest.order));
 }
 
+/* Scrive il manifest corrente (senza controllare l'album: le impostazioni e lo shake si salvano
+ * anche con l'album disabilitato). Il CRC delle impostazioni viene ricalcolato: è quello che
+ * settings.c/sync.c espongono al telefono (HELLO.CRC), il manifest ha il suo. */
 static StorageResult prv_write_manifest_any(void) {
   StorageResult r = prv_ensure_schema_key();
   if (r != STORAGE_OK) {
@@ -121,7 +114,7 @@ static StorageResult prv_write_manifest_any(void) {
   if (!s_album_enabled) {
     /* Album disabilitato (quota < 1 MiB): in RAM slot e ordine sono azzerati (model.c non li prova),
      * ma il record deve conservare quelli del file: sono l'unica descrizione delle foto, i cui chunk
-     * restano nel file (revisione 05/09, B1). s_backup = immagine letta/migrata in init, mai toccata
+     * restano nel file (revisione 05/09, B1). s_backup = immagine letta in init, mai toccata
      * finché l'album è disabilitato (commit/set_order/clear_slot escono con STORAGE_DISABLED). */
     memcpy(s_manifest.slots, s_backup.slots, sizeof(s_manifest.slots));
     memcpy(s_manifest.order, s_backup.order, sizeof(s_manifest.order));
@@ -152,59 +145,12 @@ static StorageResult prv_write_manifest(void) {
   return prv_write_manifest_any();
 }
 
-/* Versione futura dello schema: azzera le chiavi di metadati (i chunk restano: senza manifest
+/* Versione futura dello schema: azzera le due chiavi di metadati (i chunk restano: senza manifest
  * non vengono letti e verranno sovrascritti dalle prossime sync). */
 static void prv_reset_meta(void) {
   s_schema_ok = false;
   persist_delete(GAL_KEY_SCHEMA);
   persist_delete(GAL_KEY_MANIFEST);
-  persist_delete(GAL_KEY_ROTSTATE);
-  persist_delete(GAL_KEY_SETTINGS);
-}
-
-static void prv_schedule_write(void);
-
-/* ---- migrazione schema 1 → 2 (una volta, al primo avvio dopo l'aggiornamento) ---- */
-
-/* Il manifest V1 (214 B) viene letto nei byte di s_backup (234 B, libero durante init): niente
- * .bss in più per una lettura che avviene una volta sola (revisione 05/09, F28). */
-_Static_assert(sizeof(GalManifestV1) <= sizeof(GalManifest), "il V1 deve stare in s_backup");
-#define S_V1 ((GalManifestV1 *)&s_backup)
-
-static bool prv_v1_valid(const GalManifestV1 *m) {
-  if (m->magic != GAL_MAGIC || m->schema != 1 || m->slot_count != GAL_MAX_SLOTS) {
-    return false;
-  }
-  return crc16_ccitt((const uint8_t *)m, sizeof(*m) - 2) == m->crc16;
-}
-
-/* Costruisce s_manifest dallo schema 1: slot e ordine dal manifest vecchio, impostazioni dalla
- * chiave 10 e shake dalla chiave 2 SE esistono e sono valide (ognuna costa una ricerca: solo qui,
- * una volta). Il record nuovo viene scritto dal timer (debounce) o dal flush di deinit, non ora:
- * l'avvio non paga la scrittura. */
-static void prv_migrate_v1(void) {
-  prv_manifest_defaults(&s_manifest);
-  memcpy(s_manifest.order, S_V1->order, sizeof(s_manifest.order));
-  memcpy(s_manifest.slots, S_V1->slots, sizeof(s_manifest.slots));
-  static GalSettings s_old;
-  bool have_settings = false;
-  if (prv_read_blob(GAL_KEY_SETTINGS, &s_old, sizeof(s_old))
-      && s_old.schema == GAL_SETTINGS_SCHEMA
-      && crc16_ccitt((const uint8_t *)&s_old, sizeof(s_old) - 2) == s_old.crc16
-      && settings_validate(&s_old)) {
-    s_manifest.settings = s_old;
-    have_settings = true;
-  }
-  GalRotState rs;
-  if (prv_read_blob(GAL_KEY_ROTSTATE, &rs, sizeof(rs))
-      && crc16_ccitt((const uint8_t *)&rs, sizeof(rs) - 2) == rs.crc16) {
-    s_manifest.shake_offset = rs.shake_offset;
-  }
-  s_manifest_loaded = true;
-  s_settings_dirty = true;                 /* → scrittura del record nuovo fra 10 s (o al flush di deinit) */
-  prv_schedule_write();
-  APP_LOG(APP_LOG_LEVEL_INFO, "storage: manifest schema 1 -> 2 migrated (settings %d shake %u)",
-          (int)have_settings, (unsigned)s_manifest.shake_offset);
 }
 
 /* ---- timer di scrittura (impostazioni + shake) ---- */
@@ -272,9 +218,10 @@ bool storage_init(void) {
   /* Prima chiamata persist = apertura del file da parte del firmware (bootup_check + compute_stats:
    * 2 scansioni complete, ~0,8 s con 12 foto sul PT2) PIÙ la ricerca della chiave 0, la cui posizione
    * dipende dalla storia del file: dopo i chunk della prima foto su un file nuovo (~135° record),
-   * in coda dopo una migrazione 1 → 2 (riscritta = appesa: fino a una scansione in più). La misura
-   * s_open_ms va quindi letta come "2-3 scansioni" (revisione 05/09, F04): la config page la
-   * confronta con una soglia proporzionale al numero di foto. */
+   * in coda se è stata riscritta (riscritta = appesa: fino a una scansione in più; succede solo se
+   * all'avvio valeva un numero diverso da 2). La misura s_open_ms va quindi letta come "2-3
+   * scansioni" (revisione 05/09, F04): la config page la confronta con una soglia proporzionale al
+   * numero di foto. */
   time_t o_s = 0;
   uint16_t o_ms = 0;
   time_ms(&o_s, &o_ms);                    /* due chiamate per esecuzione: costo nullo (regola 11) */
@@ -300,7 +247,8 @@ bool storage_init(void) {
   prv_manifest_defaults(&s_manifest);
   s_manifest_loaded = false;
   /* Manifest: una sola ricerca (il record sta in coda al file: ~1 scansione), poi persist_get_size
-   * e persist_read_data riprendono dal record trovato. Schema 1 (214 B) → migrazione. */
+   * e persist_read_data riprendono dal record trovato. Ogni altra dimensione, i 214 B dello schema 1
+   * compresi (S22, D239), vale come record assente. */
   TMR(t_man);
   if (persist_exists(GAL_KEY_MANIFEST)) {
     const int size = persist_get_size(GAL_KEY_MANIFEST);
@@ -312,14 +260,6 @@ bool storage_init(void) {
       } else {
         APP_LOG(APP_LOG_LEVEL_WARNING, "storage: manifest invalid (magic %08x schema %u crc): ignored",
                 (unsigned)s_backup.magic, (unsigned)s_backup.schema);
-      }
-    } else if (size == (int)sizeof(GalManifestV1)) {
-      if (persist_read_data(GAL_KEY_MANIFEST, S_V1, sizeof(GalManifestV1)) == (int)sizeof(GalManifestV1)
-          && prv_v1_valid(S_V1)) {
-        prv_migrate_v1();
-      } else {
-        APP_LOG(APP_LOG_LEVEL_WARNING, "storage: manifest v1 invalid (magic %08x schema %u): ignored",
-                (unsigned)S_V1->magic, (unsigned)S_V1->schema);
       }
     } else {
       APP_LOG(APP_LOG_LEVEL_WARNING, "storage: manifest size %d: ignored", size);
@@ -343,7 +283,7 @@ bool storage_init(void) {
   if (s_manifest.schema == GAL_SCHEMA_LOOKS) {
     APP_LOG(APP_LOG_LEVEL_INFO, "storage: record schema %d (looks)", GAL_SCHEMA_LOOKS);
   }
-  s_backup = s_manifest;                   /* immagine di slot/ordine (letta, migrata o default) */
+  s_backup = s_manifest;                   /* immagine di slot/ordine (letta o default) */
   if (!s_album_enabled) {
     /* Quota < 1 MiB: in RAM gli slot non devono comparire come validi (storage_read_chunk rifiuta e
      * model.c li proverebbe tutti); nel record scritto restano quelli di s_backup (B1). */

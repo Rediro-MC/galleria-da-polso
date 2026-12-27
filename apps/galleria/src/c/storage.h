@@ -3,13 +3,13 @@
  * ordine + impostazioni + offset shake (UN solo record di metadati: sul PT2 ogni ricerca di chiave
  * costa una scansione del file, ~0,4 s con 12 foto; scritto PER ULTIMO nella sync: manifest valido
  * ⇒ foto complete), 1000 + slot·256 + i chunk da 256 B (raw6 134 chunk, raw1 12, raw6r 159). Le chiavi 2
- * (GalRotState) e 10 (GalSettings) dello schema 1 vengono lette una volta dalla migrazione e mai
- * più. Le impostazioni si scrivono con debounce 10 s (flush in deinit); lo shake NON viene
+ * e 10 dello schema 1 sono riservate: dal S22 (D239) non si leggono più, e un file dello schema 1 vale
+ * come un file senza record. Le impostazioni si scrivono con debounce 10 s (flush in deinit); lo shake NON viene
  * persistito (model.c lo tiene in RAM: D10 rivista, ogni record in più rallenta ogni avvio);
  * storage_write_rotstate resta per i test e per completezza dell'API (stesso debounce). Sostituire una foto = riscrivere le
  * stesse chiavi (mai persist_delete sui chunk). Validazione: persist_exists + persist_get_size ==
  * sizeof + magic/schema + CRC16, altrimenti default (mai crash); schema futuro → reset delle chiavi
- * 0/1/2/10. AF (D207): la chiave 0 resta SEMPRE 2; il campo `schema` DENTRO il record vale 3
+ * 0 e 1. AF (D207): la chiave 0 resta SEMPRE 2; il campo `schema` DENTRO il record vale 3
  * (GAL_SCHEMA_LOOKS) solo finché almeno una foto ha un aspetto suo (GalSlotMeta.look ≠ 0), ricalcolato
  * dal contenuto a ogni scrittura: così la 1.2.0 ignora quel record senza cancellarlo, e un record
  * senza aspetti resta leggibile da lei byte per byte. Album abilitato solo se persist_get_max_size() ≥ 1 MiB (altrimenti solo demo; le
@@ -56,7 +56,7 @@ bool storage_write_rotstate(const GalRotState *st);
 
 /* ms della prima chiamata persist di questa esecuzione = apertura del file da parte del firmware
  * (2 scansioni di tutti i record, morti compresi) + ricerca della chiave 0 (fino a una scansione in
- * più se la chiave è in coda, p.es. dopo una migrazione: F04). Misurato sempre: HELLO.OPEN_MS →
+ * più se la chiave è in coda perché è stata riscritta: F04). Misurato sempre: HELLO.OPEN_MS →
  * config page ("Galleria si avvia lentamente?" con la procedura di rimozione + reinstallazione),
  * che lo confronta con una soglia proporzionale al numero di foto sull'orologio. */
 uint16_t storage_open_ms(void);

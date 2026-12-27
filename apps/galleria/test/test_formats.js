@@ -7,16 +7,22 @@
  *      pagina. Cambiare un numero da una parte sola deve dare rosso qui
  *   3  devserver.js vero con un XMLHttpRequest finto: URL per formato, formato ignoto = nessuna richiesta
  *   4  ritorno a una versione vecchia (1.3.0 e 1.2.0, copie congelate in fixture_album_130.js e fixture_album_120.js) e poi
- *      di nuovo avanti: che cosa resta, che cosa si perde, impostazioni intatte, nessuna eccezione
- *   5  DIFFERENZIALE: operazioni a caso (seme fisso) con i SOLI formati 1 e 2 sull'album di oggi e su quello della 1.3.0.
- *      Dopo ognuna: risultato, log, stato, contenuto dello storage e sequenza completa delle chiamate (getItem, setItem,
- *      removeItem, anche su chiavi assenti) devono essere identici. E' la regola (a) di D231: su Time 2 e Duo non cambia
- *      niente. Se un giorno il comportamento con i formati 1 e 2 cambia DI PROPOSITO, questo e' il test da rivedere, con la
- *      decisione scritta accanto; la fixture non si ritocca
+ *      di nuovo avanti: che cosa resta, che cosa si perde, impostazioni intatte, nessuna eccezione; lo stesso con due orologi
+ *      e cose in sospeso nel campo `due` (S23)
+ *   5  DIFFERENZIALE, «a un orologio per volta» (S23/D243, specifica galleria-s23-round2-pagina.md §6.4): operazioni a caso
+ *      (seme fisso) di un telefono con il SOLO formato 1, poi con il SOLO formato 2, sull'album di oggi e su quello della
+ *      1.3.0. Dopo ognuna: risultato, log, stato, contenuto dello storage e sequenza completa delle chiamate (getItem,
+ *      setItem, removeItem, anche su chiavi assenti) devono essere identici, tolto il campo `due` dal JSON dell'album. Con due
+ *      orologi di formato diverso il comportamento e' cambiato DI PROPOSITO (D243) e lo provano §7 e test_album.js §15.
+ *      Scarti ammessi: NESSUNO. Se un giorno ne serve uno, si scrive qui con il motivo; la fixture non si ritocca
  *   6  INVARIANTI: operazioni a caso con i TRE formati e scritture che falliscono: niente payload orfani, niente metadati
- *      senza payload, rollback esatto al byte, RAM = disco, un payload partito ha sempre il CRC promesso
+ *      senza payload, rollback esatto al byte, RAM = disco, un payload partito ha sempre il CRC promesso, `due` e la sua vista
+ *      sempre d'accordo
+ *   7  VITE A CASO di un telefono con TRE orologi (S23/D243), PKJS ricreato a ogni cambio di orologio: dopo ogni sync finita
+ *      l'orologio ha ESATTAMENTE le foto messe per lui e non tolte, piu' quelle di altri telefoni, nell'ordine dell'album; e
+ *      dopo ogni HELLO `deleted` e `orderDirty` su disco parlano di quell'orologio (li leggerebbe una versione vecchia)
  *
- * Il resto del formato 3: test_album.js §14, test_sync_engine.js 16*, test_index_retry.js aa*, test_devstorage.js passi
+ * Il resto del formato 3: test_album.js §14 e §15 (due orologi), test_sync_engine.js 16*, test_index_retry.js aa*, test_devstorage.js passi
  * 6-7, smoke_s5b.js passo 13.
  *
  * Esecuzione: cd test && NODE_PATH=shim node test_formats.js. Mutation testing: GAL_PKJS=<copia di src/pkjs> sostituisce
@@ -122,9 +128,9 @@ function csrc(name) { return fs.readFileSync(path.join(SRC_C, name), 'utf8').rep
     var x = fixture[f.ext] || {}, bytes = b64.decode(x.b64 || '');
     eq([x.len, bytes.length, crc.crc32(bytes)], [f.len, f.len, x.crc >>> 0], 'fixture_photo.js: ' + f.ext);
   });
-  /* la pagina: per ogni formato che conosce, la stessa lunghezza (oggi 1 e 2; il 3 arriva col blocco 4) */
+  /* la pagina: tutti i formati (S23), con la stessa lunghezza */
   var core = require(path.join(PKJS, 'config/page_core')), known = Object.keys(core.FMT_LEN);
-  check(known.length >= 2, 'page_core.js: almeno i formati 1 e 2');
+  eq(known, formats.LIST.map(function (f) { return String(f.id); }), 'page_core.js: conosce gli stessi formati');
   known.forEach(function (id) { eq(core.FMT_LEN[id], (formats.get(+id) || {}).len, 'page_core.js FMT_LEN[' + id + '] = formats.js'); });
 })();
 
@@ -315,7 +321,7 @@ function newerAlbum(st) {
   eq([JSON.stringify(n.data.settings), n.data.settingsSet, n.data.order], [settings, true, [3, 0, 2]], w + 'impostazioni e ordine');
   eq((n.data.photos[0] || {}).look || null, v[0] === '1.3.0' ? [1, 4, 2, -1] : null, w + 'aspetto della foto 0 (la 1.2.0 non li conosce)');
   r = n.plan(hello(3));
-  eq([r.photos.length, logs.filter(function (l) { return /nessun payload nel formato 3/.test(l); }).length], [0, 3], w + 'un Round 2 non riceve foto');
+  eq([r.photos.length, logs.filter(function (l) { return /altro orologio/.test(l); })], [0, ['[album] slot 0,2,3: foto per un altro orologio (non formato 3)']], w + 'un Round 2 non riceve foto');
   eq(crcs(n.plan(hello(1))).length, 3, w + 'un Time 2 le riceve ancora');
   check(!st.calls.some(function (c) { return /\.p\d+\.3$/.test(c[1]); }), w + 'nessuna chiamata sulle chiavi p*.3 orfane');
 
@@ -351,8 +357,179 @@ function newerAlbum(st) {
   a = new Album(st);
   eq([r.ok, a.summary().split(' ordine')[0], st.mem[P + '0.3'] === AR.data, st.mem[P + '1.3'] === BR.data], [true, '1 foto [0:6]', true, true], w + 'foto messa con la vecchia');
   eq(a.plan(hello(3, [[0, AR.crc], [1, BR.crc]])).photos.length, 0, w + 'il Round 2 tiene le foto che ha');
-  eq(a.data.watch.foreign, [1], w + 'la foto 1 e\' ora estranea per il telefono: non viene eliminata');
+  /* S23: anche la 0, che l'album copre con una foto raw6 messa per un altro orologio */
+  eq([a.data.watch.foreign, a.plan(hello(3, [[0, AR.crc], [1, BR.crc]])).deletes], [[0, 1], []], w + 'le foto del Round 2 sono ora estranee per il telefono: non vengono eliminate');
 });
+
+/* ============================================================ un telefono, piu' orologi (S23): attrezzi per §4 e §7 */
+
+var core = require(path.join(PKJS, 'config/page_core')), parseHello = require(path.join(PKJS, 'sync')).parseHello;
+var NOME = { 1: 'T2', 2: 'Duo', 3: 'R2' }, PIATT = { 1: 'emery', 2: 'flint', 3: 'gabbro' };
+var CODICE = ['OK', 'CRC_ERR', 'NO_SPACE', 'BAD_FORMAT', 'BUSY', 'SEQ_ERR', 'NOT_SUPPORTED', 'STORAGE_ERR'];
+var FOTO = {}, DI_CRC = {};
+/* Foto numero n nel formato f: byte propri, fatti una volta sola. */
+function foto(f, n) {
+  var k = f + '.' + n, r, b, i, x;
+  if (!FOTO[k]) {
+    r = lcg(f * 1000 + n + 1); b = [];
+    for (i = 0; i < LEN[f]; i++) { b.push(i < 64 ? Math.floor(r() * 256) : (i * 7 + n) & 255); }
+    x = crc.crc32(b);
+    FOTO[k] = { fmt: f, len: LEN[f], data: b64.encode(b), crc: x, id: (x & 0x7FFFFFFF) || 1, name: NOME[f] + '-' + n };
+    DI_CRC[x] = FOTO[k].name;
+  }
+  return FOTO[k];
+}
+function nomeDi(c) { return DI_CRC[c] || '?' + c; }
+
+/* L'album di `Cls` su uno storage, e tre orologi FINTI (fakewatch.js: gli stessi controlli del protocollo dell'orologio). */
+function Telefono(Cls) {
+  this.st = new Store(); this.logs = [];
+  this.w = { 1: new FakeWatch({ format: 1, nameKeys: false }), 2: new FakeWatch({ format: 2, nameKeys: false }), 3: new FakeWatch({ format: 3, nameKeys: false }) };
+  this.riavvia(Cls);
+}
+/* PKJS ricreato, volendo con un altro album.js (aggiornamento, o ritorno a una versione vecchia). */
+Telefono.prototype.riavvia = function (Cls) {
+  var self = this;
+  if (Cls) { this.Cls = Cls; }
+  this.nuovo = this.Cls === Album;
+  this.a = new this.Cls(this.st, function (l) { self.logs.push(l); });
+};
+Telefono.prototype.altrui = function (f, slot, n) { var p = foto(f, n); this.w[f]._commit(slot, f, p.len, p.crc, p.id, 0); return p; };
+/* HELLO, piano e messaggi nell'ordine di sync.js (13, 10, 11, 12…, 3, 5-6-7, 9), poi gli esiti. `taglio` = dopo quanti messaggi
+ * il telefono si scollega; `muore` = allora il PKJS riparte senza esiti. Rende i MSG mandati, senza i blocchi (6). */
+Telefono.prototype.sync = function (f, taglio, muore) {
+  var self = this, a = this.a, w = this.w[f], hello = parseHello(w._hello()), pl, sent = [], giu = false, sum, i;
+  function msg(m, campi) {
+    var d = {}, k, r;
+    if (taglio !== undefined && sent.length >= taglio) { giu = true; return 'send failed'; }
+    d[keys.MSG] = m;
+    for (k in (campi || {})) { d[keys[k]] = campi[k]; }
+    sent.push(m); r = w.handle(d)[0];
+    return CODICE[r ? r[keys.CODE] || 0 : 0];
+  }
+  function manda(p, n) {
+    p.load(function (err, b) {
+      var c, o, step = Math.min(w.maxChunk, 4096), begin = { SLOT: p.slot, PHOTO_ID: p.photoId | 0, FORMAT: p.format, LENGTH: p.length, CRC: p.crc | 0, OFFSET: 0, COUNT: n };
+      if (err) { sum.photosFailed++; sum.photoCodes.push(p.slot + ':load: ' + err); return; }
+      if (p.look && hello.looks) { begin.LOOKS = [p.look & 255, p.look >> 8]; }
+      c = msg(5, begin);
+      for (o = 0; o < b.length && c === 'OK' && !giu; o += step) { c = msg(6, { SLOT: p.slot, OFFSET: o, DATA: b.slice(o, o + step) }); }
+      if (c === 'OK' && !giu) { c = msg(7, { SLOT: p.slot, PHOTO_ID: p.photoId | 0 }); }
+      if (c === 'OK') { sum.photosOk++; } else { sum.photosFailed++; sum.photoCodes.push(p.slot + ':' + c); }
+      a.onPhotoResult(p, c === 'OK', c);
+    });
+  }
+  pl = this.piano = a.plan(hello);
+  sum = { photosOk: 0, photosFailed: 0, settings: null, order: null, deletes: [], photoCodes: [] };
+  if (pl.looks) { sum.looks = msg(13, { LOOKS: pl.looks }); }
+  if (pl.settings && !giu) { sum.settings = msg(10, { SETTINGS: pl.settings }); }
+  if (pl.order && !giu) { sum.order = msg(11, { ORDER: pl.order }); }
+  pl.deletes.forEach(function (k) { if (!giu) { sum.deletes.push(k + ':' + msg(12, { SLOT: k })); } });
+  if (pl.photos.length && !giu) {
+    msg(3, { COUNT: pl.photos.length, OFFSET: 0 });
+    for (i = 0; i < pl.photos.length && !giu; i++) { manda(pl.photos[i], i + 1); }
+    if (!giu) { msg(9); }
+  }
+  if (giu) { sum.error = 'send failed'; w.idle(); }
+  if (giu && muore) { self.riavvia(); } else { a.onDone(sum); }
+  return sent.filter(function (m) { return m !== 6; }).join();
+};
+Telefono.prototype.crcDi = function (f) { return this.w[f].validSlots().map(function (k) { return this.w[f].slots[k].crc >>> 0; }, this); };
+Telefono.prototype.tiene = function (f) { return this.w[f].validSlots().map(function (k) { return k + ':' + nomeDi(this.w[f].slots[k].crc >>> 0); }, this).join(' '); };
+/* Che cosa gira sull'orologio: l'ordine senza gli slot vuoti, o tutti in fila se non resta niente (rotation.c). */
+Telefono.prototype.gira = function (f) {
+  var w = this.w[f], o = w.order.filter(function (k) { return w.slots[k].state === 1; });
+  return (o.length ? o : w.validSlots()).map(function (k) { return nomeDi(w.slots[k].crc >>> 0); });
+};
+/* La pagina aperta con l'orologio f collegato: stato come in configState() di index.js, tessere e slot liberi di page_core.js. */
+Telefono.prototype.pagina = function (f) {
+  var self = this, st = this.a.state(), w = (st.watch && (!this.nuovo || st.watch.format === f)) ? JSON.parse(JSON.stringify(st.watch)) : null, s, T, P = { added: [], deleted: [] };
+  if (w) { delete w.looks; }
+  s = core.decodeState('#' + b64.encodeUtf8(JSON.stringify({ v: 1, platform: PIATT[f], fmt: f, cap_kb: 900, settings: st.settings, settingsSet: st.settingsSet,
+    photos: this.a.pagePhotos ? this.a.pagePhotos() : st.photos, order: st.order, deleted: st.deleted, watch: w })));
+  T = core.buildTiles(s);
+  P.tiles = T;
+  function mia(t) { return t.kind !== 'foreign' && t.hasFmt; }
+  P.nomi = function () { return T.map(function (t) { return t.slot + ' ' + (t.kind === 'foreign' ? 'estranea' : t.name + (t.hasFmt ? '' : ' (altro)')); }).join(' | '); };
+  P.libero = function () { return core.freeSlot(T, P.deleted.concat(s.deleted)); };
+  P.del = function (slot) {
+    var i = 0, t;
+    while (T[i].slot !== slot) { i++; }
+    t = T.splice(i, 1)[0];
+    if (t.kind === 'new') { P.added = P.added.filter(function (e) { return e.slot !== slot; }); } else { P.deleted.push(slot); }
+    return t;
+  };
+  P.add = function (q) {
+    var slot = P.libero(), i = 0;
+    if (slot < 0) { return -1; }
+    while (i < T.length && mia(T[i])) { i++; }
+    T.splice(i, 0, { slot: slot, kind: 'new', id: q.id, look: core.normLook(), look0: core.normLook(), name: q.name, hasFmt: true, pending: false });
+    P.added.push({ slot: slot, photo_id: q.id, fmt: q.fmt, len: q.len, crc: q.crc, data: q.data, name: q.name });
+    return slot;
+  };
+  P.scambia = function (i, j) { var t = T[i]; if (t && T[j] && mia(t) && mia(T[j])) { T[i] = T[j]; T[j] = t; } };
+  P.salva = function () {
+    var pl = JSON.parse(JSON.stringify(core.buildPayload({ settings: s.settings, tiles: T, deleted: P.deleted, added: P.added })));
+    return self.a.applyPayload(pl, { highSlots: true, noWatch: !w, shown: Album.pageShownSettings(st.settings, f), fmt: f });
+  };
+  return P;
+};
+
+sec('4b. due orologi: ritorno alla 1.3.0 e alla 1.2.0, e di nuovo avanti (campo `due`)');
+
+[['1.3.0', Album130], ['1.2.0', Album120]].forEach(function (v) { [2, 3].forEach(function (B) {
+  var Old = v[1], w = v[0] + ', Time 2 + ' + NOME[B] + ': ', m = new Telefono(Old), p, r, d, prima, sopravvive = B === 2;
+  function nomi() { return m.a.data.photos.map(function (q, k) { return q ? k + ':' + q.name : ''; }).filter(Boolean).join(' '); }
+  /* un album vero della versione vecchia, con una eliminazione non ancora detta all'orologio */
+  m.sync(1); p = m.pagina(1); [1, 2, 3].forEach(function (n) { p.add(foto(1, n)); }); p.salva(); m.sync(1);
+  p = m.pagina(1); p.del(2); p.salva();
+  eq([m.tiene(1), m.a.data.deleted], ['0:T2-1 1:T2-2 2:T2-3', [2]], w + 'partenza');
+  /* si aggiorna. Si collega PRIMA l'altro orologio: l'eliminazione non e' sua */
+  prima = copyMem(m.st.mem); m.altrui(B, 2, 90);
+  m.riavvia(Album);
+  check(sameMem(m.st.mem, prima, true), w + 'la nuova legge senza scrivere');
+  m.sync(B); eq(m.tiene(B), '2:' + NOME[B] + '-90', w + 'l\'eliminazione lasciata dalla vecchia non tocca l\'altro orologio');
+  m.riavvia(); m.sync(1); eq(m.tiene(1), '0:T2-1 1:T2-2', w + 'e arriva al suo, anche con il PKJS ripartito');
+  /* due foto con B, che toglie la foto 1 del Time 2 */
+  m.riavvia(); m.sync(B); p = m.pagina(B); p.add(foto(B, 1)); p.add(foto(B, 2)); p.del(0); p.salva(); m.sync(B);
+  d = JSON.parse(m.st.mem[Album.KEY]);
+  eq([d.v, d.deleted, d.orderDirty, d.due], [1, [], false, { 1: { del: [[0, foto(1, 1).crc]], ord: true } }], w + 'il JSON: versione 1, `deleted` parla solo dell\'ultimo orologio');
+  /* la vecchia legge: vede tutto cio' che conosce, ignora `due`, non scrive */
+  prima = copyMem(m.st.mem); m.riavvia(Old);
+  eq(nomi(), '1:T2-2' + (sopravvive ? ' 3:Duo-1 4:Duo-2' : ''), w + 'la vecchia vede le foto che conosce');
+  eq([m.a.data.deleted, m.a.data.orderDirty === !sopravvive, sameMem(m.st.mem, prima, true)], [[], true, true], w + 'e non elimina, non scrive');
+  /* avanti subito: niente di perso */
+  m.riavvia(Album);
+  eq([nomi(), m.a.data.due], ['1:T2-2 3:' + NOME[B] + '-1 4:' + NOME[B] + '-2', d.due], w + 'avanti subito: tutto com\'era');
+  /* la vecchia SCRIVE (un Salva con il Time 2): `due` sparisce, e con lui solo l'eliminazione in attesa */
+  m.riavvia(Old); m.sync(1);
+  eq([m.piano.deletes, m.tiene(1)], [[], '0:T2-1 1:T2-2'], w + 'la vecchia non toglie la foto in attesa');
+  p = m.pagina(1); p.add(foto(1, 9)); r = p.salva(); m.sync(1);
+  check(r.ok && m.crcDi(1).indexOf(foto(1, 9).crc) >= 0 && JSON.parse(m.st.mem[Album.KEY]).due === undefined, w + 'la vecchia scrive: il campo sparisce');
+  /* di nuovo avanti: nessuna foto conosciuta dalla vecchia e' persa, ne' sul telefono ne' sugli orologi */
+  m.riavvia(Album);
+  check(/1:T2-2/.test(nomi()) && /T2-9/.test(nomi()) && (!sopravvive || /3:Duo-1 4:Duo-2/.test(nomi())), w + 'di nuovo avanti: foto del telefono (' + nomi() + ')');
+  m.sync(1); m.riavvia(); m.sync(B); m.riavvia(); m.sync(1);
+  eq(m.crcDi(1).length, 3, w + 'Time 2: tre foto, compresa quella che era da togliere');
+  eq(m.crcDi(B).sort(), [foto(B, 90).crc, foto(B, 1).crc, foto(B, 2).crc].sort(), w + NOME[B] + ': le sue tre');
+  /* che ora e' "solo sull'orologio", e la ✕ la toglie da li' e da nessun'altra parte */
+  p = m.pagina(1);
+  check(p.tiles.some(function (t) { return t.slot === 0 && t.kind === 'foreign'; }), w + 'la foto dimenticata si vede (' + p.nomi() + ')');
+  p.del(0); p.salva(); m.riavvia(); m.sync(B); m.riavvia(); m.sync(1);
+  eq([m.crcDi(1).indexOf(foto(1, 1).crc), m.crcDi(1).length, m.crcDi(B).length], [-1, 2, 3], w + 'e si toglie');
+
+  /* una foto del Time 2 tolta, orologio scollegato prima della sync; si collega B, che in quello slot ha una foto di un altro
+   * telefono; si torna ALLORA alla vecchia: legge solo la vista, che su disco deve essere gia' quella di B */
+  m = new Telefono(Album); m.altrui(B, 0, 91); m.sync(1); p = m.pagina(1); p.add(foto(1, 1)); p.add(foto(1, 2)); p.salva(); m.sync(1);
+  p = m.pagina(1); p.del(0); p.salva();
+  d = JSON.parse(m.st.mem[Album.KEY]); eq([d.deleted, d.orderDirty], [[0], true], w + 'tolta, non ancora detta: la vista e\' del Time 2');
+  m.riavvia(); m.sync(B);
+  d = JSON.parse(m.st.mem[Album.KEY]); eq([d.deleted, d.orderDirty, d.due], [[], false, { 1: { del: [[0, foto(1, 1).crc]], ord: true } }], w + 'collegato B: la vista su disco e\' la sua');
+  prima = copyMem(m.st.mem); m.riavvia(Old); m.sync(B);
+  eq([m.piano.deletes, m.tiene(B)], [[], '0:' + NOME[B] + '-91'], w + 'la vecchia non toglie da B la foto di un altro telefono');
+  m.st.mem = prima; m.riavvia(Album); m.sync(1);
+  eq([m.piano.deletes, m.tiene(1)], [[0], '1:T2-2'], w + 'avanti subito: il Time 2 riceve la sua eliminazione');
+}); });
 
 /* ============================================================ 5-6. operazioni a caso */
 
@@ -360,8 +537,9 @@ var IDS = [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x7F000001, 0x90000001];
 var SET = { layout: [0, 1, 2], font: [0, 1, 2, 3, 4, 5], clock_mode: [0, 1, 2], leading_zero: [0, 1, 2], text_color: [0, 1, 2, 3, 4], outline: [0, 1, 2],
             interval_min: [0, 5, 30, 360, 1440], order: [0, 1], shake_next: [0, 1], info_row: [0, 7, 15], digit_style: [0, 1, 2, 3], lang: [0, 2, 6] };
 
-/* Una operazione = un oggetto di soli dati, da eseguire tale e quale su ogni lato. `nf` = formati usati (2 o 3). */
-function makeOp(R, n, album, nf) {
+/* Una operazione = un oggetto di soli dati, da eseguire tale e quale su ogni lato. `nf` = formati usati (2 o 3); `solo` = il telefono ha un
+ * orologio solo, di quel formato (S23): foto, HELLO e pagina sono tutti suoi. */
+function makeOp(R, n, album, nf, solo) {
   function r(k) { return Math.floor(R() * k); }
   function pick(a) { return a[r(a.length)]; }
   function p(x) { return R() < x; }
@@ -373,7 +551,7 @@ function makeOp(R, n, album, nf) {
   function look() { return p(0.08) ? pick([[0, 0, 0], 'x', [9, 0, 0, 0], null]) : [r(4) - 1, r(7) - 1, r(5) - 1, r(6) - 1]; }
   function slots() { var o = [], i; for (i = r(6); i > 0; i--) { o.push(p(0.04) ? pick([12, -1, 'x', 255]) : r(12)); } return o; }
   function entry() {
-    var f = 1 + r(nf), q = pick(POOL[f]), e = { slot: r(p(0.5) ? 4 : 12), photo_id: pick(IDS), fmt: f, len: LEN[f], crc: q.crc };
+    var f = solo || 1 + r(nf), q = pick(POOL[f]), e = { slot: r(p(0.5) ? 4 : 12), photo_id: pick(IDS), fmt: f, len: LEN[f], crc: q.crc };
     var cur = album.data.photos[e.slot], how = R();
     if (cur && p(0.35)) { e.photo_id = cur.id; }                         /* stessa foto: idempotente, altro formato, altro CRC */
     if (how < 0.72) { e.data = q.data; } else if (how < 0.95) { e.url = '/photo/x'; }
@@ -425,12 +603,13 @@ function makeOp(R, n, album, nf) {
       for (i = r(5); i > 0; i--) { k = r(12); c = album.data.photos[k]; op.payload.looks.push({ slot: k, photo_id: (c && p(0.8)) ? c.id : pick(IDS), look: look() }); }
     }
     op.opts = { full: p(0.18), allowUrl: p(0.5) };
-    if (p(0.3)) { op.opts.shown = Album.pageShownSettings(album.data.settings, 1 + r(2)); }
+    if (p(0.3)) { op.opts.shown = Album.pageShownSettings(album.data.settings, solo || 1 + r(2)); }
     if (p(0.3)) { op.opts.highSlots = true; op.opts.noWatch = p(0.5); }
+    if (solo && n % 10 < 7) { op.opts.fmt = solo; }                        /* S23: index.js lo passa a ogni Salva della pagina, il dev server no */
   } else if (w < 0.68) {
     op.kind = 'plan'; op.fault = fault(0.06);
     st = [];
-    op.hello = { format: p(0.04) ? pick([99, 0]) : 1 + r(nf), maxChunk: 4096, slots: st };
+    op.hello = { format: solo || (p(0.04) ? pick([99, 0]) : 1 + r(nf)), maxChunk: 4096, slots: st };
     for (k = 0; k < 12; k++) {
       c = album.data.photos[k];
       c = c ? (c.fmts[op.hello.format] || c.fmts[1] || c.fmts[2] || c.fmts[3]) : null;
@@ -444,7 +623,7 @@ function makeOp(R, n, album, nf) {
     }
     if (p(0.7)) { op.hello.looks = []; for (k = 0; k < 12; k++) { op.hello.looks.push(p(0.4) ? Album.packLook([r(4) - 1, r(7) - 1, r(5) - 1, r(6) - 1]) : 0); } }
   } else if (w < 0.82) {
-    op.kind = 'load'; op.fault = fault(0.1); op.idx = r(12); op.mode = pick(['ok', 'ok', 'err', 'altro', 'rotto']); op.res = p(0.8); op.hello = hello(1 + r(nf));
+    op.kind = 'load'; op.fault = fault(0.1); op.idx = r(12); op.mode = pick(['ok', 'ok', 'err', 'altro', 'rotto']); op.res = p(0.8); op.hello = hello(solo || 1 + r(nf));
   } else if (w < 0.87) {
     op.kind = 'done';
     op.summary = p(0.05) ? null : { order: pick(['OK', 'BUSY', undefined]), looks: pick(['OK', 'NOT_SUPPORTED', undefined]), deletes: slots().map(function (s) { return s + ':' + pick(['OK', 'OK', 'STORAGE_ERR']); }) };
@@ -452,7 +631,7 @@ function makeOp(R, n, album, nf) {
   } else if (w < 0.96) {
     op.kind = 'reload'; op.fault = fault(0.08);
     op.edit = pick(['', '', '', 'senza_stored', 'payload_sparito', 'payload_rotto', 'json_rotto', 'watch_rotto', 'ordine']);
-    op.slot = r(12); op.fmt = 1 + r(nf);
+    op.slot = r(12); op.fmt = solo || 1 + r(nf);
     c = album.data.order.length ? pick(album.data.order) : null;           /* quasi sempre una foto che c'e', nel formato che ha */
     if (c !== null && album.data.photos[c] && p(0.8)) { op.slot = c; op.fmt = +pick(Object.keys(album.data.photos[c].fmts)); }
   } else if (w < 0.985) { op.kind = 'loader'; op.on = p(0.5); }
@@ -483,7 +662,7 @@ Side.prototype.loader = function () {
 /* Lo storage cambiato da fuori fra una vita e l'altra del PKJS. */
 function editStorage(mem, op) {
   var K = Album.KEY, d, k, f, key = P + op.slot + '.' + op.fmt;
-  if (op.edit === 'json_rotto') { if (mem[K]) { mem[K] = mem[K].slice(0, -3); } return; }
+  if (op.edit === 'json_rotto') { if (mem[K]) { mem[K] = mem[K].slice(0, 90); } return; }   /* tagliato prima di `due`: nel §5 i due lati devono leggere lo stesso testo */
   if (op.edit === 'watch_rotto') { mem[Album.WKEY] = '{"at":1'; return; }
   if (op.edit === 'payload_sparito') { delete mem[key]; return; }
   if (op.edit === 'payload_rotto') { if (mem[key]) { mem[key] = 'AAAA' + mem[key].slice(4); } return; }
@@ -533,14 +712,38 @@ function run(side, op) {
   } catch (e) { out += ' ECCEZIONE ' + (e && e.stack || e); }
   finally { global.Date = RealDate; Math.random = realRandom; }
   side.out = out;
-  side.stateStr = JSON.stringify(side.a.state()) + JSON.stringify(side.a.data);
+  side.stateStr = JSON.stringify(side.a.state()) + JSON.stringify(side.a.data, function (k, v) { return k === 'due' ? undefined : v; });   /* S23: `due` ha i suoi controlli */
 }
 
-sec('5. differenziale contro la 1.3.0, formati 1 e 2');
+/* S23: `due` e la sua vista dicono la stessa cosa? '' = si'. */
+function dueRotto(a) {
+  var d = a.data, visti = {}, ord = false, f, bad = '';
+  for (f in d.due) {
+    d.due[f].del.forEach(function (e) {
+      var p = d.photos[e[0]];
+      if (!(e[0] >= 0 && e[0] < 12) || typeof e[1] !== 'number') { bad = 'voce ' + JSON.stringify(e); }
+      if (p && p.fmts[f] && (e[1] === 0 || e[1] === p.fmts[f].crc)) { bad = 'due[' + f + '] elimina la foto che c\'e\' nello slot ' + e[0]; }
+      if (!p && (!d.watch || +f === 0 || +f === d.watch.format)) { visti[e[0]] = true; }
+    });
+    if (d.due[f].ord && (!d.watch || +f === 0 || +f === d.watch.format)) { ord = true; }
+  }
+  if (Object.keys(visti).join() !== d.deleted.slice().sort(function (x, y) { return x - y; }).join() || ord !== d.orderDirty) { bad = 'vista [' + d.deleted + '] ' + d.orderDirty + ', due ' + JSON.stringify(d.due); }
+  return bad;
+}
 
-(function () {
-  var A = new Side(Album130), B = new Side(Album), R = lcg(20260), N = 2000, i, op, what, calls = 0, delVuote = 0, before;
-  var seen = { apply: 0, plan: 0, load: 0, done: 0, reload: 0, loader: 0, reset: 0, nuovo: 0, sostituite: 0, eliminate: 0, annullati: 0, quota: 0, corrotti: 0, migrati: 0, inviate: 0, alti: 0 };
+sec('5. differenziale contro la 1.3.0, un orologio per volta');
+
+/* Il JSON dell'album senza `due`; un testo che non e' JSON resta com'e'. */
+function senzaDue(t) {
+  var o;
+  try { o = JSON.parse(t); } catch (e) { return t; }
+  delete o.due;
+  return JSON.stringify(o);
+}
+[1, 2].forEach(function (SOLO) {
+  var A = new Side(Album130), B = new Side(Album), R = lcg(20260 + SOLO), N = 2000, i, op, what, calls = 0, delVuote = 0, before, raw, callsB, memB, k;
+  var seen = { apply: 0, plan: 0, load: 0, done: 0, reload: 0, loader: 0, reset: 0, nuovo: 0, sostituite: 0, eliminate: 0, annullati: 0, quota: 0, corrotti: 0, migrati: 0, inviate: 0, alti: 0,
+               sospese: 0, nascoste: 0, aggiornati: 0, con_fmt: 0 };
   function tally(l) {
     if (/album non salvato/.test(l)) { seen.annullati++; }
     if (/quota/.test(l)) { seen.quota++; }
@@ -549,21 +752,31 @@ sec('5. differenziale contro la 1.3.0, formati 1 e 2');
     if (/negli slot alti/.test(l)) { seen.alti++; }
   }
   for (i = 0; i < N; i++) {
-    op = makeOp(R, i, A.a, 2);
+    op = makeOp(R, i, A.a, 2, SOLO);
     before = A.a.data.photos.map(function (p) { return p ? p.id : 0; });
+    raw = B.st.mem[Album.KEY] || '';
+    if (/"due":/.test(raw)) { seen.sospese++; }
+    if (Object.keys(B.a.data.due).some(function (f) { return B.a.data.due[f].del.some(function (e) { return B.a.data.photos[e[0]]; }); })) { seen.nascoste++; }
+    /* una rilettura su due e' un AGGIORNAMENTO: la versione di oggi trova l'album scritto dalla 1.3.0 */
+    if (op.kind === 'reload' && R() < 0.5) { if (/"due":/.test(raw)) { seen.aggiornati++; } B.st.mem = copyMem(A.st.mem); }
     run(A, op); run(B, op);
+    callsB = B.st.calls.map(function (c) { return (c[1] === Album.KEY && typeof c[2] === 'string') ? [c[0], c[1], senzaDue(c[2]), c[3]] : c; });
+    memB = {};
+    for (k in B.st.mem) { memB[k] = k === Album.KEY ? senzaDue(B.st.mem[k]) : B.st.mem[k]; }
     what = [];
     if (A.out !== B.out) { what.push('risultato'); }
     if (A.logs.join('\n') !== B.logs.join('\n')) { what.push('log'); }
     if (A.stateStr !== B.stateStr) { what.push('stato'); }
-    if (!sameCalls(A.st.calls, B.st.calls)) { what.push('chiamate allo storage'); }
-    if (!sameMem(A.st.mem, B.st.mem, true)) { what.push('storage'); }
+    if (!sameCalls(A.st.calls, callsB)) { what.push('chiamate allo storage'); }
+    if (!sameMem(A.st.mem, memB, true)) { what.push('storage'); }
     if (/ECCEZIONE/.test(A.out + B.out)) { what.push('eccezione'); }
+    if (dueRotto(B.a)) { what.push(dueRotto(B.a)); }
     if (what.length) {
-      check(false, 'operazione ' + i + ' (' + op.kind + '): cambiano ' + what.join(', ') + '\n    1.3.0: ' + showCalls(A.st.calls) + '\n    oggi:  ' + showCalls(B.st.calls));
+      check(false, 'formato ' + SOLO + ', operazione ' + i + ' (' + op.kind + '): cambiano ' + what.join(', ') + '\n    1.3.0: ' + showCalls(A.st.calls) + '\n    oggi:  ' + showCalls(B.st.calls));
       return;                                                             /* da qui in poi i due lati non sono piu' confrontabili */
     }
     seen[op.kind]++;
+    if (op.opts && op.opts.fmt) { seen.con_fmt++; }
     calls += A.st.calls.length;
     A.st.calls.forEach(function (c) { if (c[0] === 'del' && !c[2]) { delVuote++; } });
     A.logs.forEach(tally);
@@ -571,11 +784,11 @@ sec('5. differenziale contro la 1.3.0, formati 1 e 2');
     if (op.kind === 'apply') { A.a.data.photos.forEach(function (p, k) { if (before[k] && !p) { seen.eliminate++; } else if (before[k] && p.id !== before[k]) { seen.sostituite++; } }); }
   }
   g_ok += N;
-  console.log('   ' + N + ' operazioni, ' + calls + ' chiamate allo storage (' + delVuote + ' removeItem su chiavi assenti), 0 differenze; ' + JSON.stringify(seen));
+  console.log('   formato ' + SOLO + ': ' + N + ' operazioni, ' + calls + ' chiamate allo storage (' + delVuote + ' removeItem su chiavi assenti), 0 differenze; ' + JSON.stringify(seen));
   /* il caso ha toccato davvero tutte le strade */
   Object.keys(seen).forEach(function (k) { check(seen[k] >= 3, 'differenziale: strada "' + k + '" percorsa (' + seen[k] + ')'); });
   check(delVuote > 500, 'differenziale: removeItem su chiavi assenti confrontate');
-})();
+});
 
 sec('6. invarianti con i tre formati e scritture che falliscono');
 
@@ -620,6 +833,8 @@ sec('6. invarianti con i tre formati e scritture che falliscono');
     if (op.kind === 'apply' && canon(new Album(S.st).data) !== canon(S.a.data) && S.st.has(Album.KEY)) { ko('RAM diversa dal disco'); }
     before = coherent();
     if (before) { ko(before); }
+    before = dueRotto(S.a);
+    if (before) { ko(before); }
     if (S.sent) {
       sent[S.sent[0].format]++;
       if (S.sent[1] !== LEN[S.sent[0].format] || S.sent[2] !== S.sent[0].crc) { ko('partito un payload diverso da quello promesso'); }
@@ -629,6 +844,102 @@ sec('6. invarianti con i tre formati e scritture che falliscono');
   eq(bad, 0, 'invarianti: operazioni con un problema');
   console.log('   ' + N + ' operazioni; annullate ' + rb + ' (' + rbR + ' con un raw6r da rimettere); payload partiti per formato ' + sent.slice(1).join('/') + '; foto-stato con raw6r ' + seenR + ', con tutti e tre ' + tre + ', solo raw6r ' + soloR);
   check(rbR >= 5 && sent[1] >= 5 && sent[2] >= 5 && sent[3] >= 5 && tre > 50 && soloR > 50, 'invarianti: le strade del formato 3 sono state percorse');
+})();
+
+sec('7. vite a caso: un telefono, tre orologi');
+
+/* Una vita: `passi` operazioni di chi usa il telefono con gli orologi di `F`. Il PKJS riparte a ogni cambio di orologio, come fa
+ * l'app Pebble, e qualche volta a meta' di una sync. Il test tiene a parte che cosa ogni orologio DEVE avere (`mie`: messe per lui
+ * e non tolte; `altrui`: messe da un altro telefono) e lo confronta dopo ogni sync arrivata in fondo.
+ * La pagina si apre sempre dopo l'HELLO del suo orologio: prima, con l'album quasi pieno, resta il residuo di S18 «slot alti
+ * insufficienti» (galleria-s18-release-110.md §7).
+ * Rende null, o {passo, che, storia}: il primo passo dopo il quale qualcosa non torna. */
+function vita(Cls, F, seme, passi, conta) {
+  var R = lcg(seme * 7919 + 13), m = new Telefono(Cls), mie = { 1: {}, 2: {}, 3: {} }, altrui = { 1: {}, 2: {}, 3: {} }, storia = [], ultimo = 0, nuove = 0, male = null, passo;
+  function r(k) { return Math.floor(R() * k); }
+  function ko(che) { if (!male) { male = { passo: passo, che: che, storia: storia.slice(-12) }; } }
+  function controlla(f) {
+    var ha = m.crcDi(f), vuole = Object.keys(mie[f]).map(Number), d = m.a.data, seq, gira;
+    vuole.forEach(function (c) { if (ha.indexOf(c) < 0) { ko('foto persa: ' + nomeDi(c) + ' manca su ' + NOME[f]); } });
+    Object.keys(altrui[f]).forEach(function (c) { if (ha.indexOf(+c) < 0) { ko('foto di un altro telefono cancellata: ' + nomeDi(c) + ' su ' + NOME[f]); } });
+    ha.forEach(function (c) { if (!mie[f][c] && !altrui[f][c]) { ko('foto rimasta: ' + nomeDi(c) + ' su ' + NOME[f]); } });
+    if (ha.length !== vuole.length + Object.keys(altrui[f]).length) { ko('foto doppia su ' + NOME[f] + ': ' + m.tiene(f)); }
+    seq = d.order.filter(function (k) { return d.photos[k].fmts[f]; }).map(function (k) { return nomeDi(d.photos[k].fmts[f].crc); });
+    gira = m.gira(f).filter(function (n) { return seq.indexOf(n) >= 0; });
+    if (gira.join() !== seq.join()) { ko('ordine sbagliato su ' + NOME[f] + ': gira ' + gira + ', album ' + seq); }
+    conta.controlli++; conta.foto += vuole.length;
+  }
+  function collega(f, taglio, aperta) {
+    var cambio = f !== ultimo, msg, disco;
+    if (cambio && ultimo) { m.riavvia(); conta.cambi++; }
+    ultimo = f;
+    msg = m.sync(f, taglio, R() < 0.5);
+    storia.push(passo + '. ' + NOME[f] + (taglio === undefined ? '' : ', cade dopo ' + taglio) + ': messaggi [' + msg + ']');
+    if (m.piano.deletes.length && cambio) { conta.rimandate++; }
+    if (m.piano.deletes.some(function (k) { return m.a.data.photos[k]; })) { conta.coperte++; }
+    if (taglio !== undefined) { conta.cadute++; } else if (!aperta) { controlla(f); }
+    if (m.nuovo && dueRotto(m.a)) { ko(dueRotto(m.a)); }
+    if (m.nuovo && m.st.has(Album.KEY)) {                                  /* la vista SU DISCO: una versione vecchia la manderebbe a questo orologio */
+      disco = JSON.parse(m.st.mem[Album.KEY]);
+      if (disco.deleted.join() !== m.a.data.deleted.join() || disco.orderDirty !== m.a.data.orderDirty) { ko('vista su disco [' + disco.deleted + '] ' + disco.orderDirty + ', in RAM [' + m.a.data.deleted + '] ' + m.a.data.orderDirty); }
+    }
+    return msg;
+  }
+  passo = 0; F.forEach(function (f) { if (R() < 0.8) { collega(f); } });
+  for (passo = 1; passo <= passi && !male; passo++) {
+    var f = F[r(F.length)], x = R(), p, c, t, k, i;
+    if (x < 0.35) { collega(f, R() < 0.25 ? r(8) : undefined); }
+    else if (x < 0.42) { m.riavvia(); storia.push(passo + '. PKJS riavviato'); }
+    else if (x < 0.50) {                                                   /* un altro telefono mette una foto in uno slot vuoto dell'orologio */
+      collega(f); k = r(12);
+      if (m.w[f].slots[k].state === 0 && !(m.a.data.photos[k] && m.a.data.photos[k].fmts[f])) {
+        c = m.altrui(f, k, 200 + r(40)); altrui[f][c.crc] = 1; storia.push(passo + '. altro telefono: ' + c.name + ' nello slot ' + k + ' di ' + NOME[f]);
+        if (m.crcDi(f).filter(function (q) { return q === c.crc; }).length > 1) { m.w[f].slots[k].state = 0; }   /* c'era gia' */
+      }
+      collega(f);
+    } else {                                                               /* la pagina: da una a quattro mosse, poi Salva */
+      collega(f); p = m.pagina(f); storia.push(passo + '. pagina ' + NOME[f] + ': ' + p.nomi());
+      for (i = 1 + r(4); i > 0; i--) {
+        x = R();
+        if (x < 0.45) {
+          c = foto(f, r(3) ? 40 + (nuove++) % 60 : r(30));
+          if (!mie[f][c.crc]) { k = p.add(c); if (k >= 0) { mie[f][c.crc] = 1; storia.push('   + ' + c.name + ' slot ' + k); } else { conta.piena++; } }
+        } else if (x < 0.8 && p.tiles.length) {
+          t = p.del(p.tiles[r(p.tiles.length)].slot); storia.push('   - ' + (t.name || 'estranea') + ' slot ' + t.slot);
+          if (t.kind === 'foreign') { c = m.a.data.watch.slots[t.slot].crc; delete altrui[f][c]; delete mie[f][c]; conta.estranee++; }
+          else { F.forEach(function (g) { Object.keys(mie[g]).forEach(function (q) { if (nomeDi(q) === t.name) { delete mie[g][q]; if (g !== f) { conta.diAltri++; } } }); }); }
+        } else if (p.tiles.length > 1) { k = r(p.tiles.length - 1); p.scambia(k, k + 1); }
+      }
+      if (R() < 0.2) { collega(f, undefined, true); }                      /* un altro HELLO a pagina aperta: `mie` parla gia' di dopo il Salva */
+      if (!p.salva().ok) { ko('Salva respinto'); }
+      if (R() < 0.8) { collega(f, R() < 0.2 ? r(6) : undefined); }
+    }
+  }
+  passo = 'fine';
+  if (!male) { F.forEach(function (g) { collega(g); }); }
+  if (!male) { F.forEach(function (g) { if (collega(g) !== '') { ko(NOME[g] + ' non tace: ' + storia[storia.length - 1]); } }); }
+  return male;
+}
+
+(function () {
+  var conta = { controlli: 0, foto: 0, cambi: 0, cadute: 0, rimandate: 0, coperte: 0, diAltri: 0, estranee: 0, piena: 0 }, VITE = 200, PASSI = 40, i, r, male = 0, c2 = {}, c3 = {}, coperte = [], k;
+  for (i = 1; i <= VITE; i++) {
+    r = vita(Album, [1, 2, 3], i, PASSI, conta);
+    if (r) { male++; if (male <= 3) { check(false, 'vita ' + i + ', passo ' + r.passo + ': ' + r.che + '\n      ' + r.storia.join('\n      ')); } }
+  }
+  eq(male, 0, 'vite a caso con tre orologi: vite finite male');
+  /* S23, lente L9-1: tre vite in cui conta lo slot coperto. Senza tiles.hid (buildTiles), o se freeSlot lo ignora, una foto
+   * nuova va sopra quella coperta e la perde; le 200 qui sopra non ci arrivano mai. Contatore a parte: le strade sono le loro. */
+  [568, 643, 895].forEach(function (seme) {
+    r = vita(Album, [1, 2, 3], seme, PASSI, c3);
+    if (r) { coperte.push(seme); console.log('  vita ' + seme + ', passo ' + r.passo + ': ' + r.che); }
+  });
+  eq(coperte.join(), '', 'vite dello slot coperto (semi 568, 643, 895): nessuna finita male');
+  console.log('   ' + VITE + ' vite da ' + PASSI + ' passi; ' + JSON.stringify(conta));
+  for (k in conta) { check(conta[k] >= 20, 'vite a caso: strada "' + k + '" percorsa (' + conta[k] + ')'); c2[k] = 0; }
+  /* controprova: lo stesso esame sull'album della 1.3.0, con Time 2 e Duo, deve trovare il difetto che D243 toglie */
+  for (i = 1, male = 0; i <= 10; i++) { if (vita(Album130, [1, 2], i, PASSI, c2)) { male++; } }
+  check(male >= 9, 'controprova: la 1.3.0 sbaglia quasi tutte le vite (' + male + ' su 10)');
 })();
 
 console.log('test_formats: ' + g_ok + ' ok, ' + g_fail + ' falliti');

@@ -6,18 +6,26 @@
 #      make -C apps/galleria/test run-test_luma   un solo test
 #      make -C apps/galleria/test ctest           S21: tutti e soli i test C (anche con -j8; quelli dello schermo rotondo, `_round` e `_asan`,
 #                                                 con AddressSanitizer e UBSan: SAN_FLAGS qui sotto)
+#      make -C apps/galleria/test geo-round       S22: OUT/ui_time_geo_round, il programma che scrive le righe `geo:` dell'orologio
+#                                                 (tools/gate/gate_round.sh le confronta con quelle dell'emulatore; opzioni in fondo a test_ui_time.c)
 #      make -C apps/galleria/test jstest          solo i test JS del PKJS (b64, album, motore, smoke)
 #      make -C apps/galleria/test devtest         solo l'autotest del dev server
 #      make -C apps/galleria/test pagecheck       S6: i18n.js/fixture_i18n.js, config_page.js e fixture_page.js aggiornati (build_i18n.py --check,
 #                                                 build_config_page.py --check, gen_page_fixture.py --check); S12: anche src/pkjs/digit_masks.js
 #                                                 (gen_digits.py --check, serve PEBBLE_PY) e test/fixture_preview.js. UX-2 (D95): gen_font_previews.py fuori.
+#                                                 S21-S22: round_table.h, sysfont_metrics.h (senza SDK salta con un avviso) e le tripwire testuali sul C,
+#                                                 fra cui i valori «zero o niente» di ui_time_rnd.h per gli schermi rettangolari
+#      make -C apps/galleria/test pyselftest      gli autotest degli strumenti Python (elenco nel bersaglio); S22: anche gen_preview_fixture.py,
+#                                                 gen_tinte.py e foglio.py. Serve Pillow: se manca si ferma e lo dice (gen_strip_ink.py)
 #      make -C apps/galleria/test glosscheck      UX-4 (D132): il glossario di docs/design/galleria-s10-i18n.md §3 copre
 #                                                 TUTTE le chiavi di i18n/messages.json con gli stessi testi (galleria_gloss_check.py)
 #      make -C apps/galleria/test logstats        S8: autotest di tools/galleria_logstats.py (riepilogo dei log dell'orologio reale) + test_logstats.py
 #      make -C apps/galleria/test cards           S8: test_cards.py (tools/gen_test_cards.py --selftest e --check; salta se manca Pillow)
 #      make -C apps/galleria/test browsertest     S6: autotest del client WebDriver (Firefox headless via geckodriver; fuori da `all`)
 #      make -C apps/galleria/test csptest         S20 (D196): config page con e senza la CSP dell'app Pebble (galleria_csp_check.py; Firefox, la prima volta rete; fuori da `all`)
-#      make -C apps/galleria/test mutants         S12 (D48): mutation testing di preview.js (test/mutants_preview.js: 37 mutanti su copie in build/, ~6 s; fuori da `all`)
+#      make -C apps/galleria/test mutants         S12 (D48), S23: mutation testing di preview.js e pipeline.js (test/mutants_preview.js: 89 mutanti su copie in build/, ~25 s; fuori da `all`)
+#      make -C apps/galleria/test previewtest     S23 (D266): l'anteprima della config page contro ui_time.c vero, pixel per pixel, sulle tre piattaforme
+#                                                 (preview_oracle.c + test_preview_oracle.js; ~7 s la prima volta, poi ~3; serve Pillow come a test_ui_time)
 #      make -C apps/galleria/test clean ; EXTRA_CFLAGS="..." per flag in più
 # I test girano con cwd = questa cartella (fixture in fixtures/, generate da photo_prep.py --fixture).
 CC      = gcc
@@ -45,13 +53,17 @@ TESTS += test_round_geom test_round_geom_asan test_photo_codec_round test_luma_r
          test_photo_round test_photo_round_check test_photo_round_alarm \
          test_storage_round test_sync_proto_round test_model_round test_sync_round test_sync_timing_round
 
+# S22 (docs/design/galleria-s22-round2-ora.md §3.8 e §6): dove cade l'inchiostro dell'ora, con ui_time.c e ui_digits.c veri. _alarm = il
+# guasto voluto GALLERIA_DEBUG_GEOM=2 (cifre spostate di 40 px): il controllo del margine deve suonare.
+TESTS += test_ui_time test_ui_time_flint test_ui_time_round test_ui_time_round_alarm
+
 # S18: pagecheck PRIMA di jstest: se i generati (i18n.js, fixture_i18n.js, config_page.js) non sono aggiornati lo dice
 # subito lo strumento giusto, invece di decine di fail di test_page.js sulla fixture vecchia (G45 riconosce solo un
 # artefatto assente o di struttura vecchia, non uno ben formato ma non rigenerato).
-all: $(addprefix run-,$(TESTS)) pyselftest pagecheck jstest devtest dumbtest glosscheck logstats cards
+all: $(addprefix run-,$(TESTS)) geo-round pyselftest pagecheck jstest previewtest devtest dumbtest glosscheck logstats cards
 
 # S21: i soli test C, per chi lavora sull'orologio.
-ctest: $(addprefix run-,$(TESTS))
+ctest: $(addprefix run-,$(TESTS)) geo-round
 
 # run-<test>: ricompila se serve ed esegue (FORCE: un target .PHONY non attiverebbe la regola a pattern).
 run-%: $(OUT)/% FORCE
@@ -76,8 +88,8 @@ $(OUT)/test_rotation: test_rotation.c $(SRC_DIR)/rotation.c $(SRC_DIR)/rotation.
 $(OUT)/test_storage: test_storage.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -o $@ test_storage.c shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c
 
-# Revisione v1.9 (05/09): test adversariali aggiuntivi di storage.c (migrazione a metà, album disabilitato,
-# ritentativi del timer, open_ms, chiavi legacy): stessa ricetta di test_storage.
+# Revisione v1.9 (05/09): test adversariali aggiuntivi di storage.c (prima scrittura fallita a metà, album disabilitato,
+# ritentativi del timer, open_ms; S22/D239: niente più conversione dello schema 1): stessa ricetta di test_storage.
 $(OUT)/test_storage_adv: test_storage_adv.c shim/pebble.h shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/storage.h $(SRC_DIR)/gal_types.h $(SRC_DIR)/settings.c $(SRC_DIR)/settings.h $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c $(SRC_DIR)/crc.h $(SRC_DIR)/look.h | $(OUT)
 	$(CC) -Ishim $(CFLAGS) -o $@ test_storage_adv.c shim/pebble_shim.c $(SRC_DIR)/storage.c $(SRC_DIR)/settings.c $(SRC_DIR)/timefmt.c $(SRC_DIR)/crc.c
 
@@ -178,6 +190,53 @@ $(OUT)/test_sync_round: $(SRC_SYNC_R) shim/ui_fake.h $(ROUND_HDRS) $(SAN_OK) | $
 $(OUT)/test_sync_timing_round: $(SRC_SYNC_R) shim/ui_fake.h $(ROUND_HDRS) $(SAN_OK) | $(OUT)
 	$(ROUND_CC) -DGALLERIA_DEBUG_TIMING=1 -o $@ $(SRC_SYNC_R)
 
+# ---- S22: l'ora dentro lo schermo (test_ui_time.c) ----
+# ui_time.c, ui_time_rnd.h, ui_digits.c e luma.c INALTERATI con un disegno finto (shim/ui/pebble.h, shim/ui_gfx_fake.c). I testi di sistema
+# hanno solo le misure (shim/sysfont_metrics.h, da tools/gen_sysfont_metrics.py: nessun pixel di PebbleOS nel repo); le cifre i pixel veri
+# dei PNG di resources/digits, riscritti in $(OUT)/strip_ink.h quando cambiano. Per quelli serve Pillow: se manca, lo strumento lo dice e
+# make si ferma, perche' un test saltato qui non lo noterebbe nessuno.
+STRIP_INK  = shim/gen_strip_ink.py
+DIGITS_DIR = ../resources/digits
+UI_CC      = $(CC) -Ishim/ui -Ishim -I. -I$(OUT) $(CFLAGS) -D_GNU_SOURCE -DPBL_HEALTH
+SRC_UI     = test_ui_time.c shim/ui_gfx_fake.c $(addprefix $(SRC_DIR)/,ui_time.c ui_digits.c luma.c timefmt.c datefmt.c round_geom.c)
+UI_DEPS    = $(SRC_UI) shim/ui/pebble.h shim/ui_gfx_fake.h shim/sysfont_metrics.h $(OUT)/strip_ink.h $(ROUND_HDRS)
+
+$(OUT)/strip_ink.h: $(STRIP_INK) $(wildcard $(DIGITS_DIR)/*.png) | $(OUT)
+	$(PYTHON) $(STRIP_INK) --digits $(DIGITS_DIR) --out $@
+
+$(OUT)/test_ui_time: $(UI_DEPS) | $(OUT)
+	$(UI_CC) -DPBL_COLOR -o $@ $(SRC_UI) -lm
+$(OUT)/test_ui_time_flint: $(UI_DEPS) | $(OUT)
+	$(UI_CC) -DPBL_BW -o $@ $(SRC_UI) -lm
+$(OUT)/test_ui_time_round: $(UI_DEPS) $(SAN_OK) | $(OUT)
+	$(UI_CC) $(ROUND_DEFS) $$(cat $(SAN_OK)) -O2 -o $@ $(SRC_UI) -lm
+$(OUT)/test_ui_time_round_alarm: $(UI_DEPS) | $(OUT)
+	$(UI_CC) $(ROUND_DEFS) -DGALLERIA_DEBUG_GEOM=2 -DEXPECT_RED -o $@ $(SRC_UI) -lm
+
+$(OUT)/ui_time_geo_round: $(UI_DEPS) | $(OUT)
+	$(UI_CC) $(ROUND_DEFS) -DGALLERIA_DEBUG_GEOM=1 -o $@ $(SRC_UI) -lm
+geo-round: $(OUT)/ui_time_geo_round
+
+# ---- S23: l'anteprima della config page contro l'orologio, pixel per pixel (test_preview_oracle.js) ----
+# preview_oracle.c compila INALTERATI ui_time.c, ui_time_rnd.h, ui_digits.c, luma.c e round_geom.c con il disegno finto di S22; --wrap vi
+# aggiunge la foto e i pixel delle cifre (dai PNG delle strip: serve Pillow, come per test_ui_time). Un programma per piattaforma.
+SRC_ORACLE  = preview_oracle.c shim/ui_gfx_fake.c $(addprefix $(SRC_DIR)/,ui_time.c ui_digits.c luma.c timefmt.c datefmt.c round_geom.c)
+ORACLE_DEPS = preview_oracle.c $(filter-out test_ui_time.c,$(UI_DEPS)) $(SAN_OK)
+ORACLE_WRAP = -Wl,--wrap=ui_photo_draw_full -Wl,--wrap=graphics_draw_bitmap_in_rect
+ORACLES     = $(OUT)/preview_oracle $(OUT)/preview_oracle_flint $(OUT)/preview_oracle_round
+
+$(OUT)/preview_oracle: $(ORACLE_DEPS) | $(OUT)
+	$(UI_CC) -DPBL_COLOR $$(cat $(SAN_OK)) $(ORACLE_WRAP) -o $@ $(SRC_ORACLE) -lm
+$(OUT)/preview_oracle_flint: $(ORACLE_DEPS) | $(OUT)
+	$(UI_CC) -DPBL_BW $$(cat $(SAN_OK)) $(ORACLE_WRAP) -o $@ $(SRC_ORACLE) -lm
+$(OUT)/preview_oracle_round: $(ORACLE_DEPS) | $(OUT)
+	$(UI_CC) $(ROUND_DEFS) $$(cat $(SAN_OK)) $(ORACLE_WRAP) -o $@ $(SRC_ORACLE) -lm
+
+previewtest: $(ORACLES)
+	@if command -v $(NODE) >/dev/null 2>&1; then echo "== test_preview_oracle.js"; $(NODE) test_preview_oracle.js $(OUT); \
+	else echo "previewtest: $(NODE) non trovato, saltato"; fi
+
+
 # Autotest del tool Python (pack6/pack1/CRC32 contro i vettori noti; nessuna foto necessaria).
 # D165 (22/11/2026): anche tools/pbw_info.py --selftest (.pbw sintetici in memoria, solo stdlib; tools/README.md §20).
 # AF (25/12/2026): e tools/gate/looks_parse.py --selftest (parser del caso degli aspetti per foto del gate; serve Pillow).
@@ -188,6 +247,12 @@ LOOKS_PARSE = ../../../tools/gate/looks_parse.py
 GEN_ROUND = ../../../tools/gen_round_table.py
 ELF_EQUIV = ../../../tools/gate/elf_equiv.py
 ROUND_PARSE = ../../../tools/gate/round_parse.py
+ESTRAI_SAVE = ../../../tools/gate/estrai_save.py   # S23: i payload mandati dalla config page, da /save.json del dev server (oracolo dei passi P)
+# S22: le misure dei font di sistema; il selftest confronta la tabella del repo con quelle prese in emulatore (shim/sysfont_probe.txt).
+GEN_SYSFONT = ../../../tools/gen_sysfont_metrics.py
+# S22: le foto a tinta unita e i fogli di scatti del gate di gabbro. Vogliono Pillow: stanno dopo STRIP_INK, che se manca ferma make con un messaggio chiaro.
+GEN_TINTE = ../../../tools/gate/gen_tinte.py
+FOGLIO = ../../../tools/gate/foglio.py
 pyselftest:
 	$(PYTHON) $(PHOTO_PREP) --selftest
 	@if [ -f $(BUILD_I18N) ]; then $(PYTHON) $(BUILD_I18N) --selftest; else echo "pyselftest: $(BUILD_I18N) assente, saltato"; fi
@@ -197,6 +262,15 @@ pyselftest:
 	$(PYTHON) $(GEN_ROUND) --selftest
 	$(PYTHON) $(ELF_EQUIV) --selftest
 	$(PYTHON) $(ROUND_PARSE) --selftest
+	$(PYTHON) $(ESTRAI_SAVE) --selftest
+# S23 (lente L5): l'autotest di build_config_page.py prova anche la guardia sulle chiavi morte (D271): pagecheck fa solo --check, che non
+# dice se la guardia funziona ancora. (Quello di round_geom.py gira gia' dentro gen_round_table.py --selftest.)
+	$(PYTHON) $(BUILD_PAGE) --selftest
+	$(PYTHON) $(GEN_SYSFONT) --selftest
+	$(PYTHON) $(STRIP_INK) --selftest
+	$(PYTHON) $(GEN_PREVIEW_FIXTURE) --selftest
+	$(PYTHON) $(GEN_TINTE) --selftest
+	$(PYTHON) $(FOGLIO) --selftest
 
 # Test node del PKJS: base64url (src/pkjs/b64.js + fixture test/fixture_photo.js generata da
 # ./gen_sync_fixture.py), album (S5b: src/pkjs/album.js + crc.js), motore di sync (S5b:
@@ -262,21 +336,25 @@ pagecheck:
 	else echo "pagecheck: $(PEBBLE_PY) assente, gen_digits.py --check saltato (maschere non verificate)"; fi
 	@if [ -f $(GEN_PREVIEW_FIXTURE) ]; then $(PYTHON) $(GEN_PREVIEW_FIXTURE) --check; else echo "pagecheck: $(GEN_PREVIEW_FIXTURE) assente, saltato"; fi
 	@$(PYTHON) $(GEN_ROUND) --check
-# S14 (D140): ui_time.c non si compila su host, quindi la sua copia della regola dell'alone automatico
-# (`>= LUMA_HALO_PCT` in prv_apply_text_style) non ha un test: tripwire testuale sulle copie C (quelle di luma.c hanno il
-# loro pin in test_luma.c e test_luma_round.c). Esce 1 se una torna a `>`. S21: in luma.c le copie sono DUE, 8 bit e
+	@$(PYTHON) $(GEN_SYSFONT) --check
+# Le tre tripwire testuali qui sotto sono nate quando ui_time.c non si compilava su host. Da S22 gli stessi punti hanno anche una prova
+# vera in test_ui_time.c (test_color, test_battery_and_language); restano perche' costano nulla e indicano la riga. main.c su host
+# continua a non compilarsi: per la sua guardia della batteria la tripwire e' l'unico controllo.
+# S14 (D140): regola dell'alone automatico (`>= LUMA_HALO_PCT` in prv_apply_text_style): le copie di luma.c hanno il
+# loro pin in test_luma.c e test_luma_round.c. Esce 1 se una torna a `>`. S21: in luma.c le copie sono DUE, 8 bit e
 # raw6r del Round 2; si contano, perche' un grep da solo sarebbe contento anche con una sola.
 	@if grep -qF ') >= LUMA_HALO_PCT;' $(SRC_DIR)/ui_time.c && [ "$$(grep -cF 'r->halo = r->bad_pct >= LUMA_HALO_PCT;' $(SRC_DIR)/luma.c)" = 2 ]; then \
 	  echo "pagecheck: alone automatico >= LUMA_HALO_PCT in ui_time.c e luma.c (D140; due copie in luma.c, S21)"; \
 	else echo "pagecheck: regola dell'alone (>= LUMA_HALO_PCT, D140) cambiata in ui_time.c o luma.c"; exit 1; fi
-# S21 (D230, D236): anche il ramo rotondo della luma sta in ui_time.c e su host non si compila. Senza di lui il Round 2
-# leggerebbe la foto a 6 bit come se fosse a 8 (ui_photo_data da' stride 0): colore del testo a caso, nessun errore.
-	@if grep -A1 -F '#if defined(PBL_ROUND)' $(SRC_DIR)/ui_time.c | grep -qF 'luma_compute_raw6r(data, band, &s_luma);'; then \
+# S21 (D230, D236): il ramo rotondo della luma. Senza di lui il Round 2 leggerebbe la foto a 6 bit come se fosse a 8
+# (ui_photo_data da' stride 0): colore del testo a caso, nessun errore. S22: si guarda solo dentro prv_compute_luma, perche' la
+# stessa riga sotto un altro #if del file non basta.
+	@if sed -n '/^static void prv_compute_luma(void) {/,/^}/p' $(SRC_DIR)/ui_time.c | grep -A1 -F '#if defined(PBL_ROUND)' \
+	  | grep -qF 'luma_compute_raw6r(data, band, &s_luma);'; then \
 	  echo "pagecheck: ramo rotondo della luma in ui_time.c (S21)"; \
 	else echo "pagecheck: ramo PBL_ROUND di prv_compute_luma (luma_compute_raw6r) sparito da ui_time.c"; exit 1; fi
 # S18 (D173, D175): anche il cablaggio C del mese in lingua automatica (B1) e le due guardie della batteria (B3)
-# stanno in ui_time.c e main.c, che su host non si compilano: i test host coprono solo la funzione pura
-# datefmt_auto_month. Tripwire testuale sui punti che il collaudo in emulatore ha verificato (hook
+# stanno in ui_time.c e main.c. Tripwire testuale sui punti che il collaudo in emulatore ha verificato (hook
 # GALLERIA_DEBUG_AUTO_LANG, emu-battery): la data al livello 0 passa da prv_auto_month, la sonda e' su DICEMBRE,
 # il log porta mon=, l'hook finge il locale anche per il separatore delle migliaia, la UI esce subito se
 # percentuale e carica non cambiano, main.c logga solo sui cambi. Esce 1 se una riga sparisce o cambia: chi la
@@ -290,6 +368,25 @@ pagecheck:
 	  && grep -qF 'if (state.charge_percent != s_batt_logged.charge_percent || state.is_charging != s_batt_logged.is_charging' $(SRC_DIR)/main.c; then \
 	  echo "pagecheck: cablaggio C di S18 presente (mese in automatico D173, batteria D175)"; \
 	else echo "pagecheck: cablaggio C di S18 (mese in automatico D173 / batteria D175) cambiato in ui_time.c o main.c"; exit 1; fi
+# S22: ui_time_rnd.h e' l'ora dello schermo rotondo, ma il suo ramo #else da' alle macro RND_* i valori per Pebble Time 2 e Pebble 2 Duo, che
+# devono valere «zero o niente»: una modifica fatta per il Round 2 e finita li' sposterebbe l'ora sugli altri due. Si confrontano tutte le
+# righe del preprocessore fra quell'#else e `#endif /* PBL_ROUND */` (commenti e spazi doppi a parte): una cambiata, tolta o aggiunta = rosso.
+	@got=$$(awk '/^#else/ { b = ""; on = 1; next } \
+	    /^#endif \/\* PBL_ROUND \*\// { if (on) { printf "%s", b } exit } \
+	    on && /^[ \t]*#/ { gsub(/\/\*[^*]*\*\//, ""); gsub(/[ \t]+/, " "); sub(/^ /, ""); sub(/ $$/, ""); b = b $$0 "\n" }' $(SRC_DIR)/ui_time_rnd.h); \
+	want=$$(printf '%s\n' '#define RND_LAYOUT() ((void)0)' '#define RND_PICK() ((void)0)' '#define RND_TAKES(call) ((void)0)' \
+	    '#define RND_AY_TOP 0' '#define RND_INFO_MX MARGIN_X' '#define RND_COMPACT_DY(dy) (dy)' '#define RND_AFTER_DRAW(ctx) ((void)0)'); \
+	if [ "$$got" = "$$want" ]; then \
+	  echo "pagecheck: macro RND_* di ui_time_rnd.h a zero o niente sugli schermi rettangolari (S22)"; \
+	else echo "pagecheck: le macro RND_* di ui_time_rnd.h per gli schermi rettangolari (ramo #else) sono cambiate. Trovate:"; echo "$$got"; \
+	  echo "attese:"; echo "$$want"; \
+	  echo "Pebble Time 2 e Pebble 2 Duo cambierebbero: se e' voluto, aggiornare la tripwire e rifare elf_equiv.py confronta e il gate di emery e flint"; \
+	  exit 1; fi
+# S23 (D271): anche test/fixture_photo.js (foto sintetica raw6/raw1/raw6r dei test node): prima nessuno la controllava. Sta in fondo
+# perche' vuole Pillow: se manca lo dice chiaro e pagecheck fallisce, ma i controlli qui sopra hanno gia' girato.
+	@if $(PYTHON) -c "import PIL" 2>/dev/null; then $(PYTHON) gen_sync_fixture.py --check > $(OUT)/gen_sync_fixture_check.log 2>&1 \
+	    && tail -n 1 $(OUT)/gen_sync_fixture_check.log || { cat $(OUT)/gen_sync_fixture_check.log; exit 1; }; \
+	else echo "pagecheck: manca Pillow (pacchetto python3-pil): gen_sync_fixture.py --check non si puo' fare"; exit 1; fi
 
 # UX-4 (D132): tripwire del glossario. La tabella «viva» di docs/design/galleria-s10-i18n.md §3 deve
 # coprire TUTTE le chiavi di i18n/messages.json con gli stessi testi, parola per parola: il tool
@@ -328,4 +425,4 @@ csptest:
 mutants:
 	@mkdir -p $(OUT); if command -v $(NODE) >/dev/null 2>&1; then GAL_MUT_OUT=$(OUT) $(NODE) mutants_preview.js; else echo "mutants: $(NODE) non trovato, saltato"; fi
 
-.PHONY: all ctest clean pyselftest jstest devtest dumbtest pagecheck glosscheck logstats cards browsertest csptest mutants FORCE
+.PHONY: all ctest geo-round clean pyselftest jstest previewtest devtest dumbtest pagecheck glosscheck logstats cards browsertest csptest mutants FORCE

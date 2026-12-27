@@ -1,4 +1,4 @@
-/* fixture_page.js — FIXTURE GENERATA da test/gen_page_fixture.py v1: non modificare a mano.
+/* fixture_page.js — FIXTURE GENERATA da test/gen_page_fixture.py v2: non modificare a mano.
  * Riferimento byte-esatto di tools/photo_prep.py v1 per test/test_pipeline.js (S6, round trip
  * Python <-> src/pkjs/config/pipeline.js). Rigenerare con:
  *   python3 apps/galleria/test/gen_page_fixture.py          (--check verifica che sia aggiornata)
@@ -6,7 +6,7 @@
  * img200/img144 = byte RGB piatti in base64 standard; i raw6/raw1 dei "pin" sono in base64url
  * senza padding (lo stesso alfabeto di src/pkjs/b64.js). */
 module.exports = {
-  version: 'v1',
+  version: 'v2',
   tool: 'v1',
   sun_lut_crc32: 0x48CBD990,
 
@@ -3561,6 +3561,39 @@ module.exports = {
       '________________________AAAAAAAAAAAAAAAAAAAAAAAA________________________AAAAAAAAAAAAAAAAAAAAAAAA'
     ].join('') },
 
+  /* raw6r (Round 2): img200 ripetuta su 260x260; idx_crc = CRC32 degli indici del quadrato intero,
+   * unpacked_crc = lo stesso dopo unpack6r. min_x = tools/round_geom.py, righe 0..129. */
+  round_img_crc: 0xE08A56D9,
+  round_min_x: [
+    113, 107, 102, 98, 94, 90, 87, 85, 82, 80, 77, 75, 73, 71, 69, 67, 65, 64, 62, 60,
+    59, 57, 56, 54, 53, 52, 50, 49, 48, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36,
+    35, 34, 33, 32, 31, 30, 29, 29, 28, 27, 26, 26, 25, 24, 23, 23, 22, 21, 21, 20,
+    19, 19, 18, 18, 17, 16, 16, 15, 15, 14, 14, 13, 13, 12, 12, 11, 11, 10, 10, 10,
+    9, 9, 8, 8, 8, 7, 7, 6, 6, 6, 5, 5, 5, 5, 4, 4, 4, 4, 3, 3,
+    3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+  ],
+  round_cases: [
+    { dither: 'fs', sunlight: false, gamma: 1.0, lift: 0.0, crc: 0xEB0BFC37, photo_id: 1795947575, idx_crc: 0xF8246892, unpacked_crc: 0x52B66D8C },
+    { dither: 'fs', sunlight: false, gamma: 0.8, lift: 0.1, crc: 0xF532E6CA, photo_id: 1966270154, idx_crc: 0x54E717FA, unpacked_crc: 0xFCC6376F },
+    { dither: 'fs', sunlight: false, gamma: 1.6, lift: 0.3, crc: 0x08A439BC, photo_id: 144980412, idx_crc: 0x81C444B7, unpacked_crc: 0x239F2ADD },
+    { dither: 'fs', sunlight: true, gamma: 1.0, lift: 0.0, crc: 0xA33C3DCB, photo_id: 591150539, idx_crc: 0xB347CF51, unpacked_crc: 0x48D65A70 },
+    { dither: 'fs', sunlight: true, gamma: 0.8, lift: 0.1, crc: 0x776D050A, photo_id: 2003633418, idx_crc: 0x3180EDFC, unpacked_crc: 0x49EF1E2E },
+    { dither: 'fs', sunlight: true, gamma: 1.6, lift: 0.3, crc: 0x5BB6C0D3, photo_id: 1538703571, idx_crc: 0xB36B889E, unpacked_crc: 0x100CEDC6 },
+    { dither: 'bayer', sunlight: false, gamma: 1.0, lift: 0.0, crc: 0xBDEA8225, photo_id: 1038778917, idx_crc: 0xBFF3B46F, unpacked_crc: 0xD7EFBC0B },
+    { dither: 'bayer', sunlight: false, gamma: 0.8, lift: 0.1, crc: 0x940FBB39, photo_id: 336575289, idx_crc: 0xF81E9E7E, unpacked_crc: 0xBEF7436C },
+    { dither: 'bayer', sunlight: false, gamma: 1.6, lift: 0.3, crc: 0x2CCA84F8, photo_id: 751469816, idx_crc: 0x078F5921, unpacked_crc: 0x79973C99 },
+    { dither: 'bayer', sunlight: true, gamma: 1.0, lift: 0.0, crc: 0x8D888912, photo_id: 227051794, idx_crc: 0x10C3E868, unpacked_crc: 0xC5CE056A },
+    { dither: 'bayer', sunlight: true, gamma: 0.8, lift: 0.1, crc: 0xDDFF9935, photo_id: 1577031989, idx_crc: 0x3994353E, unpacked_crc: 0x9EF92C26 },
+    { dither: 'bayer', sunlight: true, gamma: 1.6, lift: 0.3, crc: 0x06A4A002, photo_id: 111452162, idx_crc: 0xD56ADBC4, unpacked_crc: 0x5D002E2E },
+    { dither: 'none', sunlight: false, gamma: 1.0, lift: 0.0, crc: 0xA8303FEF, photo_id: 674250735, idx_crc: 0x446A9F22, unpacked_crc: 0x4B70E891 },
+    { dither: 'none', sunlight: false, gamma: 0.8, lift: 0.1, crc: 0x9F47855A, photo_id: 524780890, idx_crc: 0x98FED07C, unpacked_crc: 0x169E8C67 },
+    { dither: 'none', sunlight: false, gamma: 1.6, lift: 0.3, crc: 0x1E4676F5, photo_id: 507934453, idx_crc: 0xD9CE645F, unpacked_crc: 0x431443B1 },
+    { dither: 'none', sunlight: true, gamma: 1.0, lift: 0.0, crc: 0xD6488CF4, photo_id: 1447595252, idx_crc: 0xF548EA5B, unpacked_crc: 0x48CFCCB9 },
+    { dither: 'none', sunlight: true, gamma: 0.8, lift: 0.1, crc: 0x60521C6B, photo_id: 1615993963, idx_crc: 0x1B97BA3D, unpacked_crc: 0x210785DE },
+    { dither: 'none', sunlight: true, gamma: 1.6, lift: 0.3, crc: 0xC7E614C0, photo_id: 1206260928, idx_crc: 0xB0E2E512, unpacked_crc: 0x8BF21290 },
+  ],
+
   /* q(v) = min(3, (v + 42) // 85): le soglie sono 42|43, 127|128, 212|213. */
   quant: [{ v: 0, q: 0 }, { v: 42, q: 0 }, { v: 43, q: 1 }, { v: 84, q: 1 }, { v: 85, q: 1 }, { v: 126, q: 1 }, { v: 127, q: 1 }, { v: 128, q: 2 }, { v: 170, q: 2 }, { v: 212, q: 2 }, { v: 213, q: 3 }, { v: 254, q: 3 }, { v: 255, q: 3 }],
   quant_rgb: [
@@ -3611,15 +3644,15 @@ module.exports = {
 
   /* fit_rect / crop_rect / flint_rect (arg null = crop centrato piu' grande). */
   rects: [
-    { sw: 4000, sh: 3000, arg: null, fit: { w: 2631, h: 3000 }, crop: { x: 684, y: 0, w: 2631, h: 3000 }, flint: { x: 714, y: 0, w: 2571, h: 3000 } },
-    { sw: 3000, sh: 4000, arg: null, fit: { w: 3000, h: 3420 }, crop: { x: 0, y: 290, w: 3000, h: 3420 }, flint: { x: 34, y: 290, w: 2931, h: 3420 } },
-    { sw: 200, sh: 228, arg: null, fit: { w: 200, h: 228 }, crop: { x: 0, y: 0, w: 200, h: 228 }, flint: { x: 2, y: 0, w: 195, h: 228 } },
-    { sw: 1, sh: 1, arg: null, fit: { w: 1, h: 1 }, crop: { x: 0, y: 0, w: 1, h: 1 }, flint: { x: 0, y: 0, w: 1, h: 1 } },
-    { sw: 120, sh: 100, arg: null, fit: { w: 87, h: 100 }, crop: { x: 16, y: 0, w: 87, h: 100 }, flint: { x: 17, y: 0, w: 85, h: 100 } },
-    { sw: 4000, sh: 3000, arg: [100, 200, 1500, 900], fit: { w: 2631, h: 3000 }, crop: { x: 455, y: 200, w: 789, h: 900 }, flint: { x: 464, y: 200, w: 771, h: 900 } },
-    { sw: 4000, sh: 3000, arg: [-50, -50, 99999, 99999], fit: { w: 2631, h: 3000 }, crop: { x: 684, y: 0, w: 2631, h: 3000 }, flint: { x: 714, y: 0, w: 2571, h: 3000 } },
-    { sw: 640, sh: 480, arg: [600, 470, 100, 100], fit: { w: 421, h: 480 }, crop: { x: 616, y: 470, w: 8, h: 10 }, flint: { x: 616, y: 470, w: 8, h: 9 } },
-    { sw: 500, sh: 570, arg: [0, 0, 500, 570], fit: { w: 500, h: 570 }, crop: { x: 0, y: 0, w: 500, h: 570 }, flint: { x: 6, y: 0, w: 488, h: 570 } },
-    { sw: 999, sh: 1001, arg: [10, 20, 30, 40], fit: { w: 878, h: 1001 }, crop: { x: 10, y: 23, w: 30, h: 34 }, flint: { x: 10, y: 23, w: 29, h: 34 } },
+    { sw: 4000, sh: 3000, arg: null, fit: { w: 2631, h: 3000 }, crop: { x: 684, y: 0, w: 2631, h: 3000 }, flint: { x: 714, y: 0, w: 2571, h: 3000 }, round: { x: 500, y: 0, w: 3000, h: 3000 } },
+    { sw: 3000, sh: 4000, arg: null, fit: { w: 3000, h: 3420 }, crop: { x: 0, y: 290, w: 3000, h: 3420 }, flint: { x: 34, y: 290, w: 2931, h: 3420 }, round: { x: 0, y: 500, w: 3000, h: 3000 } },
+    { sw: 200, sh: 228, arg: null, fit: { w: 200, h: 228 }, crop: { x: 0, y: 0, w: 200, h: 228 }, flint: { x: 2, y: 0, w: 195, h: 228 }, round: { x: 0, y: 14, w: 200, h: 200 } },
+    { sw: 1, sh: 1, arg: null, fit: { w: 1, h: 1 }, crop: { x: 0, y: 0, w: 1, h: 1 }, flint: { x: 0, y: 0, w: 1, h: 1 }, round: { x: 0, y: 0, w: 1, h: 1 } },
+    { sw: 120, sh: 100, arg: null, fit: { w: 87, h: 100 }, crop: { x: 16, y: 0, w: 87, h: 100 }, flint: { x: 17, y: 0, w: 85, h: 100 }, round: { x: 10, y: 0, w: 100, h: 100 } },
+    { sw: 4000, sh: 3000, arg: [100, 200, 1500, 900], fit: { w: 2631, h: 3000 }, crop: { x: 455, y: 200, w: 789, h: 900 }, flint: { x: 464, y: 200, w: 771, h: 900 }, round: { x: 400, y: 200, w: 900, h: 900 } },
+    { sw: 4000, sh: 3000, arg: [-50, -50, 99999, 99999], fit: { w: 2631, h: 3000 }, crop: { x: 684, y: 0, w: 2631, h: 3000 }, flint: { x: 714, y: 0, w: 2571, h: 3000 }, round: { x: 500, y: 0, w: 3000, h: 3000 } },
+    { sw: 640, sh: 480, arg: [600, 470, 100, 100], fit: { w: 421, h: 480 }, crop: { x: 616, y: 470, w: 8, h: 10 }, flint: { x: 616, y: 470, w: 8, h: 9 }, round: { x: 615, y: 470, w: 10, h: 10 } },
+    { sw: 500, sh: 570, arg: [0, 0, 500, 570], fit: { w: 500, h: 570 }, crop: { x: 0, y: 0, w: 500, h: 570 }, flint: { x: 6, y: 0, w: 488, h: 570 }, round: { x: 0, y: 35, w: 500, h: 500 } },
+    { sw: 999, sh: 1001, arg: [10, 20, 30, 40], fit: { w: 878, h: 1001 }, crop: { x: 10, y: 23, w: 30, h: 34 }, flint: { x: 10, y: 23, w: 29, h: 34 }, round: { x: 10, y: 25, w: 30, h: 30 } },
   ]
 };

@@ -38,15 +38,14 @@
  * tocchi; 3h #23 aria-label; 3i #24 classe rlab; 3j #27 ed.last dopo un resample fallito;
  * 3k #33 return_to solo http(s)/relativo; 3l #35 scratch azzerati; 3m #42 padding del body;
  * 3n #28 badge 14 px.
- * Parte 4 — S7 (4a-4e), v1.9: 4f-pin autoprova del pin F11 (il consiglio rovesciato deve
- * fallire in tutte e sei le lingue), 4f avviso di avvio lento #slow (soglia openMs) e sezione
- * Aiuto #help (riga help_sync compresa);
+ * Parte 4 — S7 (4a-4e), v1.9: 4f-pin i testi dell'Aiuto nelle sei lingue (e i testi vecchi o
+ * rovesciati, che devono fallire), 4f sezione Aiuto #help; S23 (D244): nessun avviso di avvio lento;
  * S8-stile / UX-2: 4g campo «Stile cifre» (digit_style), font 0..5 nella sola tendina (U-10,
  * rovesciata da S14/D137),
  * regola D26 (col formato B/N, fmt 2, le due opzioni 3D sono spente E nascoste, e il valore scende
  * a 1/0; S18/D177: conta il formato, quindi vale anche per un Duo scollegato, 'unknown' + fmt 2, con
  * le controprove a fmt 1) e «Bordo di contrasto» mai disabilitato (D62/D98); 4h (S18/D178) parita'
- * fra cio' che la pagina salva senza tocchi e album.pageShownSettings, su 720 combinazioni.
+ * fra cio' che la pagina salva senza tocchi e album.pageShownSettings, su 1.080 combinazioni (tre formati).
  * Parte 5 — S10 lingua della pagina (D33/D35/D36): 5a automatica dall'orologio e override dalla
  * select; 5b id e valori delle <option> stabili, nessun segnaposto residuo, decimali per lingua;
  * 5c il rovescio della 5b — dopo applyLang nessuna etichetta (.rlab, h2, h3, .btn) resta vuota a
@@ -66,8 +65,14 @@
  * la sola tendina e la Disposizione a tre voci (S14/D137/D136, rovescia U-10/D87); 7e i quattro «automatico» e le
  * option che su Duo non esistono, disabled + hidden (U-11/D86; S18/D177: fmt 2, anche scollegato). Le altre voci di UX-2 stanno
  * nelle sezioni di sempre: 1g/2c la nota sulle impostazioni (D82), 1h l'anagrafe del dizionario,
- * 2a il markup (§3 del contratto), 4e le famiglie di pulsanti nuove, 4f l'avviso di avvio lento
- * (D81), 4g gli stili con il bordo mai disabilitato (D62/D98), 6a l'anteprima (D90/D92).
+ * 2a il markup (§3 del contratto), 4e le famiglie di pulsanti nuove, 4g gli stili con il bordo mai disabilitato (D62/D98), 6a l'anteprima (D90/D92).
+ *
+ * Parte R2 (in coda, S23) — il Pebble Round 2 (fmt 3) e le foto di un altro orologio, scritta dalla specifica
+ * docs/design/galleria-s23-round2-pagina.md §4: R2-1 stato e nomi; R2-2 foto aggiunta; R2-3 «Ottimizza» e
+ * «Colori»; R2-4 anteprime tonde (4b la ghiera); R2-5 Sfumature, stili, colori; R2-6 tetto; R2-7 foto di un altro orologio
+ * (posto, badge, azioni, messaggio); R2-8 miniature, tiles.hid, freeSlot; R2-9 velo e cerchio sulla cornice.
+ * Regola che tiene insieme il resto: il Duo e' fmt === 2, tutto il resto e' a colori. Per questo le controprove
+ * «a colori» di 4g e 7e, la parita' di 4h e le sequenze di AF-rev4 girano anche col formato 3.
  *
  * DUE GIRI (revisione S6, finding #8: nessun test eseguiva l'artefatto davvero spedito). Le
  * sezioni si registrano e girano identiche su due varianti:
@@ -103,19 +108,12 @@
  * che leggeva una parola della pagina passa dal dizionario — `Tit('chiave', a, b)` per il testo
  * intero, `Tpre('chiave')` per il prefisso invariante di una chiave con segnaposto — cosi' una
  * riscrittura di `i18n/messages.json` non costa una passata sul test. Restano letterali SOLO i
- * tre pin load-bearing: (1) F11, il passo 3 dell'Aiuto, pinnato come invariante semantico
- * in TUTTE E SEI le lingue — `LANG_PIN` / `pinStep3()`, al posto dei vecchi confronti con
- * «scegli Rimuovi (non Aggiorna)»: la negazione deve stare ENTRO 20 CARATTERI PRIMA della
- * radice di «aggiornare» (cosi' nega quel verbo, non un altro) e la radice del verbo
- * «togliere» deve comparire nella stessa riga; la sezione 4f-pin prova che il consiglio
- * ROVESCIATO («aggiorna Galleria (non rimuoverla)»), che la regola di prima lasciava passare,
- * adesso fallisce in tutte e sei le lingue; (2) F06, il ritorno delle foto (S18/D176: niente piu'
- * stima — prima «in pochi minuti» — ma la CONDIZIONE «se il telefono le ha ancora», mai la
- * promessa «al sicuro» e nessuna unita' di tempo; nelle sei lingue con le colonne 6 (promessa),
- * 7 (tempi) e 8 (la condizione, pretesa) di `LANG_PIN`, provate contro i testi della 1.0.0 in
- * 4f-pin2, che pinna anche il PebbleOS minimo di `help_why`, uguale in tutte le lingue
- * (`FW_MIN`), la frase sulle foto tolta da `slow_lead` e l'«ultima risorsa» di `fix_lead`);
- * (3) il «12»
+ * tre pin load-bearing: (1) F11/D269, la reinstallazione (`fix_lead`): in TUTTE E SEI le lingue si TOGLIE Galleria e
+ * poi la si rimette, in quest'ordine, e mai «aggiornala» (`removesThenInstalls()`, provata sui
+ * testi rovesciati); (2) F06, che cosa costa reinstallare (S23: si possono PERDERE le foto, di TUTTI gli
+ * orologi; mai la promessa «al sicuro», nessuna unita' di tempo), provato contro i testi della 1.0.0 e
+ * della 1.3.0 in 4f-pin, che pinna anche il PebbleOS minimo di `help_why`, uguale in tutte le lingue
+ * (`FW_MIN`), l'«ultima risorsa» di `fix_lead` e il trattino U+002D di `help_steps`; (3) il «12»
  * del contatore nel giro 5b (su una pagina con foto e su una senza: `photos_cap` e
  * `photos_cap_empty`). `Trx('chiave', p0, p1)` costruisce dal dizionario la regex di una riga
  * con numeri variabili (contatore KB, tempi dell'editor), cosi' nemmeno quelle cablano il testo.
@@ -133,8 +131,7 @@
  * in coda a «Le tue foto» (D51/D80) con la riga #photosHint (D93); le impostazioni si aprono con
  * l'h3 «Aspetto dell'ora» e finiscono in #misc — Lingua (D49) + «Altre impostazioni»
  * (#advBtn/#advBody, D88) con Formato ora, Zero davanti all'ora, Bordo di contrasto e la riga
- * «Insieme all'ora» (#infoRow, D89); l'avviso #slow porta solo la frase e un pulsantino che apre
- * l'Aiuto (D81), #slowFix resta vuoto; senza stato l'avviso e il messaggio di Salva sono in
+ * «Insieme all'ora» (#infoRow, D89); senza stato l'avviso e il messaggio di Salva sono in
  * inglese cablato (D83: status_no_state/msg_no_state_save cancellate); #settingsNote si vede solo
  * se l'orologio ha davvero impostazioni sue (D82: C.DEFAULTS_CRC / C.settingsDiffer, con
  * album.settingsCrc(defaultSettings()) come tripwire); la riga del Font ha la sola tendina
@@ -272,7 +269,10 @@ function errText(e) {
 }
 /* Le sezioni si REGISTRANO e girano alla fine, una volta per variante (sorgenti, inlinato).
  * Una sezione che esplode conta un FAIL e non ferma le altre: la riga finale arriva sempre. */
-var SECTIONS = [];
+var SECTIONS = [], g_run = 0;
+/* GAL_SEZIONI=<regex>: solo le sezioni il cui nome combacia (per esempio '^4f'), per chi sviluppa. Un giro parziale
+ * esce SEMPRE con 3, anche se non fallisce niente: nessuno lo puo' scambiare per la suite verde. */
+var SOLO = process.env.GAL_SEZIONI ? new RegExp(process.env.GAL_SEZIONI) : null;
 function section(name, fn) { SECTIONS.push({ name: name, fn: fn }); }
 function runGuard(name, fn) {
   try { return fn(); }
@@ -292,6 +292,7 @@ var N_SETTINGS = SETTINGS_KEYS.length;                       /* S10: 12 con lang
 /* ============================================================ 1. page_core.js (puro) ==== */
 
 section('1a. decodeState', function () {
+  var r3, t3;
   var d = C.decodeState('');
   eq(d.ok, false, 'hash vuoto: ok false');
   eq(d.error, 'state missing', 'hash vuoto: error in inglese (nessun dizionario, D35)');
@@ -346,7 +347,25 @@ section('1a. decodeState', function () {
   eq(C.decodeState(hashOf({ v: 1, platform: 'flint' })).fmt, 2, 'platform flint senza fmt: fmt 2');
   eq(C.decodeState(hashOf({ v: 1, platform: 'pippo' })).platform, 'unknown', 'platform sconosciuta: unknown');
   eq(C.decodeState(hashOf({ v: 1, platform: 'pippo' })).fmt, 1, 'platform sconosciuta senza fmt: fmt 1');
-  eq(C.decodeState(hashOf({ v: 1, fmt: 3 })).fmt, 1, 'fmt 3 non valido: ripiego 1');
+  /* S23: il Round 2. Un formato sconosciuto vale come assente e decide la piattaforma */
+  [['gabbro', undefined, 'gabbro', 3], ['gabbro', 3, 'gabbro', 3], ['gabbro', 99, 'gabbro', 3], ['gabbro', '1', 'gabbro', 3],
+   ['unknown', 3, 'unknown', 3], ['flint', 99, 'flint', 2], ['emery', 99, 'emery', 1], ['pippo', 99, 'unknown', 1],
+   [undefined, '3', 'unknown', 1], [undefined, 3.5, 'unknown', 1], [undefined, true, 'unknown', 1], [undefined, [3], 'unknown', 1],
+   [undefined, 0, 'unknown', 1], [undefined, 4, 'unknown', 1], [['gabbro'], undefined, 'unknown', 1]].forEach(function (c) {
+    var d = C.decodeState(hashOf({ v: 1, platform: c[0], fmt: c[1] }));
+    eqJson([d.ok, d.platform, d.fmt], [true, c[2], c[3]], 'platform ' + JSON.stringify(c[0]) + ' + fmt ' + JSON.stringify(c[1]));
+  });
+  eqJson(C.FMT_LEN, { 1: 34200, 2: 3024, 3: 40680 }, 'FMT_LEN: i tre formati');
+  r3 = C.decodeState(hashOf({ v: 1, platform: 'gabbro', photos: [{ id: 5, name: 'x', fmts: {
+    3: { len: 1, crc: -1 }, 4: { len: 9, crc: 9 } } }, { id: 6, name: 'y', fmts: { 1: { crc: 7 }, 3: { crc: 'no' } } }],
+    watch: { at: 1, format: 3, openMs: 65535, slots: [{ state: 1, crc: 4294967295 }] } }));
+  eqJson(r3.photos[0].fmts, { 3: { len: 40680, crc: 4294967295 } }, 'foto raw6r: len forzata a 40680, crc senza segno, formato 4 ignorato');
+  eqJson(r3.photos[1].fmts, { 1: { len: 34200, crc: 7 } }, 'foto con un raw6r senza crc: resta il solo raw6');
+  t3 = C.buildTiles(r3);
+  eqJson([t3[0].hasFmt, t3[0].pending], [true, false], 'gabbro: la foto raw6r gia\' sull\'orologio non e\' da inviare');
+  eqJson([t3[1].hasFmt, t3[1].pending], [false, false], 'gabbro: la foto solo raw6 non e\' per questo orologio');
+  /* D244: HELLO.OPEN_MS arriva ancora nello snapshot, la pagina non lo tiene */
+  eqJson(Object.keys(r3.watch), ['at', 'format', 'maxChunk', 'settingsCrc', 'slots', 'foreign'], 'watch: i soli campi che la pagina usa');
   eq(C.decodeState(hashOf({ v: 1, fmt: 2, platform: 'emery' })).fmt, 2, 'fmt 2 esplicito vince sulla platform');
   eq(C.decodeState(hashOf({ v: 1, cap_kb: 0 })).cap_kb, 900, 'cap_kb 0: default 900');
   eq(C.decodeState(hashOf({ v: 1, cap_kb: -3 })).cap_kb, 900, 'cap_kb negativo: default 900');
@@ -485,7 +504,7 @@ function mkState(over) {
 }
 function photo(name, fmtNum, crc, thumb) {
   var p = { id: crc, name: name, fmts: {} };
-  p.fmts[fmtNum] = { len: fmtNum === 1 ? 34200 : 3024, crc: crc };
+  p.fmts[fmtNum] = { len: { 1: 34200, 2: 3024, 3: 40680 }[fmtNum], crc: crc };
   if (thumb) { p.thumb = thumb; }
   return p;
 }
@@ -524,7 +543,7 @@ section('1d. buildTiles', function () {
   s2.order = [3, 3, 4];                          /* duplicati e slot vuoti nell'ordine */
   var t2 = C.buildTiles(C.decodeState(hashOf(s2)));
   eqJson(slotsOf(t2), [3], 'buildTiles: order con duplicati e slot vuoti da una sola tessera');
-  eq(t2[0].pending, true, 'buildTiles: senza HELLO tutto e\' "da inviare"');
+  eq(t2[0].pending, false, 'buildTiles: senza snapshot la pagina non sa che cosa c\'e\' sull\'orologio, quindi tace (S23)');
   eqJson(C.buildTiles(C.decodeState('')), [], 'buildTiles: stato vuoto = nessuna tessera');
 });
 
@@ -654,6 +673,8 @@ section('1h. UX-2 e UX-3: chiavi uscite e chiavi nuove del dizionario (§4)', fu
    * escono le due chiavi che davano il nome ad aria-label e title. Erano DUE delle dodici di
    * UX-2, in mezzo all'elenco: nuove2 scende a dieci e le posizioni si controllano lo stesso. */
   var via14 = ['font_prev', 'font_next'];
+  /* S23 (D244): via l'avviso di avvio lento e i quattro passi della procedura, ora una frase in fix_lead */
+  var via23 = ['slow_lead', 'fix_step_1', 'fix_step_2', 'fix_step_3', 'fix_step_4'];
   var nuove2 = ['sec_look', 'sec_rotation', 'adv_btn', 'opt_info_bt', 'photos_cap_hint',
                 'opt_clock_auto', 'opt_leading_zero_auto', 'opt_color_auto',
                 'opt_outline_auto', 'preview_cap_none_album'];
@@ -665,19 +686,23 @@ section('1h. UX-2 e UX-3: chiavi uscite e chiavi nuove del dizionario (§4)', fu
   var nuoveAF = ['lbl_for', 'opt_for_all', 'opt_for_this', 'opt_like_others', 'btn_like_others', 'btn_all_alike',
                  'badge_own_look', 'for_note', 'preview_cap_digits', 'preview_cap_digits_auto', 'preview_cap_own',
                  'preview_cap_own_auto', 'msg_alike_arm', 'preview_cap_all', 'adv_for_note'];
-  var prima = I18N.keys.slice(0, -nuoveAF.length);
+  /* S23: prima ondata (l'Aiuto), poi le tre della pagina del Round 2 (D265, D268; l'ultima dalle lenti finali) */
+  var nuove23 = ['help_steps', 'watch_fmt_round', 'msg_removed_other', 'photos_cap_other'];
+  var primaAF = I18N.keys.slice(0, -nuove23.length), prima = primaAF.slice(0, -nuoveAF.length);
   var mancanti = [], residue = [], i;
   for (i = 0; i < via2.length; i++) { if (I18N.keys.indexOf(via2[i]) >= 0) { residue.push(via2[i]); } }
   for (i = 0; i < via3.length; i++) { if (I18N.keys.indexOf(via3[i]) >= 0) { residue.push(via3[i]); } }
   for (i = 0; i < via14.length; i++) { if (I18N.keys.indexOf(via14[i]) >= 0) { residue.push(via14[i]); } }
+  for (i = 0; i < via23.length; i++) { if (I18N.keys.indexOf(via23[i]) >= 0) { residue.push(via23[i]); } }
   for (i = 0; i < nuove2.length; i++) { if (I18N.keys.indexOf(nuove2[i]) < 0) { mancanti.push(nuove2[i]); } }
   for (i = 0; i < nuove3.length; i++) { if (I18N.keys.indexOf(nuove3[i]) < 0) { mancanti.push(nuove3[i]); } }
-  eq(residue.join(','), '', 'UX-2/UX-3/S14: le 6 + 8 + 2 chiavi cancellate non sono piu\' nel dizionario');
+  eq(residue.join(','), '', 'UX-2/UX-3/S14: le 6 + 8 + 2 + 5 chiavi cancellate non sono piu\' nel dizionario');
   eq(mancanti.join(','), '', 'UX-2/UX-3: le 10 + 11 chiavi nuove ci sono');
   /* i18n/README.md e contratto §5 A2: le chiavi nuove vanno IN CODA, nell'ordine di §4.
    * L'appartenenza da sola non lo prova (un dizionario con le nuove in testa passerebbe), e
    * l'ordine conta davvero: gli indici sono quel che finisce nell'artefatto. */
-  eqJson(I18N.keys.slice(-nuoveAF.length), nuoveAF, 'AF: le 15 chiavi nuove sono le ultime, nell\'ordine');
+  eqJson(I18N.keys.slice(-nuove23.length), nuove23, 'S23: le quattro chiavi nuove sono in coda, nell\'ordine');
+  eqJson(primaAF.slice(-nuoveAF.length), nuoveAF, 'AF: subito prima ci sono le 15 di AF, nell\'ordine');
   eqJson(prima.slice(-nuove3.length), nuove3,
          'UX-3: subito prima ci sono le 11 di UX-3, nell\'ordine di §4 (D116)');
   eqJson(prima.slice(-(nuove2.length + nuove3.length), -nuove3.length), nuove2,
@@ -688,10 +713,11 @@ section('1h. UX-2 e UX-3: chiavi uscite e chiavi nuove del dizionario (§4)', fu
      'S14: opt_layout_a_bottom subito dopo opt_layout_a (D136)');
   eq(I18N.keys.indexOf('opt_layout_b'), I18N.keys.indexOf('opt_layout_a') + 2,
      'S14: opt_layout_b resta l\'ultima delle tre (l\'ordine del dizionario non e\' quello della tendina)');
-  eq(I18N.keys.length, 149, 'AF: 134 (S14, D136/D137) + 15 = 149 chiavi');
+  eq(I18N.keys.length, 148, 'S23: 149 (AF) - 5 + 4 = 148 chiavi');
   /* le chiavi che restano e che UX-2/UX-3 riusano: nessuna di queste puo' sparire */
-  ['sec_help', 'sec_photos', 'sec_settings', 'sec_preview', 'settings_note', 'slow_lead', 'help_sync',
-   'watch_flint', 'watch_unknown', 'lbl_interval', 'lbl_info_row', 'lbl_outline', 'opt_color_white',
+  ['sec_help', 'sec_photos', 'sec_settings', 'sec_preview', 'settings_note', 'help_sync',
+   'help_btn', 'help_why', 'fix_lead', 'fix_tail',
+   'watch_flint', 'watch_unknown', 'watch_fmt_color', 'watch_fmt_bw', 'badge_no_fmt', 'msg_removed', 'lbl_interval', 'lbl_info_row', 'lbl_outline', 'opt_color_white',
    'opt_color_black', 'preview_cap_photo', 'preview_cap_none', 'preview_note_info', 'photos_cap',
    'photos_cap_empty', 'album_full',
    'btn_save', 'btn_cancel', 'msg_unsaved', 'btn_add_ok', 'btn_add_cancel', 'msg_added',
@@ -828,7 +854,24 @@ Ctx.prototype._log = function (s) { this.canvas._calls.push(s); };
 Ctx.prototype.drawImage = function () { this._log('drawImage ' + Array.prototype.slice.call(arguments, 1).join(',')); };
 Ctx.prototype.fillRect = function (x, y, w, h) { this._log('fillRect ' + this.fillStyle + ' ' + [x, y, w, h].join(',')); };
 Ctx.prototype.strokeRect = function (x, y, w, h) { this._log('strokeRect ' + [x, y, w, h].join(',')); };
-Ctx.prototype.setLineDash = function (a) { this._log('setLineDash ' + a.join(',')); };
+Ctx.prototype.setLineDash = function (a) { this._dash = a.slice(0); this._log('setLineDash ' + a.join(',')); };
+/* S23 (R2-9): tracciati di soli rettangoli e cerchi interi, quanto serve al velo del Round 2. Ogni fill/stroke finisce in
+ * canvas._ops con la sua forma, lo stile, il tratteggio e il numero di chiamate gia' fatte (at): veiled() ci chiede se
+ * un punto e' coperto, senza legarsi a come la pagina compone la figura (cerchio al contrario oppure 'evenodd'). */
+Ctx.prototype.beginPath = function () { this._path = []; };
+Ctx.prototype.closePath = function () {};
+Ctx.prototype.moveTo = function () {};
+Ctx.prototype.rect = function (x, y, w, h) { (this._path = this._path || []).push({ rect: [x, y, w, h] }); };
+Ctx.prototype.arc = function (x, y, r, a0, a1, ccw) {
+  (this._path = this._path || []).push({ arc: [x, y, r], full: Math.abs(a1 - a0) >= 2 * Math.PI - 1e-6, ccw: !!ccw });
+};
+Ctx.prototype._op = function (op, style, rule) {
+  (this.canvas._ops = this.canvas._ops || []).push({ op: op, style: String(style).replace(/\s+/g, ''), rule: rule || 'nonzero',
+    dash: (this._dash || []).slice(0), lw: this.lineWidth, path: (this._path || []).slice(0), at: this.canvas._calls.length });
+  this._log(op + ' ' + style);
+};
+Ctx.prototype.fill = function (rule) { this._op('fill', this.fillStyle, rule); };
+Ctx.prototype.stroke = function () { this._op('stroke', this.strokeStyle); };
 Ctx.prototype.getImageData = function (x, y, w, h) {
   var env = this.canvas._env;
   this._log('getImageData ' + [x, y, w, h].join(','));
@@ -927,6 +970,8 @@ function pixels(w, h, seed) {
   return d;
 }
 function expectEmery(o, seed) { return P.encodeEmery(P.rgbaToRgb(pixels(200, 228, seed), 200, 228), o); }
+/* S23: il Round 2, 260x260: il quadrato INTERO passa da encodeRound, che memorizza le sole colonne dentro il cerchio */
+function expectRound(o, seed) { return P.encodeRound(P.rgbaToRgb(pixels(260, 260, seed), 260, 260), o); }
 function expectFlint(o) { return P.encodeFlint(P.rgbaToRgb(pixels(144, 168), 144, 168), o); }
 
 /* --------------------------------------------------------------- timer, rete, location --- */
@@ -1172,13 +1217,14 @@ function loadPage(opts) {
  * lo stesso, cosi' i casi «sopra il tetto» restano provabili. */
 function pickFile(h, name) { return h.G.addFile({ name: name }); }
 
-/* stato di prova per emery: 3 foto (una senza il formato giusto), una estranea, una eliminata */
+/* stato di prova per emery: 3 foto (una solo per il Duo), una estranea, una eliminata. S23/D268: la 3 e' la prima
+ * dell'ordine dell'album ma e' di un altro orologio, quindi nella pagina sta dopo le foto di questo: [0, 5, 3, 9*] */
 function stateEmery(over) {
   var s = mkState({}), k;
   s.settings = { layout: 0, font: 2, clock_mode: 1, leading_zero: 2, text_color: 3, outline: 1,
                  interval_min: 60, order: 1, shake_next: 0, info_row: 5 };
   s.photos[0] = photo('città.jpg', 1, 111, 'data:image/jpeg;base64,AAAB');
-  s.photos[3] = photo('mare.jpg', 2, 222);          /* solo raw1: su emery manca il formato */
+  s.photos[3] = photo('mare.jpg', 2, 222);          /* solo raw1: e' una foto del Duo */
   s.photos[5] = photo('sole.jpg', 1, 333);
   s.photos[7] = photo('via.jpg', 1, 444);
   s.order = [3, 0];
@@ -1188,6 +1234,13 @@ function stateEmery(over) {
   s.watch.slots[0] = { state: 1, crc: 111 };
   s.watch.slots[5] = { state: 1, crc: 999 };
   for (k in over) { if (Object.prototype.hasOwnProperty.call(over, k)) { s[k] = over[k]; } }
+  return s;
+}
+
+/* lo stesso album con la 3 di QUESTO orologio, per le sezioni che vogliono tre foto spostabili: [3, 0, 5, 9*] */
+function stateOwn(over) {
+  var s = stateEmery(over);
+  s.photos[3] = photo('mare.jpg', 1, 222);
   return s;
 }
 
@@ -1203,10 +1256,9 @@ section('2a. page.html: id, tag e vincoli del markup', function () {
              's_clock_mode', 's_leading_zero', 's_interval_min', 's_order', 's_shake_next',
              's_text_color', 's_outline', 's_digit_style', 's_style_hint', 'styleFlintHelp', 's_info_row',
              's_info_row_b0', 's_info_row_b1', 's_info_row_b2', 's_info_row_b3',
-             'slow', 'slowLead', 'slowHelpBtn', 'slowFix',
              'wfPrev', 'wfPreview', 'wfPrevCap', 'wfPrevNote',
              'misc', 'advBtn', 'advBody', 'advForNote', 'infoRow', 'infoRowLbl',
-             'help', 'helpBtn', 'helpBody', 'helpWhy', 'helpFix',
+             'help', 'helpBtn', 'helpBody', 'helpWhy', 'helpSteps', 'helpFix',
              'footer', 'save', 'cancel', 'msg', 'hint'], i;
   /* ordine nel documento: una lista piatta nell'ordine di visita, per confrontare posizioni
    * senza dipendere dal testo dell'HTML (nell'artefatto i data-i18n sono indici). */
@@ -1322,9 +1374,14 @@ section('2a. page.html: id, tag e vincoli del markup', function () {
   eq(get('editor').style.display, 'none', 'markup: editor nascosto all\'inizio');
   eq(get('status').style.display, 'none', 'markup: avviso di stato nascosto');
   eq(get('settingsNote').style.display, 'none', 'markup: nota impostazioni nascosta');
-  /* v1.9: avviso di avvio lento e sezione Aiuto */
-  eq(get('slow').style.display, 'none', 'markup: avviso di avvio lento nascosto');
-  eq(get('slow').className, 'warn', 'markup: #slow ha la classe warn');
+  /* v1.9: sezione Aiuto; D244: dell'avviso di avvio lento non resta niente, neppure nel foglio e negli script */
+  check(!/slow/i.test(PAGE_HTML + PAGE_CSS + SRC['page.js'] + SRC['page_core.js']), 'D244: nessuna traccia dell\'avviso di avvio lento');
+  eqJson(helpKeys(get('helpBody')), [['P', undefined], ['P', K('help_steps')], ['P', K('fix_lead')], ['P', K('fix_tail')]],
+         'markup: nel pannello dell\'Aiuto help_why (scritto da page.js), help_steps, fix_lead, fix_tail, in quest\'ordine (D269)');
+  eq(get('helpSteps').className, 'help', 'markup: #helpSteps e\' una riga grigia come #helpWhy');
+  /* l'ultima risorsa («rimuovi Galleria») non deve spiccare piu' del consiglio sulle autorizzazioni */
+  eqJson(get('helpFix').children.map(function (e) { return [e.tagName.toLowerCase(), e.className]; }), [['p', 'help'], ['p', 'help']],
+         'markup: e anche le due frasi di #helpFix');
   eq(get('helpBody').style.display, 'none', 'markup: corpo dell\'Aiuto ripiegato');
   eq(get('help').style.display, undefined, 'markup: la sezione Aiuto e\' sempre visibile');
   eq(get('helpBtn').tagName, 'BUTTON', 'markup: #helpBtn e\' un button');
@@ -1344,8 +1401,6 @@ section('2a. page.html: id, tag e vincoli del markup', function () {
   eq(get('help').children[1].textContent, '', 'markup: help_sync vuoto nel markup (lo scrive applyLang)');
   check(PAGE_HTML.indexOf('<section id="help">') > PAGE_HTML.indexOf('<section id="settings">'),
         'markup: la sezione Aiuto sta in fondo (dopo le impostazioni)');
-  check(PAGE_HTML.indexOf('id="slow"') < PAGE_HTML.indexOf('<section id="photos">'),
-        'markup: l\'avviso #slow sta in cima (prima delle foto)');
   /* S10 D35: <html lang> vuoto nel markup, scritto a runtime con la lingua effettiva */
   check(/<html lang="">/.test(PAGE_HTML), 'markup: <html lang=""> (lo riempie applyLang)');
   check(!/lang="it"/.test(PAGE_HTML), 'markup: nessuna lingua fissa nel markup');
@@ -1425,7 +1480,6 @@ section('2a. page.html: id, tag e vincoli del markup', function () {
   eq(get('msg').attrs.role, 'status', 'markup: #msg role=status (D120)');
   eq(get('msg').attrs['aria-live'], 'polite', 'markup: #msg aria-live=polite (D120)');
   eq(get('status').attrs.role, 'alert', 'markup: #status role=alert (D120)');
-  eq(get('slow').attrs.role, 'status', 'markup: #slow role=status (D120)');
   eq(get('hint').attrs.role, undefined, 'markup: #hint senza ruolo, e\' una riga statica (D120)');
 
   /* ================= UX-2: struttura nuova (contratto §3, D80–D99) ================= */
@@ -1511,12 +1565,6 @@ section('2a. page.html: id, tag e vincoli del markup', function () {
   eq(get('settingsNote').className, 'help', 'markup: #settingsNote e\' una riga grigia (D82)');
   eq(get('settingsNote').attrs['data-i18n'], K('settings_note'), 'markup: #settingsNote porta la chiave settings_note');
   check(findById(settings, 'settingsNote') !== null, 'markup: la nota sta in cima a #settings, non nell\'header (D82)');
-  eq(get('slowHelpBtn').tagName, 'BUTTON', 'markup: #slowHelpBtn e\' un button (D81)');
-  eq(get('slowHelpBtn').type, 'button', 'markup: #slowHelpBtn type=button');
-  eq(get('slowHelpBtn').className, 'btn small', 'markup: #slowHelpBtn e\' un pulsantino');
-  eq(get('slowHelpBtn').attrs['data-i18n'], K('sec_help'), 'markup: il pulsantino riusa la chiave sec_help (nessuna chiave nuova)');
-  check(findById(get('slow'), 'slowHelpBtn') !== null, 'markup: il pulsantino sta dentro l\'avviso #slow');
-  eq(get('slowFix').textContent, '', 'markup: #slowFix vuoto (la procedura sta solo nell\'Aiuto, D81)');
 
   /* U-16: accessibilita\' e reti a costo zero */
   check(/<meta name="color-scheme" content="only light">/.test(PAGE_HTML),
@@ -1601,11 +1649,11 @@ section('2b. avvio con stato completo (emery, dev)', function () {
   eq(G.mode(), 'dev', 'modalita\' dev (return_to nella query)');
   eq(h.txt('msg'), '', 'nessun messaggio all\'avvio');
 
-  eqJson(slotsOf(G.tiles), [3, 0, 5, 9], 'tessere: order, resto dell\'album, estranee');
+  eqJson(slotsOf(G.tiles), [0, 5, 3, 9], 'tessere: le foto di questo orologio, quelle di un altro, le estranee (D268)');
   eqJson(kindsOf(G.tiles), ['album', 'album', 'album', 'foreign'], 'tessere: kind');
-  eqJson(h.tileIds(), ['tile_3', 'tile_0', 'tile_5', 'tile_9'], 'DOM: una tessera per slot, nell\'ordine');
+  eqJson(h.tileIds(), ['tile_0', 'tile_5', 'tile_3', 'tile_9'], 'DOM: una tessera per slot, nell\'ordine');
   contains(noZw(h.txt('tile_3')), 'mare.jpg', 'tessera 3: nome');
-  contains(h.txt('tile_3'), Tit('badge_no_fmt'), 'tessera 3: avviso formato mancante');
+  contains(h.txt('tile_3'), Tit('badge_no_fmt', 'Duo'), 'tessera 3: dice per quale orologio e\' (D268)');
   contains(noZw(h.txt('tile_0')), 'città.jpg', 'tessera 0: nome con accento');
   notContains(h.txt('tile_0'), Tit('badge_pending'), 'tessera 0: gia\' sull\'orologio con lo stesso crc');
   contains(h.txt('tile_5'), Tit('badge_pending'), 'tessera 5: crc diverso');
@@ -1618,8 +1666,9 @@ section('2b. avvio con stato completo (emery, dev)', function () {
   eq(h.el('tile_5').children[0].tagName, 'DIV', 'tessera 5: senza miniatura, riquadro grigio');
   eq(h.el('tile_5').children[0].className, 'thumb empty', 'tessera 5: classe thumb empty');
   eq(h.el('tile_5').children[0].textContent, '', 'tessera 5: riquadro vuoto (il nome compare una volta sola, A4 §1)');
-  eq(h.el('up_3').disabled, true, 'prima tessera: freccia su disabilitata');
-  eq(h.el('down_3').disabled, false, 'prima tessera: freccia giu\' attiva');
+  eq(h.el('up_0').disabled, true, 'prima tessera: freccia su disabilitata');
+  eq(h.el('down_0').disabled, false, 'prima tessera: freccia giu\' attiva');
+  eq(h.el('up_3').disabled && h.el('down_3').disabled, true, 'foto di un altro orologio: frecce spente (D268)');
   eq(h.el('down_9').disabled, true, 'ultima tessera: freccia giu\' disabilitata');
   eq(h.el('del_9').disabled, false, 'estranea: si puo\' eliminare');
   eq(h.el('file').disabled, false, 'album non pieno: input file attivo');
@@ -1691,7 +1740,7 @@ section('2b. avvio con stato completo (emery, dev)', function () {
   check(h.kbNum() < 450, 'D91 payload ben sotto meta\' tetto (' + h.kbNum() + ' KB di 900)');
   eq(h.disp('kb'), 'none', 'D91 sotto meta\' tetto la riga dei KB resta nascosta');
   eq(h.el('save').disabled, false, 'Salva attivo');
-  eqJson(G.buildPayload().order, [3, 0, 5, 9], 'payload iniziale: order = tessere');
+  eqJson(G.buildPayload().order, [0, 5, 3, 9], 'payload iniziale: order = tessere');
   eqJson(G.buildPayload().deleted, [], 'payload iniziale: nessuna eliminazione nuova');
   eqJson(G.buildPayload().photos, [], 'payload iniziale: nessuna foto nuova');
   eq(G.buildPayload().settings.font, 2, 'payload iniziale: impostazioni dai campi');
@@ -1757,32 +1806,32 @@ section('2c. avvisi: hash assente, settingsSet false, orologio sconosciuto, flin
 
 section('2d. tessere: riordino ed eliminazione', function () {
   var h = loadPage({ state: stateEmery(), search: DEV_SEARCH }), G = h.G;
-  eq(fire(h.el('up_3'), 'click'), false, 'freccia su della prima tessera: disabilitata, non parte');
-  eqJson(slotsOf(G.tiles), [3, 0, 5, 9], 'ordine invariato');
-  h.click('down_3');
-  eqJson(slotsOf(G.tiles), [0, 3, 5, 9], 'giu\' sulla prima: scende di uno');
-  eqJson(h.tileIds(), ['tile_0', 'tile_3', 'tile_5', 'tile_9'], 'DOM ricostruito nel nuovo ordine');
-  eq(h.el('up_0').disabled, true, 'ora la prima e\' la 0');
-  eq(h.el('up_3').disabled, false, 'la 3 puo\' risalire');
-  h.click('up_3');
-  eqJson(slotsOf(G.tiles), [3, 0, 5, 9], 'su: torna com\'era');
+  eq(fire(h.el('up_0'), 'click'), false, 'freccia su della prima tessera: disabilitata, non parte');
+  eqJson(slotsOf(G.tiles), [0, 5, 3, 9], 'ordine invariato');
+  h.click('down_0');
+  eqJson(slotsOf(G.tiles), [5, 0, 3, 9], 'giu\' sulla prima: scende di uno');
+  eqJson(h.tileIds(), ['tile_5', 'tile_0', 'tile_3', 'tile_9'], 'DOM ricostruito nel nuovo ordine');
+  eq(h.el('up_5').disabled, true, 'ora la prima e\' la 5');
+  eq(h.el('up_0').disabled, false, 'la 0 puo\' risalire');
+  h.click('up_0');
+  eqJson(slotsOf(G.tiles), [0, 5, 3, 9], 'su: torna com\'era');
   h.click('down_9');
-  eqJson(slotsOf(G.tiles), [3, 0, 5, 9], 'giu\' sull\'ultima: disabilitata');
-  eqJson(G.buildPayload().order, [3, 0, 5, 9], 'payload: order dalle tessere');
+  eqJson(slotsOf(G.tiles), [0, 5, 3, 9], 'giu\' sull\'ultima: disabilitata');
+  eqJson(G.buildPayload().order, [0, 5, 3, 9], 'payload: order dalle tessere');
 
   /* UX-3 (D110): la ✕ vuole DUE tocchi — il primo arma e lo dice, il secondo elimina davvero.
    * Qui basta il giro di base: arm, disarmo, nomi e messaggi hanno la loro sezione (8b). */
   h.click('del_0');
-  eqJson(slotsOf(G.tiles), [3, 0, 5, 9], 'D110 primo tocco sulla ✕: la tessera c\'e\' ancora');
+  eqJson(slotsOf(G.tiles), [0, 5, 3, 9], 'D110 primo tocco sulla ✕: la tessera c\'e\' ancora');
   eq(h.el('del_0').className, 'arm', 'D110 primo tocco: la ✕ si arma');
   eq(h.txt('msg'), Tit('msg_del_arm', 'città.jpg'), 'D110 primo tocco: il messaggio dice quale foto');
   eq(h.el('msg').className, 'warn', 'D110 primo tocco: messaggio in giallo');
   h.click('del_0');
-  eqJson(slotsOf(G.tiles), [3, 5, 9], 'elimina la 0: tessera via');
+  eqJson(slotsOf(G.tiles), [5, 3, 9], 'elimina la 0: tessera via');
   eqJson(G.deleted, [0], 'elimina la 0: finisce in deleted');
   eq(h.doc.getElementById('tile_0'), null, 'DOM: tessera 0 sparita');
   eqJson(G.buildPayload().deleted, [0], 'payload: deleted');
-  eqJson(G.buildPayload().order, [3, 5, 9], 'payload: order senza la 0');
+  eqJson(G.buildPayload().order, [5, 3, 9], 'payload: order senza la 0');
   h.click('del_9'); h.click('del_9');
   eqJson(G.deleted, [0, 9], 'anche l\'estranea finisce in deleted');
   eq(h.doc.getElementById('del_9'), null, 'eliminata: niente piu\' pulsante (non si elimina due volte)');
@@ -1884,8 +1933,8 @@ section('2e. aggiunta di una foto con codifica vera (emery)', function () {
   eq(h.disp('editor'), 'none', 'editor nascosto');
   eq(h.env.closed, 1, 'ImageBitmap.close() chiamato');
   eq(h.el('file').value, '', 'input file svuotato (si puo\' riscegliere la stessa foto)');
-  eqJson(slotsOf(G.tiles), [3, 0, 5, 1, 9], 'tessera nuova in fondo alle foto dell\'album, prima dell\'estranea (#6)');
-  eq(G.tiles[3].kind, 'new', 'tessera nuova: kind new');
+  eqJson(slotsOf(G.tiles), [0, 5, 1, 3, 9], 'tessera nuova in fondo alle foto di questo orologio, prima di quella di un altro e dell\'estranea (#6, D268)');
+  eq(G.tiles[2].kind, 'new', 'tessera nuova: kind new');
   contains(h.txt('tile_1'), Tit('badge_new'), 'tessera nuova: badge');
   eq(h.el('tile_1').children[0].src, a.thumb, 'tessera nuova: miniatura');
   /* U-07: msg_added non porta piu' ne' lo slot ne' i KB (la dimensione la dice il contatore qui
@@ -1906,14 +1955,14 @@ section('2e. aggiunta di una foto con codifica vera (emery)', function () {
   eq(G.added.length, 2, 'seconda foto aggiunta');
   eq(G.added[1].slot, 2, 'seconda foto: slot 2');
   eq(G.added[1].crc, exp.crc, 'seconda foto: stessi pixel finti, stesso crc');
-  eqJson(G.buildPayload().order, [3, 0, 5, 1, 2, 9], 'payload: order con le due nuove dopo l\'album e l\'estranea in coda');
+  eqJson(G.buildPayload().order, [0, 5, 1, 2, 3, 9], 'payload: order con le due nuove dopo le foto di questo orologio e l\'estranea in coda');
   eq(G.buildPayload().photos.length, 2, 'payload: 2 foto nuove');
 
   /* eliminare una tessera nuova la scarta e libera lo slot */
   h.click('del_1'); h.click('del_1');
   eq(G.added.length, 1, 'tessera nuova eliminata: scartata da added');
   eqJson(G.deleted, [], 'tessera nuova eliminata: NON finisce in deleted');
-  eqJson(slotsOf(G.tiles), [3, 0, 5, 2, 9], 'tessera nuova via dalle tessere');
+  eqJson(slotsOf(G.tiles), [0, 5, 2, 3, 9], 'tessera nuova via dalle tessere');
   h.chooseFile('tre.jpg');
   h.timers.run();
   h.click('addOk');
@@ -2263,7 +2312,7 @@ section('2j. Salva in modalita\' dev (POST /save + token di ritorno)', function 
   eq(Object.keys(body.settings).length, N_SETTINGS, 'corpo: ' + N_SETTINGS + ' impostazioni');
   check(Object.keys(body.settings).every(function (k) { return body.settings[k] === (body.settings[k] | 0); }),
         'corpo: impostazioni tutte intere');
-  eqJson(body.order, [3, 0, 1, 9], 'corpo: order (senza la 5 eliminata, la nuova dopo l\'album, l\'estranea in coda)');
+  eqJson(body.order, [0, 1, 3, 9], 'corpo: order (senza la 5 eliminata, la nuova dopo le foto di questo orologio, poi quella del Duo, l\'estranea in coda)');
   eqJson(body.deleted, [5], 'corpo: deleted');
   eq(body.photos.length, 1, 'corpo: una foto nuova');
   eq(body.photos[0].len, 34200, 'corpo: len raw6');
@@ -2744,7 +2793,7 @@ section('3c. #4 cap_kb su iOS: la pagina scende a 200 KB (capForUa)', function (
 });
 
 section('3d. #6 estranee sempre in coda, senza frecce, riordino rifiutato', function () {
-  var h = loadPage({ state: stateEmery(), search: DEV_SEARCH }), G = h.G, l;   /* tessere [3, 0, 5, 9*] */
+  var h = loadPage({ state: stateOwn(), search: DEV_SEARCH }), G = h.G, l;   /* tessere [3, 0, 5, 9*] */
   eqJson(kindsOf(G.tiles), ['album', 'album', 'album', 'foreign'], '#6 estranea in coda all\'avvio');
   eq(h.el('up_9').disabled, true, '#6 estranea: freccia su disabilitata');
   eq(h.el('down_9').disabled, true, '#6 estranea: freccia giu\' disabilitata');
@@ -2766,7 +2815,7 @@ section('3d. #6 estranee sempre in coda, senza frecce, riordino rifiutato', func
   h.click('up_1');
   eqJson(slotsOf(G.tiles), [3, 0, 1, 5, 9], '#6 la nuova sale sopra la 5');
   eqJson(G.buildPayload().order, [3, 0, 1, 5, 9], '#6 payload: estranea in coda');
-  var s = stateEmery(); s.watch.foreign = [9, 11, 10];
+  var s = stateOwn(); s.watch.foreign = [9, 11, 10];
   var h2 = loadPage({ state: s, search: DEV_SEARCH });
   eqJson(slotsOf(h2.G.tiles), [3, 0, 5, 9, 11, 10], '#6 tre estranee in coda');
   check([9, 11, 10].every(function (k) { return h2.el('up_' + k).disabled && h2.el('down_' + k).disabled; }), '#6 tutte senza frecce');
@@ -2777,7 +2826,7 @@ section('3d. #6 estranee sempre in coda, senza frecce, riordino rifiutato', func
   h2.chooseFile('y.jpg'); h2.timers.run(); h2.click('addOk');
   eqJson(slotsOf(h2.G.tiles), [3, 0, 5, 1, 2, 9, 10], '#6 seconda nuova dopo la prima, prima delle estranee');
   eqJson(JSON.parse(JSON.stringify(h2.G.buildPayload().order)), [3, 0, 5, 1, 2, 9, 10], '#6 payload con tre nuove/album e due estranee in coda');
-  var s3 = stateEmery(); s3.watch.foreign = [];
+  var s3 = stateOwn(); s3.watch.foreign = [];
   var h3 = loadPage({ state: s3, search: DEV_SEARCH });
   eq(h3.el('down_5').disabled, true, '#6 senza estranee: l\'ultima ha giu\' disabilitata');
   h3.chooseFile('y.jpg'); h3.timers.run(); h3.click('addOk');
@@ -2936,7 +2985,7 @@ section('3g. #20 etichette distinte, il footer che cambia parola, uscita in due 
   eqJson(h4.navs, ['pebblejs://close#'], '#20 impostazioni tornate come prima: esce subito');
 
   var h5 = loadPage({ state: stateEmery(), search: DEV_SEARCH });
-  h5.click('down_3');
+  h5.click('down_0');
   h5.click('cancel');
   eq(h5.navs.length, 0, '#20 riordino: primo tocco non esce');
   h5.click('cancel');
@@ -3463,11 +3512,9 @@ function inFooter(el) { return [nd('body'), nd('footer', null, 'footer'), el]; }
 function inEditor(el) { return [nd('body'), nd('section', null, 'editor'), nd('p', 'row'), el]; }
 function inPhotos(el) { return [nd('body'), nd('section', null, 'photos'), nd('p', 'row'), el]; }
 function inHelp(el) { return [nd('body'), nd('section', null, 'help'), nd('p', 'row'), el]; }
-/* UX-2: le tre catene nuove del contratto §5 A1(3) — l'avviso di avvio lento (D81), una riga
- * qualunque delle impostazioni (la riga del Font, che dopo S14/D137 ha la sola tendina) e il
- * blocco Lingua/«Altre impostazioni»
- * (D88/D89). Servono al motore di cascata: un pulsante nuovo = una voce in FAM_BTN. */
-function inSlow(el) { return [nd('body'), nd('header', null, 'head'), nd('div', 'warn', 'slow'), nd('p', 'row'), el]; }
+/* UX-2: le due catene delle impostazioni (contratto §5 A1(3)) — una riga qualunque (quella del
+ * Font, che dopo S14/D137 ha la sola tendina) e il blocco Lingua/«Altre impostazioni» (D88/D89).
+ * La terza, l'avviso di avvio lento, e' sparita con lui (S23/D244). Servono al motore di cascata: un pulsante nuovo = una voce in FAM_BTN. */
 /* G25: la riga delle impostazioni ha id="fontRow" — senza id nella catena, una regola futura
  * del tipo «#fontRow .btn.small» (1,2,0) batterebbe quella dei disabilitati (0,2,0) e
  * riaccenderebbe un pulsante spento senza che il motore se ne accorga. Dopo S14/D137 dentro
@@ -3475,9 +3522,9 @@ function inSlow(el) { return [nd('body'), nd('header', null, 'head'), nd('div', 
  * il caso «riga con un id» del motore e la prova di specificita' vale identica. */
 function inSettingsRow(el) { return [nd('body'), nd('section', null, 'settings'), nd('p', 'row', 'fontRow'), el]; }
 function inMisc(el) { return [nd('body'), nd('section', null, 'settings'), nd('div', null, 'misc'), nd('p', 'row'), el]; }
-function inTile(el) {
+function inTile(el, cls) {
   return [nd('body'), nd('section', null, 'photos'), nd('div', null, 'tiles'),
-          nd('div', 'tile'), nd('div', 'tbtns'), el];
+          nd('div', cls || 'tile'), nd('div', 'tbtns'), el];
 }
 /* S12 D47: l'occhio non sta nella colonna dei pulsanti, e' sovrapposto alla miniatura. La
  * tessera SCELTA porta anche la classe pv, e .tile.pv .eye (0,3,0) batterebbe la regola dei
@@ -3530,8 +3577,6 @@ var FAM_BTN = [
   /* AF (D219): lo stesso pulsante armato dal primo tocco, quando vale per tutte le foto */
   { nome: 'Stesso aspetto per tutte, armato (.btn.small.danger)', on: inSettingsRow(nd('button', 'btn small danger', 'forReset')),
     off: inSettingsRow(nd('button', 'btn small danger', 'forReset', { disabled: '' })) },
-  { nome: 'Aiuto nell\'avviso (.btn.small in #slow)', on: inSlow(nd('button', 'btn small', 'slowHelpBtn')),
-    off: inSlow(nd('button', 'btn small', 'slowHelpBtn', { disabled: '' })) },
   /* UX-3 (D110): la ✕ armata dal primo tocco (.tbtns button.arm, 0,2,1). Non si disabilita
    * mai, ma la regola dei disabilitati deve batterla lo stesso: nel foglio sta PRIMA proprio
    * per questo, perche' a parita' di specificita' vince l'ultima. */
@@ -3544,6 +3589,9 @@ var FAM_BTN = [
   { nome: 'Regolazioni della foto (.btn.small in #editor)',
     on: inEditor(nd('button', 'btn small', 'editAdvBtn')),
     off: inEditor(nd('button', 'btn small', 'editAdvBtn', { disabled: '' })) },
+  /* S23 (D268): la foto di un altro orologio (.tile.other) e' spenta, ma la sua ✕ resta un pulsante acceso */
+  { nome: '✕ di una foto di un altro orologio (.tile.other .tbtns button)', on: inTile(nd('button'), 'tile other'),
+    off: inTile(nd('button', null, null, { disabled: '' }), 'tile other') },
   { nome: 'frecce della tessera (.tbtns button)', on: inTile(nd('button')),
     off: inTile(nd('button', null, null, { disabled: '' })) }
 ];
@@ -3796,23 +3844,19 @@ section('4e. #41 pulsanti disabilitati: contrasto >= 3:1 in cima alla cascata', 
         '#41 nessuna regola «.row label» nuda (batterebbe .btn)');
 });
 
-/* v1.9 (perf 04/09, revisione F04): stato di prova con un OPEN_MS scelto ('via' = campo assente,
- * orologio vecchio) e, se dato, con n foto valide sull'orologio (slot con state 1). La soglia
- * dell'avviso dipende da n: senza n vale lo stato standard di emery, 2 slot pieni -> 600 ms. */
-function pageOpenMs(ms, n) {
-  var st = stateEmery(), k;
-  if (typeof n === 'number') {
-    for (k = 0; k < 12; k++) { st.watch.slots[k] = { state: (k < n) ? 1 : 0, crc: (k < n) ? 111 : 0 }; }
-  }
-  if (ms === 'via') { delete st.watch.openMs; } else { st.watch.openMs = ms; }
+/* S23 (D244): lo stato puo' ancora portare watch.openMs (HELLO.OPEN_MS resta nel protocollo), la pagina non lo guarda piu' */
+function pageOpenMs(ms) {
+  var st = stateEmery();
+  st.watch.openMs = ms;
   return loadPage({ state: st, search: DEV_SEARCH });
 }
-/* snapshot minimo per la logica pura: n slot con state 1, piu' openMs se dato */
-function watchOf(n, ms) {
-  var w = { slots: [] }, k;
-  for (k = 0; k < 12; k++) { w.slots.push({ state: (k < n) ? 1 : 0, crc: 0 }); }
-  if (ms !== undefined) { w.openMs = ms; }
-  return w;
+function helpKeys(el) {                        /* le foglie sotto un nodo: [tag, chiave data-i18n], nell'ordine */
+  var out = [], i, c;
+  for (i = 0; i < el.children.length; i++) {
+    c = el.children[i];
+    out = out.concat(c.children.length ? helpKeys(c) : [[c.tagName, c.attrs['data-i18n']]]);
+  }
+  return out;
 }
 /* Il paragrafo di `help_sync` non ha id: nel markup e' un <p class="help"> vuoto con la sola
  * chiave (nome nei sorgenti, indice nell'artefatto). Si cerca per data-i18n; se non c'e' la
@@ -3824,113 +3868,56 @@ function helpSyncNode(h) {
   }
   throw new Error('nessun paragrafo con data-i18n = help_sync dentro #help');
 }
-function liTexts(el) {
-  var out = [], k;
-  for (k = 0; k < el.children.length; k++) {
-    if (el.children[k].tagName === 'LI') { out.push(el.children[k].textContent); }
-    else { out = out.concat(liTexts(el.children[k])); }
-  }
-  return out;
-}
-
-/* F11 (pin load-bearing, U-02; rinforzato nella revisione UX-1): il passo 3 deve dire di
- * TOGLIERE Galleria e di NON aggiornarla (Aggiorna non cancella il file persist). Il nome esatto
- * del pulsante non e' un fatto verificato in nessuna lingua (D55: passo descrittivo), quindi si
- * pinna il solo invariante semantico, insensibile a maiuscole e desinenza, nelle sei lingue.
- * Pretendere «una negazione da qualche parte» e «la radice di aggiornare da qualche altra» non
- * bastava: passava anche il consiglio ROVESCIATO, «aggiorna Galleria (non rimuoverla)», che e'
- * il contrario. Adesso servono due cose: (1) la negazione ENTRO 20 CARATTERI PRIMA della radice
- * di «aggiornare» — cioe' la negazione che nega QUEL verbo — e (2) la radice del verbo
- * «togliere» nella stessa riga. La sezione 4f-pin prova le due parti su testi veri e rovesciati.
- * F06 (riscritto in S18/D176): il ritorno delle foto e' una CONDIZIONE («se il telefono le ha
- * ancora»), non una promessa di sicurezza, e ne' la coda dell'Aiuto (fix_tail) ne' la riga sulla
- * sincronizzazione (help_sync) danno tempi: nessuna lingua dice «al sicuro» (col. 6) e nessuna
- * dice minuti o secondi in quei due testi (col. 7; help_why e slow_lead restano fuori: slow_lead
- * porta i secondi misurati di proposito). La col. 5 («circa un minuto», F06 di UX-1) resta come
- * rete in piu'. Tutte le regex con /i: il tedesco scrive Minute e Sekunde maiuscoli.
- * Colonne: valore della select, lingua, negazione, radice di «aggiornare» (le prime due come
- * SORGENTI di regex, per comporle), radice di «togliere», promessa vietata di F06 (UX-1),
- * promessa di sicurezza vietata, unita' di tempo vietate in fix_tail e help_sync, CONDIZIONE del
- * ritorno delle foto pretesa in fix_tail (col. 8), «ultima risorsa» pretesa in fix_lead (col. 9). */
+/* F06 (S18/D176) e S23 (D244, D269): che cosa i testi dell'Aiuto devono e non devono dire, nelle sei lingue. `lento` =
+ * l'avvio lento, che la pagina non nomina piu'; `condizione` = reinstallare puo' far PERDERE le foto, e per TUTTI gli
+ * orologi (l'app Pebble svuota la memoria di Galleria sul telefono); `permessi` e `consenti` = dove andare e che cosa fare per i passi. */
 var LANG_PIN = [
-  ['1', 'en', '\\bnot\\b',                   'updat',              /remov/i,        /about a minute/i,
-   /\bsafe(ly)?\b/i,               /minute|second/i,
-   /if the phone still has them/i, /last resort/i],
-  ['2', 'it', '\\bnon\\b',                   'aggiorn',            /rimuov|togli/i, /circa un minuto/i,
-   /al sicuro|sicur[ae]/i,          /minut|second/i,
-   /se il telefono le ha ancora/i, /ultima risorsa/i],
-  ['3', 'de', '\\bnicht\\b',                 'aktualis',           /entfern/i,      /etwa eine minute/i,
-   /\bsicher(heit)?\b/i,           /minute|sekunde/i,
-   /wenn das telefon sie noch hat/i, /letzter ausweg/i],
-  ['4', 'fr', '\\bne\\b|\\bn[\u0027\u2019]', '(mettre|mettez|mise)[\\s\\S]{0,12}jour', /retir/i, /environ une minute/i,
-   /s[\u00e9e]curit[\u00e9e]|en s[\u00fbu]ret[\u00e9e]/i, /minute|seconde/i,
-   /si le t\u00e9l\u00e9phone les a encore/i, /dernier recours/i],
-  ['5', 'es', '\\bno\\b',                    'actualic|actualiz',  /quit/i,         /(alrededor|cerca) de un minuto/i,
-   /a salvo|\bsegur[ao]s?\b/i,      /minuto|segundo/i,
-   /si el tel\u00e9fono todav\u00eda las tiene/i, /\u00faltimo recurso/i],
-  ['6', 'pt', '\\bn[\u00e3a]o\\b',            'atualiz',            /remov/i,        /cerca de um minuto/i,
-   /\bsegur[ao]s?\b|a salvo/i,      /minuto|segundo/i,
-   /se o telefone ainda as tiver/i, /\u00faltimo recurso/i]
+  { n: '1', l: 'en', togli: /remov/i, rimetti: /install/i, aggiorna: /updat/i,
+    sicuro: /\bsafe(ly)?\b/i, tempo: /minute|second/i,
+    condizione: /delete the photos you added.*for all your watches/i, ultima: /last resort/i, salute: /health/i,
+    lento: /\bslow|\bstart/i, permessi: /permission/i, consenti: /\ballow\b/i },
+  { n: '2', l: 'it', togli: /rimuov|togli/i, rimetti: /install/i, aggiorna: /aggiorn/i,
+    sicuro: /al sicuro|sicur[ae]/i, tempo: /minut|second/i,
+    condizione: /perdere le foto.*per tutti i tuoi orologi/i, ultima: /ultima risorsa/i, salute: /salute/i,
+    lento: /\blent|\bavvi/i, permessi: /autorizzazioni/i, consenti: /\bconsenti\b/i },
+  { n: '3', l: 'de', togli: /entfern/i, rimetti: /install/i, aggiorna: /aktualis/i,
+    sicuro: /\bsicher(heit)?\b/i, tempo: /minute|sekunde/i,
+    condizione: /fotos verloren gehen.*f\u00fcr alle deine uhren/i, ultima: /letzter ausweg/i, salute: /gesundheit/i,
+    lento: /langsam|\bstart/i, permessi: /berechtigung/i, consenti: /\berlaube\b/i },
+  { n: '4', l: 'fr', togli: /retir/i, rimetti: /install/i, aggiorna: /\bjour\b/i,
+    sicuro: /s[\u00e9e]curit[\u00e9e]|en s[\u00fbu]ret[\u00e9e]/i, tempo: /minute|seconde/i,
+    condizione: /photos.*perdues.*pour toutes vos montres/i, ultima: /dernier recours/i, salute: /sant\u00e9/i,
+    lento: /\blent|d\u00e9marr/i, permessi: /autorisations/i, consenti: /\b(permettez|autorisez)\b/i },
+  { n: '5', l: 'es', togli: /quit/i, rimetti: /instal/i, aggiorna: /actuali[cz]/i,
+    sicuro: /a salvo|\bsegur[ao]s?\b/i, tempo: /minuto|segundo/i,
+    condizione: /perder las fotos.*para todos tus relojes/i, ultima: /\u00faltimo recurso/i, salute: /salud/i,
+    lento: /\blent|\btarda|\binici/i, permessi: /permisos/i, consenti: /\bpermite\b/i },
+  { n: '6', l: 'pt', togli: /remov/i, rimetti: /instal/i, aggiorna: /atualiz/i,
+    sicuro: /\bsegur[ao]s?\b|a salvo/i, tempo: /minuto|segundo/i,
+    condizione: /apagar as fotos.*para todos os seus rel\u00f3gios/i, ultima: /\u00faltimo recurso/i, salute: /sa\u00fade/i,
+    lento: /\blent|\bdemor|\binici/i, permessi: /permiss\u00f5es/i, consenti: /\bpermita\b/i }
 ];
+/* F11 (load-bearing, U-02): solo la rimozione cancella il file dell'orologio, l'aggiornamento no. La frase deve
+ * dire PRIMA di togliere e POI di rimettere, e non deve parlare di aggiornare. */
+function removesThenInstalls(txt, c) {
+  var a = String(txt).search(c.togli), b = String(txt).search(c.rimetti);
+  return a >= 0 && b > a && !c.aggiorna.test(txt);
+}
+/* il segno che l'orologio scrive al posto dei passi, fra le virgolette della lingua: U+002D, non una lineetta */
+var RE_DASH = /[\u00ab\u201c\u201e] ?- ?[\u00bb\u201d\u201c]/;
+/* D269: help_steps dice che cosa (la salute), dove (l'app Pebble, i permessi) e che cosa fare (consentire) */
+function saysAllowHealth(txt, c) {
+  return c.salute.test(txt) && /Pebble/.test(txt) && c.permessi.test(txt) && c.consenti.test(txt);
+}
 /* D176/D168: il PebbleOS minimo che help_why deve dire, uguale in tutte le lingue. Cambia con l'SDK
- * della release: qui E nelle sei colonne insieme. */
+ * della release: qui E nelle sei lingue insieme. */
 var FW_MIN = '4.44.3';
 function fwNamed(txt) {                        /* tutte le versioni nominate, nell'ordine */
   return (String(txt).match(/\d+(?:\.\d+)+/g) || []).join(' ');
 }
-var STEP3_GAP = 20;                            /* caratteri ammessi fra la negazione e il verbo */
-function langPin(code) {
-  var i;
-  for (i = 0; i < LANG_PIN.length; i++) { if (LANG_PIN[i][1] === code) { return LANG_PIN[i]; } }
-  return null;
-}
-/* «non ... aggiornare» nello stesso pezzo di frase: la negazione prima, il verbo entro 20
- * caratteri (in francese «ne la mettez pas a jour» sono 4, in italiano 1). */
-function step3Negates(txt, code) {
-  var p = langPin(code);
-  return new RegExp('(?:' + p[2] + ')[^\\n]{0,' + STEP3_GAP + '}?(?:' + p[3] + ')', 'i').test(String(txt));
-}
-function step3Removes(txt, code) { return langPin(code)[4].test(String(txt)); }
-function pinStep3(txt, code, where) {
-  check(step3Negates(txt, code),
-        'F11 ' + code + ' ' + where + ': il passo 3 NEGA l\'aggiornamento, e lo nega VICINO al verbo (' + txt + ')');
-  check(step3Removes(txt, code),
-        'F11 ' + code + ' ' + where + ': ...e dice di TOGLIERE Galleria (' + txt + ')');
-}
-
-/* Autoprova del pin (revisione UX-1): i sei passi 3 veri devono passarlo e i sei ROVESCIATI —
- * il consiglio sbagliato, che con la regola di prima passava — devono fallirlo. I testi
- * rovesciati stanno qui e non nel dizionario: sono mutanti del test, non traduzioni. */
-var STEP3_ROVESCIATO = {
-  en: 'update Galleria (do not remove it)',
-  it: 'aggiorna Galleria (non rimuoverla)',
-  de: 'aktualisiere Galleria (nicht entfernen)',
-  fr: 'mettez a jour Galleria (ne la retirez pas)',
-  es: 'actualiza Galleria (no la quites)',
-  pt: 'atualize Galleria (não remova)'
-};
-section('4f-pin. il pin del passo 3 (F11) boccia il consiglio rovesciato', function () {
-  var i, c, vero, falso;
-  for (i = 0; i < LANG_PIN.length; i++) {
-    c = LANG_PIN[i];
-    vero = Tlang(I18N[c[1]], 'fix_step_3');
-    falso = STEP3_ROVESCIATO[c[1]];
-    check(step3Negates(vero, c[1]) && step3Removes(vero, c[1]),
-          'F11 ' + c[1] + ': il passo 3 vero passa il pin («' + vero + '»)');
-    check(!step3Negates(falso, c[1]),
-          'F11 ' + c[1] + ': il rovesciato NON passa («' + falso + '»)');
-    check(step3Removes(falso, c[1]),
-          'F11 ' + c[1] + ': ...e non passa per merito della radice di «togliere», che c\'e\' anche li\'');
-    check(new RegExp(c[2], 'i').test(falso) && new RegExp(c[3], 'i').test(falso),
-          'F11 ' + c[1] + ': con la regola vecchia (negazione e verbo slegati) il rovesciato sarebbe passato');
-  }
-});
-
-/* Autoprova delle colonne 6-9 (S18/D176): i testi di oggi le passano, i vecchi fix_tail (promessa
- * «al sicuro» + «in pochi minuti (circa mezzo minuto per foto)») e i vecchi help_sync («circa
- * mezzo minuto l'una») le falliscono in tutte e sei le lingue; lo stesso per i vecchi slow_lead
- * («non perdi nessuna foto») e fix_lead («In quel caso, per sistemare:»). Come STEP3_ROVESCIATO, i testi
- * vecchi stanno qui e non nel dizionario: sono mutanti del test (copiati dalla 1.0.0). */
+/* Autoprova dei pin (S18/D176, S23/D269): i testi di oggi li passano, quelli della 1.0.0 (promessa «al sicuro», «in pochi
+ * minuti», «circa mezzo minuto l'una») e quelli rovesciati (prima rimetti poi togli; «aggiornala, non toglierla») no, in tutte e
+ * sei le lingue. Stanno qui e non nel dizionario: sono mutanti del test, non traduzioni. */
 var FIX_TAIL_VECCHIO = {
   en: 'Your photos are safe on your phone and will come back to the watch on their own in a few minutes (about half a minute per photo).',
   it: 'Le tue foto sono al sicuro nel telefono e torneranno da sole sull\'orologio in pochi minuti (circa mezzo minuto per foto).',
@@ -3938,6 +3925,15 @@ var FIX_TAIL_VECCHIO = {
   fr: 'Vos photos sont en s\u00e9curit\u00e9 sur votre t\u00e9l\u00e9phone et reviendront toutes seules sur la montre en quelques minutes (environ une demi-minute par photo).',
   es: 'Tus fotos est\u00e1n a salvo en el tel\u00e9fono y volver\u00e1n solas al reloj en unos minutos (alrededor de medio minuto por foto).',
   pt: 'Suas fotos est\u00e3o seguras no telefone e voltam sozinhas para o rel\u00f3gio em poucos minutos (cerca de meio minuto por foto).'
+};
+/* S23: i testi fino alla 1.3.0, che promettevano per primo il ritorno delle foto («tornano da sole») */
+var FIX_TAIL_TORNANO = {
+  en: 'Your photos come back to the watch on their own if the phone still has them. Open this page again: if they are gone, add them again, check the settings and tap Save.',
+  it: 'Le tue foto tornano da sole sull\'orologio, se il telefono le ha ancora. Riapri questa pagina: se non ci sono pi\u00f9, aggiungile di nuovo, controlla le impostazioni e tocca Salva.',
+  de: 'Deine Fotos kommen von allein auf die Uhr zur\u00fcck, wenn das Telefon sie noch hat. \u00d6ffne diese Seite neu: Wenn sie nicht mehr da sind, f\u00fcge sie erneut hinzu, pr\u00fcfe die Einstellungen und tippe auf Speichern.',
+  fr: 'Vos photos reviennent toutes seules sur la montre si le t\u00e9l\u00e9phone les a encore. Rouvrez cette page : si elles n\'y sont plus, ajoutez-les de nouveau, v\u00e9rifiez les r\u00e9glages et appuyez sur Enregistrer.',
+  es: 'Tus fotos vuelven solas al reloj si el tel\u00e9fono todav\u00eda las tiene. Vuelve a abrir esta p\u00e1gina: si ya no est\u00e1n, a\u00f1\u00e1delas de nuevo, revisa los ajustes y toca Guardar.',
+  pt: 'Suas fotos voltam sozinhas para o rel\u00f3gio se o telefone ainda as tiver. Reabra esta p\u00e1gina: se elas n\u00e3o estiverem mais l\u00e1, adicione-as de novo, confira as configura\u00e7\u00f5es e toque em Salvar.'
 };
 var HELP_SYNC_VECCHIO = {
   en: 'After you tap Save, photos go to the watch one at a time (about half a minute each): the watch counts 1/3, 2/3\u2026 Keep the Pebble app open until it is done.',
@@ -3947,213 +3943,90 @@ var HELP_SYNC_VECCHIO = {
   es: 'Despu\u00e9s de Guardar, las fotos pasan al reloj de una en una (alrededor de medio minuto cada una): el reloj cuenta 1/3, 2/3\u2026 Mant\u00e9n abierta la app Pebble hasta el final.',
   pt: 'Depois de Salvar, as fotos v\u00e3o para o rel\u00f3gio uma de cada vez (cerca de meio minuto cada): o rel\u00f3gio conta 1/3, 2/3\u2026 Mantenha o app Pebble aberto at\u00e9 o fim.'
 };
-var SLOW_LEAD_VECCHIO = {
-  en: 'Nothing is broken and no photo is lost: see Help, at the bottom of the page.',
-  it: 'Non \u00e8 un guasto e non perdi nessuna foto: vedi Aiuto, in fondo alla pagina.',
-  de: 'Das ist kein Defekt und kein Foto geht verloren: Siehe Hilfe unten auf der Seite.',
-  fr: 'Ce n\'est pas une panne et aucune photo n\'est perdue : voir Aide, en bas de la page.',
-  es: 'No es una aver\u00eda y no pierdes ninguna foto: mira Ayuda, al final de la p\u00e1gina.',
-  pt: 'N\u00e3o \u00e9 um defeito e nenhuma foto se perde: veja Ajuda, no fim da p\u00e1gina.'
-};
 var FIX_LEAD_VECCHIO = {
   en: 'In that case, to fix it:', it: 'In quel caso, per sistemare:', de: 'Dann so beheben:',
   fr: 'Dans ce cas, pour y rem\u00e9dier :', es: 'En ese caso, para arreglarlo:', pt: 'Nesse caso, para resolver:'
 };
-/* slow_lead non parla di foto in nessuna lingua: basta la radice (it/de/es/pt foto, en/fr photo) */
-var RE_FOTO = /foto|photo/i;
-section('4f-pin2. F06/D176 (S18): condizione, niente promesse ne\' tempi, PebbleOS minimo; i testi vecchi falliscono', function () {
-  var i, c, d, k;
-  for (i = 0; i < LANG_PIN.length; i++) {
-    c = LANG_PIN[i]; d = I18N[c[1]];
-    check(!c[6].test(Tlang(d, 'fix_tail')), 'F06 ' + c[1] + ': fix_tail di oggi senza promessa di sicurezza');
-    check(!c[7].test(Tlang(d, 'fix_tail')), 'F06 ' + c[1] + ': fix_tail di oggi senza unita\' di tempo');
-    check(!c[6].test(Tlang(d, 'help_sync')), 'F06 ' + c[1] + ': help_sync di oggi senza promessa di sicurezza');
-    check(!c[7].test(Tlang(d, 'help_sync')), 'F06 ' + c[1] + ': help_sync di oggi senza unita\' di tempo');
-    for (k = 0; k < 2; k++) {
-      check(!c[6].test(Tlang(d, ['help_why', 'slow_lead'][k], '12')),
-            'F06 ' + c[1] + ': ' + ['help_why', 'slow_lead'][k] + ' senza promessa di sicurezza');
-    }
-    check(c[8].test(Tlang(d, 'fix_tail')),
-          'F06 ' + c[1] + ': fix_tail dice la CONDIZIONE «se il telefono le ha ancora» (' + Tlang(d, 'fix_tail') + ')');
-    check(c[9].test(Tlang(d, 'fix_lead')),
-          'D176 ' + c[1] + ': fix_lead presenta la procedura come ultima risorsa (' + Tlang(d, 'fix_lead') + ')');
-    check(!RE_FOTO.test(Tlang(d, 'slow_lead')), 'D176 ' + c[1] + ': slow_lead non promette niente sulle foto');
-    contains(Tlang(d, 'help_why', '12'), 'PebbleOS ' + FW_MIN, 'D176 ' + c[1] + ': help_why, il PebbleOS minimo');
-    eq(fwNamed(Tlang(d, 'help_why', '12')), FW_MIN, 'D176 ' + c[1] + ': ...e nessun\'altra versione');
-    check(!c[8].test(FIX_TAIL_VECCHIO[c[1]]), 'F06 ' + c[1] + ': il vecchio fix_tail fallisce la col. 8 (condizione)');
-    check(!c[9].test(FIX_LEAD_VECCHIO[c[1]]), 'D176 ' + c[1] + ': il vecchio fix_lead fallisce la col. 9');
-    check(RE_FOTO.test(SLOW_LEAD_VECCHIO[c[1]]), 'D176 ' + c[1] + ': il vecchio slow_lead parlava delle foto');
-    check(c[6].test(FIX_TAIL_VECCHIO[c[1]]), 'F06 ' + c[1] + ': il vecchio fix_tail fallisce la col. 6 (promessa)');
-    check(c[7].test(FIX_TAIL_VECCHIO[c[1]]), 'F06 ' + c[1] + ': il vecchio fix_tail fallisce la col. 7 (tempi)');
-    check(c[7].test(HELP_SYNC_VECCHIO[c[1]]), 'F06 ' + c[1] + ': il vecchio help_sync fallisce la col. 7 (tempi)');
-    check(FIX_TAIL_VECCHIO[c[1]] !== Tlang(d, 'fix_tail') && HELP_SYNC_VECCHIO[c[1]] !== Tlang(d, 'help_sync'),
-          'F06 ' + c[1] + ': i mutanti sono davvero i testi VECCHI, non quelli del dizionario');
-  }
+var FIX_LEAD_ROVESCIATO = {
+  en: ['install Galleria again, then remove it from the watch', 'update Galleria (do not remove it)'],
+  it: ['installa di nuovo Galleria, poi rimuovila dall\'orologio', 'aggiorna Galleria (non rimuoverla)'],
+  de: ['installiere Galleria erneut und entferne sie dann von der Uhr', 'aktualisiere Galleria (nicht entfernen)'],
+  fr: ['r\u00e9installez Galleria, puis retirez-la de la montre', 'mettez \u00e0 jour Galleria (ne la retirez pas)'],
+  es: ['vuelve a instalar Galleria y luego qu\u00edtala del reloj', 'actualiza Galleria (no la quites)'],
+  pt: ['instale Galleria de novo e depois remova-a do rel\u00f3gio', 'atualize Galleria (n\u00e3o remova)']
+};
+/* D244: i due testi della 1.3.0 che parlavano dell'avvio lento (il titolo dell'Aiuto e l'inciso di help_why) */
+var LENTO_VECCHIO = {
+  en: ['Is Galleria slow to start?', 'or if Galleria is slow to start'],
+  it: ['Galleria si avvia lentamente?', 'o se Galleria \u00e8 lenta ad avviarsi'],
+  de: ['Startet Galleria langsam?', 'oder Galleria langsam startet'],
+  fr: ['Galleria d\u00e9marre lentement\u00a0?', 'ou si Galleria est lente \u00e0 d\u00e9marrer'],
+  es: ['\u00bfGalleria tarda en iniciarse?', 'o si Galleria tarda en iniciarse'],
+  pt: ['Galleria inicia lentamente?', 'ou se Galleria iniciar lentamente']
+};
+section('4f-pin. testi dell\'Aiuto nelle sei lingue (F06, F11, D176, D269); quelli vecchi e rovesciati falliscono', function () {
+  LANG_PIN.forEach(function (c) {
+    var d = I18N[c.l], lead = Tlang(d, 'fix_lead'), tail = Tlang(d, 'fix_tail'), virg = tail.indexOf(','), steps = Tlang(d, 'help_steps'), why = Tlang(d, 'help_why', '12');
+    ['fix_tail', 'fix_lead', 'help_sync', 'help_why', 'help_steps', 'help_btn'].forEach(function (k) {
+      check(!c.sicuro.test(Tlang(d, k, '12')), 'F06 ' + c.l + ': ' + k + ' senza promessa di sicurezza');
+      check(!c.tempo.test(Tlang(d, k, '12')), 'F06 ' + c.l + ': ' + k + ' senza unita\' di tempo');
+      check(!c.lento.test(Tlang(d, k, '12')), 'D244 ' + c.l + ': ' + k + ' non parla di avvio lento (' + Tlang(d, k, '12') + ')');
+    });
+    check(removesThenInstalls(lead, c), 'F11 ' + c.l + ': fix_lead dice di togliere e poi rimettere, non di aggiornare (' + lead + ')');
+    check(c.ultima.test(lead), 'D176 ' + c.l + ': fix_lead e\' l\'ultima risorsa (' + lead + ')');
+    check(c.condizione.test(tail), 'F06 ' + c.l + ': fix_tail dice che si possono perdere le foto, di tutti gli orologi (' + tail + ')');
+    check(saysAllowHealth(steps, c), 'D269 ' + c.l + ': help_steps dice di consentire i dati sulla salute nei permessi dell\'app Pebble (' + steps + ')');
+    check(RE_DASH.test(steps), 'D269 ' + c.l + ': help_steps mostra il trattino U+002D (' + steps + ')');
+    check(!/[\u2010-\u2015\u2212]/.test(steps), 'D269 ' + c.l + ': ...e nessun\'altra lineetta');
+    contains(why, 'PebbleOS ' + FW_MIN, 'D176 ' + c.l + ': help_why, il PebbleOS minimo');
+    eq(fwNamed(why), FW_MIN, 'D176 ' + c.l + ': ...e nessun\'altra versione');
+    check(c.aggiorna.test(why), 'D176 ' + c.l + ': help_why dice di aggiornare PebbleOS');
+    /* i mutanti */
+    LENTO_VECCHIO[c.l].forEach(function (v) { check(c.lento.test(v), 'D244 ' + c.l + ': il pin vede tornare «' + v + '»'); });
+    ['salute', 'permessi', 'consenti'].forEach(function (f) {
+      check(!saysAllowHealth(steps.replace(c[f], '\u2026'), c), 'D269 ' + c.l + ': senza «' + f + '» il pin cade');
+    });
+    check(!saysAllowHealth(steps.replace(/Pebble/g, '\u2026'), c), 'D269 ' + c.l + ': ...e neppure senza l\'app Pebble');
+    check(!removesThenInstalls(FIX_LEAD_ROVESCIATO[c.l][0], c), 'F11 ' + c.l + ': «prima rimetti, poi togli» non passa');
+    check(!removesThenInstalls(FIX_LEAD_ROVESCIATO[c.l][1], c), 'F11 ' + c.l + ': «aggiornala, non toglierla» non passa');
+    check(!removesThenInstalls(lead + ' ' + FIX_LEAD_ROVESCIATO[c.l][1], c), 'F11 ' + c.l + ': ...neppure in coda alla frase giusta');
+    check(!c.condizione.test(FIX_TAIL_VECCHIO[c.l]), 'F06 ' + c.l + ': il fix_tail della 1.0.0 non diceva che le foto si possono perdere');
+    check(!c.condizione.test(FIX_TAIL_TORNANO[c.l]), 'F06 ' + c.l + ': ...e «tornano da sole» della 1.3.0 nemmeno');
+    /* in tutte e sei le lingue «per tutti gli orologi» sta dopo la prima virgola: le due meta' servono insieme */
+    check(virg > 0 && !c.condizione.test(tail.slice(0, virg)), 'F06 ' + c.l + ': senza «per tutti gli orologi» il pin cade');
+    check(virg > 0 && !c.condizione.test(tail.slice(virg)), 'F06 ' + c.l + ': ...e senza «si possono perdere le foto» pure');
+    check(c.sicuro.test(FIX_TAIL_VECCHIO[c.l]), 'F06 ' + c.l + ': il vecchio fix_tail prometteva sicurezza');
+    check(c.tempo.test(FIX_TAIL_VECCHIO[c.l]), 'F06 ' + c.l + ': il vecchio fix_tail dava tempi');
+    check(c.tempo.test(HELP_SYNC_VECCHIO[c.l]), 'F06 ' + c.l + ': il vecchio help_sync dava tempi');
+    check(!c.ultima.test(FIX_LEAD_VECCHIO[c.l]), 'D176 ' + c.l + ': il vecchio fix_lead non era l\'ultima risorsa');
+    check(!RE_DASH.test(steps.replace(/-(?=[ ]?[\u00bb\u201d\u201c])/, '\u2013')), 'D269 ' + c.l + ': con una lineetta U+2013 il pin cade');
+  });
+  /* lo stesso segno che scrive il C: se un giorno l'orologio cambia simbolo, il testo va cambiato insieme */
+  check(/snprintf\(s_steps_buf, sizeof\(s_steps_buf\), "-"\);/.test(
+        fs.readFileSync(path.join(__dirname, '..', 'src', 'c', 'ui_time.c'), 'utf8')), 'D269: ui_time.c scrive «-» quando i passi non si leggono');
 });
 
-section('4f. v1.9 avviso di avvio lento (#slow) e sezione Aiuto (#help)', function () {
-  /* --- soglia proporzionale alle foto, in page_core (logica pura; revisione F04) ---
-   * OPEN_MS comprende la ricerca della chiave 0, cioe' una scansione del file persist: il tempo
-   * "normale" cresce con le foto tenute sull'orologio, quindi la soglia e' 400 + 100 x foto. */
-  eq(C.SLOW_BASE_MS, 400, 'soglia: base 400 ms (orologio senza foto)');
-  eq(C.SLOW_PER_PHOTO_MS, 100, 'soglia: 100 ms per ogni foto valida');
-  eq(C.SLOW_OPEN_MS, undefined, 'la vecchia soglia fissa non esiste piu\'');
-  eq(C.slowThresholdMs(null), 400, 'soglia: nessuno snapshot -> 400 ms');
-  eq(C.slowThresholdMs({}), 400, 'soglia: snapshot senza slots -> 400 ms');
-  eq(C.slowThresholdMs({ slots: 'x' }), 400, 'soglia: slots non un array -> 400 ms');
-  eq(C.slowThresholdMs(watchOf(0)), 400, 'soglia: 0 foto -> 400 ms');
-  eq(C.slowThresholdMs(watchOf(4)), 800, 'soglia: 4 foto -> 800 ms');
-  eq(C.slowThresholdMs(watchOf(12)), 1600, 'soglia: 12 foto (album pieno) -> 1600 ms');
-  eq(C.slowThresholdMs({ slots: [null, { state: 1 }, { state: 0 }, { state: 1, crc: 5 }] }), 600,
-     'soglia: contati solo gli slot con state 1 (le voci vuote non contano)');
-  eq(C.slowThresholdMs({ slots: watchOf(12).slots.concat(watchOf(8).slots) }), 1600,
-     'soglia: mai oltre i 12 slot, anche con un array piu\' lungo');
-  eq(C.secondsText(2150), '2,2', 'secondsText: 2150 ms -> "2,2"');
-  eq(C.secondsText(1001), '1,0', 'secondsText: 1001 ms -> "1,0" (mai "1")');
-  eq(C.secondsText(0), '0,0', 'secondsText: 0');
-  eq(C.slowSeconds(null), null, 'slowSeconds: nessuno snapshot -> null');
-  eq(C.slowSeconds({ openMs: null }), null, 'slowSeconds: openMs null (orologio vecchio) -> null');
-  eq(C.slowSeconds({}), null, 'slowSeconds: openMs assente -> null');
-  eq(C.slowSeconds(watchOf(12)), null, 'slowSeconds: album pieno ma openMs assente -> null');
-  eq(C.slowSeconds({ openMs: 0 }), null, 'slowSeconds: 0 (non misurato/istantaneo) -> null');
-  /* 0 foto: soglia 400 */
-  eq(C.slowSeconds(watchOf(0, 400)), null, 'slowSeconds: 0 foto, 400 ms (sulla soglia) -> nessun avviso');
-  eq(C.slowSeconds(watchOf(0, 401)), '0,4', 'slowSeconds: 0 foto, 401 ms -> avviso');
-  /* 4 foto: soglia 800; misure di campo 90 ms (file nuovo) e 2.145 ms (file gonfio) */
-  eq(C.slowSeconds(watchOf(4, 90)), null, 'slowSeconds: 4 foto, file nuovo (90 ms) -> nessun avviso');
-  eq(C.slowSeconds(watchOf(4, 800)), null, 'slowSeconds: 4 foto, 800 ms (sulla soglia) -> nessun avviso');
-  eq(C.slowSeconds(watchOf(4, 801)), '0,8', 'slowSeconds: 4 foto, 801 ms -> avviso');
-  eq(C.slowSeconds(watchOf(4, 2145)), '2,1', 'slowSeconds: 4 foto, file gonfio (2145 ms) -> avviso');
-  /* 12 foto sane: 650-1.200 ms stimati devono restare sotto la soglia di 1.600 (F07) */
-  eq(C.slowSeconds(watchOf(12, 650)), null, 'slowSeconds: 12 foto sane (650 ms) -> nessun avviso');
-  eq(C.slowSeconds(watchOf(12, 1200)), null, 'slowSeconds: 12 foto sane (1200 ms) -> nessun avviso');
-  eq(C.slowSeconds(watchOf(12, 1600)), null, 'slowSeconds: 12 foto, 1600 ms (sulla soglia) -> nessun avviso');
-  eq(C.slowSeconds(watchOf(12, 1601)), '1,6', 'slowSeconds: 12 foto, 1601 ms -> avviso');
-  /* lo stesso openMs vale o non vale un avviso a seconda delle foto */
-  eq(C.slowSeconds(watchOf(2, 1000)), '1,0', 'slowSeconds: 1000 ms con 2 foto -> avviso');
-  eq(C.slowSeconds(watchOf(12, 1000)), null, 'slowSeconds: gli stessi 1000 ms con 12 foto -> nessun avviso');
-  /* normWatch: il campo arriva dallo stato dell'hash, con i valori strani neutralizzati */
-  eq(C.decodeState('#' + hashOf(stateEmery())).watch.openMs, null, 'normWatch: snapshot senza openMs -> null');
-  (function () {
-    var st = stateEmery(); st.watch.openMs = 2150;
-    eq(C.decodeState('#' + hashOf(st)).watch.openMs, 2150, 'normWatch: openMs letto dall\'hash');
-    st.watch.openMs = -5;
-    eq(C.decodeState('#' + hashOf(st)).watch.openMs, null, 'normWatch: openMs negativo -> null');
-    st.watch.openMs = 'x';
-    eq(C.decodeState('#' + hashOf(st)).watch.openMs, null, 'normWatch: openMs non numerico -> null');
-    /* la soglia si calcola sullo stato normalizzato dell'hash come sullo snapshot grezzo */
-    eq(C.slowThresholdMs(C.decodeState('#' + hashOf(stateEmery())).watch), 600,
-       'soglia dallo stato dell\'hash: le 2 foto valide di stateEmery -> 600 ms');
-  })();
-
-  /* --- avviso nascosto: file sano, campo assente, orologio vecchio, sotto o sulla soglia --- */
-  [[0, null, 'openMs 0'], ['via', null, 'campo assente'], [null, null, 'openMs null'],
-   [599, null, 'openMs 599 con 2 foto'], [600, null, 'openMs 600, sulla soglia con 2 foto'],
-   [400, 0, 'openMs 400 senza foto (sulla soglia)'], [90, 4, 'openMs 90 con 4 foto (file nuovo)'],
-   [800, 4, 'openMs 800 con 4 foto (sulla soglia)'], [1200, 12, 'openMs 1200 con 12 foto sane'],
-   [1600, 12, 'openMs 1600 con 12 foto (sulla soglia)']].forEach(function (c) {
-    var h = pageOpenMs(c[0], c[1] === null ? undefined : c[1]);
-    eq(h.disp('slow'), 'none', 'avviso nascosto con ' + c[2]);
-    eq(h.txt('slowLead'), '', 'nessun testo dell\'avviso con ' + c[2]);
-    eq(h.txt('slowFix'), '', 'nessuna procedura nell\'avviso con ' + c[2]);
-    /* D81: l'Aiuto si apre da solo SOLO quando l'avviso c'e' */
-    eq(h.disp('helpBody'), 'none', 'senza avviso l\'Aiuto resta ripiegato con ' + c[2]);
-    eq(h.env.scrolls.length, 0, 'senza avviso nessuno scorrimento all\'avvio con ' + c[2]);
+section('4f. sezione Aiuto (#help); nessun avviso di avvio lento (D244)', function () {
+  /* D244: per quanto lento sia stato l'avvio, la pagina e' sempre la stessa */
+  [0, 2145, 65535].forEach(function (ms) {
+    var h = pageOpenMs(ms);
+    eq(h.disp('helpBody'), 'none', 'openMs ' + ms + ': l\'Aiuto parte ripiegato');
+    eq(h.el('helpBtn').attrs['aria-expanded'], 'false', 'openMs ' + ms + ': ...e il pulsante lo dice');
+    eq(h.env.scrolls.length, 0, 'openMs ' + ms + ': nessuno scorrimento all\'avvio');
+    eq(h.disp('status'), 'none', 'openMs ' + ms + ': nessun avviso di stato');
   });
-  (function () {                                     /* hash assente: nessuno snapshot, nessun avviso */
-    var h = loadPage({ hash: '' });
-    eq(h.disp('slow'), 'none', 'stato non ricevuto: avviso nascosto');
-    check(h.disp('help') !== 'none', 'stato non ricevuto: l\'Aiuto resta disponibile');
-  })();
-
-  /* --- avviso visibile: appena sopra la soglia con 0, 2 e 12 foto --- */
-  [[401, 0, '0,4'], [601, 2, '0,6'], [1601, 12, '1,6']].forEach(function (c) {
-    var h = pageOpenMs(c[0], c[1]), lead = h.txt('slowLead');
-    eq(h.disp('slow'), '', 'openMs ' + c[0] + ' con ' + c[1] + ' foto: avviso visibile');
-    /* U-03/D81: l'avviso e' la sola frase del dizionario, con i secondi al posto di {0} */
-    eq(lead, Tit('slow_lead', c[2]), 'openMs ' + c[0] + ': l\'avviso e\' slow_lead con "' + c[2] + '"');
-    eq(h.txt('slowFix'), '', 'openMs ' + c[0] + ': la procedura NON sta piu\' nell\'avviso (D81)');
-    eq(h.disp('helpBody'), '', 'openMs ' + c[0] + ': con l\'avviso l\'Aiuto e\' gia\' aperto');
-    eq(h.env.scrolls.length, 0, 'openMs ' + c[0] + ': ...ma senza scorrere la pagina all\'avvio (D81)');
-  });
-  /* il caso di campo: 4 foto e file gonfio di record morti (run_s8_09_new.log, open = 2145 ms).
-   * U-03/D81: l'avviso e' ridotto a una frase + un pulsantino «Aiuto»; la procedura sta una
-   * volta sola, nella sezione Aiuto, che con l'avviso e' gia' aperta (senza scroll all'avvio). */
-  (function () {
-    var h = pageOpenMs(2145, 4), lead = h.txt('slowLead'), passi = liTexts(h.el('helpFix')), fix = h.txt('helpFix');
-    eq(h.disp('slow'), '', 'openMs 2145 con 4 foto: avviso visibile');
-    eq(h.el('slow').className, 'warn', 'l\'avviso usa la classe warn');
-    eq(lead, Tit('slow_lead', '2,1'), 'testo dell\'avviso con i secondi: ' + lead);
-    eq(h.txt('slowFix'), '', 'D81: #slowFix resta VUOTO (la procedura non si ripete)');
-    eq(h.el('slowFix').children.length, 0, 'D81: e non ci si costruisce dentro nemmeno un nodo');
-    eq(h.disp('helpBody'), '', 'D81: con l\'avviso l\'Aiuto e\' gia\' aperto');
-    eq(h.el('helpBtn').attrs['aria-expanded'], 'true', 'D81: e il pulsante dell\'Aiuto lo dice');
-    eq(h.env.scrolls.length, 0, 'D81: nessuno scorrimento all\'avvio');
-    eq(passi.length, 4, 'procedura in 4 passi, nell\'Aiuto');
-    eq(passi[0], Tit('fix_step_1'), '1) primo passo dal dizionario');
-    eq(passi[1], Tit('fix_step_2'), '2) secondo passo dal dizionario');
-    eq(passi[2], Tit('fix_step_3'), '3) terzo passo dal dizionario');
-    pinStep3(passi[2], 'it', '3) Aiuto con avviso');        /* F11, pin load-bearing (U-02) */
-    eq(passi[3], Tit('fix_step_4'), '4) quarto passo dal dizionario');
-    contains(fix, Tit('fix_tail'), 'la coda e\' quella del dizionario');
-    /* F06 (pin load-bearing, U-02; riscritto in S18/D176): le foto tornano da sole solo SE il
-     * telefono le ha ancora (con l'app Pebble 2.0 la rimozione puo' cancellare anche i dati del
-     * telefono, issue mobileapp #496): il testo lo dice come condizione, non promette che siano
-     * «al sicuro» e non da' tempi. Restano letterali di proposito. */
-    check(fix.indexOf('se il telefono le ha ancora') >= 0, 'F06: il ritorno e\' una condizione ("se il telefono le ha ancora"): ' + fix);
-    check(fix.indexOf('al sicuro') < 0, 'F06: niente promessa "al sicuro"');
-    check(!/minut|second/i.test(fix), 'F06: nessuna unita\' di tempo nella procedura');
-    check(fix.indexOf('circa un minuto') < 0, 'F06: niente promessa di "circa un minuto"');
-    /* il pulsantino dell'avviso: riusa sec_help, apre l'Aiuto e porta la sezione in vista */
-    eq(h.txt('slowHelpBtn'), Tit('sec_help'), 'D81: il pulsantino dice «Aiuto» (chiave sec_help)');
-    h.click('slowHelpBtn');
-    eq(h.disp('helpBody'), '', 'D81: dopo il tocco l\'Aiuto e\' (resta) aperto');
-    eq(h.el('helpBtn').attrs['aria-expanded'], 'true', 'D81: aria-expanded di #helpBtn a true');
-    eq(h.env.scrolls.length, 1, 'D81: il tocco porta in vista l\'Aiuto, una volta sola');
-    eq(h.env.scrolls[0].id, 'help', 'D81: si porta in vista la SEZIONE #help (niente href="#help")');
-    /* l'avviso non tocca il resto della pagina */
-    eq(h.disp('status'), 'none', 'avviso di stato ancora nascosto');
-    check(h.kbNum() >= 0, 'contatore KB calcolato lo stesso');
-  })();
-  /* il pulsantino c'e' anche quando l'Aiuto e' chiuso? no: senza avviso il riquadro e' nascosto,
-   * ma il nodo resta nel markup e non deve fare niente di suo (nessuno scroll, nessun errore) */
+  check(loadPage({ hash: '' }).disp('help') !== 'none', 'stato non ricevuto: l\'Aiuto resta disponibile');
   (function () {
     var h = pageOpenMs(0);
-    eq(h.disp('slow'), 'none', 'senza avvio lento il riquadro e\' nascosto');
-    eq(h.disp('helpBody'), 'none', 'e l\'Aiuto parte ripiegato');
-    h.click('slowHelpBtn');                                 /* il nodo c'e' comunque: deve reggere */
-    eq(h.disp('helpBody'), '', 'il pulsantino apre l\'Aiuto anche a riquadro nascosto');
-    eq(h.env.scrolls[0].id, 'help', 'e porta in vista #help');
-  })();
-
-  /* --- sezione Aiuto: sempre presente, ripiegabile, stesso rimedio --- */
-  (function () {
-    var h = pageOpenMs(0), passi;
-    check(h.disp('help') !== 'none', 'la sezione Aiuto è sempre visibile');
-    eq(h.disp('helpBody'), 'none', 'il corpo dell\'Aiuto parte ripiegato');
-    eq(h.el('helpBtn').textContent, Tit('help_btn'), 'titolo/pulsante dell\'Aiuto');
-    eq(h.env.scrolls.length, 0, '#42 con l\'Aiuto chiuso non si e\' ancora scorso');
+    check(h.disp('help') !== 'none', 'la sezione Aiuto e\' sempre visibile');
+    eq(h.el('helpBtn').textContent, Tit('help_btn'), 'pulsante dell\'Aiuto');
     h.click('helpBtn');
     eq(h.disp('helpBody'), '', 'un tocco apre l\'Aiuto');
     eq(h.el('helpBtn').attrs['aria-expanded'], 'true', 'aria-expanded true da aperto');
-    /* #42: l'Aiuto e' l'ultima sezione sopra il footer fisso: aprendolo lo si porta in vista */
     eq(h.env.scrolls.length, 1, '#42 aprendo l\'Aiuto si scorre una volta sola');
     eq(h.env.scrolls[0].id, 'helpBody', '#42 si porta in vista #helpBody');
     eqJson(h.env.scrolls[0].opt, { block: 'start' }, '#42 opzione {block: "start"}');
     eq(h.env.scrolls[0].disp, '', '#42 chiamata quando il pannello e\' gia\' visibile');
-    passi = liTexts(h.el('helpFix'));
-    eq(passi.length, 4, 'Aiuto: la stessa procedura in 4 passi');
-    eq(passi[2], Tit('fix_step_3'), 'Aiuto: il terzo passo dal dizionario');
-    pinStep3(passi[2], 'it', 'Aiuto');                     /* F11, pin load-bearing (U-02) */
-    contains(h.txt('helpFix'), Tit('fix_tail'), 'Aiuto: la stessa coda');
-    check(h.txt('helpFix').indexOf('se il telefono le ha ancora') >= 0,
-          'F06: Aiuto, la stessa condizione "se il telefono le ha ancora"');
-    /* U-15: la spiegazione e' quella del dizionario, parola per parola, con il massimo delle
-     * foto al posto di {0} (il vecchio pin — «non dice più di rado», «e' lunga» — lasciava
-     * passare qualunque altro testo, segnaposto non sostituito compreso). Che il testo non
-     * prometta una frequenza diversa lo garantisce il gate sulle sei colonne di messages.json. */
-    eq(h.txt('helpWhy'), Tit('help_why', C.MAX_SLOTS),
-       'Aiuto: la spiegazione dal dizionario, con {0} = il massimo delle foto');
     h.click('helpBtn');
     eq(h.disp('helpBody'), 'none', 'un secondo tocco lo richiude');
     eq(h.el('helpBtn').attrs['aria-expanded'], 'false', 'aria-expanded false da chiuso');
@@ -4162,62 +4035,20 @@ section('4f. v1.9 avviso di avvio lento (#slow) e sezione Aiuto (#help)', functi
     eq(h.disp('helpBody'), '', 'si riapre (nessuno stato bloccato)');
     eq(h.env.scrolls.length, 2, '#42 riaprendolo si scorre di nuovo');
   })();
-  /* U-15: la riga sulla sincronizzazione e' il primo paragrafo dell'Aiuto, si legge con il
-   * corpo ancora ripiegato e segue la lingua come tutto il resto della pagina. */
-  (function () {
-    var h = pageOpenMs(0), p = helpSyncNode(h);
-    eq(h.el('help').children.indexOf(p), 1, 'help_sync: primo paragrafo, subito dopo l\'h2');
+  (function () {                                    /* i testi a schermo seguono la lingua, nelle sei */
+    var h = pageOpenMs(0), i, c, d;
     eq(h.disp('helpBody'), 'none', 'help_sync: si legge con l\'Aiuto ancora ripiegato');
-    eq(p.textContent, Tit('help_sync'), 'help_sync: il testo viene dal dizionario');
-    h.select('s_lang', '1');
-    eq(p.textContent, Ten('help_sync'), 'help_sync: in inglese');
-    h.select('s_lang', '3');
-    eq(p.textContent, Tde('help_sync'), 'help_sync: in tedesco');
-    h.select('s_lang', '6');
-    eq(p.textContent, Tpt('help_sync'), 'help_sync: in portoghese');
-  })();
-  /* U-03/D81: con l'avviso l'Aiuto e' GIA' aperto all'avvio (senza scroll) e la procedura si
-   * legge senza toccare niente; il pulsante resta un interruttore normale. */
-  (function () {
-    var h = pageOpenMs(2145, 4);
-    eq(h.disp('helpBody'), '', 'Aiuto gia\' aperto con l\'avviso visibile, senza toccare niente');
-    eq(h.env.scrolls.length, 0, 'D81: e senza scorrere la pagina all\'avvio');
-    eqJson(liTexts(h.el('helpFix')), [Tit('fix_step_1'), Tit('fix_step_2'), Tit('fix_step_3'), Tit('fix_step_4')],
-           'Aiuto con avviso: i 4 passi parola per parola');
-    h.click('helpBtn');
-    eq(h.disp('helpBody'), 'none', 'il pulsante lo richiude come sempre');
-    eq(h.el('helpBtn').attrs['aria-expanded'], 'false', 'aria-expanded false da chiuso');
-    eq(h.env.scrolls.length, 0, '#42 chiudendo non si scorre');
-    h.click('helpBtn');
-    eq(h.disp('helpBody'), '', 'e si riapre');
-    eq(h.env.scrolls[0].id, 'helpBody', '#42 riaprendolo si scorre anche con l\'avviso visibile');
-  })();
-  /* F11 e F06 in tutte e sei le lingue (U-02): i due fatti load-bearing dell'Aiuto non
-   * dipendono dall'italiano. Sostituiscono i vecchi pin letterali del passo 3. S18: F06 anche
-   * con le colonne 6 (promessa di sicurezza) e 7 (tempi) sul testo A SCHERMO della procedura e
-   * della riga help_sync, la col. 6 anche su help_why, la col. 8 (condizione) sulla procedura e
-   * il PebbleOS minimo su help_why. */
-  (function () {
-    var h = pageOpenMs(0), i, c, passi, fix, sync;
+    eq(h.el('help').children.indexOf(helpSyncNode(h)), 1, 'help_sync: primo paragrafo, subito dopo l\'h2');
     for (i = 0; i < LANG_PIN.length; i++) {
-      c = LANG_PIN[i];
-      h.select('s_lang', c[0]);
-      passi = liTexts(h.el('helpFix'));
-      fix = h.txt('helpFix'); sync = helpSyncNode(h).textContent;
-      eq(passi.length, 4, 'F11 ' + c[1] + ': la procedura ha 4 passi');
-      pinStep3(passi[2], c[1], 'Aiuto');
-      check(!c[5].test(fix), 'F06 ' + c[1] + ': nessuna promessa di "circa un minuto"');
-      eq(sync, Tlang(I18N[c[1]], 'help_sync'), 'F06 ' + c[1] + ': help_sync a schermo nella lingua scelta');
-      check(!c[6].test(fix), 'F06 ' + c[1] + ': Aiuto senza promessa di sicurezza (' + fix + ')');
-      check(!c[6].test(sync), 'F06 ' + c[1] + ': help_sync senza promessa di sicurezza');
-      check(!c[6].test(h.txt('helpWhy')), 'F06 ' + c[1] + ': help_why senza promessa di sicurezza');
-      check(c[8].test(fix), 'F06 ' + c[1] + ': Aiuto con la condizione «se il telefono le ha ancora» (' + fix + ')');
-      contains(h.txt('helpWhy'), 'PebbleOS ' + FW_MIN, 'D176 ' + c[1] + ': il PebbleOS minimo a schermo');
-      check(!c[7].test(fix), 'F06 ' + c[1] + ': Aiuto senza unita\' di tempo (' + fix + ')');
-      check(!c[7].test(sync), 'F06 ' + c[1] + ': help_sync senza unita\' di tempo (' + sync + ')');
+      c = LANG_PIN[i]; d = I18N[c.l];
+      h.select('s_lang', c.n);
+      eq(h.txt('helpBtn'), Tlang(d, 'help_btn'), c.l + ': il pulsante');
+      eq(helpSyncNode(h).textContent, Tlang(d, 'help_sync'), c.l + ': help_sync a schermo');
+      eq(h.txt('helpWhy'), Tlang(d, 'help_why', String(C.MAX_SLOTS)), c.l + ': help_why a schermo, con {0} = il massimo delle foto');
+      eq(h.txt('helpSteps'), Tlang(d, 'help_steps'), c.l + ': help_steps a schermo');
+      eq(h.txt('helpFix'), Tlang(d, 'fix_lead') + Tlang(d, 'fix_tail'), c.l + ': la procedura a schermo');
     }
   })();
-
   /* #42 guardato: DOM senza scrollIntoView (WebView vecchia) e scrollIntoView che lancia */
   (function () {
     var h = pageOpenMs(0), threw = false, called = 0, h2;
@@ -4486,10 +4317,10 @@ section('4g. S8-stile: stile cifre (digit_style) e font 0..5', function () {
   hu.select('s_digit_style', '1');
   eq(hu.disp('styleFlintHelp'), '', 'Duo scollegato: tornando al contorno l\'avviso ricompare');
 
-  /* controprove a fmt 1: orologio scollegato di cui si sa solo che e' a colori (o niente) ed emery
-   * collegato. Nessuna regola del Duo, anche con lo stile a contorno: e' il comportamento di prima */
-  [['sconosciuta', 'unknown'], ['emery', 'emery']].forEach(function (c) {
-    var w = c[1] + ' + fmt 1: ', k = loadPage({ state: mkState({ platform: c[0], fmt: 1, settingsSet: true,
+  /* controprove a fmt 1 e, da S23, a fmt 3 (Round 2 collegato o scollegato): orologio scollegato di cui si sa solo
+   * che e' a colori (o niente) ed emery collegato. Nessuna regola del Duo, anche con lo stile a contorno: e' il comportamento di prima */
+  [['sconosciuta', 'unknown', 1], ['emery', 'emery', 1], ['gabbro', 'gabbro', 3], ['sconosciuta', 'unknown', 3]].forEach(function (c) {
+    var w = c[1] + ' + fmt ' + c[2] + ': ', k = loadPage({ state: mkState({ platform: c[0], fmt: c[2], settingsSet: true,
                                                                  settings: { font: 0, digit_style: 2 } }),
                                                 search: DEV_SEARCH });
     eq(k.G.state.platform, c[1], w + 'piattaforma');
@@ -4527,7 +4358,7 @@ function pageShownRef(s, f) {
   }
   return o;
 }
-section('4h. D178: Salva senza tocchi = album.pageShownSettings (720 combinazioni)', function () {
+section('4h. D178: Salva senza tocchi = album.pageShownSettings (1.080 combinazioni)', function () {
   var album = require(path.join(__dirname, '..', 'src', 'pkjs', 'album.js'));
   var f, la, fo, st, co, s, prima, h, got, n = 0, moved = 0, badRef = [], badAlbum = [], mutated = 0;
   /* gli altri campi tutti fuori dal valore di fabbrica: un campo perso o rimesso al default si vede */
@@ -4538,10 +4369,10 @@ section('4h. D178: Salva senza tocchi = album.pageShownSettings (720 combinazion
     return SETTINGS_KEYS.filter(function (k) { return !b || a[k] !== b[k]; })
       .map(function (k) { return k + ' ' + a[k] + '/' + (b ? b[k] : '-'); }).join(' ');
   }
-  for (f = 1; f <= 2; f++) {
+  for (f = 1; f <= 3; f++) {
     for (la = 0; la <= 2; la++) { for (fo = 0; fo <= 5; fo++) { for (st = 0; st <= 3; st++) { for (co = 0; co <= 4; co++) {
       s = clone(base); s.layout = la; s.font = fo; s.digit_style = st; s.text_color = co;
-      h = loadPage({ state: mkState({ platform: f === 2 ? 'flint' : 'emery', fmt: f, dev: false, settings: s }),
+      h = loadPage({ state: mkState({ platform: ['emery', 'flint', 'gabbro'][f - 1], fmt: f, dev: false, settings: s }),
                      search: '', protocol: 'data:', preview: false });
       h.click('save');
       got = (h.navs.length === 1) ? JSON.parse(decodeURIComponent(h.navs[0].slice('pebblejs://close#'.length))).settings : {};
@@ -4557,7 +4388,7 @@ section('4h. D178: Salva senza tocchi = album.pageShownSettings (720 combinazion
       }
     } } } }
   }
-  eq(n, 720, 'D178: provate tutte le combinazioni');
+  eq(n, 1080, 'D178: provate tutte le combinazioni');
   check(moved > 0 && moved < n, 'D178: le regole cambiano qualcosa in alcune combinazioni e non in tutte (' + moved + ')');
   eq(badRef.length, 0, 'D178: la pagina segue le tre regole del contratto (fmt,layout,font,stile,colore: pagina/atteso) ' +
      badRef.slice(0, 4).join('; '));
@@ -5511,9 +5342,9 @@ section('7e. U-11 (D86): i quattro «automatico» e i colori che su Duo non esis
      'Duo scollegato: e sul blu');
   hu.select('s_text_color', '4');
   eq(hu.el('s_text_color').value, '2', 'Duo scollegato: al change il blu diventa nero');
-  /* controprove a fmt 1 (scollegato a colori, emery): il giallo resta e nessuna voce si spegne */
-  [['sconosciuta', 'unknown'], ['emery', 'emery']].forEach(function (c) {
-    var w = c[1] + ' + fmt 1: ', k = loadPage({ state: mkState({ platform: c[0], fmt: 1, settingsSet: true,
+  /* controprove a fmt 1 e 3 (scollegato a colori, emery, Round 2): il giallo resta e nessuna voce si spegne */
+  [['sconosciuta', 'unknown', 1], ['emery', 'emery', 1], ['gabbro', 'gabbro', 3], ['sconosciuta', 'unknown', 3]].forEach(function (c) {
+    var w = c[1] + ' + fmt ' + c[2] + ': ', k = loadPage({ state: mkState({ platform: c[0], fmt: c[2], settingsSet: true,
                                                                  settings: { text_color: 3 } }), search: DEV_SEARCH });
     eq(k.G.state.platform, c[1], w + 'piattaforma');
     eq(k.el('s_text_color').value, '3', w + 'il giallo resta');
@@ -5608,7 +5439,7 @@ section('8a. U-04 (D109): «Un momento…» mentre la foto si carica', function 
 });
 
 section('8b. U-05 (D110-D112): la ✕ vuole due tocchi, e ogni altra azione disarma', function () {
-  var h = loadPage({ state: stateEmery(), search: DEV_SEARCH }), G = h.G;   /* tessere [3, 0, 5, 9*] */
+  var h = loadPage({ state: stateOwn(), search: DEV_SEARCH }), G = h.G;   /* tessere [3, 0, 5, 9*] */
   var pos9, nm, arm;
   eq(G.armDel, null, 'D110 all\'avvio nessuna ✕ e\' armata');
   eq(h.el('del_0').className, '', 'D110 la ✕ a riposo non ha classi');
@@ -5646,7 +5477,7 @@ section('8b. U-05 (D110-D112): la ✕ vuole due tocchi, e ogni altra azione disa
   eqJson(G.deleted, [3, 9], 'D110 anche l\'estranea vuole due tocchi');
 
   /* una foto nuova: stesso giro, ma il secondo tocco la scarta (msg_new_dropped) */
-  var hn = loadPage({ state: stateEmery(), search: DEV_SEARCH });
+  var hn = loadPage({ state: stateOwn(), search: DEV_SEARCH });
   hn.chooseFile('nuova.jpg'); hn.timers.run(); hn.click('addOk');
   nm = hn.G.added[0].slot;
   hn.click('del_' + nm);
@@ -5658,7 +5489,7 @@ section('8b. U-05 (D110-D112): la ✕ vuole due tocchi, e ogni altra azione disa
   eq(hn.txt('msg'), Tit('msg_new_dropped'), 'D110 ...con il messaggio delle foto nuove');
 
   /* --- disarmo: ogni altra azione toglie l'arma e pulisce il messaggio (D110) --- */
-  var h2 = loadPage({ state: stateEmery(), search: DEV_SEARCH });
+  var h2 = loadPage({ state: stateOwn(), search: DEV_SEARCH });
   h2.click('del_0');
   eq(h2.G.armDel, 0, 'D110 armata');
   h2.click('down_3');
@@ -5689,7 +5520,7 @@ section('8b. U-05 (D110-D112): la ✕ vuole due tocchi, e ogni altra azione disa
   eq(h2.el('del_0').className, '', 'D110 ...e la ✕ torna a riposo');
 
   /* il disarmo cancella SOLO il messaggio dell'arma, non uno qualunque */
-  var h3 = loadPage({ state: stateEmery(), search: DEV_SEARCH });
+  var h3 = loadPage({ state: stateOwn(), search: DEV_SEARCH });
   h3.click('del_0'); h3.click('del_0');
   eq(h3.txt('msg'), Tit('msg_removed'), 'controprova: il messaggio dell\'eliminazione');
   h3.click('down_3');
@@ -5701,7 +5532,7 @@ section('8b. U-05 (D110-D112): la ✕ vuole due tocchi, e ogni altra azione disa
    * capo. Il DOM finto non ha focus(): qui gliene si mette uno per la durata del caso (e lo si
    * toglie subito dopo, perche' page.js ne chiama un altro su #helpBtn e le altre sezioni
    * contano di non averlo). */
-  var hfoc = loadPage({ state: stateEmery(), search: DEV_SEARCH }), focused = [];
+  var hfoc = loadPage({ state: stateOwn(), search: DEV_SEARCH }), focused = [];
   El.prototype.focus = function () { focused.push(this.id); };
   hfoc.click('del_0');
   eqJson(focused, ['del_0'], 'G07 armando la ✕ il fuoco torna sulla STESSA ✕, ora armata');
@@ -5717,7 +5548,7 @@ section('8b. U-05 (D110-D112): la ✕ vuole due tocchi, e ogni altra azione disa
   /* UX-3 rev (G32): l'occhio e' «un'altra azione» come le frecce e le impostazioni (D110), non
    * un'eccezione: senza il disarmo resterebbe a schermo «tocca di nuovo ✕ per togliere …»
    * mentre la vista scorre sull'anteprima, e il tocco dopo sulla ✕ eliminerebbe davvero. */
-  var hpv = loadPage({ state: stateEmery(), search: DEV_SEARCH }), pvA;
+  var hpv = loadPage({ state: stateOwn(), search: DEV_SEARCH }), pvA;
   hpv.chooseFile('a.jpg'); hpv.timers.run(); hpv.click('addOk');
   hpv.chooseFile('b.jpg'); hpv.timers.run(); hpv.click('addOk');
   pvA = hpv.G.added[0].slot;
@@ -5739,7 +5570,7 @@ section('8b. U-05 (D110-D112): la ✕ vuole due tocchi, e ogni altra azione disa
    * freccia disarma, ma quel testo (e la sua classe) devono restare. Senza la guardia
    * «if (msgIsArm)» di page.js, o senza l'azzeramento di msgIsArm in testa a setMsg, la prima
    * freccia se lo porterebbe via: sono i due pezzi dell'invariante che D110 prescrive. */
-  var h4 = loadPage({ state: stateEmery(), search: '', protocol: 'http:' });
+  var h4 = loadPage({ state: stateOwn(), search: '', protocol: 'http:' });
   h4.click('del_0');
   eq(h4.G.armDel, 0, 'controprova: la ✕ e\' armata');
   h4.click('cancel');
@@ -6220,7 +6051,6 @@ section('8e. U-13 (D107/D120/D121): i quattro stati del footer e la riga di aiut
   eq(h.el('msg').attrs.role, 'status', 'D120 #msg role=status');
   eq(h.el('msg').attrs['aria-live'], 'polite', 'D120 #msg aria-live=polite');
   eq(h.el('status').attrs.role, 'alert', 'D120 #status role=alert');
-  eq(h.el('slow').attrs.role, 'status', 'D120 #slow role=status');
   eq(declOf(PAGE_CSS, '.btn', 'display'), 'inline-flex', 'D121 .btn e\' un inline-flex');
   eq(declOf(PAGE_CSS, '.btn', 'line-height'), '1.2', 'D121 ...con line-height 1.2, non 38px');
   eq(declOf(PAGE_CSS, '.btn', 'padding'), '8px 16px', 'D121 ...e il padding verticale che centra');
@@ -6246,10 +6076,24 @@ section('8e. U-13 (D107/D120/D121): i quattro stati del footer e la riga di aiut
 
 section('8f. U-14 (D117): «Aggiungi foto» si spegne PRIMA di sforare il tetto', function () {
   /* Ogni foto vera pesa fino a 52 KB su emery (45.600 caratteri di dati + 6.000 di miniatura +
-   * involucro) e 10 su flint: qui la miniatura finta e' grande apposta, per stare ai numeri veri. */
+   * involucro) e 11 su flint: qui la miniatura finta e' grande apposta, per stare ai numeri veri. */
   var THUMB = function () { return 'data:image/jpeg;base64,' + rep('A', 5900); };
   var h, hf, ho, hb, hb2, ha, sfull, s1;
-  eqJson(C.NEXT_PHOTO_KB, { 1: 52, 2: 10 }, 'D117 il costo massimo della prossima foto, per formato');
+  eqJson(C.NEXT_PHOTO_KB, { 1: 52, 2: 11, 3: 60 }, 'D117/D265 il costo massimo della prossima foto, per formato');
+  /* e' davvero un tetto: miniatura al massimo, aspetto proprio (AF) e il nome di 64 caratteri che pesa di piu' nel JSON,
+   * tutto di caratteri di controllo (sei caratteri l'uno). S23: con i 10 KB di prima il Duo qui sforava. */
+  [1, 2, 3].forEach(function (f) {
+    var len = C.FMT_LEN[f], pay, peso,
+        foto = { slot: 11, photo_id: 0x7FFFFFFF, fmt: f, len: len, crc: 0xFFFFFFFF,
+                 data: rep('A', Math.ceil(len * 4 / 3)), name: rep('\u0001', 64),
+                 thumb: 'data:image/jpeg;base64,' + rep('A', C.MAX_THUMB_CHARS - 23) };
+    pay = C.buildPayload({ added: [foto], tiles: [{ slot: 11, id: foto.photo_id, look: [2, 5, 3, 4], look0: C.normLook() }] });
+    peso = JSON.stringify(pay).length - JSON.stringify(C.buildPayload({})).length;
+    eq(pay.photos[0].thumb.length, C.MAX_THUMB_CHARS, 'D117 fmt ' + f + ': miniatura al massimo');
+    eq(pay.looks.length, 1, 'D117 fmt ' + f + ': ...e l\'aspetto della foto nel conto');
+    check(peso <= C.NEXT_PHOTO_KB[f] * 1024, 'D117 fmt ' + f + ': la foto piu\' pesante (' + peso + ' caratteri) sta nei KB previsti');
+    check(peso > (C.NEXT_PHOTO_KB[f] - 2) * 1024, 'D117 fmt ' + f + ': ...e il tetto non e\' largo per niente');
+  });
   h = loadPage({ state: mkState({ cap_kb: 150 }), search: DEV_SEARCH, toDataURL: THUMB });
   eq(h.G.capNext, false, 'D117 album vuoto e tetto 150: si puo\' aggiungere');
   eq(h.el('add').className, 'btn primary', 'D117 ...e il pulsante e\' blu');
@@ -6302,10 +6146,10 @@ section('8f. U-14 (D117): «Aggiungi foto» si spegne PRIMA di sforare il tetto'
   eq(ho.el('file').disabled, false, 'D117 ...con #file attivo');
   contains(ho.txt('msg'), Tpre('cap_over'), 'D117 a parlare e\' il messaggio rosso del tetto');
 
-  /* flint: la soglia e' 10 KB, non 52 */
+  /* flint: la soglia e' 11 KB, non 52 */
   hb = loadPage({ state: mkState({ platform: 'flint', fmt: 2, cap_kb: 10 }), search: DEV_SEARCH });
   eq(hb.G.state.fmt, 2, 'flint: formato 2');
-  check(hb.kbNum() + C.NEXT_PHOTO_KB[2] > 10, 'D117 flint: ' + hb.kbNum() + ' + 10 sfora i 10 KB');
+  check(hb.kbNum() + C.NEXT_PHOTO_KB[2] > 10, 'D117 flint: ' + hb.kbNum() + ' + 11 sfora i 10 KB');
   eq(hb.G.capNext, true, 'D117 flint: il freno si accende');
   eq(hb.txt('addHelp'), Tit('cap_next_help'), 'D117 flint: con lo stesso aiuto');
   hb2 = loadPage({ state: mkState({ platform: 'flint', fmt: 2, cap_kb: 40 }), search: DEV_SEARCH });
@@ -6329,13 +6173,14 @@ section('8f. U-14 (D117): «Aggiungi foto» si spegne PRIMA di sforare il tetto'
  * disposizione, font, stile, colore; -1 = «come le altre». */
 var LOOK_IDS = ['s_layout', 's_font', 's_digit_style', 's_text_color'];
 var LOOK_NONE = [-1, -1, -1, -1];
-/* n foto per TUTTI E DUE i formati (cosi' lo stesso stato vale con il Duo), nomi «IMG_00k.jpg» */
+/* n foto per TUTTI E TRE i formati (cosi' lo stesso stato vale con il Duo e col Round 2), nomi «IMG_00k.jpg» */
 function afState(over, looks, n) {
   var s = mkState({ dev: false }), k, p;
   s.settings = clone(C.defaultSettings());
   for (k = 0; k < (n === undefined ? 3 : n); k++) {
     p = photo('IMG_00' + k + '.jpg', 1, 500 + k, k === 1 ? undefined : 'data:image/jpeg;base64,AAA' + k);
     p.fmts[2] = { len: 3024, crc: 700 + k };
+    p.fmts[3] = { len: 40680, crc: 900 + k };
     if (looks && looks[k]) { p.look = looks[k]; }
     s.photos[k] = p; s.order.push(k);
   }
@@ -6928,17 +6773,17 @@ section('AF-rev3. voci di «Vale per» entro i 28 caratteri di D70 nelle sei lin
   eq(bad.join(' '), '', 'AF-rev: voci composte oltre i 28 caratteri');
 });
 
-section('AF-rev4. sequenze a caso contro un modello indipendente (Time 2 e Duo)', function () {
+section('AF-rev4. sequenze a caso contro un modello indipendente (Time 2, Duo e Round 2)', function () {
   var seed = 20261225, giro, passo, h, f, gen, looks, sel, k, i, v, vals, bad = [], ord, D, exp, a, r;
   function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; }
   function dv(j, x) { return f !== 2 ? x : j === 2 ? (x === 2 ? 1 : x === 3 ? 0 : x) : j === 3 ? (x === 3 ? 1 : x === 4 ? 2 : x) : x; }
   function regole(g) { g = g.slice(0); if (g[0] === 1 && g[1] === 3) { g[1] = 0; } if (g[1] === 3) { g[2] = 0; } g[2] = dv(2, g[2]); g[3] = dv(3, g[3]); return g; }
   var MAXV = [2, 5, 3, 4];
-  for (giro = 0; giro < 40 && !bad.length; giro++) {
-    f = 1 + giro % 2; D = [];
+  for (giro = 0; giro < 60 && !bad.length; giro++) {
+    f = 1 + giro % 3; D = [];
     for (k = 0; k < 4; k++) { D.push(rnd(2) ? [rnd(4) - 1, rnd(7) - 1, rnd(5) - 1, rnd(6) - 1] : null); }
     gen = [rnd(3), rnd(6), rnd(4), rnd(5)];
-    h = afPage({ platform: f === 2 ? 'flint' : 'emery', fmt: f,
+    h = afPage({ platform: ['emery', 'flint', 'gabbro'][f - 1], fmt: f,
                  settings: C.normalizeSettings({ layout: gen[0], font: gen[1], digit_style: gen[2], text_color: gen[3] }) }, D, 4);
     gen = regole(gen); looks = D.map(function (x) { return x ? x.slice(0) : LOOK_NONE.slice(0); });
     ord = [0, 1, 2, 3]; sel = null;
@@ -6969,6 +6814,679 @@ section('AF-rev4. sequenze a caso contro un modello indipendente (Time 2 e Duo)'
     }
   }
   eq(bad.join(' | '), '', 'AF-rev: generali, looks, tendine e anteprima seguono il modello in ogni passo');
+});
+
+/* ================= Parte R2. S23: il Round 2 e le foto di un altro orologio (D263, D265, D268) ============= */
+
+/* Contratto: docs/design/galleria-s23-round2-pagina.md §4 (piu' §6.2 per tiles.hid). Le attese vengono da li', non dalla pagina. */
+var R2_LANGS = ['en', 'it', 'de', 'fr', 'es', 'pt'];
+/* nomi corti (D268): nomi propri, uguali in tutte le lingue; fra nome e numero uno spazio che non va a capo */
+var R2_CORTO = { 1: 'Time\u00a02', 2: 'Duo', 3: 'Round\u00a02' };
+var R2_PLAT = { 1: 'emery', 2: 'flint', 3: 'gabbro' };
+var R2_DEF = { gamma: 1, lift: 0, dither: 'fs', sunlight: true };
+function r2Opt(over) { var o = clone(R2_DEF), k; for (k in over) { o[k] = over[k]; } return o; }
+function r2State(over) {
+  var s = mkState({ platform: 'gabbro', fmt: 3, masks: fakeMasks() }), k;
+  for (k in over) { if (Object.prototype.hasOwnProperty.call(over, k)) { s[k] = over[k]; } }
+  return s;
+}
+function r2Page(over, opts) {
+  var o = { state: r2State(over), search: DEV_SEARCH }, k;
+  for (k in (opts || {})) { o[k] = opts[k]; }
+  return loadPage(o);
+}
+/* la codifica in corso, senza eccezioni se non c'e': un rosso deve dire che cosa manca, non fermare la sezione */
+function lastCrc(h) { return h.G.editor.last ? h.G.editor.last.crc : 'nessuna codifica'; }
+function classe(e, c) { return (' ' + ((e && e.className) || '') + ' ').indexOf(' ' + c + ' ') >= 0; }
+/* lo STESSO album visto da tre orologi: due foto a testa, mescolate nell'ordine, e una estranea nello slot 9 */
+var R2_FOTO = [['t0.jpg', 1, 101], ['d1.jpg', 2, 201], ['r2.jpg', 3, 301], ['t3.jpg', 1, 102], ['r4.jpg', 3, 302], ['d5.jpg', 2, 202]];
+var R2_ORDINE = [2, 1, 0, 3, 5, 4];
+var R2_PROPRIE = { 1: [0, 3], 2: [1, 5], 3: [2, 4] }, R2_ALTRE = { 1: [2, 1, 5, 4], 2: [2, 0, 3, 4], 3: [1, 0, 3, 5] };
+function mistoState(f, over) {
+  var s = mkState({ platform: R2_PLAT[f], fmt: f, masks: fakeMasks() }), k;
+  R2_FOTO.forEach(function (p, i) { s.photos[i] = photo(p[0], p[1], p[2], i % 2 ? undefined : 'data:image/jpeg;base64,AA' + i); });
+  s.order = R2_ORDINE.slice(0);
+  s.watch = { at: 1, format: f, maxChunk: 4096, settingsCrc: 0x7EE7, slots: [], foreign: [9] };
+  for (k in over) { if (Object.prototype.hasOwnProperty.call(over, k)) { s[k] = over[k]; } }
+  return s;
+}
+function mistoPage(f, over, opts) {
+  var o = { state: mistoState(f, over), search: DEV_SEARCH }, k;
+  for (k in (opts || {})) { o[k] = opts[k]; }
+  return loadPage(o);
+}
+/* chiama l'ascoltatore a mano, come farebbe un tocco se la freccia non fosse spenta */
+function forzaClic(h, id) { var l = h.el(id)._l.click; if (l && l[0]) { l[0].call(h.el(id), {}); } }
+/* il punto e' coperto dal riempimento? (soli rettangoli e cerchi interi: Ctx) */
+function copre(op, x, y) {
+  var n = 0, i, p, dentro;
+  for (i = 0; i < op.path.length; i++) {
+    p = op.path[i];
+    if (p.rect) { dentro = x >= p.rect[0] && x < p.rect[0] + p.rect[2] && y >= p.rect[1] && y < p.rect[1] + p.rect[3]; }
+    else { dentro = p.full && Math.pow(x - p.arc[0], 2) + Math.pow(y - p.arc[1], 2) < p.arc[2] * p.arc[2]; }
+    if (dentro) { n += op.rule === 'evenodd' ? 1 : (p.ccw ? -1 : 1); }
+  }
+  return op.rule === 'evenodd' ? n % 2 !== 0 : n !== 0;
+}
+/* cio' che e' stato disegnato dall'ultima drawImage in poi: l'ultimo fotogramma della cornice */
+function ultimoQuadro(cv) {
+  var c = cv._calls, i, da = 0;
+  for (i = 0; i < c.length; i++) { if (c[i].indexOf('drawImage') === 0) { da = i; } }
+  return { ops: (cv._ops || []).filter(function (o) { return o.at > da; }), calls: c.slice(da + 1) };
+}
+
+section('R2-1. stato e nomi: Round 2 collegato, scollegato, sei lingue', function () {
+  var h = r2Page(), viste = {};
+  eqJson([h.G.state.ok, h.G.state.platform, h.G.state.fmt], [true, 'gabbro', 3], 'R2 stato: gabbro e formato 3 letti dalla pagina');
+  eq(h.txt('watch'), 'Pebble Round 2', 'R2 nome proprio dell\'orologio (D99)');
+  eqJson([h.disp('status'), h.txt('msg')], ['none', ''], 'R2 nessun avviso e nessun messaggio all\'avvio');
+  eqJson([h.G.mode(), h.G.editorOpen, h.el('save').disabled], ['dev', false, false], 'R2 pagina pronta: Salva acceso, editor chiuso');
+  eq(r2Page({ fmt: undefined }).G.state.fmt, 3, 'R2 senza fmt nello stato: gabbro da\' 3');
+  check(I18N.keys.indexOf('watch_fmt_round') >= 0, 'R2 la chiave watch_fmt_round e\' nel dizionario');
+  R2_LANGS.forEach(function (l, i) {
+    var D = DICTS[l], u = r2Page({ platform: 'unknown', settings: { lang: i + 1 } }), t = u.txt('watch'), con;
+    con = [1, 2, 3].map(function (f) {
+      return loadPage({ state: mkState({ platform: 'unknown', fmt: f, settings: { lang: i + 1 } }) }).txt('watch');
+    });
+    eq(r2Page({ settings: { lang: i + 1 } }).txt('watch'), 'Pebble Round 2', 'R2 ' + l + ': il nome non si traduce');
+    eq(t, Tlang(D, 'watch_unknown', Tlang(D, 'watch_fmt_round')), 'R2 ' + l + ': scollegato con ultimo formato 3');
+    check(t.indexOf('{') < 0 && t.indexOf('watch_') < 0, 'R2 ' + l + ': frase intera, senza segnaposto ne\' chiavi (' + t + ')');
+    eq(con[2], t, 'R2 ' + l + ': conta il formato, non le maschere');
+    check(con[0] !== con[1] && con[1] !== con[2] && con[0] !== con[2], 'R2 ' + l + ': tre formati, tre frasi diverse');
+    viste[t] = 1;
+  });
+  eq(Object.keys(viste).length, 6, 'R2 sei lingue, sei frasi');
+  eqJson([1, 2].map(function (f) { return loadPage({ state: mkState({ platform: R2_PLAT[f], fmt: f }) }).txt('watch'); }),
+         ['Pebble Time 2', Tit('watch_flint')], 'R2 controprova: gli altri due orologi si chiamano come prima');
+  /* senza stato non si sa niente dell'orologio: resta il ripiego a colori (2c), non il tondo */
+  eq(loadPage({ hash: '' }).txt('watch'), K('watch_unknown') + ' ' + K('watch_fmt_color'), 'R2 controprova: senza stato, a colori');
+});
+
+section('R2-2. foto aggiunta: 260x260, cornice quadrata, ritaglio 1:1, raw6r', function () {
+  var h = r2Page(), G = h.G, ed = G.editor, exp = expectRound(R2_DEF), a, sorg, h2, g, i, giuste = 0, misure;
+  h.chooseFile('tonda.jpg');
+  eqJson([G.editorOpen, ed.w, ed.h], [true, 260, 260], 'R2 editor aperto, foto di 260x260');
+  eqJson([h.el('crop').width, h.el('crop').height], [300, 300], 'R2 cornice quadrata, larga come sempre');
+  eqJson([ed.Fw, ed.Fh], [300, 300], 'R2 ...e cosi\' la sa l\'editor');
+  eqJson([h.el('crop').style.width, h.el('crop').style.height], ['300px', '300px'], 'R2 ...e cosi\' si mostra');
+  eq(ed.cover, 300 / 480, 'R2 apertura: copre la cornice quadrata (640x480: comanda l\'altezza)');
+  eqJson([Math.round(ed.tx), Math.round(ed.ty)], [-50, 0], 'R2 apertura: centrata');
+  h.timers.run();
+  eq(lastCrc(h), exp.crc, 'R2 codifica: encodeRound sugli stessi pixel');
+  eqJson(ed.crop, { x: 80, y: 0, w: 480, h: 480 }, 'R2 ritaglio: il quadrato centrale della foto, intero');
+  eqJson(ed.crop, P.cropRect(640, 480, [80, 0, 480, 480], 1, 1), 'R2 ...cioe\' cropRect con il rapporto 1:1');
+  check(JSON.stringify(P.cropRect(640, 480, [80, 0, 480, 480])) !== JSON.stringify(ed.crop), 'R2 controprova: con il rapporto 200:228 verrebbe un\'altra cosa');
+  h.click('addOk');
+  eq(G.added.length, 1, 'R2 foto aggiunta');
+  a = G.added[0] || {};
+  eqJson(Object.keys(a), ['slot', 'photo_id', 'fmt', 'len', 'crc', 'data', 'name', 'thumb'], 'R2 le chiavi di sempre');
+  eqJson([a.slot, a.fmt, a.len], [0, 3, 40680], 'R2 formato 3 e 40.680 byte');
+  eq((a.data || '').length, 54240, 'R2 54.240 caratteri base64url');
+  check(a.data === P.b64url(exp.raw), 'R2 ...e sono proprio il raw6r');
+  eqJson([a.crc, a.photo_id], [exp.crc, exp.photo_id], 'R2 crc e photo_id del raw6r');
+  if ((a.data || '').length === 54240) { eq(P.crc32(C.b64urlToBytes(a.data)), a.crc, 'R2 il crc dichiarato e\' quello dei byte spediti'); }
+  else { check(false, 'R2 il crc dichiarato e\' quello dei byte spediti (dati di un altro formato)'); }
+  eqJson(G.buildPayload().photos.map(function (p) { return [p.slot, p.fmt, p.len]; }), [[0, 3, 40680]], 'R2 e cosi\' va nel payload');
+  sorg = h.env.created.filter(function (e) { return e._calls.indexOf('getImageData 0,0,260,260') >= 0; });
+  check(sorg.length > 0, 'R2 i pixel si leggono da un canvas di 260x260');
+  /* spedita davvero: il payload del telefono porta la foto tonda */
+  h2 = r2Page({ dev: false }, { search: '', protocol: 'data:' });
+  h2.chooseFile('t.jpg'); h2.timers.run(); h2.click('save'); h2.click('save');
+  g = h2.navs.length ? JSON.parse(decodeURIComponent(h2.navs[0].slice('pebblejs://close#'.length))) : { photos: [{}] };
+  eqJson([g.photos.length, g.photos[0].fmt, g.photos[0].len, g.photos[0].crc], [1, 3, 40680, exp.crc], 'R2 Salva sul telefono: la foto tonda e\' nel payload');
+  /* la cornice resta quadrata qualunque sia lo spazio, e il ritaglio pure, qualunque sia la foto */
+  misure = [[260, 600, 204], [150, 600, 120], [400, 470, 250], [400, 600, 300]];
+  misure.forEach(function (m) {
+    var p = r2Page(null, { cropWidth: m[0] });
+    p.sb.innerHeight = m[1]; p.chooseFile('x.jpg');
+    eqJson([p.el('crop').width, p.el('crop').height], [m[2], m[2]], 'R2 cornice con contenitore ' + m[0] + ' e finestra alta ' + m[1]);
+  });
+  [[4000, 3000], [3000, 4000], [500, 500], [100, 900]].forEach(function (m) {
+    var p = r2Page(null, { imgW: m[0], imgH: m[1] }), e = p.G.editor;
+    p.chooseFile('x.jpg');
+    for (i = 0; i < 3; i++) {
+      if (i) { p.range('zoom', 1 + i * 0.7); }
+      p.timers.run();
+      if (e.crop && e.crop.w === e.crop.h && e.crop.x >= 0 && e.crop.y >= 0 && e.crop.x + e.crop.w <= m[0] && e.crop.y + e.crop.h <= m[1]) { giuste++; }
+      else { check(false, 'R2 ritaglio quadrato dentro la foto ' + m.join('x') + ', zoom ' + i + ': ' + JSON.stringify(e.crop)); }
+    }
+  });
+  eq(giuste, 12, 'R2 quattro foto per tre zoom: ritaglio sempre quadrato e dentro la foto');
+  /* il dito sposta la foto degli stessi pixel in orizzontale e in verticale */
+  h = r2Page(null, { imgW: 800, imgH: 600 }); ed = h.G.editor; h.chooseFile('g.jpg'); h.range('zoom', 2);
+  a = [ed.tx, ed.ty];
+  fire(h.el('crop'), 'pointerdown', { pointerId: 1, clientX: 100, clientY: 100, button: 0 });
+  fire(h.el('crop'), 'pointermove', { pointerId: 1, clientX: 131, clientY: 117 });
+  eqJson([Math.round((ed.tx - a[0]) * 1000), Math.round((ed.ty - a[1]) * 1000)], [31000, 17000], 'R2 31 e 17 px di dito = 31 e 17 px di cornice');
+  /* foto verticale: il ritaglio e' cio' che si vede nella cornice (non solo «un quadrato dentro la foto») e il
+   * dito arriva fino ai due bordi. Con una foto larga l'altezza della cornice non conta: qui si' */
+  h = r2Page(null, { imgW: 3000, imgH: 4000 }); ed = h.G.editor; h.chooseFile('verticale.jpg'); h.timers.run();
+  eqJson(ed.crop, { x: 0, y: 500, w: 3000, h: 3000 }, 'R2 foto verticale: il quadrato centrale');
+  [[-600, 1000, -100, 'di sotto'], [900, 0, 0, 'di sopra']].forEach(function (m) {
+    fire(h.el('crop'), 'pointerdown', { pointerId: 1, clientX: 100, clientY: 100, button: 0 });
+    fire(h.el('crop'), 'pointermove', { pointerId: 1, clientX: 100, clientY: 100 + m[0] });
+    fire(h.el('crop'), 'pointerup', { pointerId: 1, clientX: 100, clientY: 100 + m[0] }); h.timers.run();
+    eqJson([ed.crop, Math.round(ed.ty)], [{ x: 0, y: m[1], w: 3000, h: 3000 }, m[2]], 'R2 foto verticale: trascinata, arriva al bordo ' + m[3] + ' e non oltre');
+  });
+  /* controprova: Time 2 e Duo tengono la loro cornice 200:228 e i loro formati */
+  [[1, 200, 228, 34200], [2, 144, 168, 3024]].forEach(function (c) {
+    var p = loadPage({ state: mkState({ platform: R2_PLAT[c[0]], fmt: c[0] }), search: DEV_SEARCH });
+    p.chooseFile('x.jpg'); p.timers.run(); p.click('addOk');
+    eqJson([p.G.editor.w, p.G.editor.h, p.el('crop').width, p.el('crop').height, p.G.added[0].fmt, p.G.added[0].len],
+           [c[1], c[2], 300, 342, c[0], c[3]], 'R2 controprova ' + R2_PLAT[c[0]] + ': niente e\' cambiato');
+  });
+});
+
+section('R2-3. «Ottimizza» e «Colori»: il formato 3 e\' a colori, il Duo no', function () {
+  var con = expectRound(R2_DEF).crc, senza = expectRound(r2Opt({ sunlight: false })).crc, h, d;
+  check(con !== senza, 'R2 (con questi pixel «Ottimizza» cambia davvero la foto)');
+  [['gabbro', 'Round 2 collegato'], ['unknown', 'Round 2 scollegato']].forEach(function (c) {
+    h = r2Page({ platform: c[0] });
+    eqJson([h.disp('sunlightRow'), h.disp('previewModeRow')], ['', ''], 'R2 ' + c[1] + ': le righe «Ottimizza» e «Colori» si vedono');
+    h.chooseFile('s.jpg');
+    eq(h.el('sunlight').checked, true, 'R2 ' + c[1] + ': «Ottimizza» spuntata di serie (D138)');
+    h.timers.run();
+    eq(lastCrc(h), con, 'R2 ' + c[1] + ': la correzione del vetro arriva al codificatore');
+    h.checkbox('sunlight', false); h.timers.run();
+    eq(lastCrc(h), senza, 'R2 ' + c[1] + ': spenta la casella, niente correzione');
+    h.checkbox('sunlight', true); h.timers.run();
+    eq(lastCrc(h), con, 'R2 ' + c[1] + ': riaccesa, torna');
+    eq((lastCall(h) || {}).sunlight, true, 'R2 ' + c[1] + ': anteprima «come sull\'orologio»');
+    h.select('previewMode', 'nominal');
+    eq((lastCall(h) || {}).sunlight, false, 'R2 ' + c[1] + ': «Colori» cambia l\'anteprima');
+    eq(lastCrc(h), con, 'R2 ' + c[1] + ': ...e non la foto');
+  });
+  d = loadPage({ state: mkState({ platform: 'flint', fmt: 2 }), search: DEV_SEARCH });
+  d.chooseFile('s.jpg'); d.timers.run();
+  eqJson([d.disp('sunlightRow'), d.disp('previewModeRow')], ['none', 'none'], 'R2 controprova Duo: le due righe non ci sono');
+  eq(lastCrc(d), expectFlint({ gamma: 1, lift: 0, dither: 'fs' }).crc, 'R2 controprova Duo: codifica in bianco e nero');
+  h = loadPage({ state: mkState({}), search: DEV_SEARCH }); h.chooseFile('s.jpg'); h.timers.run();
+  eqJson([h.disp('sunlightRow'), h.disp('previewModeRow'), lastCrc(h)], ['', '', expectEmery(R2_DEF).crc], 'R2 controprova Time 2: come prima');
+});
+
+section('R2-4. le due anteprime: 520x520 mostrati a 260 px, trasparenti fuori dal cerchio', function () {
+  var masks = realMasks() || fakeMasks(), h = r2Page({ masks: masks }), o, big, ed, note;
+  function forma(put, cosa) {
+    var x, y, m, d = put ? put.data : [], ko = [], op = 0;
+    if (!put || put.w !== 520 || put.h !== 520) { check(false, cosa + ': immagine di 520x520'); return; }
+    for (y = 0; y < 520; y++) {
+      m = 2 * P.roundMinX(y >> 1);
+      for (x = 0; x < 520; x++) {
+        if (d[(y * 520 + x) * 4 + 3] === 255) { op++; }
+        if (d[(y * 520 + x) * 4 + 3] !== ((x >= m && x < 520 - m) ? 255 : 0) && ko.length < 3) { ko.push(x + ',' + y); }
+      }
+    }
+    eqJson(ko, [], cosa + ': alfa 255 dentro il cerchio e 0 fuori');
+    eq(op, 4 * 53560, cosa + ': 53.560 pixel visibili, quattro per uno');
+  }
+  /* fuori dall'editor, senza foto */
+  big = h.el('wfPreview'); o = lastCall(h) || {};
+  eqJson([o.fmt, o.scale, o.sunlight, o.raw], [3, 2, true, null], 'R2 al motore arriva il formato 3, scala 2');
+  check(o.masks === h.G.state.masks && !!o.masks && !!o.masks.emery, 'R2 ...e le maschere di emery, come sono arrivate (D263)');
+  eqJson([big.width, big.height, big.style.width], [520, 520, '260px'], 'R2 anteprima grande: 520 px mostrati a 260');
+  forma(big._put, 'R2 anteprima grande senza foto');
+  /* nell'editor: le misure ci sono gia' prima della prima codifica */
+  h.chooseFile('p.jpg'); ed = h.el('preview');
+  eqJson([ed.width, ed.height, ed.style.width], [520, 520, '260px'], 'R2 anteprima dell\'editor: subito 520 px mostrati a 260');
+  h.timers.run(); o = lastCall(h) || {};
+  eqJson([o.fmt, o.scale], [3, 2], 'R2 editor: formato 3, scala 2');
+  check(!!h.G.editor.last && o.raw === h.G.editor.last.raw, 'R2 editor: il motore riceve il raw6r appena codificato');
+  eq(o.raw ? o.raw.length : 0, 40680, 'R2 editor: 40.680 byte');
+  eqJson([ed.width, ed.height, ed.style.width], [520, 520, '260px'], 'R2 editor: dopo il disegno le misure restano quelle');
+  forma(ed._put, 'R2 anteprima dell\'editor');
+  eq(h.txt('editPrevCap'), Tit('edit_preview_cap'), 'R2 editor: la didascalia di sempre');
+  note = ed._put ? P.crc32(ed._put.data) : -1;
+  /* aggiunta: l'anteprima grande mostra la stessa immagine */
+  h.click('addOk'); o = lastCall(h) || {};
+  eq(o.raw ? o.raw.length : 0, 40680, 'R2 dopo «Usa questa foto»: i pixel tondi vanno all\'anteprima grande');
+  eq(big._put ? P.crc32(big._put.data) : -2, note, 'R2 ...e si vede la stessa immagine dell\'editor');
+  eq(big.style.width, '260px', 'R2 ...sempre 1:1');
+  contains(h.txt('wfPrevCap'), Tit('preview_cap_photo', 'p.jpg', '12:34'), 'R2 ...con la sua didascalia');
+  ['1', '2', '0'].forEach(function (v) {
+    h.select('s_layout', v);
+    forma(big._put, 'R2 disposizione ' + v);
+    eq((lastCall(h) || { settings: {} }).settings.layout, +v, 'R2 disposizione ' + v + ': arriva al motore');
+  });
+  eqJson(h.env.previewFails, [], 'R2 il motore vero non rifiuta nessuna chiamata');
+  eq(h.G.pvError, null, 'R2 nessun errore dell\'anteprima');
+  /* controprove: gli altri due orologi pieni fino agli angoli e con le loro misure */
+  [[1, 400, 456, '200px'], [2, 288, 336, '144px']].forEach(function (c) {
+    var p = loadPage({ state: mkState({ platform: R2_PLAT[c[0]], fmt: c[0], masks: masks }), search: DEV_SEARCH }), put, i, buchi = 0;
+    p.chooseFile('x.jpg'); p.timers.run(); put = p.el('preview')._put;
+    for (i = 3; put && i < put.data.length; i += 4) { if (put.data[i] !== 255) { buchi++; } }
+    eqJson([put && put.w, put && put.h, p.el('preview').style.width, p.el('wfPreview').style.width, buchi], [c[1], c[2], c[3], c[3], 0],
+           'R2 controprova ' + R2_PLAT[c[0]] + ': misure di prima e nessun pixel trasparente');
+  });
+});
+
+section('R2-4b. la ghiera delle anteprime e\' tonda, e solo per il Round 2', function () {
+  /* Fuori dal cerchio i pixel sono trasparenti (R2-4): li' si vede il FONDO del canvas, che quindi deve essere tondo, o intorno
+   * all'anteprima tornerebbe un rettangolo grigio (specifica S23 §4, «ghiera di fondo tonda»). Il nome della classe e la
+   * misura della ghiera non li fissa nessuno: qui si legge il foglio con le classi che i due canvas hanno davvero. */
+  var rules = cssRuleList(PAGE_CSS), SOPRA = { preview: ['editor'], wfPreview: ['settings', 'wfPrev'] };
+  function foglio(h, id, p) {
+    var c = [nd('body'), nd('section', null, SOPRA[id][0])], w;
+    if (SOPRA[id][1]) { c.push(nd('div', null, SOPRA[id][1])); }
+    w = cssWinner(rules, c.concat([nd('div', 'prevwrap'), nd('canvas', h.el(id).className, id)]), p);
+    return w ? w.val : '';
+  }
+  [['gabbro', 3], ['unknown', 3], ['emery', 1], ['flint', 2]].forEach(function (c) {
+    var h = loadPage({ state: mkState({ platform: c[0], fmt: c[1], masks: fakeMasks() }), search: DEV_SEARCH });
+    h.chooseFile('g.jpg'); h.timers.run();
+    ['preview', 'wfPreview'].forEach(function (id) {
+      var bg = foglio(h, id, 'background'), bo = foglio(h, id, 'border'), w = 'R2 ' + c[0] + ' + fmt ' + c[1] + ', #' + id + ': ';
+      eq(foglio(h, id, 'box-sizing'), 'content-box', w + 'bordo e ghiera stanno fuori dalle misure (1:1)');
+      if (c[1] === 3) {
+        check(foglio(h, id, 'border-radius') === '50%' || (/^radial-gradient\(.*transparent\s*\)$/.test(bg) && /^(0|none)\b/.test(bo)),
+              w + 'sotto il cerchio non resta un rettangolo (' + bg + ' / ' + bo + ')');
+      } else { eqJson([bg, bo], ['#6b6b6b', '1px solid #889'], w + 'il fondo e il bordo di sempre'); }
+    });
+  });
+});
+
+section('R2-5. Sfumature, toni, stili 3D e colori: il Round 2 non e\' un Duo', function () {
+  [['gabbro', 'collegato'], ['unknown', 'scollegato']].forEach(function (c) {
+    var h = r2Page({ platform: c[0], settings: { digit_style: 2, text_color: 3 } }), w = 'R2 ' + c[1] + ': ', v;
+    eqJson(optVals(h, 'dither'), ['fs', 'bayer', 'none'], w + 'Floyd-Steinberg, Bayer, nessuna: niente Atkinson');
+    eq(h.el('dither').value, 'fs', w + 'di serie Floyd-Steinberg');
+    h.chooseFile('d.jpg');
+    ['bayer', 'none', 'fs'].forEach(function (d) {
+      h.select('dither', d); h.timers.run();
+      eq(lastCrc(h), expectRound(r2Opt({ dither: d })).crc, w + 'Sfumature «' + d + '»');
+    });
+    h.range('gamma', 1.5); h.range('lift', 0.2); h.timers.run();
+    eq(lastCrc(h), expectRound(r2Opt({ gamma: 1.5, lift: 0.2 })).crc, w + 'luminosita\' e ombre');
+    h.click('addCancel');
+    /* le opzioni che il Duo spegne qui ci sono tutte, e i valori non vengono convertiti */
+    eqJson([h.el('s_digit_style').value, h.el('s_text_color').value], ['2', '3'], w + 'stile con ombra e giallo restano com\'erano');
+    v = h.el('s_digit_style').options().concat(h.el('s_text_color').options());
+    eq(v.filter(function (o) { return o.disabled || o.hidden; }).length, 0, w + 'nessuna voce spenta o nascosta');
+    eqJson(optTexts(h, 's_digit_style').concat(optTexts(h, 's_text_color')),
+           [Tit('opt_style_solid'), Tit('opt_style_transp'), Tit('opt_style_transp_3d'), Tit('opt_style_solid_3d'), Tit('opt_color_auto'),
+            Tit('opt_color_white'), Tit('opt_color_black'), Tit('opt_color_yellow'), Tit('opt_color_blue')], w + 'nessuna avvertenza nelle voci');
+    [1, 2, 3].forEach(function (s) {
+      h.select('s_digit_style', String(s));
+      eqJson([h.G.buildPayload().settings.digit_style, (lastCall(h) || { settings: {} }).settings.digit_style], [s, s], w + 'stile ' + s + ' nel payload e nell\'anteprima');
+      eq(h.disp('styleFlintHelp'), 'none', w + 'stile ' + s + ': l\'avviso del Duo tace');
+    });
+    h.select('s_text_color', '4');
+    eqJson([h.G.buildPayload().settings.text_color, (lastCall(h) || { settings: {} }).settings.text_color], [4, 4], w + 'blu nel payload e nell\'anteprima');
+  });
+});
+
+section('R2-6. tetto: 60 KB a foto, tre foto del Round 2 in un Salva da iPhone', function () {
+  /* miniatura pesante quanto la peggiore misurata (2.431 caratteri, R-EDIT) */
+  var IOS = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)', platform: 'iPhone', maxTouchPoints: 5 };
+  function mini() { return 'data:image/jpeg;base64,' + rep('A', 2408); }
+  function quante(st) {
+    var p = loadPage({ state: st, search: DEV_SEARCH, navigator: IOS, toDataURL: mini }), n = 0;
+    while (n < 8 && !p.el('add').disabled) { p.chooseFile('f' + n + '.jpg'); p.timers.run(); p.click('addOk'); n++; }
+    return { p: p, n: n };
+  }
+  var r = quante(r2State()), q = r.p, t;
+  eq(C.NEXT_PHOTO_KB[3], 60, 'R2 una foto del Round 2 pesa al massimo 60 KB');
+  eq(q.G.state.cap_kb, 200, 'R2 iPhone: tetto di 200 KB');
+  eq(r.n, 3, 'R2 iPhone: tre foto, poi «Aggiungi foto» si spegne');
+  eqJson([q.G.added.length, q.G.capNext, q.G.overCap], [3, true, false], 'R2 ...prima di sforare');
+  check(q.kbNum() <= 200 && q.kbNum() + 60 > 200, 'R2 ...a ' + q.kbNum() + ' KB su 200');
+  eqJson([q.el('add').className, q.el('file').disabled, q.txt('addHelp'), q.el('save').disabled], ['btn off', true, Tit('cap_next_help'), false],
+         'R2 ...il perche\' sta sotto il pulsante e Salva resta acceso');
+  pickFile(q, 'quarta.jpg'); q.timers.run(); q.click('addOk');
+  eqJson([q.G.added.length, q.G.overCap, q.el('save').disabled], [4, true, true], 'R2 controprova: la quarta avrebbe sforato davvero');
+  t = quante(mkState({}));
+  eqJson([t.n, t.p.G.overCap], [4, false], 'R2 controprova Time 2: quattro foto, come prima');
+  /* su Android il tetto e' 900 KB: l'elenco si riempie prima */
+  eq(r2Page().G.capNext, false, 'R2 Android, elenco vuoto: nessun freno');
+});
+
+section('R2-7a. foto di un altro orologio: posto, badge, azioni, visti da tre orologi', function () {
+  [1, 2, 3].forEach(function (f) {
+    var h = mistoPage(f), G = h.G, w = 'R2 da ' + R2_PLAT[f] + ': ', mie = R2_PROPRIE[f], altre = R2_ALTRE[f], tutte = mie.concat(altre, [9]);
+    var prima, k, ult = mie[mie.length - 1], es;
+    eqJson(slotsOf(G.tiles), tutte, w + 'prima le mie nell\'ordine dell\'album, poi le altre, in coda la estranea');
+    eqJson(h.tileIds(), tutte.map(function (s) { return 'tile_' + s; }), w + 'e cosi\' a schermo');
+    eqJson(kindsOf(G.tiles), ['album', 'album', 'album', 'album', 'album', 'album', 'foreign'], w + 'le altre sono foto dell\'album');
+    eqJson(G.tiles.map(function (t) { return t.hasFmt; }), [true, true, false, false, false, false, true], w + 'hasFmt');
+    eqJson(G.tiles.map(function (t) { return t.fmt; }), tutte.map(function (s) { return s === 9 ? f : R2_FOTO[s][1]; }), w + 'fmt: per quale orologio e\' la foto');
+    eqJson(G.tiles.map(function (t) { return t.rnd; }), tutte.map(function (s) { return (s === 9 ? f : R2_FOTO[s][1]) === 3; }), w + 'rnd: la forma e\' della foto');
+    eqJson(tutte.map(function (s) { return classe(h.el('tile_' + s), 'other'); }), [false, false, true, true, true, true, false], w + 'classe other solo sulle altre');
+    altre.forEach(function (s) {
+      var b = h.el('tile_' + s).children[1].children.filter(function (e) { return classe(e, 'badge'); });
+      eqJson(b.map(function (e) { return e.textContent; }), [Tit('badge_no_fmt', R2_CORTO[R2_FOTO[s][1]])], w + 'slot ' + s + ': un badge solo, «solo per» il suo orologio');
+      eqJson(b.map(function (e) { return classe(e, 'warnb'); }), [false], w + 'slot ' + s + ': badge grigio, non c\'e\' niente da riparare');
+      contains(noZw(h.txt('tile_' + s)), R2_FOTO[s][0], w + 'slot ' + s + ': il suo nome');
+      eqJson(['up_', 'down_', 'del_'].map(function (b2) { return h.el(b2 + s).disabled; }), [true, true, false], w + 'slot ' + s + ': frecce spente, ✕ accesa');
+      eq(eyeOf(h, s), null, w + 'slot ' + s + ': niente occhio');
+    });
+    check(mie.concat([9]).every(function (s) { return badges(h, s).every(function (t) { return t.indexOf(Tpre('badge_no_fmt')) !== 0; }); }), w + 'nessun «solo per» sulle mie e sulla estranea');
+    /* nessuno scavalco: ne' toccando, ne' chiamando a mano l'ascoltatore di una freccia spenta */
+    eqJson([h.el('down_' + mie[0]).disabled, h.el('up_' + ult).disabled, h.el('down_' + ult).disabled], [false, false, true], w + 'le mie si spostano, l\'ultima non scende sulle altre');
+    forzaClic(h, 'down_' + ult); eqJson(slotsOf(G.tiles), tutte, w + 'la mia ultima non scavalca una foto di un altro orologio');
+    forzaClic(h, 'up_' + altre[0]); eqJson(slotsOf(G.tiles), tutte, w + 'la prima delle altre non sale sulle mie');
+    forzaClic(h, 'down_' + altre[0]); eqJson(slotsOf(G.tiles), tutte, w + 'le altre non si spostano nemmeno fra loro');
+    forzaClic(h, 'down_' + altre[3]); eqJson(slotsOf(G.tiles), tutte, w + '...ne\' con la estranea');
+    eqJson(forVals(h), ['all'].concat(mie.map(String)), w + '«Vale per» ha solo le mie');
+    eq(h.txt('photosCap'), Tit('photos_cap', 7, C.MAX_SLOTS), w + 'contano tutte nelle 12');
+    eqJson([h.txt('cancel'), G.buildPayload().order], [Tit('btn_close'), tutte], w + 'aprire la pagina non e\' una modifica');
+    /* a ogni orologio la SUA sequenza: metterle in fondo non rimescola quelle degli altri */
+    [1, 2, 3].forEach(function (g) {
+      function sue(l) { return l.filter(function (s) { return s !== 9 && R2_FOTO[s][1] === g; }); }
+      eqJson(sue(G.buildPayload().order), sue(R2_ORDINE), w + 'la sequenza delle foto di ' + R2_PLAT[g] + ' e\' quella dell\'album');
+    });
+    /* una foto nuova va dopo le mie e prima delle altre */
+    h.chooseFile('nuova.jpg'); h.timers.run(); h.click('addOk');
+    eqJson(slotsOf(G.tiles), mie.concat([6], altre, [9]), w + 'la foto nuova sta dopo le mie e prima delle altre');
+    es = G.tiles[mie.length] || {};
+    eqJson([es.kind, es.hasFmt, es.fmt, es.rnd, classe(h.el('tile_6'), 'other')], ['new', true, f, f === 3, false], w + '...ed e\' di questo orologio');
+    eqJson([h.el('up_6').disabled, h.el('down_6').disabled], [false, true], w + '...sale ma non scende sulle altre');
+    /* la ✕ delle altre: due tocchi, poi il messaggio con il nome */
+    prima = G.tiles.length; k = altre[0];
+    h.click('del_' + k);
+    eqJson([G.armDel, h.el('del_' + k).className, h.txt('msg'), G.tiles.length, G.deleted.length], [k, 'arm', Tit('msg_del_arm', R2_FOTO[k][0]), prima, 0], w + 'primo tocco: arma e basta');
+    h.click('del_' + k);
+    eqJson([G.armDel, idxOfSlot(G.tiles, k), G.deleted], [null, -1, [k]], w + 'secondo tocco: tolta');
+    eq(h.txt('msg'), Tit('msg_removed_other', R2_CORTO[R2_FOTO[k][1]]), w + '...e il messaggio dice da quale orologio sparira\'');
+    eq(h.el('msg').className, '', w + '...in grigio, come le altre eliminazioni');
+    eqJson([G.buildPayload().deleted, G.buildPayload().order.indexOf(k)], [[k], -1], w + '...e va nel payload');
+    eq(h.txt('photosCap'), Tit('photos_cap', prima - 1, C.MAX_SLOTS), w + '...e libera un posto nel conto');
+    h.click('del_' + mie[0]); h.click('del_' + mie[0]); eq(h.txt('msg'), Tit('msg_removed'), w + 'controprova: una mia ha il messaggio di sempre');
+    h.click('del_9'); h.click('del_9'); eq(h.txt('msg'), Tit('msg_removed'), w + 'controprova: anche la estranea');
+    h.click('del_6'); h.click('del_6'); eq(h.txt('msg'), Tit('msg_new_dropped'), w + 'controprova: e la nuova il suo');
+  });
+});
+
+section('R2-7b. foto di un altro orologio: aspetto, elenco pieno, due formati, lingue', function () {
+  var h, s, k, SUE = [[-1, 4, -1, -1], [2, -1, -1, -1], [1, -1, -1, -1], [-1, 2, -1, -1], [-1, -1, 2, -1], [-1, -1, 1, -1]];
+  check(I18N.keys.indexOf('msg_removed_other') >= 0, 'R2 la chiave msg_removed_other e\' nel dizionario');
+  /* «Stesso aspetto per tutte» vale per le foto di questo orologio */
+  [1, 2, 3].forEach(function (f) {
+    var st = mistoState(f), p, dopo;
+    R2_FOTO.forEach(function (x, i) { st.photos[i].look = SUE[i].slice(0); });
+    p = loadPage({ state: st, search: DEV_SEARCH });
+    /* «aspetto proprio» si dice anche di una foto di un altro orologio: e' vero, e le resta */
+    function conAspetto() { return p.G.tiles.map(function (t) { return t.slot; }).filter(function (x) { return badges(p, x).indexOf(Tit('badge_own_look')) >= 0; }); }
+    eqJson(conAspetto(), R2_PROPRIE[f].concat(R2_ALTRE[f]), 'R2 da ' + R2_PLAT[f] + ': «aspetto proprio» sulle mie e su quelle di un altro orologio');
+    eqJson([hidden(p, 'forResetRow'), p.txt('forReset')], [false, Tit('btn_all_alike')], 'R2 da ' + R2_PLAT[f] + ': il pulsante c\'e\'');
+    p.click('forReset');
+    eqJson([p.txt('msg'), p.el('forReset').attrs['aria-label']], [Tit('msg_alike_arm'), Tit('msg_alike_arm')], 'R2 da ' + R2_PLAT[f] + ': primo tocco, il messaggio (e il nome del pulsante) dice a quali foto');
+    p.click('forReset'); dopo = {};
+    p.G.tiles.forEach(function (t) { if (t.look) { dopo[t.slot] = t.look.join(); } });
+    eqJson(R2_PROPRIE[f].map(function (x) { return dopo[x]; }), [LOOK_NONE.join(), LOOK_NONE.join()], 'R2 da ' + R2_PLAT[f] + ': le mie tornano come le altre');
+    eqJson(R2_ALTRE[f].map(function (x) { return dopo[x]; }), R2_ALTRE[f].map(function (x) { return SUE[x].join(); }), 'R2 da ' + R2_PLAT[f] + ': quelle di un altro orologio non si toccano');
+    eqJson(conAspetto(), R2_ALTRE[f], 'R2 da ' + R2_PLAT[f] + ': ...e il segno resta solo su quelle');
+    eqJson((looksPay(p) || []).map(function (l) { return l.slot; }), R2_PROPRIE[f], 'R2 da ' + R2_PLAT[f] + ': nel payload solo le mie');
+    /* finito il lavoro sulle mie non resta niente da ripristinare qui: il pulsante (e l'avviso) non promettono altro */
+    eqJson([hidden(p, 'forResetRow'), hidden(p, 'forNote')], [true, true], 'R2 da ' + R2_PLAT[f] + ': avviso e pulsante parlano delle sole mie foto');
+  });
+  /* sole foto di un altro orologio: niente «Vale per», niente riga sull'ordine; la prima mia le passa davanti */
+  s = mkState({ platform: 'gabbro', fmt: 3 }); s.photos[0] = photo('a.jpg', 1, 1); s.photos[1] = photo('b.jpg', 1, 2); s.order = [0, 1];
+  h = loadPage({ state: s, search: DEV_SEARCH });
+  eqJson([hidden(h, 'forRow'), hidden(h, 'photosHint'), h.txt('photosCap')], [true, true, Tit('photos_cap', 2, 12)], 'R2 sole foto del Time 2: niente da scegliere ne\' da riordinare');
+  h.chooseFile('c.jpg'); h.timers.run(); h.click('addOk');
+  eqJson([slotsOf(h.G.tiles), h.el('up_2').disabled, h.el('down_2').disabled, hidden(h, 'photosHint')], [[2, 0, 1], true, true, true], 'R2 la prima mia va in testa, senza frecce: non c\'e\' con chi scambiarla');
+  eqJson(forVals(h), ['all', '2'], 'R2 ...ed e\' la sola di «Vale per»');
+  h.select('s_for', '2'); h.select('s_font', '4');
+  eqJson(looksPay(h), [{ slot: 2, photo_id: h.G.added[0] && h.G.added[0].photo_id, look: [-1, 4, -1, -1] }], 'R2 ...e il suo aspetto va al suo slot');
+  /* elenco pieno di foto di un altro orologio: si dice, e toglierne una fa posto */
+  s = mkState({ platform: 'gabbro', fmt: 3 });
+  for (k = 0; k < 12; k++) { s.photos[k] = photo('t' + k + '.jpg', 1, 10 + k); }
+  h = loadPage({ state: s, search: DEV_SEARCH });
+  eqJson([h.el('add').disabled, h.txt('addHelp'), h.txt('photosCap')], [true, Tit('album_full', 12), Tit('photos_cap', 12, 12)], 'R2 dodici foto del Time 2: elenco pieno anche per il Round 2');
+  h.click('del_7'); h.click('del_7');
+  eqJson([h.txt('msg'), h.el('add').disabled], [Tit('msg_removed_other', R2_CORTO[1]), false], 'R2 tolta una, c\'e\' posto');
+  h.chooseFile('mia.jpg'); h.timers.run(); h.click('addOk');
+  eqJson([h.G.added.length && h.G.added[0].slot, slotsOf(h.G.tiles)[0], h.G.deleted], [7, 7, [7]], 'R2 ...la mia prende quel posto e sta in testa');
+  /* una foto con piu' formati (dal dev server): e' di questo orologio se ne ha il formato, altrimenti del piu' basso */
+  [[1, [1, 3], true, 1], [1, [2, 3], false, 2], [2, [1, 3], false, 1], [2, [2, 3], true, 2], [3, [1, 3], true, 3], [3, [1, 2], false, 1], [1, [3], false, 3], [3, [3], true, 3]].forEach(function (c) {
+    var st = mkState({ platform: R2_PLAT[c[0]], fmt: c[0] }), p, t, w = 'R2 da ' + R2_PLAT[c[0]] + ', foto con i formati ' + c[1].join('+') + ': ';
+    st.photos[0] = photo('x.jpg', c[1][0], 5); c[1].forEach(function (f) { st.photos[0].fmts[f] = { len: C.FMT_LEN[f], crc: 5 + f }; });
+    p = loadPage({ state: st, search: DEV_SEARCH }); t = p.G.tiles[0];
+    eqJson([t.hasFmt, t.fmt, t.rnd], [c[2], c[3], c[3] === 3], w + 'di chi e\' e che forma ha');
+    eqJson(badges(p, 0).filter(function (b) { return b === Tit('badge_no_fmt', R2_CORTO[c[3]]); }).length, c[2] ? 0 : 1, w + 'il badge segue');
+  });
+  /* scollegato: conta il formato dell'ultimo orologio */
+  h = mistoPage(3, { platform: 'unknown' });
+  eqJson(slotsOf(h.G.tiles), [2, 4, 1, 0, 3, 5, 9], 'R2 scollegato con ultimo formato 3: come da Round 2');
+  /* sei lingue: badge e messaggio con il nome dentro, che non va a capo */
+  R2_LANGS.forEach(function (l, i) {
+    var D = DICTS[l], p = mistoPage(1, { settings: { lang: i + 1 } });
+    eqJson(badges(p, 2), [Tlang(D, 'badge_no_fmt', R2_CORTO[3])], 'R2 ' + l + ': badge');
+    check(badges(p, 2).join().indexOf('Round\u00a02') >= 0 && badges(p, 1).join().indexOf('Duo') >= 0, 'R2 ' + l + ': il badge nomina l\'orologio, con lo spazio che non va a capo');
+    delTile(p, 2);
+    eq(p.txt('msg'), Tlang(D, 'msg_removed_other', R2_CORTO[3]), 'R2 ' + l + ': messaggio');
+    check(p.txt('msg').indexOf('Round\u00a02') >= 0 && p.txt('msg').indexOf('{') < 0, 'R2 ' + l + ': il messaggio nomina l\'orologio');
+    check(p.txt('msg') !== Tlang(D, 'msg_removed'), 'R2 ' + l + ': ...e non e\' quello delle foto mie');
+  });
+  /* sole foto di un altro orologio: il contatore dice anche che questo mostra le due di esempio, ma SOLO se lo snapshot
+   * assicura che non ha foto sue. Un caso per ogni pezzo della condizione, da tutti e tre gli orologi. */
+  [1, 2, 3].forEach(function (f) {
+    var g = f === 1 ? 2 : 1, w = 'R2 da ' + R2_PLAT[f] + ', contatore: ', p, st2;
+    function pag(sl, mia, estranee, senza) {
+      var st = mkState({ platform: R2_PLAT[f], fmt: f });
+      st.photos[0] = photo('a.jpg', g, 1); st.photos[1] = photo('b.jpg', g, 2); st.order = [0, 1];
+      if (mia) { st.photos[4] = photo('mia.jpg', f, 9); st.order.push(4); }
+      st.watch = senza ? null : { at: 1, format: f, maxChunk: 4096, settingsCrc: 0x7EE7, slots: sl, foreign: estranee };
+      return loadPage({ state: st, search: DEV_SEARCH });
+    }
+    p = pag([], false, []);
+    eq(p.txt('photosCap'), Tit('photos_cap_other', 2, 12), w + 'orologio vuoto e nessuna foto per lui: lo dice');
+    p.chooseFile('c.jpg'); p.timers.run(); p.click('addOk');
+    eq(p.txt('photosCap'), Tit('photos_cap', 3, 12), w + '...aggiunta una foto sua, non lo dice piu\'');
+    delTile(p, 2); eq(p.txt('photosCap'), Tit('photos_cap_other', 2, 12), w + '...tolta, lo dice di nuovo');
+    delTile(p, 0); delTile(p, 1); eq(p.txt('photosCap'), Tit('photos_cap_empty', 12), w + '...tolte tutte, il testo dell\'elenco vuoto');
+    eq(pag([], true, []).txt('photosCap'), Tit('photos_cap', 3, 12), w + 'con una foto sua ancora da inviare: solo il conto');
+    eq(pag([], false, [], true).txt('photosCap'), Tit('photos_cap', 2, 12), w + 'senza snapshot non si sa: solo il conto');
+    p = pag([null, { state: 1, crc: 77 }], false, [1]);
+    eqJson([p.G.tiles.length, p.G.tiles.hid, p.txt('photosCap')], [2, [1], Tit('photos_cap', 2, 12)], w + 'una foto coperta gira sull\'orologio: solo il conto');
+    p = pag([null, null, null, null, { state: 1, crc: 9 }], true, []); delTile(p, 4);
+    eqJson([slotsOf(p.G.tiles), p.txt('photosCap')], [[0, 1], Tit('photos_cap', 2, 12)], w + 'tolta adesso la sola foto sua, che l\'orologio mostra fino al Salva: solo il conto');
+    /* ogni slot conta, dal primo all'ultimo: S18 mette le foto alla cieca proprio in 11, 10... */
+    eqJson([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].filter(function (k) {
+      var sl = []; sl[k] = { state: 1, crc: 77 };
+      return pag(sl, false, [k]).txt('photosCap') !== Tit('photos_cap', k < 2 ? 2 : 3, 12);
+    }), [], w + 'una foto vera in uno slot qualunque: solo il conto');
+    p = pag([], false, []); delTile(p, 0); eq(p.txt('photosCap'), Tit('photos_cap_other', 1, 12), w + 'tolta una delle altrui, lo dice ancora');
+    st2 = mkState({ platform: R2_PLAT[f], fmt: f, deleted: [4], order: [0, 1, 2] });
+    [0, 1, 2].forEach(function (k) { st2.photos[k] = photo('x' + k + '.jpg', g, k + 1); });
+    st2.watch = { at: 1, format: f, maxChunk: 4096, settingsCrc: 0x7EE7, slots: [null, null, null, null, { state: 1, crc: 9 }], foreign: [] };
+    eq(loadPage({ state: st2, search: DEV_SEARCH }).txt('photosCap'), Tit('photos_cap', 3, 12), w + 'eliminazione gia\' salvata ma non ancora arrivata: l\'orologio la mostra, solo il conto');
+    st2.deleted = []; st2.watch.slots = [];
+    eq(loadPage({ state: st2, search: DEV_SEARCH }).txt('photosCap'), Tit('photos_cap_other', 3, 12), w + 'tre altrui: lo dice');
+    p = pag([{ state: 1, crc: 77 }], false, [0]); delTile(p, 0); delTile(p, 1);
+    eq(p.txt('photosCap'), Tit('photos_cap', 0, 12), w + 'tolta quella che copre: l\'orologio ha una foto vera, niente «2 di esempio»');
+    p = pag([null, null, null, null, null, { state: 1, crc: 78 }], false, [5]);
+    eqJson([kindsOf(p.G.tiles), p.txt('photosCap')], [['album', 'album', 'foreign'], Tit('photos_cap', 3, 12)], w + 'una «solo sull\'orologio»: solo il conto');
+  });
+  R2_LANGS.forEach(function (l, i) {
+    var D = DICTS[l], st = mkState({ platform: 'gabbro', fmt: 3, settings: { lang: i + 1 } }), p, t;
+    st.photos[0] = photo('a.jpg', 1, 1); st.watch = { at: 1, format: 3, maxChunk: 4096, settingsCrc: 0x7EE7, slots: [], foreign: [] };
+    p = loadPage({ state: st, search: DEV_SEARCH }); t = p.txt('photosCap');
+    eq(t, Tlang(D, 'photos_cap_other', 1, 12), 'R2 ' + l + ': nessuna foto per questo orologio');
+    check(t.indexOf(Tlang(D, 'photos_cap', 1, 12) + ',') === 0 && t.indexOf('{') < 0, 'R2 ' + l + ': ...comincia con il conto di sempre (' + t + ')');
+    p.select('s_lang', String((i + 1) % 6 + 1));
+    eq(p.txt('photosCap'), Tlang(DICTS[R2_LANGS[(i + 1) % 6]], 'photos_cap_other', 1, 12), 'R2 ' + l + ': ...e segue il cambio di lingua');
+  });
+  /* cambio di lingua a pagina aperta */
+  h = mistoPage(2); h.select('s_lang', '3');
+  eqJson(badges(h, 0), [Tde('badge_no_fmt', R2_CORTO[1])], 'R2 cambio di lingua: il badge segue');
+  /* sopra il tetto comanda il rosso (#10), anche togliendo una foto di un altro orologio */
+  h = mistoPage(3, { cap_kb: 30 }); pickFile(h, 'g.jpg'); h.timers.run(); h.click('addOk');
+  delTile(h, 0); contains(h.txt('msg'), Tpre('cap_over'), 'R2 sopra il tetto resta il messaggio del tetto');
+});
+
+section('R2-7c. foto di un altro orologio: spenta nel foglio, con la ✕ e il badge leggibili', function () {
+  var rules = cssRuleList(PAGE_CSS), T = [nd('body'), nd('section', null, 'photos'), nd('div', null, 'tiles'), nd('div', 'tile other')];
+  /* l'opacita' di un nodo si moltiplica per quella di chi lo contiene */
+  function op(chain) {
+    var i, w, v = 1;
+    for (i = 1; i <= chain.length; i++) { w = cssWinner(rules, chain.slice(0, i), 'opacity'); if (w) { v *= parseFloat(w.val); } }
+    return v;
+  }
+  function contrasto(chain, fg0) {
+    var fg = cssWinner(rules, chain, 'color'), bg = cssWinner(rules, chain, 'background'), a = op(chain);
+    return contrast(overBackdrop(hex2rgb(fg ? fg.val : fg0), [255, 255, 255], a), overBackdrop(hex2rgb(bg ? bg.val : '#ffffff'), [255, 255, 255], a));
+  }
+  check(rules.some(function (r) { return /\.other\b/.test(r.sel); }), 'R2 il foglio ha una regola per .other');
+  check(op(T.concat([nd('img', 'thumb')])) < 1 || op(T) < 1, 'R2 la miniatura e\' spenta');
+  eq(op([nd('body'), nd('section', null, 'photos'), nd('div', null, 'tiles'), nd('div', 'tile'), nd('img', 'thumb')]), 1, 'R2 controprova: quella di una foto mia no');
+  check(contrasto(T.concat([nd('div', 'tbtns'), nd('button')]), UA_FG) >= 4.5, 'R2 la ✕ si legge: e\' un pulsante attivo');
+  check(contrasto(T.concat([nd('div', 'tbtns'), nd('button', 'arm')]), UA_FG) >= 3, 'R2 ...e armata resta rossa e leggibile');
+  check(op(T.concat([nd('div', 'tbtns'), nd('button', null, null, { disabled: '' })])) < op(T.concat([nd('div', 'tbtns'), nd('button')])), 'R2 le frecce spente si distinguono dalla ✕');
+  check(contrasto(T.concat([nd('div', 'meta'), nd('span', 'badge')]), '#222222') >= 4.5, 'R2 il badge si legge: dice perche\' la foto e\' spenta');
+  /* il nome e' piu' chiaro di quello di una foto mia, ma si legge ancora */
+  var nome = contrasto(T.concat([nd('div', 'meta'), nd('div', 'name')]), '#222222');
+  check(nome >= 4.5, 'R2 il nome si legge (contrasto ' + nome.toFixed(2) + ')');
+  check(nome < contrasto(T.slice(0, 3).concat([nd('div', 'tile'), nd('div', 'meta'), nd('div', 'name')]), '#222222'), 'R2 ...ma e\' smorzato rispetto a una foto mia');
+});
+
+section('R2-7d. «non e\' ancora sull\'orologio»: solo se lo snapshot lo dice', function () {
+  /* dopo un cambio di orologio la pagina puo' aprirsi senza snapshot: di foto che ci sono gia' direbbe il falso */
+  [1, 2, 3].forEach(function (f) {
+    var w = 'R2 da ' + R2_PLAT[f] + ': ', mie = R2_PROPRIE[f], sl = [], p;
+    function segnate(h) { return slotsOf(h.G.tiles).filter(function (s) { return badges(h, s).indexOf(Tit('badge_pending')) >= 0; }); }
+    p = mistoPage(f, { watch: null });
+    eqJson([segnate(p), p.G.tiles.length], [[], 6], w + 'senza snapshot nessuna tessera ha il badge');
+    p = mistoPage(f); eqJson(segnate(p), mie, w + 'snapshot senza le mie foto: il badge c\'e\', e solo sulle mie');
+    p = mistoPage(f, { watch: { at: 1, format: f, maxChunk: 4096, settingsCrc: 0x7EE7, slots: [], foreign: [] } }); eqJson(segnate(p), mie, w + 'orologio del tutto vuoto: il badge c\'e\' lo stesso');
+    sl[mie[0]] = { state: 1, crc: R2_FOTO[mie[0]][2] }; sl[mie[1]] = { state: 1, crc: 999 };
+    p = mistoPage(f, { watch: { at: 1, format: f, maxChunk: 4096, settingsCrc: 0x7EE7, slots: sl, foreign: [] } });
+    eqJson(segnate(p), [mie[1]], w + 'resta solo su quella che sull\'orologio e\' un\'altra');
+  });
+});
+
+section('R2-8a. miniature: 50x50 per il tondo, 50x57 per gli altri, forma dalla foto', function () {
+  var rules = cssRuleList(PAGE_CSS), inT = [nd('body'), nd('section', null, 'photos'), nd('div', null, 'tiles'), nd('div', 'tile')];
+  var inF = [nd('body'), nd('section', null, 'settings'), nd('p', 'row', 'forRow')], h, foto, s;
+  function px(chain, p) { var w = cssWinner(rules, chain, p); return w ? w.val : null; }
+  [[3, 260, 260, 50], [1, 200, 228, 57], [2, 144, 168, 57]].forEach(function (c) {
+    var p = loadPage({ state: mkState({ platform: R2_PLAT[c[0]], fmt: c[0] }), search: DEV_SEARCH }), w = 'R2 ' + R2_PLAT[c[0]] + ': ', cv, sorg, exp;
+    p.chooseFile('m.jpg'); p.timers.run(); p.click('addOk');
+    eqJson(p.env.dataUrls.map(function (d) { return d; }), [['image/jpeg', 0.7, 50, c[3]]], w + 'un JPEG solo, 50x' + c[3]);
+    cv = p.env.created.filter(function (e) { return e.tagName === 'CANVAS' && e.width === 50 && e.height === c[3]; });
+    contains(cv.length ? cv[0]._calls.join('|') : '', 'fillRect #fff 0,0,50,' + c[3], w + 'fondo bianco');
+    contains(cv.length ? cv[0]._calls.join('|') : '', 'drawImage 0,0,' + c[1] + ',' + c[2] + ',0,0,50,' + c[3], w + 'dalla foto intera, senza stirarla');
+    if (c[0] === 3) {
+      /* dal quadrato INTERO: un JPEG non ha trasparenza, gli angoli li toglie il CSS */
+      exp = expectRound(R2_DEF);
+      sorg = p.env.created.filter(function (e) { return e.tagName === 'CANVAS' && e._put && e._put.w === 260 && e._put.h === 260; });
+      eq(sorg.length, 1, w + 'sorgente di 260x260');
+      eq(sorg.length ? P.crc32(sorg[0]._put.data) : 0, P.crc32(P.previewRgba(exp.idx, 260, 260, true, 1)), w + 'i colori del vetro, angoli compresi');
+    }
+    foto = p.G.added.length ? p.el('tile_' + p.G.added[0].slot).children[0] : {};
+    eqJson([foto.tagName, !!foto.src && foto.src === p.G.added[0].thumb, classe(foto, 'rnd')], ['IMG', true, c[0] === 3], w + 'nella tessera nuova, tonda solo se la foto lo e\'');
+  });
+  /* miniatura troppo grande: la scala di qualita' di sempre, sempre quadrata */
+  h = r2Page(null, { toDataURL: function (t, q) { return 'data:image/jpeg;base64,' + rep('A', q > 0.6 ? 6100 : 200); } });
+  h.chooseFile('q.jpg'); h.timers.run(); h.click('addOk');
+  eqJson(h.env.dataUrls, [['image/jpeg', 0.7, 50, 50], ['image/jpeg', 0.5, 50, 50]], 'R2 oltre i 6.000 caratteri si scende di qualita\', non di misura');
+  /* la forma e' della foto, chiunque sia collegato; anche senza miniatura (riquadro grigio) */
+  [1, 2, 3].forEach(function (f) {
+    var p = mistoPage(f);
+    R2_FOTO.forEach(function (x, i) {
+      var e = p.el('tile_' + i).children[0];
+      eqJson([e.tagName, classe(e, 'thumb'), classe(e, 'empty'), classe(e, 'rnd')], [i % 2 ? 'DIV' : 'IMG', true, i % 2 === 1, x[1] === 3], 'R2 da ' + R2_PLAT[f] + ', slot ' + i + ': miniatura ' + (x[1] === 3 ? 'tonda' : 'rettangolare'));
+    });
+    eqJson([classe(p.el('tile_9').children[0], 'empty'), classe(p.el('tile_9').children[0], 'rnd')], [true, f === 3], 'R2 da ' + R2_PLAT[f] + ': la estranea ha la forma di questo orologio');
+  });
+  /* «Vale per»: la miniatura accanto alla tendina */
+  h = mistoPage(3); h.select('s_for', '2');
+  eqJson([hidden(h, 'forThumb'), h.el('forThumb').src, classe(h.el('forThumb'), 'rnd')], [false, 'data:image/jpeg;base64,AA2', true], 'R2 «Vale per»: miniatura tonda');
+  h = mistoPage(1); h.select('s_for', '0');
+  eqJson([hidden(h, 'forThumb'), classe(h.el('forThumb'), 'rnd')], [false, false], 'R2 «Vale per» dal Time 2: rettangolare');
+  s = mkState({}); s.photos[0] = photo('due.jpg', 1, 5, 'data:image/jpeg;base64,AB'); s.photos[0].fmts[3] = { len: 40680, crc: 6 };
+  h = loadPage({ state: s, search: DEV_SEARCH }); h.select('s_for', '0');
+  eq(classe(h.el('forThumb'), 'rnd'), false, 'R2 «Vale per», foto con raw6 e raw6r vista dal Time 2: rettangolare');
+  /* il foglio: quadrate, dritte e tonde; le altre come prima */
+  eqJson([px(inT.concat([nd('img', 'thumb rnd')]), 'width'), px(inT.concat([nd('img', 'thumb rnd')]), 'height'), px(inT.concat([nd('img', 'thumb rnd')]), 'border-radius')],
+         ['100px', '100px', '50%'], 'R2 foglio: miniatura tonda 100x100');
+  eqJson([px(inT.concat([nd('div', 'thumb empty rnd')]), 'height'), px(inT.concat([nd('div', 'thumb empty rnd')]), 'border-radius')], ['100px', '50%'], 'R2 foglio: anche il riquadro grigio');
+  eqJson([px(inF.concat([nd('img', 'rnd', 'forThumb')]), 'width'), px(inF.concat([nd('img', 'rnd', 'forThumb')]), 'height'), px(inF.concat([nd('img', 'rnd', 'forThumb')]), 'border-radius')],
+         ['50px', '50px', '50%'], 'R2 foglio: «Vale per» tonda 50x50');
+  eqJson([px(inT.concat([nd('img', 'thumb')]), 'height'), px(inF.concat([nd('img', null, 'forThumb')]), 'height')], ['114px', '57px'], 'R2 controprova: le rettangolari come prima');
+});
+
+section('R2-8b. tiles.hid e freeSlot: una foto coperta non si perde', function () {
+  var s, t, h, k;
+  function tess(over) { return C.buildTiles(C.decodeState(hashOf(mistoState(3, over)))); }
+  function w(foreign) { return { at: 1, format: 3, maxChunk: 4096, settingsCrc: 0, slots: [], foreign: foreign }; }
+  function hid(tt) { return (tt.hid || ['manca']).slice(0).sort(); }
+  eqJson(hid(tess()), [], 'R2 hid: niente di coperto, elenco vuoto');
+  eqJson(hid(tess({ watch: null })), [], 'R2 hid: orologio mai visto, elenco vuoto');
+  eqJson(hid(C.buildTiles(C.decodeState(''))), [], 'R2 hid: c\'e\' anche senza stato');
+  t = tess({ watch: w([9, 0, 1]) });
+  eqJson(hid(t), [0, 1], 'R2 hid: gli slot dove una foto del Time 2 e una del Duo coprono due estranee');
+  eqJson(slotsOf(t), [2, 4, 1, 0, 3, 5, 9], 'R2 ...che non hanno una tessera loro: lo slot e\' uno');
+  eqJson(hid(tess({ watch: w([2]) })), [], 'R2 hid: una foto MIA nello slot non copre, sostituisce');
+  t = tess({ watch: w([0]), deleted: [0] });
+  eqJson([hid(t), idxOfSlot(t, 0)], [[], -1], 'R2 hid: con l\'eliminazione gia\' in corso niente tessera e niente da coprire');
+  /* freeSlot */
+  t = [{ slot: 0 }]; t.hid = [1];
+  eq(C.freeSlot(t, []), 2, 'R2 freeSlot: salta lo slot coperto');
+  eq(C.freeSlot(t, [1]), 2, 'R2 freeSlot: ...anche se appena liberato');
+  t = []; for (k = 0; k < 11; k++) { t.push({ slot: k }); } t.hid = [11];
+  eq(C.freeSlot(t, []), -1, 'R2 freeSlot: se resta solo quello, e\' pieno');
+  eq(C.freeSlot(t, [11]), -1, 'R2 freeSlot: ...nemmeno al secondo passaggio');
+  t.hid = []; eq(C.freeSlot(t, [11]), 11, 'R2 freeSlot: controprova con hid vuoto');
+  /* nella pagina: si toglie la foto che copriva, e quella nuova va altrove */
+  h = mistoPage(3, { watch: w([0]) });
+  delTile(h, 0);
+  for (k = 0; k < 7; k++) { h.G.addFile({ name: 'n' + k + '.jpg' }); h.timers.run(); h.click('addOk'); }
+  eqJson(h.G.added.map(function (a) { return a.slot; }), [6, 7, 8, 9, 10, 11], 'R2 le foto nuove non usano mai lo slot coperto');
+  eqJson([h.el('add').disabled, h.G.editorOpen], [true, false], 'R2 ...e finiti gli altri l\'elenco e\' pieno');
+  /* la stessa cosa senza niente di coperto: lo slot tolto si riusa per ultimo */
+  h = mistoPage(3, { watch: w([]) });
+  delTile(h, 0);
+  for (k = 0; k < 7; k++) { h.G.addFile({ name: 'n' + k + '.jpg' }); h.timers.run(); h.click('addOk'); }
+  eqJson(h.G.added.map(function (a) { return a.slot; }), [6, 7, 8, 9, 10, 11, 0], 'R2 controprova: senza estranea sotto, lo slot tolto torna buono');
+  /* tolta la estranea vera (con la sua tessera) lo slot si riusa come prima */
+  s = mkState({ platform: 'gabbro', fmt: 3, watch: w([0]) });
+  h = loadPage({ state: s, search: DEV_SEARCH }); delTile(h, 0);
+  eq(C.freeSlot(h.G.tiles, h.G.deleted), 1, 'R2 controprova: estranea con la sua tessera, regola di sempre');
+});
+
+section('R2-9. velo e cerchio tratteggiato sulla cornice', function () {
+  var h, cv, q, fills, strokes, n0;
+  function quadro(p, cosa) {
+    var F = p.G.editor.Fw, r = F / 2, ko = [], x, y, d, f, s;
+    q = ultimoQuadro(p.el('crop'));
+    fills = q.ops.filter(function (o) { return o.op === 'fill'; }); strokes = q.ops.filter(function (o) { return o.op === 'stroke'; });
+    eqJson([fills.length, strokes.length], [1, 1], cosa + ': un velo e un cerchio, sopra la foto');
+    f = fills[0] || { path: [], style: '-' }; s = strokes[0] || { path: [], dash: [], style: '-' };
+    eq(f.style, 'rgba(244,244,246,0.75)', cosa + ': il velo ha il colore della pagina, al 75 %');
+    for (y = 0.5; y < F; y += 7) {
+      for (x = 0.5; x < F; x += 7) {
+        d = Math.sqrt((x - r) * (x - r) + (y - r) * (y - r));
+        if (Math.abs(d - r) > 2 && copre(f, x, y) !== (d > r) && ko.length < 3) { ko.push(x + ',' + y); }
+      }
+    }
+    eqJson(ko, [], cosa + ': velati gli angoli, libero tutto il cerchio');
+    eqJson([[1, 1], [F - 1, 1], [1, F - 1], [F - 1, F - 1], [r, r], [r, 4], [4, r]].map(function (c) { return copre(f, c[0], c[1]); }),
+           [true, true, true, true, false, false, false], cosa + ': i quattro angoli si\', centro e bordi no');
+    check(s.path.length === 1 && !!s.path[0].arc && s.path[0].full && Math.abs(s.path[0].arc[0] - r) <= 1 && Math.abs(s.path[0].arc[1] - r) <= 1 &&
+          s.path[0].arc[2] <= r && s.path[0].arc[2] >= r - 3, cosa + ': il cerchio sta sul bordo del visibile ' + JSON.stringify(s.path));
+    check(s.dash.length >= 2 && s.dash[0] > 0, cosa + ': tratteggiato');
+    check(s.style === '#000' || s.style === '#000000' || s.style === 'black', cosa + ': nero (' + s.style + ')');
+    check((fills[0] ? fills[0].at : 1e9) < (strokes[0] ? strokes[0].at : -1), cosa + ': prima il velo, poi il cerchio');
+    eqJson(p.el('crop')._ctx._dash, [], cosa + ': il tratteggio si spegne, il fotogramma dopo riparte pulito');
+    check(!q.calls.some(function (c) { return /^strokeRect|^fillRect rgba/.test(c); }), cosa + ': niente rettangolo del Duo');
+  }
+  h = r2Page(); h.chooseFile('v.jpg'); cv = h.el('crop');
+  quadro(h, 'R2 velo all\'apertura');
+  n0 = (cv._ops || []).length;
+  fire(cv, 'pointerdown', { pointerId: 1, clientX: 100, clientY: 100, button: 0 }); fire(cv, 'pointermove', { pointerId: 1, clientX: 120, clientY: 100 });
+  check((cv._ops || []).length > n0, 'R2 velo: ridisegnato mentre si trascina');
+  quadro(h, 'R2 velo dopo il trascinamento');
+  h = r2Page({ platform: 'unknown' }, { cropWidth: 260 }); h.chooseFile('v.jpg');
+  quadro(h, 'R2 velo a orologio scollegato, cornice di 204 px');
+  /* controprove */
+  h = loadPage({ state: mkState({}), search: DEV_SEARCH }); h.chooseFile('v.jpg');
+  q = ultimoQuadro(h.el('crop'));
+  eqJson([q.ops.length, q.calls.length], [0, 0], 'R2 controprova Time 2: sopra la foto non si disegna niente');
+  h = loadPage({ state: mkState({ platform: 'flint', fmt: 2 }), search: DEV_SEARCH }); h.chooseFile('v.jpg');
+  q = ultimoQuadro(h.el('crop'));
+  eq(q.ops.length, 0, 'R2 controprova Duo: nessun cerchio');
+  eqJson([q.calls.filter(function (c) { return /^fillRect rgba\(255,255,255,0\.55\)/.test(c); }).length, q.calls.filter(function (c) { return /^strokeRect/.test(c); }).length], [4, 1],
+         'R2 controprova Duo: il suo rettangolo e il suo velo come prima');
 });
 
 /* ==================================== varianti: sorgenti e artefatto inlinato =========== */
@@ -7115,7 +7633,7 @@ function runVariant(v) {
     else { fatal.push('GalPipeline/GalPageCore non caricabili'); }
   }
   if (fatal.length) { console.log(g_tag + 'sezioni saltate: ' + fatal.join('; ')); }
-  else { for (i = 0; i < SECTIONS.length; i++) { runGuard(SECTIONS[i].name, SECTIONS[i].fn); } }
+  else { for (i = 0; i < SECTIONS.length; i++) { if (!SOLO || SOLO.test(SECTIONS[i].name)) { runGuard(SECTIONS[i].name, SECTIONS[i].fn); g_run++; } } }
   return { ok: g_ok - ok0, fail: g_fail - fail0 };
 }
 
@@ -7129,4 +7647,5 @@ if (V_INL) { R_INL = runVariant(V_INL); }        /* altrimenti il fail e' gia' c
 /* ============================================================ riepilogo ================= */
 
 console.log('test_page: sorgenti ' + tally(R_SRC) + ', inlinato ' + (R_INL ? tally(R_INL) : 'NON ESEGUITO'));
-process.exit(g_fail > 0 ? 1 : 0);
+if (SOLO) { console.log('test_page: GIRO PARZIALE (GAL_SEZIONI): ' + g_run + ' sezioni su ' + 2 * SECTIONS.length + ' nei due giri, esce con 3'); }
+process.exit(SOLO ? 3 : g_fail > 0 ? 1 : 0);

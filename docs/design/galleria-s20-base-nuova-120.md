@@ -327,7 +327,8 @@ in 21 s e tag `v1.1.0` compilato con `pebble build --sdk 4.33.1` (29.844 / 29.73
 La prova con l'app dello store (D204) è fatta; restano le cose **non viste** elencate in §5.9, da provare quando capita: prima di tutto
 l'aggiornamento sopra un'installazione esistente, alla prossima release, e il permesso negato e ridato. La descrizione dello store
 resta la variante B: la frase «Photo upload tested on Android.» si aggiunge solo su richiesta dell'utente (§5.9).
-Prima del blocco 2 servono le risposte alle domande 8–11 del piano.
+Prima del blocco 2 servono le risposte alle domande 8–11 del piano. → 26/12/2026 (S22): chiuse tutte, la 8 e la 10
+dall'orchestratore (D224, D225), la 9 e la 11 dall'utente (D238–D240).
 Restano anche: iPhone (D188); la corsa di pypkjs
 3.1.0 mai segnalata a monte; lo sfasamento di `time_ms` e `OPEN_MS`; il «Ritorno indietro» mai eseguito per intero; le
 soglie di D200, scelte dall'orchestratore, che l'utente può cambiare. Inoltre: la sonda mai provata sul Time 2 vero;

@@ -3,6 +3,8 @@
 > **Stato: specifica dell'orchestratore, 25/12/2026, versione 2** (dopo sei lenti di scettici Opus con verificatore: 49 rilievi,
 > 48 confermati in tutto o in parte, nessuno bloccante; che cosa è cambiato è in §8). Sessione «AF», fuori dal piano S19
 > (costruita prima del blocco 2, S21). → **26/12/2026**: è la versione **1.3.0** (D222), su GitHub e non ancora nello store. Esito in §9.
+> → **26/12/2026 (S22)**: la 1.3.0 **non esce da sola**. L'utente: «uscirà tutto in un blocco solo la 1.4.0» (**D247**). Chi usa lo store
+> riceverà l'aspetto per foto con la **1.4.0**, insieme al Pebble Round 2.
 > Richiesta dell'utente (25/12/2026): «…sembra che abbiamo perso la possibilità di avere l'aspetto dell'ora personalizzato foto
 > per foto: ora "disposizione", "font", "Stile cifre" e "colore ora" sono gli stessi su tutte le foto (…automatico funzionerebbe
 > anche… ma anche lui non permette di avere una scelta specifica foto per foto)».
@@ -264,6 +266,12 @@ che compila storage, sync_proto, model o sync, più `test_look`.
    la pubblicazione nello store resta su sua richiesta.
 3. Il Bordo di contrasto deve poter essere scelto per foto anche lui? (Nella parola ci sono bit liberi.)
 
+→ **26/12/2026 (S22)**: le domande 1 e 3 restano aperte, rinviate dall'utente: «decideremo in un secondo momento per entrambe» (che la
+frase riguardi queste due è una lettura dell'orchestratore, da confermare). Per la 2, vedi **D247**: la release è una sola, la 1.4.0.
+
+→ **27/12/2026 (S23)**: la domanda 1 è **chiusa**. L'utente: «per l'anteprima delle foto va bene così come è» (**D262**): resta D213, solo le cifre su
+fondo neutro. La 3 resta senza risposta e non blocca niente: il Bordo di contrasto è generale e resta così.
+
 ## 8. Che cosa è cambiato dalla versione 1 (triage dei rilievi)
 
 Rapporti: `~/galleria-gate/aspetto-foto-2026-12-25/wf/scettico_*.md`. Accolti:
@@ -387,6 +395,9 @@ D220, 10 su 10 rispettate. Il margine più stretto è 580 B su emery (Quick View
 Due di §7: anteprima delle foto già salvate e Bordo di contrasto foto per foto (il numero è deciso: 1.3.0, D222). Per pubblicare
 servono la richiesta dell'utente, la prova sul telefono con «Galleria Test» (D193; si salta solo se lo decide lui, D197), le note di
 rilascio in inglese e la procedura di `apps/galleria/store/PUBLISH.md`.
+→ 26/12/2026 (S22): la funzione esce con la **1.4.0** (**D247**), non con una release 1.3.0; le due domande sono rinviate (lettura da confermare, §7).
+La prova sul Pebble Time 2 con «Galleria Test» si chiede nel blocco 5 (`galleria-s22-round2-ora.md` §1.1).
+→ 27/12/2026 (S23): resta aperta solo quella sul Bordo di contrasto; l'anteprima è decisa (**D262**, §7).
 
 ### 9.7 Chi ha fatto che cosa, e dove sono i rapporti
 

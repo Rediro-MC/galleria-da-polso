@@ -16,6 +16,16 @@
 > rotondo; *maschera* = per ogni riga dello schermo, la prima e l'ultima colonna che si vedono; *striscia* = una bitmap di
 > 260×8 pixel in cui la foto viene espansa mentre la si disegna; *PKJS* = la parte di Galleria che gira sul telefono;
 > *heap* = memoria libera sull'orologio.
+>
+> → **26/12/2026 (S22)**: il **blocco 3 è fatto**, solo in emulatore, non committato: specifica `galleria-s22-round2-ora.md`, collaudo in §10.1.
+> Questo documento resta com'era a fine blocco 2. Che cosa ne è superato: l'ora ha ora le sue posizioni dentro il cerchio (D236 è
+> **chiusa** da **D248**); emery e flint **non sono più identici alla 1.3.0**, perché per scelta dell'utente è sparita la conversione dei
+> dati di settembre (**D239**): il riferimento per l'identità è la build `rif-s22` (**D250**); la 1.3.0 non esce da sola, esce tutto con la
+> **1.4.0** (**D247**).
+>
+> → **27/12/2026 (S23)**: anche il **blocco 4 è fatto**, solo su PC e in emulatore, non committato: specifica `galleria-s23-round2-pagina.md`.
+> La pagina sul telefono ora conosce il Round 2, manda il formato 3 e lo fa uguale al byte a `photo_prep.py`: dove qui sotto si legge che
+> riceve ancora il formato 1, o che le foto aggiunte da lì non arrivano, è storia. Che cosa ne è dei residui: in fondo a §9.
 
 ## 0. In breve
 
@@ -53,6 +63,23 @@
 
 Le domande 9 (quante disposizioni sul Round 2) e 11 (`MINUTE_UNIT | HOUR_UNIT`, conversione dei dati di settembre) del piano
 riguardano il blocco 3 e restano aperte. Le decisioni dell'orchestratore l'utente le può rovesciare.
+
+→ **26/12/2026 (S22)**: che cosa ne è (testo intero in `galleria-s22-round2-ora.md` §1).
+- **Domande 9 e 11**: l'utente ha risposto. Tutte e tre le disposizioni (**D238**); niente `HOUR_UNIT` (**D240**); via la conversione dei
+  dati di settembre (**D239**).
+- **D223, D224**: commit e push a fine blocco valevano per il blocco 2. Dal blocco 3 si fanno più avanti, quando li chiede l'utente
+  (**D241**). `main` resta la 1.3.0, che però non esce da sola (**D247**); l'unione di `round2` in `main` è rinviata (lettura
+  dell'orchestratore, da confermare con l'utente).
+- **D229**: la regola resta, il riferimento cambia. Emery e flint devono essere identici alla build «1.3.0 meno la conversione»,
+  `~/galleria-gate/s22-2026-12-26/rif-s22/` (fuori dal repo); rispetto alla 1.3.0 cambia il solo oggetto `storage`.
+- **D235**: soglie confermate (**D256**). **D236**: chiusa da **D248**.
+
+→ **27/12/2026 (S23)** (testo intero in `galleria-s23-round2-pagina.md` §1.3; scelte dell'orchestratore, tranne D243 e D261 che sono dell'utente):
+- **D231**: «per i formati 1 e 2 la sequenza delle chiamate allo storage non cambia» resta vera per chi ha **un orologio solo**, a meno del campo
+  `due` dentro il JSON dell'album. Con due orologi di formato diverso il comportamento cambia di proposito (**D243**, **D267**).
+- **D232**: il dev server accetta **sempre** una foto di formato 3 mandata dalla pagina; `/state.json` e `/photo/` restano dietro `--formats`
+  (**D270**).
+- **D224**: l'unione di `round2` in `main` si fa a blocchi finiti, quando lo chiede l'utente (**D261**).
 
 ## 2. Fatti accertati il 26/12/2026
 
@@ -275,6 +302,21 @@ Build verde su emery, flint e gabbro; `make -C test` verde; `pbw_info.py` con `-
 - Il difetto noto dei due orologi di formato diverso sullo stesso telefono (domanda 13 del piano) non è stato toccato.
 - **Numero di una correzione urgente**: con la 1.4.0 assegnata al Round 2, una correzione dopo la 1.3.0 non ha un numero
   libero secondo la regola `major.minor.0`. Si decide se e quando serve.
+
+→ **26/12/2026 (S22)**: di questo elenco,
+- **chiuso**: l'ora fuori posto (blocco 3, solo in emulatore);
+- **deciso, da fare nel blocco 4**: due orologi sullo stesso telefono, ogni foto vale per l'orologio con cui è stata aggiunta (**D243**);
+- **senza più chi lo usi**: l'hook per misurare i tempi di disegno su un Round 2, perché non c'è una build per i tester (**D242**). I
+  tempi restano una stima;
+- **ancora aperti**: la pagina che non conosce il Round 2 (blocco 4), le foto raw6r dopo un ritorno a una versione vecchia, il numero di una
+  correzione urgente e tutto ciò che solo un Round 2 vero può dire. Le altre voci dell'elenco valgono come prima.
+
+→ **27/12/2026 (S23)**: di questo elenco,
+- **chiuso** (blocco 4, solo su PC e in emulatore): la pagina che non sa del Round 2, compreso il caso «togli una foto e aggiungine una nello stesso
+  posto», e il difetto dei due orologi di formato diverso sullo stesso telefono (**D243**, **D267**);
+- **ancora aperti**: le foto raw6r dopo un ritorno a una versione vecchia (basta collegare il Time 2, senza nessun Salva, perché spariscano
+  dall'album: `apps/galleria/store/PUBLISH.md`, «Nota per la 1.4.0»), il numero di una correzione urgente e tutto ciò che solo un Round 2 vero può
+  dire. Residui nuovi: `galleria-s23-round2-pagina.md` §6.5 e §11.
 
 ## 10. Risultati (26/12/2026)
 

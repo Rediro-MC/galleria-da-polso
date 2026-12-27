@@ -2,7 +2,7 @@
  * devserver.js. Modulo puro, ES5, senza stato. Un formato nuovo e' una riga qui, piu' i suoi gemelli: photo_codec.h
  * (PHOTO_FMT_*, photo_format_length), FMT_LEN di test/shim/fakewatch.js, test/fixture_photo.js (questi li confronta
  * test/test_formats.js), PLATFORM di test/shim/fake_pebble.js e tools/galleria_devserver.py (questi due no). La pagina
- * (config/page_core.js) ha ancora il suo elenco, con i soli formati 1 e 2, fino al blocco 4.
+ * viaggia da sola nell'URL e ha i suoi numeri: FMT_LEN di config/page_core.js (lo confronta test/test_formats.js, S23).
  *   id   HELLO.FORMAT, PHOTO_BEGIN.FORMAT e suffisso della chiave galleria.v1.p<slot>.<id>
  *   ext  estensione del payload nel dev server (/photo/<slot>.<ext>)
  *   len  byte del payload, sempre gli stessi per ogni foto del formato

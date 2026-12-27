@@ -17,6 +17,21 @@ uint8_t round_row_min_x(uint16_t y) {
   return ROUND_TABLE_MIN_X[(y < ROUND_HALF) ? y : (uint16_t)(ROUND_SIDE - 1 - y)];
 }
 
+uint8_t round_rows_inset(int16_t y0, int16_t y1) {
+  if (y0 < 0) {
+    y0 = 0;
+  }
+  if (y1 > ROUND_SIDE) {
+    y1 = ROUND_SIDE;
+  }
+  if (y0 >= y1) {
+    return ROUND_HALF;
+  }
+  const uint8_t a = round_row_min_x((uint16_t)y0);
+  const uint8_t b = round_row_min_x((uint16_t)(y1 - 1));
+  return a > b ? a : b;
+}
+
 uint32_t round_row_offset(uint16_t y) {
   if (y > ROUND_SIDE) {
     y = ROUND_SIDE;

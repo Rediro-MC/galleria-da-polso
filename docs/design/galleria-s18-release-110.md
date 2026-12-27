@@ -87,6 +87,11 @@ sempre) e `ui_time_set_battery` non riformatta e non ridisegna se percentuale e 
 
 ### 2.4 B5/B6 — i testi della pagina (D176)
 
+→ 27/12/2026 (S23): testi **superati** nella 1.4.0 in lavorazione (D244 dell'utente, D269, D275). `help_why`, `fix_lead` e `fix_tail` sono riscritti,
+`slow_lead` e i quattro passi non ci sono più, `help_sync` resta. In particolare `fix_tail` non dice più che le foto «tornano da sole»: dice che
+reinstallando si possono perdere. La tabella qui sotto resta come testo della 1.1.0, che è anche quello della 1.2.0 online. I testi di oggi:
+`galleria-s23-round2-pagina.md` §7 e `apps/galleria/i18n/messages.json`.
+
 Cinque testi riscritti nelle sei lingue: niente tempi in `help_sync` e `fix_tail` (dipendevano dal firmware), nessuna promessa
 di sicurezza sulle foto, requisito «PebbleOS 4.44.3», e la reinstallazione diventa l'ultima risorsa dopo l'aggiornamento del
 firmware. Chiavi e segnaposto non cambiano (**134 chiavi**). `{0}` è il numero massimo di foto in `help_why` e i secondi in
@@ -479,7 +484,7 @@ foto negli ultimi slot liberi sono provate solo su host; la descrizione dice «p
 | **D173** | orchestratore, 22/11/2026 | B1, mese della data in automatico: sonda su dicembre, tabella `MON` se il pack risponde `"Dec"`, nessuna cache; inglese e locale sconosciuti senza sonda; log `mon=f\|t\|p`; hook `GALLERIA_DEBUG_AUTO_LANG` (§2.1). | prende D155 |
 | **D174** | orchestratore, 22/11/2026 | B2: l'HELLO porta le impostazioni dell'orologio (tupla `SETTINGS`, 20 B, dopo `SLOTS`), outbox **146 B**, `SYNC_HELLO_VALUE_BYTES` **89**. Sul telefono specchio, fusione a tre vie, slot alti (§2.2, §3). | prende D156 |
 | **D175** | orchestratore, 22/11/2026 | B3: `batt:` solo se percentuale, carica o spina cambiano (l'avvio logga sempre); nessun formato e nessun ridisegno se percentuale e carica sono invariate (§2.3). | prende D157 |
-| **D176** | orchestratore, 22/11/2026 | B5/B6: `help_sync`, `help_why`, `fix_lead`, `fix_tail`, `slow_lead` riscritti nelle 6 lingue: niente tempi in `help_sync` e `fix_tail`, niente promesse di sicurezza, requisito «PebbleOS 4.44.3» (§2.4). | supera D85, prende D153, attenua D158 |
+| **D176** → 27/12/2026 (S23): superata da **D269** e **D275** dove parla dell'avvio lento e della reinstallazione; restano il requisito «PebbleOS 4.44.3» e «niente tempi» | orchestratore, 22/11/2026 | B5/B6: `help_sync`, `help_why`, `fix_lead`, `fix_tail`, `slow_lead` riscritti nelle 6 lingue: niente tempi in `help_sync` e `fix_tail`, niente promesse di sicurezza, requisito «PebbleOS 4.44.3» (§2.4). | supera D85, prende D153, attenua D158 |
 | **D177** | orchestratore, 22/11/2026 | B8, pulizie: via `ui_time_band_height()`, nessun ridisegno con impostazioni identiche, messaggi di `pipeline.js` in inglese, commenti «Insieme all'ora», G45, regole del Duo su `fmt === 2` (§2.5). | — |
 | **D178** | orchestratore, 24/12/2026 | `shown` è ciò che la pagina **mostra**: `Album.pageShownSettings(settings, fmt)` replica le tre regole di `applyRules` e `index.js` la usa per `cfgShown` (§3.3). | completa D174 |
 | **D179** | orchestratore, 24/12/2026 | Slot alti decisi su ciò che la pagina sapeva all'**apertura** (`cfgNoWatch`), non al Salva; con lo snapshot arrivato nel frattempo i candidati escludono gli slot VALID dell'orologio (§3.4). | completa D174 |

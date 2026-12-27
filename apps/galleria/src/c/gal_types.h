@@ -13,8 +13,9 @@
 #define GAL_CHUNK_BYTES     256          /* PERSIST_DATA_MAX_LENGTH: 1 chunk = 1 chiave */
 #define GAL_KEY_SCHEMA      0            /* int32: GAL_SCHEMA */
 #define GAL_KEY_MANIFEST    1            /* GalManifest, scritto PER ULTIMO dopo i chunk */
-#define GAL_KEY_ROTSTATE    2            /* schema 1: GalRotState (solo migrazione, mai più scritta) */
-#define GAL_KEY_SETTINGS    10           /* schema 1: GalSettings (solo migrazione, mai più scritta) */
+/* Chiavi 2 e 10: RISERVATE, mai riusarle. Nello schema 1 (build di sviluppo di prima del 05/09/2026) erano lo
+ * shake e le impostazioni; le versioni fino alla 1.3.0 le leggono se trovano un manifest da 214 B e le cancellano
+ * nel reset di uno schema futuro (S22, D239). */
 #define GAL_KEY_CHUNK(k, i) (1000u + (uint32_t)(k) * GAL_KEYS_PER_SLOT + (uint32_t)(i))
 #define GAL_MAGIC           0x314C4147u  /* "GAL1" letto little-endian */
 #define GAL_SCHEMA          2            /* 2: impostazioni e shake dentro il manifest (un solo record) */
@@ -47,35 +48,26 @@ typedef struct __attribute__((packed)) {
   uint8_t     schema;                /* GAL_SCHEMA, oppure GAL_SCHEMA_LOOKS se una foto ha un aspetto suo (D207) */
   uint8_t     slot_count;            /* GAL_MAX_SLOTS */
   uint8_t     order[GAL_MAX_SLOTS];  /* indici slot in ordine di rotazione, GAL_SLOT_NONE = fine */
-  uint16_t    shake_offset;          /* riservato: l'app non lo legge né lo aggiorna (D19); 0 su file nuovo, sul file
-                                        migrato resta congelato l'ultimo valore della chiave 2 (storage.c, migrazione) */
+  uint16_t    shake_offset;          /* riservato: l'app non lo legge né lo aggiorna (D19); 0 su file nuovo, su un file
+                                        convertito dallo schema 1 da una versione fino alla 1.3.0 resta il valore di allora */
   GalSlotMeta slots[GAL_MAX_SLOTS];  /* 192 B */
-  GalSettings settings;              /* 20 B (schema 1: chiave 10 separata) */
+  GalSettings settings;              /* 20 B */
   uint16_t    crc16;                 /* CRC-16/CCITT-FALSE dei 232 B precedenti */
 } GalManifest;                       /* 234 B */
 
-/* Schema 1 (S4–S8): letto UNA volta da storage_init per la migrazione, mai più scritto. */
-typedef struct __attribute__((packed)) {
-  uint32_t    magic;
-  uint8_t     schema;                /* 1 */
-  uint8_t     slot_count;
-  uint8_t     order[GAL_MAX_SLOTS];
-  uint16_t    reserved;
-  GalSlotMeta slots[GAL_MAX_SLOTS];
-  uint16_t    crc16;                 /* dei 212 B precedenti */
-} GalManifestV1;                     /* 214 B */
+/* Lo schema 1 (S4–S8: manifest da 214 B senza impostazioni) non si legge più dal S22 (D239): storage_init lo
+ * tratta come un record assente. */
 
 typedef struct __attribute__((packed)) {
   uint16_t shake_offset; /* avanzamenti manuali (shake) accumulati, modulo ROT_SHAKE_MOD (rotation.h):
                             16 bit perché con 8 il wrap 255 → 0 annullava una scossa per n | 255 (S4).
                             Schema 2: vive in GalManifest.shake_offset; la struct resta per l'API di
-                            storage (storage_read/write_rotstate) e per la migrazione della chiave 2. */
+                            storage (storage_read/write_rotstate), che usano solo i test. */
   uint16_t crc16;        /* dei 2 B precedenti */
 } GalRotState;           /* 4 B */
 
 _Static_assert(sizeof(GalSlotMeta) == 16, "GalSlotMeta deve essere 16 B (design 4.1)");
 _Static_assert(sizeof(GalManifest) == 234, "GalManifest deve essere 234 B (design 4.1, schema 2)");
-_Static_assert(sizeof(GalManifestV1) == 214, "GalManifestV1 deve essere 214 B (design 4.1, schema 1)");
 _Static_assert(sizeof(GalRotState) == 4, "GalRotState deve essere 4 B (design 4.1)");
 _Static_assert(sizeof(GalManifest) <= 256, "il manifest deve stare in una chiave persist (256 B)");
 

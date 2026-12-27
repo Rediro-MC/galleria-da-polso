@@ -240,7 +240,10 @@ sotto **CC-BY-SA-4.0**.
   `s10_page_*` e i due `s11_page_*`, che mostrano solo nomi di file e segnaposto grigi); i quindici
   `s18_*` del 24/12/2026 (foto demo **CC0 1.0**, foto sintetiche o segnaposto grigi e, in
   `s18_pagina_duo_scollegato_it.png`, tre miniature sintetiche); i sei `s21_gabbro_*` del 26/12/2026
-  (foto demo **CC0 1.0** o foto sintetiche del gate).
+  (foto demo **CC0 1.0** o foto sintetiche del gate); i quattordici `s22_gabbro_*` dello stesso giorno
+  (foto demo **CC0 1.0** o tinte unite generate dagli script del gate); i dieci `s23_*` del 27/12/2026
+  (otto scatti della config page con le foto demo **CC0 1.0** e immagini sintetiche del collaudo, uno
+  dei quali, `s23_pagina_aiuto.png`, senza foto; i due `s23_gabbro_*` con foto sintetiche).
 - `rev19_watch_francois_3d.png` (fotografia personale dell'autore) è stato **rimosso dal repository e
   dalla sua storia** il 05/09/2026: non c'è più nemmeno come oggetto git irraggiungibile.
 - Nella **storia git**: le versioni precedenti di `apps/galleria/resources/photos/demo_*` e di

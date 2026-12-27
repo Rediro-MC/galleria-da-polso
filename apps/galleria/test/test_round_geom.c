@@ -3,9 +3,11 @@
  * flag degli altri test (test_round_geom) e con AddressSanitizer + UBSan (test_round_geom_asan).
  *
  * Copre: la tabella (valori non crescenti, somme, simmetria, uguale alla formula su 260 righe), gli offset di tutte le righe
- * e fuori schermo, i gruppi per riga, l'espansione 3 byte -> 4 pixel su tutti i valori e con byte di guardia attorno a ogni
- * riga, round_stored_px, e il cardine fra Python e C: la stessa immagine sintetica impacchettata qui e in photo_prep.py deve
- * dare gli stessi due CRC-32. Maschera e impacchettamento di confronto vengono da round_ref.h, non da src/c. */
+ * e fuori schermo, i gruppi per riga, il rientro comune a un intervallo di righe (round_rows_inset, S22: contro il massimo
+ * calcolato riga per riga, su tutti gli intervalli dentro lo schermo e su quelli a cavallo o fuori), l'espansione 3 byte ->
+ * 4 pixel su tutti i valori e con byte di guardia attorno a ogni riga, round_stored_px, e il cardine fra Python e C: la stessa
+ * immagine sintetica impacchettata qui e in photo_prep.py deve dare gli stessi due CRC-32. Maschera e impacchettamento di
+ * confronto vengono da round_ref.h, non da src/c. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -134,6 +136,85 @@ static void test_rows(void) {
   CHECK_EQ(round_row_offset(65535), 40680);
 }
 
+/* ---- rientro comune a un intervallo di righe (S22) ---- */
+
+#define OUT_LO  (-40)                          /* righe provate fuori dallo schermo: 40 sopra e 40 sotto */
+#define OUT_HI  (REF_SIDE + 40)
+
+static void test_rows_inset(void) {
+  int ref[REF_SIDE];
+  for (int y = 0; y < REF_SIDE; y++) {
+    ref[y] = ref_min_x(y);                     /* dalla formula, non dalla tabella del C */
+  }
+
+  /* Tutti gli intervalli [y0, y1) con 0 <= y0 <= y1 <= 260: il risultato e' il massimo dei rientri delle righe comprese,
+   * 130 se non ce ne sono. Se il massimo e' m, le colonne m e 259 - m si vedono in ogni riga e m - 1 in almeno una no. */
+  int n = 0, bad = 0, bad_sym = 0;
+  for (int y0 = 0; y0 <= REF_SIDE; y0++) {
+    int want = -1;                             /* massimo delle righe y0 .. y1 - 1, aggiornato una riga per volta */
+    for (int y1 = y0; y1 <= REF_SIDE; y1++) {
+      if (y1 > y0 && ref[y1 - 1] > want) {
+        want = ref[y1 - 1];
+      }
+      const int got = round_rows_inset((int16_t)y0, (int16_t)y1);
+      n++;
+      if (got != (y1 > y0 ? want : 130)) {
+        if (!bad++) {
+          printf("  primo intervallo sbagliato: [%d, %d) da' %d, atteso %d\n", y0, y1, got, y1 > y0 ? want : 130);
+        }
+      }
+      /* il cerchio e' simmetrico: l'intervallo capovolto ha lo stesso rientro */
+      bad_sym += (got != round_rows_inset((int16_t)(REF_SIDE - y1), (int16_t)(REF_SIDE - y0)));
+    }
+  }
+  CHECK_EQ(n, 34191);                          /* 261 * 262 / 2 */
+  CHECK_EQ(bad, 0);
+  CHECK_EQ(bad_sym, 0);
+
+  /* Estremi fuori dallo schermo, anche rovesciati (y0 > y1): contano solo le righe 0..259, e se non ne resta nessuna 130. */
+  bad = bad_sym = 0;
+  for (int y0 = OUT_LO; y0 <= OUT_HI; y0++) {
+    int want = 130;
+    for (int y1 = OUT_LO; y1 <= OUT_HI; y1++) {
+      const int last = y1 - 1;
+      if (last >= y0 && last >= 0 && last < REF_SIDE && (want == 130 || ref[last] > want)) {
+        want = ref[last];
+      }
+      const int got = round_rows_inset((int16_t)y0, (int16_t)y1);
+      bad += (got != want);
+      bad_sym += (got != round_rows_inset((int16_t)(REF_SIDE - y1), (int16_t)(REF_SIDE - y0)));
+    }
+  }
+  CHECK_EQ(bad, 0);
+  CHECK_EQ(bad_sym, 0);
+
+  /* gli stessi casi scritti a mano, con i limiti di int16 */
+  CHECK_EQ(round_rows_inset(0, 0), 130);       /* vuoti */
+  CHECK_EQ(round_rows_inset(130, 130), 130);
+  CHECK_EQ(round_rows_inset(260, 260), 130);
+  CHECK_EQ(round_rows_inset(100, 99), 130);
+  CHECK_EQ(round_rows_inset(-20, 0), 130);     /* tutti fuori */
+  CHECK_EQ(round_rows_inset(260, 300), 130);
+  CHECK_EQ(round_rows_inset(INT16_MIN, INT16_MIN), 130);
+  CHECK_EQ(round_rows_inset(INT16_MAX, INT16_MAX), 130);
+  CHECK_EQ(round_rows_inset(INT16_MAX, INT16_MIN), 130);
+  CHECK_EQ(round_rows_inset(INT16_MIN, INT16_MAX), 113);
+  CHECK_EQ(round_rows_inset(0, 260), 113);
+  CHECK_EQ(round_rows_inset(-5, 1), 113);      /* resta la sola riga 0 */
+  CHECK_EQ(round_rows_inset(259, 400), 113);   /* resta la sola riga 259 */
+  CHECK_EQ(round_rows_inset(-5, 3), 113);
+  CHECK_EQ(round_rows_inset(50, 51), 26);      /* una riga: il suo min_x */
+  CHECK_EQ(round_rows_inset(113, 147), 0);     /* le righe larghe 260 ... */
+  CHECK_EQ(round_rows_inset(112, 147), 1);     /* ... e una in piu', sopra o sotto */
+  CHECK_EQ(round_rows_inset(113, 148), 1);
+
+  /* le righe info di docs/design/galleria-s22-round2-ora.md §3.5: rientro 0..2 da sommare ai 20 px di margine */
+  CHECK_EQ(round_rows_inset(125, 147), 0);     /* «Ora in alto» */
+  CHECK_EQ(round_rows_inset(123, 151), 1);     /* con il testo grande */
+  CHECK_EQ(round_rows_inset(110, 132), 1);     /* «Ora in basso» */
+  CHECK_EQ(round_rows_inset(106, 134), 2);     /* con il testo grande */
+}
+
 /* ---- espansione ---- */
 
 /* Un gruppo di 4 pixel come da specifica (§3), senza passare dal codice sotto prova. */
@@ -246,6 +327,7 @@ int main(void) {
   test_table();
   test_firmware_rows();
   test_rows();
+  test_rows_inset();
   test_expand_all_values();
   test_photo_and_python();
   printf("round_geom: %d ok, %d falliti\n", g_pass, g_fail);

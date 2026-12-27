@@ -36,8 +36,9 @@ Uso tipico:
 basso»: y 122..227 su emery, 92..167 su flint). Per gli altri casi la fascia si passa con
 --band-h EMERY[,FLINT[,TONDO]]: 228,168 = layout B a tutto schermo, 78,52 = riga singola sotto Quick
 View, 110 = layout A con content size ExtraLarge (solo emery: senza gli altri valori flint resta a 76 e
-il tondo a 106). Sul tondo contano SOLO i pixel visibili, sulla griglia di luma_compute_raw6r: una riga
-su due da y0 e le colonne PARI fra min_x e 259 - min_x; 106,76,260 = schermo intero.
+il tondo a 102). Sul tondo contano SOLO i pixel visibili, sulla griglia di luma_compute_raw6r: una riga
+su due da y0 e le colonne PARI fra min_x e 259 - min_x; 106,76,260 = schermo intero. Le sue fasce (S22/D248)
+non partono dal bordo: y 47..148 «Ora in alto», 108..209 «Ora in basso» (testo grande: 106,76,106).
   python3 tools/photo_prep.py --fixture apps/galleria/test/fixtures   # fixture del test C
   python3 tools/photo_prep.py --selftest                              # autotest (make pyselftest)
 """
@@ -63,7 +64,9 @@ RAW6_BYTES = 34200          # photo_codec.h: RAW6_ROW_BYTES(150) * RAW6_H(228)
 RAW1_BYTES = 3024           # photo_codec.h: RAW1_ROW_BYTES(18)  * RAW1_H(168)
 EMERY_BAND_H = 106          # fascia dinamica del layout A: default di --band-h (design galleria §3.1)
 FLINT_BAND_H = 76           # idem su flint (§3.3); altre fasce: --band-h 228,168 / 78,52 / 110
-ROUND_BAND_H = 106          # idem su gabbro: fino al blocco 3 l'orologio usa la fascia di emery (D236)
+ROUND_BAND_H = 102          # idem su gabbro (S22/D248, ui_time_rnd.h: 147 + 2 - 47); 106 con il testo grande
+ROUND_BAND_TOP = 47         # RND_TOP: prima riga della fascia di «Ora in alto» sul tondo
+ROUND_BOTTOM_PAD = 3        # RND_BOTTOM_PAD: «Ora in basso» sta 3 righe sopra lo specchio esatto
 
 FORMATS = ('raw6', 'raw1', 'raw6r')     # estensioni dei file, nell'ordine in cui si scrivono
 DEFAULT_FORMATS = ('raw6', 'raw1')      # il raw6r solo su richiesta (specifica S21 §6)
@@ -593,8 +596,13 @@ def stats_rows(band_e, band_f):
 
 
 def round_stats_rows(band_r):
-    """Le y0 delle righe di --stats sul tondo: in alto e, se sotto resta spazio, in basso."""
-    return [0] if band_r >= rg.SIDE else [0, rg.SIDE - band_r]
+    """Le y0 delle righe di --stats sul tondo, come prv_round_pick (ui_time_rnd.h): «Ora in alto» comincia alla riga 47,
+    «Ora in basso» a 260 - 3 - 47 - fascia (108 con 102 righe, 104 con 106). Una fascia che non ci sta due volte (oltre
+    163 righe) da' una riga sola; 260 = tutto lo schermo, «Ora grande»."""
+    low = rg.SIDE - ROUND_BOTTOM_PAD - ROUND_BAND_TOP - band_r
+    if low < ROUND_BAND_TOP:
+        return [min(ROUND_BAND_TOP, rg.SIDE - band_r)]
+    return [ROUND_BAND_TOP, low] if low > ROUND_BAND_TOP else [ROUND_BAND_TOP]
 
 
 # ----------------------------------------------------------- utilità I/O ----
@@ -1130,7 +1138,8 @@ def selftest():
     ext = bytearray([63]) * (side * side)           # tutto bianco, poi il cerchio nero
     for y in range(side):
         ext[y * side + rg.min_x(y):y * side + rg.max_x(y) + 1] = bytes(rg.max_x(y) - rg.min_x(y) + 1)
-    for band, y0, n in ((260, 0, 13390), (147, 0, 7836), (147, 113, 7836), (106, 0, 5111), (106, 154, 5167)):
+    for band, y0, n in ((260, 0, 13390), (147, 0, 7836), (147, 113, 7836), (106, 0, 5111), (106, 154, 5167),
+                        (102, 47, 6254), (102, 108, 6308), (106, 104, 6564), (77, 47, 4695)):
         sr = stats_round(ext, band, y0)
         t.check(sr['samples'] == n and sr['bad_white'] == 0 and sr['bad_black'] == 100 and sr['white'] is True,
                 'stats_round %d da y %d: %d campioni, il bianco fuori dal cerchio non si vede (ha dato %d, %d %%)'
@@ -1146,8 +1155,12 @@ def selftest():
         for x in range(1, side, 2):
             odd[y * side + x] = 63
     t.check(stats_round(odd, side)['bad_white'] == 0, 'stats_round: contano le sole colonne pari')
-    t.check(round_stats_rows(106) == [0, 154] and round_stats_rows(147) == [0, 113]
-            and round_stats_rows(260) == [0], '--stats tondo: in alto e in basso, una riga sola a schermo intero')
+    t.check(round_stats_rows(ROUND_BAND_H) == [47, 108] and round_stats_rows(106) == [47, 104],
+            '--stats tondo: le fasce di «Ora in alto» e «Ora in basso» (S22/D248), anche con il testo grande')
+    t.check(round_stats_rows(260) == [0] and round_stats_rows(163) == [47] and round_stats_rows(164) == [47]
+            and round_stats_rows(214) == [46], '--stats tondo: una riga sola se la fascia non ci sta due volte')
+    t.check(all(0 <= y and y + b <= side for b in range(1, side + 1) for y in round_stats_rows(b)),
+            '--stats tondo: nessuna fascia esce dallo schermo')
 
     # --- opzioni: di serie tutto come prima del raw6r
     t.check(_parse_formats('raw6,raw1') == DEFAULT_FORMATS == ('raw6', 'raw1'), '--formats di serie raw6,raw1')
@@ -1158,7 +1171,7 @@ def selftest():
             t.check(False, '--formats %r accettato' % bad)
         except argparse.ArgumentTypeError:
             t.check(True, '--formats %r rifiutato' % bad)
-    t.check(_parse_band_h('110') == (110, 76, 106) and _parse_band_h('228,168') == (228, 168, 106)
+    t.check(_parse_band_h('110') == (110, 76, 102) and _parse_band_h('228,168') == (228, 168, 102)
             and _parse_band_h('106,76,260') == (106, 76, 260), '--band-h: uno, due o tre valori')
     for bad in ('229', '106,169', '106,76,261', '106,76,0', '1,2,3,4', '106,76,'):
         try:

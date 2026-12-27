@@ -245,6 +245,8 @@
 del manifest; (c) `tick_timer_service_subscribe(MINUTE_UNIT | HOUR_UNIT, …)` per ridisegnare subito dopo un salto
 dell'ora di ore intere (cambio di fuso): su ogni firmware provato in emulatore (4.33.2 e 4.44.3) l'ora resta vecchia
 fino al minuto successivo, al più 60 s; sull'orologio reale non provato; (d) rimuovere l'SDK 4.17 (serviva a D5, chiusa).
+→ 26/12/2026 (S22): la **(c) è scartata** dall'utente: «non aggiornare subito dopo cambio di fuso se al massimo bisognerà
+aspettare 1 minuto» (**D240**, `galleria-s22-round2-ora.md` §1.1).
 
 ## 10. Che cosa NON è stato fatto, e i limiti
 

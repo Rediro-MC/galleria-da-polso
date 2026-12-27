@@ -63,6 +63,14 @@ def max_x(y):
     return SIDE - 1 - min_x(y)
 
 
+def rows_inset(y0, y1):
+    """Rientro comune alle righe [y0, y1): il piu' grande min_x fra loro. E' il gemello di round_rows_inset in
+    round_geom.c, che pero' ritaglia le righe allo schermo: qui, come ovunque in questo file, fuori e' un errore."""
+    if y0 >= y1:
+        raise ValueError('nessuna riga fra %r e %r' % (y0, y1))
+    return max(min_x(y) for y in range(y0, y1))
+
+
 def x0(y):
     """Prima colonna memorizzata della riga y: min_x arrotondato in giu' a un multiplo di 4."""
     return min_x(y) & ~3
@@ -177,6 +185,11 @@ def selftest(verbose=True):
     check('row_offset: inizio e fine', (row_offset(0), row_offset(1), row_offset(SIDE)) == (0, 27, BYTES))
     check('row_offset: passo', all(row_offset(y + 1) - row_offset(y) == row_bytes(y) for y in ys))
 
+    # min_x scende e poi risale: il massimo sta a un estremo, come lo prende il C (round_rows_inset) senza scorrere le righe.
+    check('rows_inset: agli estremi, su tutti gli intervalli',
+          all(rows_inset(a, b) == max(min_x(a), min_x(b - 1)) for a in ys for b in range(a + 1, SIDE + 1)))
+    check('rows_inset: tutto lo schermo, il centro', (rows_inset(0, SIDE), rows_inset(113, 147)) == (113, 0))
+
     # Fuori dallo schermo: errore, mai un'altra riga.
     for fn, bad in ((min_x, (-1, SIDE)), (max_x, (-1, SIDE)), (x0, (-1, SIDE)), (groups, (-1, SIDE)),
                     (row_bytes, (-1, SIDE)), (stored_range, (-1, SIDE)), (row_offset, (-1, SIDE + 1))):
@@ -187,6 +200,13 @@ def selftest(verbose=True):
             except ValueError:
                 ok = True
             check('%s(%d) deve alzare ValueError' % (fn.__name__, y), ok)
+    for a, b in ((-1, 5), (250, SIDE + 1), (9, 9)):
+        try:
+            rows_inset(a, b)
+            ok = False
+        except ValueError:
+            ok = True
+        check('rows_inset(%d, %d) deve alzare ValueError' % (a, b), ok)
 
     # I controlli devono suonare: ogni valore spostato di uno, due righe scambiate, un valore in piu' o in meno.
     missed = []

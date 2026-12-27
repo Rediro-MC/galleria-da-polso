@@ -7,7 +7,7 @@
  * gli errori tornano nei risultati e nel log.
  *
  * Chiavi:
- *   galleria.v1.album        JSON {v, photos[12], order[], orderGen, settings{}, settingsSet, deleted[], orderDirty}
+ *   galleria.v1.album        JSON {v, photos[12], order[], orderGen, settings{}, settingsSet, deleted[], orderDirty, due?}
  *   galleria.v1.watch        JSON {at, format, maxChunk, settingsCrc, openMs, looks, slots[12], foreign[]} = ultimo HELLO (per la config page)
  *                            (`openMs`, v1.9: ms dell'apertura del file persist sull'orologio; null se l'HELLO non lo porta;
  *                            `looks`, AF: 12 parole con l'aspetto di ogni foto; null se l'orologio non le manda, <= 1.2.0)
@@ -33,6 +33,21 @@
  * prossimo _load e nel primo plan() che tocca quel formato) — un errore di lettura transitorio non
  * deve mai registrare un `false` permanente, che impedirebbe per sempre l'invio della foto.
  *
+ * Campo `due` (S23, D243/D267: docs/design/galleria-s23-round2-pagina.md §6): ogni foto vale per l'orologio con cui è
+ * stata aggiunta, cioè per quelli del suo FORMATO, e `due` ricorda che cosa resta da dire a ogni formato:
+ *   due["1"] = {del: [[slot, crc], …], ord: true}
+ * `del` = foto che questo telefono non vuole più in quello slot (crc 0 = non si sa quale, vale qualunque), `ord` = ordine
+ * da rimandare. La chiave "0" (ANY) = il primo orologio che si collega: serve solo finché questo telefono non ne ha mai
+ * visto uno. Una voce può stare in uno slot che ha una foto locale: è nascosta (la foto nuova coprirà la vecchia, o è per
+ * un altro orologio) e conta solo per gli orologi di quel formato.
+ * La fonte è `due`; `deleted` e `orderDirty` sono la sua VISTA per l'ultimo orologio visto (_refreshView), riscritta anche
+ * su disco quando si cambia orologio (plan): li leggono la pagina, il log e le versioni <= 1.3.0, che `due` non lo conoscono
+ * e alla prima scrittura lo perdono. Si perdono allora le sole eliminazioni e l'ordine in attesa per l'ALTRO orologio, mai
+ * una foto raw6 o raw1. Tornando avanti, ciò che la vecchia ha lasciato in sospeso è dell'ultimo orologio visto, con il CRC
+ * che lo snapshot ha in quello slot. `v` dell'album resta 1; se non resta niente da dire il campo manca. Chi ha un orologio
+ * solo non se ne accorge: messaggi, log, vista e chiamate allo storage sono quelli della 1.3.0 (test_formats.js §5); per
+ * questo una voce NASCOSTA che cade non fa riscrivere il JSON.
+ *
  * Campo `look` (AF, D205/D206/D209: docs/design/galleria-af-aspetto-per-foto.md): aspetto dell'ora di UNA foto,
  * `photos[k].look` = [layout, font, digit_style, text_color], ogni voce -1 ("come le altre") o il valore
  * dell'impostazione. Tre stati: ASSENTE (album scritto fino alla 1.2.0, o questo telefono non ha mai deciso: il
@@ -41,9 +56,12 @@
  *
  * Regole del piano (stateless come le foto sull'orologio):
  *   foto → da inviare se lo slot sull'orologio non è VALID con lo stesso CRC del formato nativo;
- *   deletes → slot in `deleted` ancora VALID sull'orologio;
- *   order → se orderDirty o se il piano contiene foto/eliminazioni (ordine locale + slot VALID
+ *   deletes → voci di `due` del SUO formato il cui slot è ancora VALID sull'orologio; se dall'ultimo HELLO si è cambiato
+ *           orologio, solo se la foto è proprio quella (stesso CRC): un altro telefono può averne messa lì una sua;
+ *   order → se da rimandare a questo formato (`due`) o se il piano contiene foto/eliminazioni (ordine locale + slot VALID
  *           "estranei": il telefono non elimina mai ciò che l'utente non ha eliminato);
+ *   foto per un altro orologio (senza il formato di questo) → niente da mandare, e il suo slot non è occupato: se
+ *           l'orologio lì ha una foto sconosciuta è "estranea" come le altre (S23);
  *   settings → se l'utente le ha mai impostate (settingsSet) e HELLO.CRC (CRC-16 dei primi 18 B di
  *              GalSettings) è assente o diverso dal nostro;
  *   specchio (S18/D174) → finché settingsSet è falso, un HELLO che porta il blob SETTINGS (20 B,
@@ -91,6 +109,7 @@ var MAX_PHOTO_ENTRIES = FMTS.length * MAX_SLOTS;   /* 36 voci foto per payload (
 var MAX_THUMB_CHARS = 6000;               /* miniatura ≤ 4 KB PNG in data-URL (design §6) */
 var MAX_ERRORS = MAX_PHOTO_ENTRIES + 4;   /* 40: sopra il numero di voci, quindi un payload con tutte le voci rotte ma con lo slot buono non si interrompe */
 var SLOT_NONE = 0xFF;
+var ANY = 0;                               /* S23: chiave di `due` per "il primo orologio che si collega" */
 var FMT_RAW6 = 1, FMT_RAW1 = 2, FMT_RAW6R = 3;
 var FMT_LEN = {};
 FMTS.forEach(function (f) { FMT_LEN[f.id] = f.len; });
@@ -137,6 +156,47 @@ function goneFmts(p) {
   }
   return out;
 }
+
+/* ---- S23: `due`, che cosa resta da dire a ogni orologio (una voce per formato, più ANY) ---- */
+
+function dueOf(d, f) { if (!d.due[f]) { d.due[f] = { del: [], ord: false }; } return d.due[f]; }
+
+/* "Negli orologi di formato f questo telefono non vuole più la foto `c` nello slot k" (c 0 = qualunque). */
+function addDue(d, f, k, c) {
+  var l = dueOf(d, f).del;
+  if (!l.some(function (e) { return e[0] === k && e[1] === c; })) { l.push([k, c]); }
+}
+
+/* La voce ANY passa al formato `f`: si è saputo di quale orologio parlava. */
+function dueAnyTo(d, f) {
+  var q = d.due[ANY];
+  if (!q) { return; }
+  delete d.due[ANY];
+  q.del.forEach(function (e) { addDue(d, f, e[0], e[1]); });
+  if (q.ord) { dueOf(d, f).ord = true; }
+}
+
+/* `due` riletto dal JSON, scartando ciò che non torna: solo formati noti (e ANY), slot validi, CRC interi. Un CRC rovinato non
+ * deve diventare 0, che vuol dire «qualunque foto in quello slot». */
+function cleanDue(o) {
+  var t = { due: {} };
+  [ANY].concat(FMTS.map(function (x) { return x.id; })).forEach(function (f) {
+    var q = o[f];
+    if (!q || typeof q !== 'object') { return; }
+    if (isArray(q.del)) { q.del.forEach(function (e) { if (isArray(e) && isSlot(e[0]) && isInt(e[1])) { addDue(t, f, e[0], u32(e[1])); } }); }
+    if (q.ord === true) { dueOf(t, f).ord = true; }
+  });
+  return t.due;
+}
+
+/* Per il JSON; undefined = niente da dire a nessuno (il campo non si scrive). Le voci vuote le toglie _refreshView. */
+function packDue(due) {
+  var out, f;
+  for (f in due) { out = out || {}; out[f] = due[f].ord ? { del: due[f].del, ord: true } : { del: due[f].del }; }
+  return out;
+}
+/* Tutto ciò che è in sospeso, `due` e la sua vista, come sta nel JSON: per sapere se il disco dice ancora la stessa cosa. */
+function pendText(d) { return JSON.stringify([packDue(d.due), d.deleted, d.orderDirty]); }
 
 function sameArray(a, b) {
   var i;
@@ -299,7 +359,7 @@ function newPhotoId() {
 function emptyData() {
   var photos = [], k;
   for (k = 0; k < MAX_SLOTS; k++) { photos.push(null); }
-  return { v: V, photos: photos, order: [], orderGen: 0, settings: defaultSettings(), settingsSet: false, deleted: [], orderDirty: false, watch: null };
+  return { v: V, photos: photos, order: [], orderGen: 0, settings: defaultSettings(), settingsSet: false, deleted: [], orderDirty: false, due: {}, watch: null };
 }
 
 /* Rilegge un record foto dal JSON, scartando ciò che non torna. `stored` assente o non booleano
@@ -330,11 +390,12 @@ function Album(storage, log) {
   this.log = log || function () {};
   this.loader = null;                      /* dev: function (slot, fmt, cb(err, b64str)) */
   this.data = null;
+  this._pendDisk = '';                     /* S23: ciò che è in sospeso, come sta nel JSON su disco (pendText) */
   this._load();
 }
 
 Album.prototype._load = function () {
-  var raw = null, d = null, k, self = this;
+  var raw = null, d = null, k, self = this, own;
   try { raw = this.s.getItem(KEY); } catch (e) { raw = null; }
   if (raw !== null && raw !== undefined) {
     try { d = JSON.parse(raw); } catch (e) { d = null; }
@@ -342,6 +403,7 @@ Album.prototype._load = function () {
   if (!d || typeof d !== 'object' || d.v !== V || !d.photos || typeof d.photos.length !== 'number') {
     if (raw !== null && raw !== undefined) { this.log('[album] album in localStorage non valido: azzerato'); }
     this.data = emptyData();
+    this._pendDisk = pendText(this.data);
     this.data.watch = this._loadWatch();   /* lo snapshot dell'HELLO ha la sua chiave: vale anche con album vuoto */
     return;
   }
@@ -351,10 +413,24 @@ Album.prototype._load = function () {
   this.data.order = (d.order && typeof d.order.length === 'number') ? Array.prototype.slice.call(d.order) : [];
   this.data.settings = normalizeSettings(d.settings, null);
   this.data.settingsSet = !!d.settingsSet;
-  this.data.deleted = uniqueSlots(d.deleted).filter(function (k) { return !self.data.photos[k]; });   /* bug C */
-  this.data.orderDirty = !!d.orderDirty;
   this.data.orderGen = isInt(d.orderGen) ? d.orderGen : 0;
   this.data.watch = this._loadWatch();
+  this.data.deleted = uniqueSlots(d.deleted);                    /* questi due li rifà _refreshView: qui come stanno su disco */
+  this.data.orderDirty = !!d.orderDirty;
+  own = this._ownFmt();
+  if (d.due && typeof d.due === 'object') {
+    this.data.due = cleanDue(d.due);
+    this._pendDisk = pendText(this.data);
+    /* ANY si scrive solo prima di ogni HELLO: se lo snapshot ora c'è, plan() l'aveva già data a quell'orologio (in RAM) */
+    if (own !== ANY) { dueAnyTo(this.data, own); }
+  } else {
+    this._pendDisk = pendText(this.data);
+    /* scritto da una versione <= 1.3.0, che non diceva di quale orologio parlava: l'ultimo che ha visto, o il primo che si
+     * collega. Nemmeno di quale foto: è quella che lo snapshot ha in quello slot, se la sa */
+    this.data.deleted.forEach(function (k) { if (!self.data.photos[k]) { addDue(self.data, own, k, self._watchCrc(own, k)); } });   /* bug C */
+    if (d.orderDirty) { dueOf(this.data, own).ord = true; }
+  }
+  this._refreshView();
   this._fixOrder();
   if (this._migrateStored()) { this._save(); }
 };
@@ -413,14 +489,16 @@ Album.prototype._loadWatch = function () {
 
 /* L'album (senza `watch`, che ha la sua chiave): una scrittura per applyPayload/onDone. */
 Album.prototype._save = function () {
-  var d = this.data, w = d.watch;
+  var d = this.data, w = d.watch, due = d.due;
   try {
     d.watch = undefined;
+    d.due = packDue(due);
     this.s.setItem(KEY, JSON.stringify(d));
-    d.watch = w;
+    d.watch = w; d.due = due;
+    this._pendDisk = pendText(d);
     return true;
   } catch (e) {
-    d.watch = w;
+    d.watch = w; d.due = due;
     this.log('[album] salvataggio dell\'album fallito: ' + e);
     return false;
   }
@@ -430,9 +508,59 @@ Album.prototype._saveWatch = function () {
   try { this.s.setItem(WKEY, JSON.stringify(this.data.watch)); } catch (e) { this.log('[album] snapshot HELLO non salvato: ' + e); }
 };
 
+/* S23: formato dell'ultimo orologio visto, o ANY se non se ne è mai visto uno (o il suo formato non si conosce). */
+Album.prototype._ownFmt = function () {
+  var w = this.data.watch;
+  return (w && isFmt(w.format)) ? w.format : ANY;
+};
+
+/* S23: CRC della foto che un orologio di formato `f` ha nello slot k secondo lo snapshot; 0 = non si sa. */
+Album.prototype._watchCrc = function (f, k) {
+  var w = this.data.watch, ws = (isFmt(f) && w && w.format === f) ? w.slots[k] : null;
+  return (ws && ws.state === 1) ? u32(ws.crc) : 0;
+};
+
+/* S23: la voce `f` di `due` è nella vista? Quella dell'ultimo orologio visto e ANY; senza snapshot, tutte. */
+Album.prototype._inView = function (f) {
+  var w = this.data.watch;
+  return !w || +f === ANY || +f === w.format;
+};
+
+/* S23: rifà `deleted` e `orderDirty` da `due`, dopo ogni modifica. Uno slot con una foto locale non è mai in `deleted`
+ * (la voce c'è ma è nascosta). L'elenco tiene l'ordine che aveva, poi quello di `hint` (slot appena tolti). */
+Album.prototype._refreshView = function (hint) {
+  var d = this.data, self = this, has = {}, all = [], ord = false;
+  Object.keys(d.due).forEach(function (f) {
+    var q = d.due[f];
+    if (!q.del.length && !q.ord) { delete d.due[f]; return; }
+    if (!self._inView(f)) { return; }
+    q.del.forEach(function (e) { if (!d.photos[e[0]]) { has[e[0]] = true; all.push(e[0]); } });
+    ord = ord || q.ord;
+  });
+  d.deleted = uniqueSlots(d.deleted.concat(hint || [], all)).filter(function (k) { return has[k]; });
+  d.orderDirty = ord;
+};
+
+/* S23: l'ordine va rimandato agli orologi di questi formati (nessuno = all'ultimo visto, o al primo che si collega). */
+Album.prototype._markOrder = function (fmts, hint) {
+  var d = this.data;
+  (fmts.length ? fmts : [this._ownFmt()]).forEach(function (f) { dueOf(d, f).ord = true; });
+  this._refreshView(hint);
+};
+
+/* S23: formato → slot delle sue foto, nell'ordine dell'album: è ciò che un orologio di quel formato fa girare. */
+Album.prototype._sequences = function () {
+  var d = this.data, out = {};
+  d.order.forEach(function (k) {
+    FMTS.forEach(function (x) { if (d.photos[k] && d.photos[k].fmts[x.id]) { (out[x.id] = out[x.id] || []).push(k); } });
+  });
+  return out;
+};
+
 /* Ogni slot con foto sta nell'ordine (una volta sola) e nessuno slot vuoto ci sta: se serve
- * correggere, orderDirty. */
-Album.prototype._fixOrder = function () {
+ * correggere, l'ordine va rimandato. `fmts` = a chi (se manca, a tutti i formati che hanno una foto); [] = ci pensa chi
+ * chiama (applyPayload). */
+Album.prototype._fixOrder = function (fmts) {
   var d = this.data, out = [], k;
   uniqueSlots(d.order).forEach(function (k) { if (d.photos[k]) { out.push(k); } });
   for (k = 0; k < MAX_SLOTS; k++) {
@@ -440,8 +568,8 @@ Album.prototype._fixOrder = function () {
   }
   if (!sameArray(out, d.order)) {
     d.order = out;
-    d.orderDirty = true;
     d.orderGen++;
+    if (!fmts || fmts.length) { this._markOrder(fmts || Object.keys(this._sequences())); }
   }
 };
 
@@ -495,7 +623,9 @@ function decodeChecked(str, fmt, expectedCrc) {
  * opts.shown (S18): impostazioni mostrate dalla pagina (pageShownSettings), per la fusione a tre vie
  *   del passo 5;
  * opts.highSlots (S18): payload della pagina → con d.watch null le foto aggiunte vanno negli slot alti;
- * opts.noWatch (S18): la pagina era partita senza snapshot → slot alti anche se d.watch ora c'è.
+ * opts.noWatch (S18): la pagina era partita senza snapshot → slot alti anche se d.watch ora c'è;
+ * opts.fmt (S23): formato della pagina, cioè di quale orologio è una foto "solo sull'orologio" tolta da lì; se manca,
+ *   quello dell'ultimo HELLO.
  *
  * Una voce con slot valido conta come "elencata" anche se il resto è rotto (fmt/len/crc/data): la
  * foto locale di quello slot non si tocca e non finisce nemmeno fra le eliminazioni esplicite. Se
@@ -524,14 +654,22 @@ Album.prototype.applyPayload = function (payload, opts) {
   var orig = {};            /* slot → {fmt: stored} dei metadati ORIGINALI, prima di ogni mutazione */
   var prevs = {};           /* 'slot.fmt' → byte del payload ORIGINALE (o null): letti una volta sola */
   var gone = {};            /* AF: slot tolti da questo payload, o in un Salva di prima e non ancora dall'orologio */
+  var was = {};             /* S23: slot → {fmt: crc} della foto con cui lo slot è entrato in questa chiamata */
+  var seq = this._sequences(), seqNow, dirty, explicit, pageFmt;
   opts = opts || {};
   if (!payload || typeof payload !== 'object' || payload.v !== V) {
     res.ok = false;
     res.errors.push('payload non valido (v ' + (payload ? payload.v : '?') + ')');
     return res;
   }
-  if (opts.highSlots && (d.watch === null || opts.noWatch) && !opts.full) { payload = this._highSlots(payload); }   /* S18/D174: slot 0 */
-  (isArray(payload.deleted) ? uniqueSlots(payload.deleted) : []).concat(d.deleted).forEach(function (k) { gone[k] = true; });
+  if (opts.highSlots && (d.watch === null || opts.noWatch) && !opts.full) { payload = this._highSlots(payload, opts.fmt); }   /* S18/D174: slot 0 */
+  explicit = isArray(payload.deleted) ? uniqueSlots(payload.deleted) : [];
+  explicit.concat(d.deleted).forEach(function (k) { gone[k] = true; });
+  Object.keys(d.due).forEach(function (f) {                      /* S23: anche quelli tolti e ancora da dire a un ALTRO orologio */
+    d.due[f].del.forEach(function (e) { if (!d.photos[e[0]]) { gone[e[0]] = true; } });
+  });
+  pageFmt = isFmt(opts.fmt) ? opts.fmt : this._ownFmt();
+  function onWatch(k) { return self._watchCrc(pageFmt, k); }     /* S23: la foto che l'orologio della pagina ha nello slot k */
   /* AF/D209: foto messa in uno slot appena tolto = foto appena aggiunta, che nella pagina nasce "come le altre". Va
    * detto ESPLICITO: se e' la stessa immagine (stesso id e CRC: ramo idempotente, o eliminazione mai arrivata
    * all'orologio) la foto non riparte, e con `look` assente tornerebbe l'aspetto di prima. */
@@ -551,8 +689,8 @@ Album.prototype.applyPayload = function (payload, opts) {
     if (Object.prototype.hasOwnProperty.call(orig, s)) { return orig[s]; }
     p = d.photos[s];
     if (p) {
-      m = {};
-      FMTS.forEach(function (x) { if (p.fmts[x.id]) { m[x.id] = p.fmts[x.id].stored; } });
+      m = {}; was[s] = {};
+      FMTS.forEach(function (x) { if (p.fmts[x.id]) { m[x.id] = p.fmts[x.id].stored; was[s][x.id] = p.fmts[x.id].crc; } });
     }
     orig[s] = m;
     return m;
@@ -653,7 +791,7 @@ Album.prototype.applyPayload = function (payload, opts) {
 
   /* 2. eliminazioni esplicite (ma uno slot elencato da questo stesso payload resta: test S5b, bug A);
    * 3. stato completo: slot locali non elencati — solo se ogni voce era identificabile */
-  var toDelete = (isArray(payload.deleted) ? uniqueSlots(payload.deleted) : []).filter(function (k) { return !listed[k]; });
+  var toDelete = explicit.filter(function (k) { return !listed[k]; });
   if (opts.full && fullUnsafe) { res.errors.push('stato completo con voci non identificabili: eliminazioni implicite saltate'); }
   if (opts.full && !fullUnsafe) {
     for (k = 0; k < MAX_SLOTS; k++) {
@@ -662,14 +800,33 @@ Album.prototype.applyPayload = function (payload, opts) {
   }
   toDelete.forEach(function (k) {
     if (d.photos[k]) {
+      snapOrig(k);
       goneFmts(d.photos[k]).forEach(function (f) { pendRemove(k, f); });
       d.photos[k] = null;                                       /* subito in RAM; i payload dopo _save() */
       res.deleted.push(k); res.changed = true;
+    } else {                                                    /* foto che sta solo sull'orologio della pagina */
+      if (d.deleted.indexOf(k) < 0) { res.changed = true; }
+      addDue(d, pageFmt, k, onWatch(k));
     }
-    if (d.deleted.indexOf(k) < 0) { d.deleted.push(k); res.changed = true; }
   });
-  /* uno slot riempito da questo payload non può restare fra le eliminazioni pendenti */
-  d.deleted = d.deleted.filter(function (k) { return !d.photos[k]; });
+  /* S23/D243: una foto che non sta più dov'era va tolta dagli orologi di OGNI formato che aveva, chiunque sia collegato e
+   * anche se nello slot ora ce n'è un'altra */
+  Object.keys(was).forEach(function (k) {
+    var p = d.photos[k], f;
+    for (f in was[k]) { if (!(p && p.fmts[f] && p.fmts[f].crc === was[k][f])) { addDue(d, f, +k, was[k][f]); } }
+  });
+  /* foto "solo sull'orologio" tolta e coperta da una nuova nello stesso Salva: la voce serve se la nuova non ci arriva
+   * (tolta prima, o è per un altro orologio) */
+  explicit.forEach(function (k) { if (listed[k] && orig[k] === null && d.photos[k] && onWatch(k)) { addDue(d, pageFmt, k, onWatch(k)); } });
+  /* uno slot riempito toglie la voce della stessa foto e quella senza CRC; per un altro orologio non toglie niente (ma ANY
+   * cade sempre: vale per chiunque) */
+  Object.keys(d.due).forEach(function (f) {
+    d.due[f].del = d.due[f].del.filter(function (e) {
+      var p = d.photos[e[0]];
+      if (!p) { return true; }
+      return +f !== ANY && (!p.fmts[f] || (e[1] !== 0 && e[1] !== p.fmts[f].crc));
+    });
+  });
 
   /* 3b. aspetti per foto (AF/D209), a foto registrate e slot tolti: ogni voce vale solo per la foto con quel
    * photo_id (una foto non registrata o sostituita non prende l'aspetto di un'altra). Voce rotta = errore della
@@ -693,12 +850,18 @@ Album.prototype.applyPayload = function (payload, opts) {
     order = [];
     uniqueSlots(payload.order).forEach(function (k) { if (d.photos[k]) { order.push(k); } });
     for (k = 0; k < MAX_SLOTS; k++) { if (d.photos[k] && order.indexOf(k) < 0) { order.push(k); } }
-    if (!sameArray(order, d.order)) { d.order = order; d.orderDirty = true; d.orderGen++; res.changed = true; }
+    if (!sameArray(order, d.order)) { d.order = order; d.orderGen++; res.changed = true; }
   } else {
     /* senza ordine esplicito: via gli slot vuoti, in coda gli slot nuovi (fatto da _fixOrder) */
   }
-  this._fixOrder();
-  if (res.added.length || res.deleted.length) { d.orderDirty = true; }
+  this._fixOrder([]);
+  /* S23: l'ordine si rimanda solo agli orologi per cui è cambiato qualcosa: la sequenza delle loro foto, o una foto nuova
+   * al posto di una loro */
+  seqNow = this._sequences();
+  dirty = FMTS.map(function (x) { return x.id; }).filter(function (f) {
+    return !sameArray(seq[f] || [], seqNow[f] || []) || res.added.some(function (k) { return !!d.photos[k].fmts[f]; });
+  });
+  if (dirty.length) { this._markOrder(dirty, toDelete); } else { this._refreshView(toDelete); }
 
   /* 5. impostazioni, fusione a tre vie (S18/D174): `shown` = quelle che la pagina ha mostrato
    * (opts.shown; se manca, PKJS riavviato o dev server, le correnti). Un campo conta come TOCCATO
@@ -750,7 +913,8 @@ Album.prototype.applyPayload = function (payload, opts) {
 };
 
 /* S18/D174 (slot 0): payload delta di una pagina aperta senza che questo telefono avesse mai visto un
- * HELLO (che può essere arrivato dopo, a pagina aperta: opts.noWatch). La pagina, senza snapshot, sceglie per le foto nuove gli slot liberi dal più
+ * HELLO (che può essere arrivato dopo, a pagina aperta: opts.noWatch) o, S23, quando l'ultimo era di un orologio di un
+ * altro formato. La pagina, senza snapshot, sceglie per le foto nuove gli slot liberi dal più
  * basso, ma l'orologio può già avere foto lì (dell'altro telefono, o di prima della reinstallazione):
  * il piano le sovrascriverebbe. Qui le foto AGGIUNTE (slot senza foto locale, o con
  * una foto che questo stesso payload elimina: la pagina riusa quello slot) passano negli slot liberi più ALTI (11, 10, …: l'orologio si riempie dal
@@ -758,12 +922,12 @@ Album.prototype.applyPayload = function (payload, opts) {
  * Una foto di id diverso su uno slot NON eliminato è una sostituzione e resta dov'è (spostarla
  * lascerebbe nell'album anche la vecchia).
  * Candidati: slot senza foto locale, non fra le eliminazioni (pendenti o del payload) e non usati
- * da una voce che resta dov'è, né VALID sull'orologio se lo snapshot ora c'è. Se i candidati non bastano, o una voce aggiunta è "solo metadati"
+ * da una voce che resta dov'è, né VALID sull'orologio se lo snapshot ora c'è (ed è del formato della pagina, `fmt`: S23). Se i candidati non bastano, o una voce aggiunta è "solo metadati"
  * (dev: il loader scarica per slot), il payload resta com'è. Ritorna una COPIA (l'oggetto del
  * chiamante non cambia) o il payload stesso. Nessun payload si sposta dopo (F12 resta). */
-Album.prototype._highSlots = function (payload) {
+Album.prototype._highSlots = function (payload, fmt) {
   var d = this.data, ph = payload.photos, added = [], keep = {}, cand = [], map = {}, desc = [];
-  var ws = d.watch ? d.watch.slots : [], when = d.watch ? 'pagina aperta prima dell\'HELLO' : 'nessun HELLO ancora';
+  var ws = (d.watch && (!isFmt(fmt) || d.watch.format === fmt)) ? d.watch.slots : [], when = d.watch ? 'pagina aperta prima dell\'HELLO' : 'nessun HELLO ancora';
   var i, e, id, k, out, del = isArray(payload.deleted) ? uniqueSlots(payload.deleted) : [];
   function copyWithSlot(src, slot) {
     var c = {}, f;
@@ -831,6 +995,8 @@ Album.prototype.plan = function (hello) {
   var fmt = hello.format, slots = hello.slots || [];
   var out = { photos: [], settings: null, order: null, deletes: [], looks: null };
   var k, p, w, valid, myCrc, foreign = [], orderBytes, i, wslots = [], stored, probed = false;
+  var known = isFmt(fmt), others = [], going = {}, kept = [], dueSave = false, saved, q;
+  var moved = !!d.watch && d.watch.format !== fmt;   /* S23: dall'ultimo HELLO si è cambiato orologio */
   var words = cleanWords(hello.looks), table = words ? words.slice() : null;   /* AF: null = orologio <= 1.2.0, niente aspetti */
 
   for (k = 0; k < MAX_SLOTS; k++) {
@@ -838,22 +1004,37 @@ Album.prototype.plan = function (hello) {
     wslots.push({ state: w.state ? 1 : 0, crc: u32(w.crc) });
   }
 
-  if (!isFmt(fmt)) {
+  if (!known) {
     this.log('[album] HELLO con formato ' + fmt + ' sconosciuto: nessuna foto');
+  } else {
+    dueAnyTo(d, fmt);                                              /* S23: il primo che si collega è lui */
   }
+  /* eliminazioni di QUESTO orologio (S23: due[fmt]): solo quelle ancora VALID, le altre sono già fatte. Se lo slot ha una
+   * foto locale per lui (`here`) la voce è nascosta: non elimina niente (la nuova coprirà la vecchia) e resta finché lì
+   * c'è proprio la vecchia. Se si è cambiato orologio la voce può essere di molto tempo fa: vale solo per quella foto. */
+  q = dueOf(d, known ? fmt : ANY);
+  q.del.forEach(function (e) {
+    var k = e[0], here = !!d.photos[k] && (!known || !!d.photos[k].fmts[fmt]);
+    if (wslots[k].state !== 1 || ((moved || here) && e[1] !== 0 && e[1] !== wslots[k].crc)) {
+      if (!here) { dueSave = true; }
+      return;
+    }
+    kept.push(e);
+    if (!here) { going[k] = true; }
+  });
+  q.del = kept;
+  out.deletes = uniqueSlots(d.deleted.concat(kept.map(function (e) { return e[0]; }))).filter(function (k) { return going[k]; });
+
   for (k = 0; k < MAX_SLOTS; k++) {
     p = d.photos[k];
     w = wslots[k];
     valid = w.state === 1;
-    if (!p) {
-      if (valid && d.deleted.indexOf(k) < 0) { foreign.push(k); }
+    if (!p || (known && !p.fmts[fmt])) {                           /* niente per questo orologio (S23: o una foto per un altro) */
+      if (valid && !going[k]) { foreign.push(k); }
+      if (p) { others.push(k); }
       continue;
     }
-    if (!isFmt(fmt)) { continue; }
-    if (!p.fmts[fmt]) {
-      this.log('[album] slot ' + k + ': nessun payload nel formato ' + fmt + ' dell\'orologio (da rifare il ritaglio)');
-      continue;
-    }
+    if (!known) { continue; }
     if (valid && w.crc === p.fmts[fmt].crc) {                      /* già sull'orologio */
       if (table && p.look) { table[k] = packLook(p.look); }        /* AF: solo un aspetto ESPLICITO si impone */
       continue;
@@ -878,12 +1059,7 @@ Album.prototype.plan = function (hello) {
     out.photos.push(this._planPhoto(k, fmt, p, table ? packLook(p.look) : 0));
   }
 
-  /* eliminazioni: solo quelle ancora VALID; le altre sono già fatte */
-  var deletedBefore = d.deleted.length;
-  d.deleted = d.deleted.filter(function (k) {
-    if (wslots[k].state === 1) { out.deletes.push(k); return true; }
-    return false;
-  });
+  if (others.length) { this.log('[album] slot ' + others.join(',') + ': foto per un altro orologio (non formato ' + fmt + ')'); }
 
   /* AF/D208: la tabella parte solo se dice qualcosa di nuovo. Si congela qui: un Salva a sync in corso vale per il
    * piano dopo. _planLooks/_helloLooks servono a onDone per lo snapshot. */
@@ -895,8 +1071,8 @@ Album.prototype.plan = function (hello) {
     for (k = 0; k < MAX_SLOTS; k++) { out.looks.push(table[k] & 0xFF, (table[k] >> 8) & 0xFF); }
   }
 
-  if (d.orderDirty || out.photos.length || out.deletes.length) {
-    this._planOrderGen = d.orderGen;      /* onDone azzera orderDirty solo se l'ordine è ancora questo (revisione S5b) */
+  if (q.ord || out.photos.length || out.deletes.length) {
+    this._planOrderGen = d.orderGen;      /* onDone toglie `ord` solo se l'ordine è ancora questo (revisione S5b) */
     orderBytes = [];
     d.order.forEach(function (k) { if (orderBytes.length < MAX_SLOTS) { orderBytes.push(k); } });
     foreign.forEach(function (k) { if (orderBytes.length < MAX_SLOTS && orderBytes.indexOf(k) < 0) { orderBytes.push(k); } });
@@ -926,14 +1102,19 @@ Album.prototype.plan = function (hello) {
 
   d.watch = { at: new Date().getTime(), format: fmt, maxChunk: hello.maxChunk | 0,
               settingsCrc: (hello.settingsCrc === undefined) ? null : hello.settingsCrc,
-              /* v1.9 (perf 04/09): tempo di apertura del file persist; la config page avvisa se e'
-               * sopra la soglia. Orologio vecchio (campo assente) -> null, mai un avviso. */
+              /* v1.9 (perf 04/09): tempo di apertura del file persist sull'orologio, per log e misure (la
+               * pagina non lo guarda più: S23/D244). Orologio vecchio (campo assente) -> null. */
               openMs: isInt(hello.openMs) ? (hello.openMs & 0xFFFF) : null,
               looks: words ? words.slice() : null,
               slots: wslots, foreign: foreign };
+  this._refreshView();
+  /* S23: cambiato orologio, si riscrive l'album se il disco non dice più la stessa cosa. `due`: PRIMA dello snapshot nuovo,
+   * perché era quello vecchio a dire di chi parlavano le voci senza formato (_load). La vista: una versione <= 1.3.0 legge
+   * solo quella, e manderebbe a questo orologio le eliminazioni dell'altro */
+  saved = moved && pendText(d) !== this._pendDisk && this._save();
   this._saveWatch();
-  /* eliminazioni già fatte sull'orologio: via dalla lista; `probed` = campi `stored` appena decisi */
-  if (deletedBefore !== d.deleted.length || probed || mirrored) { this._save(); }
+  /* `dueSave` = eliminazioni già fatte sull'orologio, via dalla lista; `probed` = campi `stored` appena decisi */
+  if (!saved && (dueSave || probed || mirrored)) { this._save(); }
   this.log('[album] piano: ' + out.photos.length + ' foto, ' + out.deletes.length + ' eliminazioni, ordine ' +
            (out.order ? 'si\'' : 'no') + ', impostazioni ' + (out.settings ? 'si\'' : (d.settingsSet ? 'no' : 'mai impostate')) +
            (foreign.length ? ', estranei [' + foreign.join(',') + ']' : ''));
@@ -955,7 +1136,10 @@ Album.prototype._dropCorrupt = function (slot, fmt, why) {
     return;
   }
   delete p.fmts[fmt];
-  if (!FMTS.some(function (x) { return !!p.fmts[x.id]; })) { this.data.photos[slot] = null; this._fixOrder(); }   /* nessun formato rimasto */
+  /* S23: ciò che questa foto doveva coprire resta sull'orologio (la voce nascosta cade): torna visibile come estranea */
+  if (this.data.due[fmt]) { this.data.due[fmt].del = this.data.due[fmt].del.filter(function (e) { return e[0] !== slot; }); }
+  if (!FMTS.some(function (x) { return !!p.fmts[x.id]; })) { this.data.photos[slot] = null; this._fixOrder([fmt]); }   /* nessun formato rimasto */
+  this._refreshView();
   this._save();
 };
 
@@ -1005,14 +1189,20 @@ Album.prototype._planPhoto = function (slot, fmt, p, look) {
 
 /* Esiti della sync (sync.js provider.onDone). */
 Album.prototype.onDone = function (summary) {
-  var d = this.data, changed = false, watchChanged = false, self = this, w = d.watch, k;
+  var d = this.data, changed = false, watchChanged = false, self = this, w = d.watch, k, mine;
   if (!summary) { return; }
-  if (summary.order === 'OK' && d.orderDirty && this._planOrderGen === d.orderGen) { d.orderDirty = false; changed = true; }
+  mine = Object.keys(d.due).filter(function (f) { return self._inView(f); });   /* S23: gli esiti parlano dell'ultimo orologio visto */
+  if (summary.order === 'OK' && this._planOrderGen === d.orderGen) {
+    mine.forEach(function (f) { if (d.due[f].ord) { d.due[f].ord = false; changed = true; } });
+  }
   (summary.deletes || []).forEach(function (s) {
     var parts = String(s).split(':'), k = +parts[0];
-    if (parts[1] === 'OK' && isSlot(k) && d.deleted.indexOf(k) >= 0) {
-      d.deleted.splice(d.deleted.indexOf(k), 1);
-      changed = true;
+    if (parts[1] === 'OK' && isSlot(k)) {
+      mine.forEach(function (f) {
+        var q = d.due[f], n = q.del.length;
+        q.del = q.del.filter(function (e) { return e[0] !== k; });
+        if (q.del.length !== n && !(d.photos[k] && d.photos[k].fmts[f])) { changed = true; }   /* una voce nascosta non vale una scrittura */
+      });
     }
     if (parts[1] === 'OK' && self._watchSlot(k, 0, 0, 0)) { watchChanged = true; }   /* S6: snapshot per la config page */
   });
@@ -1023,6 +1213,7 @@ Album.prototype.onDone = function (summary) {
       if (this._planLooks[k] !== this._helloLooks[k]) { w.looks[k] = this._planLooks[k]; watchChanged = true; }
     }
   }
+  this._refreshView();
   if (changed) { this._save(); }
   if (watchChanged) { this._saveWatch(); }
 };
@@ -1055,8 +1246,8 @@ Album.prototype.settingsBytes = function () { return settingsBytes(this.data.set
 Album.prototype.settingsCrc = function () { return settingsCrc(this.data.settings); };
 
 /* Stato per la config page (S6) e per i log. `watch` e' lo snapshot dell'ultimo HELLO: porta anche
- * `at` (quando) e `openMs` (v1.9: apertura del file persist sull'orologio, null se non noto), da cui
- * la pagina ricava l'avviso di avvio lento. */
+ * `at` (quando) e `openMs` (v1.9: apertura del file persist sull'orologio, null se non noto). `deleted` e
+ * `orderDirty` = la vista di `due` per l'ultimo orologio visto (S23). */
 Album.prototype.state = function () {
   var d = this.data;
   return { v: V, photos: d.photos, order: d.order.slice(), settings: d.settings, settingsSet: d.settingsSet,
@@ -1108,6 +1299,7 @@ Album.prototype.reset = function () {
   var k;
   for (k = 0; k < MAX_SLOTS; k++) { this._clearSlot(k); }
   this.data = emptyData();
+  this._pendDisk = pendText(this.data);
   try { this.s.removeItem(KEY); } catch (e) { /* niente */ }
   try { this.s.removeItem(WKEY); } catch (e) { /* niente */ }
 };

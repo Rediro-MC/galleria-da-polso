@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-r"""gen_page_fixture.py — v1 (S6): la fixture del round trip Python <-> JS della config page.
+r"""gen_page_fixture.py — v2 (S6, S23): la fixture del round trip Python <-> JS della config page.
 
 Genera `test/fixture_page.js` (`module.exports = {...}`), cioè il RIFERIMENTO byte-esatto con
 cui `test/test_pipeline.js` confronta `src/pkjs/config/pipeline.js`. Tutti i numeri vengono da
 `tools/photo_prep.py` (importato come modulo, non rilanciato come processo): se il tool e il
 porting JS divergono, il test diventa rosso.
 
-Dipendenze: solo stdlib (base64, zlib) + le funzioni di photo_prep.py. NIENTE Pillow: l'immagine
+Dipendenze: solo stdlib (base64, zlib) + le funzioni di photo_prep.py e round_geom.py. NIENTE Pillow: l'immagine
 di prova è sintetica e disegnata qui con aritmetica intera.
 
 Contenuto della fixture (spec docs/design/galleria-s6-config-page.md §8):
@@ -21,12 +21,17 @@ Contenuto della fixture (spec docs/design/galleria-s6-config-page.md §8):
                   padding: pin di pack6 e di b64url insieme.
   flint_cases     dither {fs, atkinson, none} x le stesse 3 coppie -> CRC32 del raw1, photo_id.
   flint_pin       un caso (atkinson + 1.6/0.3) con il raw1 intero in base64url.
+  round_cases     Pebble Round 2 (raw6r, 260x260): dither x sunlight x le stesse 3 coppie, come emery_cases,
+                  -> CRC32 del raw6r, photo_id, CRC32 degli indici del quadrato intero (idx_crc) e degli stessi
+                  riletti dal raw6r (unpacked_crc, 0 dove il formato non memorizza: lo usa test_preview.js).
+                  L'immagine e' img200 ripetuta (tile): la rifa' anche il test, round_img_crc dice se e' la stessa.
+  round_min_x     le 130 righe del cerchio di tools/round_geom.py.
   tone            le tre LUT di tono (256 valori) + l'identità.
   quant           _quant_raw ai bordi (42|43, 127|128, 212|213: NON 84|85).
   gray            to_gray16 su singoli colori (pin dei pesi 54/183/19).
   crc_vectors     zlib.crc32 su stringhe ASCII note.
   b64_vectors     base64url senza padding di buffer LCG di lunghezza 0..8 (0,1,2 mod 3).
-  rects           fit_rect / crop_rect / flint_rect su 10 casi (anche fuori immagine).
+  rects           fit_rect / crop_rect / flint_rect / round_rect su 10 casi (anche fuori immagine).
   sun_lut_crc32   CRC32 della LUT 32^3 (0x48CBD990).
 
 Uso:
@@ -52,8 +57,9 @@ OUT_JS = os.path.join(HERE, 'fixture_page.js')
 
 sys.path.insert(0, TOOLS_DIR)
 import photo_prep as pp                                            # noqa: E402
+import round_geom as rg                                            # noqa: E402
 
-FIXTURE_VERSION = 'v1'
+FIXTURE_VERSION = 'v2'         # v2 (S23): raw6r del Round 2
 B64_COLS = 96               # caratteri per riga nelle stringhe spezzate del .js
 PAIRS = ((1.0, 0.0), (0.8, 0.1), (1.6, 0.3))
 EMERY_PIN = ('fs', True, 0.8, 0.1)          # caso con il raw6 intero in fixture
@@ -130,6 +136,16 @@ def synth(w, h, seed):
             px[p + 1] = g & 255
             px[p + 2] = b & 255
     return bytes(px)
+
+
+def tile(px, w, h, side):
+    """Quadrato side x side ottenuto ripetendo l'immagine w x h: test_pipeline.js lo rifa' da img200, cosi' la
+    fixture non porta una terza immagine (270 KB di base64)."""
+    out = bytearray()
+    for y in range(side):
+        row = px[(y % h) * w * 3:(y % h + 1) * w * 3]
+        out += (row * (side // w + 1))[:side * 3]
+    return bytes(out)
 
 
 def levels(px):
@@ -244,6 +260,17 @@ def build(verbose=False):
     if flint_pin is None:
         raise SystemExit('FLINT_PIN non trovato fra i casi')
 
+    img6r, rnd = tile(img6, pp.EMERY_W, pp.EMERY_H, rg.SIDE), []
+    for dn in ('fs', 'bayer', 'none'):
+        for sun in (False, True):
+            for ga, li in PAIRS:
+                idx = pp.dither_color(img6r.translate(bytes(pp.tone_lut(ga, li))), rg.SIDE, rg.SIDE, dn, lut if sun else None)
+                raw = pp.pack6r(idx)
+                crc = zlib.crc32(raw)
+                rnd.append({'dither': dn, 'sunlight': sun, 'gamma': ga, 'lift': li, 'crc': crc,
+                            'photo_id': (crc & 0x7FFFFFFF) or 1, 'idx_crc': zlib.crc32(bytes(idx)),
+                            'unpacked_crc': zlib.crc32(pp.unpack6r(raw))})
+
     # _quant_raw ai bordi: le soglie vere sono 42|43, 127|128, 212|213 (q(v) = min(3,(v+42)//85)).
     quant = []
     for v in (0, 42, 43, 84, 85, 126, 127, 128, 170, 212, 213, 254, 255):
@@ -276,10 +303,10 @@ def build(verbose=False):
         fw, fh = pp.fit_rect(sw, sh, pp.EMERY_W, pp.EMERY_H)
         crop = pp.crop_rect(sw, sh, arg)
         rects.append({'sw': sw, 'sh': sh, 'arg': arg, 'fit': (fw, fh),
-                      'crop': crop, 'flint': pp.flint_rect(crop)})
+                      'crop': crop, 'flint': pp.flint_rect(crop), 'round': pp.round_rect(sw, sh, arg)})
 
     text = render(img6, img1, sun_crc, tones, ident, emery, emery_pin, flint, flint_pin,
-                  quant, quant_rgb, gray, crc_vectors, b64_vectors, rects)
+                  quant, quant_rgb, gray, crc_vectors, b64_vectors, rects, img6r, rnd)
     if verbose:
         print('calcolato in %.1f s' % (time.time() - t0))
     return text
@@ -302,7 +329,7 @@ module.exports = {
 
 
 def render(img6, img1, sun_crc, tones, ident, emery, emery_pin, flint, flint_pin,
-           quant, quant_rgb, gray, crc_vectors, b64_vectors, rects):
+           quant, quant_rgb, gray, crc_vectors, b64_vectors, rects, img6r, rnd):
     out = [HEADER % (FIXTURE_VERSION, pp.TOOL_VERSION, FIXTURE_VERSION, pp.TOOL_VERSION)]
     a = out.append
 
@@ -349,6 +376,17 @@ def render(img6, img1, sun_crc, tones, ident, emery, emery_pin, flint, flint_pin
       % (flint_pin['dither'], num(flint_pin['gamma']), num(flint_pin['lift']), flint_pin['len'],
          hexu(flint_pin['crc']), js_str_lines(flint_pin['b64url'], 4)))
 
+    a('  /* raw6r (Round 2): img200 ripetuta su 260x260; idx_crc = CRC32 degli indici del quadrato intero,\n'
+      '   * unpacked_crc = lo stesso dopo unpack6r. min_x = tools/round_geom.py, righe 0..129. */\n')
+    a('  round_img_crc: %s,\n' % hexu(zlib.crc32(img6r)))
+    a('  round_min_x: %s,\n' % js_num_list(rg.MIN_X, 20, 2))
+    a('  round_cases: [\n')
+    for c in rnd:
+        a("    { dither: '%s', sunlight: %s, gamma: %s, lift: %s, crc: %s, photo_id: %d, idx_crc: %s, unpacked_crc: %s },\n"
+          % (c['dither'], num(c['sunlight']), num(c['gamma']), num(c['lift']), hexu(c['crc']), c['photo_id'],
+             hexu(c['idx_crc']), hexu(c['unpacked_crc'])))
+    a('  ],\n\n')
+
     a('  /* q(v) = min(3, (v + 42) // 85): le soglie sono 42|43, 127|128, 212|213. */\n')
     a('  quant: [%s],\n'
       % ', '.join('{ v: %d, q: %d }' % (c['v'], c['q']) for c in quant))
@@ -379,8 +417,9 @@ def render(img6, img1, sun_crc, tones, ident, emery, emery_pin, flint, flint_pin
     a('  rects: [\n')
     for r in rects:
         arg = 'null' if r['arg'] is None else '[%d, %d, %d, %d]' % r['arg']
-        a('    { sw: %d, sh: %d, arg: %s, fit: { w: %d, h: %d }, crop: %s, flint: %s },\n'
-          % (r['sw'], r['sh'], arg, r['fit'][0], r['fit'][1], rect_js(r['crop']), rect_js(r['flint'])))
+        a('    { sw: %d, sh: %d, arg: %s, fit: { w: %d, h: %d }, crop: %s, flint: %s, round: %s },\n'
+          % (r['sw'], r['sh'], arg, r['fit'][0], r['fit'][1], rect_js(r['crop']), rect_js(r['flint']),
+             rect_js(r['round'])))
     a('  ]\n')
     a('};\n')
     return ''.join(out)

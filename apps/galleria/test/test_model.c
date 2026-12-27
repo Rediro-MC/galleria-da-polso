@@ -410,7 +410,7 @@ static void test_hold_shake_focus_settings(void) {
    * scansione del file) e lo shake NON viene persistito da nessuna parte (ogni record in piu'
    * rallenta ogni avvio): il manifest in flash porta shake_offset 0 anche dopo 3 scosse */
   CHECK_EQ(shim_write_count(), w_before);
-  CHECK(!shim_key_exists(GAL_KEY_ROTSTATE));    /* schema 2: la chiave 2 non esiste piu' */
+  CHECK(!shim_key_exists(2));                   /* chiave 2 (shake nello schema 1): riservata, mai scritta (D239) */
   GalRotState rs;
   CHECK(storage_read_rotstate(&rs));
   CHECK_EQ(rs.shake_offset, 0);
@@ -613,7 +613,7 @@ static void test_shake_debounce(void) {
   CHECK_EQ(shim_write_count(), 0);           /* mai una scrittura nel gestore dello shake */
   CHECK(!shim_timer_pending());              /* e nemmeno un timer: niente da salvare */
   CHECK_EQ(shim_timer_registrations(), reg0);
-  CHECK(!shim_key_exists(GAL_KEY_ROTSTATE));
+  CHECK(!shim_key_exists(2));
   CHECK_EQ(storage_manifest()->shake_offset, 0);       /* il manifest non lo porta piu' */
   CHECK(shim_ui_total_calls() > 0);
   CHECK_EQ(shim_ui_last_slot(), expect_slot(lmin(10, 0), INTERVAL, 1));
@@ -632,7 +632,7 @@ static void test_shake_debounce(void) {
   CHECK_EQ(shim_accel_tap_unsubscribes(), unsub + 1);
   CHECK_EQ(shim_write_count(), 0);
   CHECK(!shim_timer_pending());
-  CHECK(!shim_key_exists(GAL_KEY_ROTSTATE));
+  CHECK(!shim_key_exists(2));
 
   /* riavvio: l'offset riparte da 0 e la rotazione torna al programma (slot atteso con shake 0) */
   CHECK(storage_init());

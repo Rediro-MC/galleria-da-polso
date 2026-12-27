@@ -1,7 +1,7 @@
 /* test_storage_adv.c — test host ADVERSARIALI aggiuntivi di storage.c (schema persist 2, revisione
- * S8-perf del 04/09/2026): migrazione interrotta a meta', album disabilitato, chiave 0 incoerente con
+ * S8-perf del 04/09/2026): prima scrittura interrotta a meta', album disabilitato, chiave 0 incoerente con
  * il record, reset dello schema seguito da una scrittura, ritentativi del timer, commit/set_order/
- * clear_slot intrecciati con le impostazioni pendenti, open_ms, chiavi legacy piu' lunghe del dovuto.
+ * clear_slot intrecciati con le impostazioni pendenti, open_ms.
  * Non duplica test_storage.c: ne riusa lo stile (CHECK/CHECK_EQ) e gli helper minimi.
  *
  * Compilazione: make -C apps/galleria/test run-test_storage_adv (stessa ricetta di test_storage).
@@ -14,7 +14,10 @@
  * serve piu'. Con -DGALLERIA_DEBUG_TIMING=1 (build M) il file compila e passa lo stesso
  * (storage_debug_ms e le 4 letture di time_ms per init).
  * AF (25/12/2026): schema futuro = 4 (il 3 e' il record con almeno un aspetto per foto); aspetti conservati nel record con
- * l'album disabilitato, scritture fallite a meta' con una parola look di mezzo. */
+ * l'album disabilitato, scritture fallite a meta' con una parola look di mezzo.
+ * S22 (26/12/2026, D239): storage.c non converte piu' i file dello schema 1. Tolti i casi di migrazione; le garanzie che
+ * valgono ancora (scritture fallite a meta', album disabilitato con piu' foto, ordine e shake) sono provate qui senza di lei.
+ * Il file dello schema 1 ignorato, in tutte le varianti, sta in test_storage.c (test_schema1_ignored). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,8 +35,10 @@ static int g_ok, g_fail;
 #define FMT_RAW6        1
 #define SMALL_LEN       356u                 /* 256 + 100: foto "piccola" da 2 chunk (i test non decodificano) */
 
+#define V1_BYTES        214                  /* manifest dello schema 1 (build di prima del 05/09/2026): ignorato, D239 */
+
 static uint8_t g_chunk[GAL_CHUNK_BYTES];
-static uint8_t g_v1[sizeof(GalManifestV1)];
+static uint8_t g_v1[V1_BYTES];
 static uint8_t g_saved[sizeof(GalManifest)];
 static uint8_t g_zero[GAL_CHUNK_BYTES];
 
@@ -100,139 +105,129 @@ static void build_valid_state(void) {
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
 }
 
-static void build_v1(uint8_t nslots, int corrupt) {
-  GalManifestV1 v;
-  memset(&v, 0, sizeof(v));
-  v.magic = GAL_MAGIC;
-  v.schema = 1;
-  v.slot_count = GAL_MAX_SLOTS;
-  memset(v.order, GAL_SLOT_NONE, sizeof(v.order));
-  for (uint8_t k = 0; k < nslots; k++) {
-    v.order[k] = (uint8_t)(nslots - 1u - k);
-    v.slots[k].state = GAL_SLOT_VALID;
-    v.slots[k].format = FMT_RAW6;
-    v.slots[k].generation = (uint16_t)(k + 1u);
-    v.slots[k].length = SMALL_LEN;
-    v.slots[k].crc32 = 0x1000u + k;
-    v.slots[k].photo_id = 100u + k;
-  }
-  v.crc16 = crc16_ccitt((const uint8_t *)&v, (uint32_t)sizeof(v) - 2u);
-  if (corrupt) {
-    v.crc16 = (uint16_t)(v.crc16 ^ 0x0001u);
-  }
-  memcpy(g_v1, &v, sizeof(g_v1));
-}
-
-static void write_legacy_settings(const GalSettings *s) {
-  GalSettings t = *s;
-  t.schema = GAL_SETTINGS_SCHEMA;
-  t.crc16 = crc16_ccitt((const uint8_t *)&t, (uint32_t)sizeof(t) - 2u);
-  CHECK_EQ(persist_write_data(GAL_KEY_SETTINGS, &t, sizeof(t)), (int)sizeof(t));
-}
-
-static void write_legacy_rotstate(uint16_t off) {
-  GalRotState r;
-  r.shake_offset = off;
-  r.crc16 = crc16_ccitt((const uint8_t *)&r, 2u);
-  CHECK_EQ(persist_write_data(GAL_KEY_ROTSTATE, &r, sizeof(r)), (int)sizeof(r));
-}
-
-/* Persist "schema 1" completo: chiave 0 = key0 (se >= 0), V1 con nslots foto, chiave 10 e 2. */
-static void setup_v1_full(int32_t key0, uint8_t nslots, const GalSettings *old, uint16_t shake) {
+/* Persist con un manifest dello schema 1 integro (214 B, 3 foto in ordine inverso, CRC-16 sui 212 B), scritto byte per
+ * byte; chiave 0 = key0, assente se < 0. */
+static void setup_schema1(int32_t key0) {
   reset_all(QUOTA_OK);
   if (key0 >= 0) {
     CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, key0), 4);
   }
-  build_v1(nslots, 0);
-  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, g_v1, sizeof(g_v1)), (int)sizeof(g_v1));
-  write_legacy_settings(old);
-  write_legacy_rotstate(shake);
+  memset(g_v1, 0, sizeof(g_v1));
+  memcpy(g_v1, "GAL1", 4);
+  g_v1[4] = 1;                              /* schema */
+  g_v1[5] = 12;                             /* slot_count */
+  memset(g_v1 + 6, 0xFF, 12);               /* order[12] */
+  for (uint8_t k = 0; k < 3; k++) {
+    uint8_t *s = g_v1 + 20 + 16u * k;
+    g_v1[6 + k] = (uint8_t)(2u - k);
+    s[0] = 1;                               /* stato: valida */
+    s[1] = FMT_RAW6;
+    s[2] = (uint8_t)(k + 1u);               /* generation u16 */
+    s[4] = (uint8_t)(SMALL_LEN & 0xFFu);    /* length u32 */
+    s[5] = (uint8_t)(SMALL_LEN >> 8);
+    s[8] = (uint8_t)(0xC0u + k);            /* crc32 */
+    s[12] = (uint8_t)(100u + k);            /* photo_id */
+  }
+  const uint16_t c = crc16_ccitt(g_v1, V1_BYTES - 2u);
+  g_v1[212] = (uint8_t)(c & 0xFFu);
+  g_v1[213] = (uint8_t)(c >> 8);
+  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, g_v1, V1_BYTES), V1_BYTES);
 }
 
-/* ---- 1. migrazione con scrittura fallita a meta' e riavvio ---- */
+/* ---- 1. prima scrittura sopra un file con la chiave 0 da aggiornare, fallita a meta' ---- */
 
-static void test_migrate_half_failed(void) {
-  GalSettings old, out;
-  GalRotState rs;
-  mk_settings(&old, 5);
+static void test_first_write_half_failed(void) {
+  GalSettings s, out;
+  mk_settings(&s, 5);
 
-  /* (a) chiave 0 scritta (1 -> 2), manifest E_OUT_OF_STORAGE, poi riavvio prima del ritentativo */
-  setup_v1_full(1, 3, &old, 777);
-  shim_reset_write_count();
+  /* (a) chiave 0 scritta (1 -> 2), manifest E_OUT_OF_STORAGE: il record vecchio resta com'era, il timer ritenta */
+  setup_schema1(1);
   CHECK(storage_init());
-  CHECK(shim_timer_pending());
+  CHECK(!shim_timer_pending());
+  shim_reset_write_count();
+  storage_settings_changed(&s);
   shim_fail_writes_after(1);                           /* la 1a scrittura (chiave 0) passa, la 2a no */
   shim_log_reset();
   CHECK(shim_timer_fire());
   CHECK_EQ(shim_write_count(), 1);
-  CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);          /* chiave 0 gia' a 2... */
-  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifestV1));   /* ...record ancora V1 */
+  CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
+  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), V1_BYTES);
+  CHECK(memcmp(key_bytes(GAL_KEY_MANIFEST), g_v1, V1_BYTES) == 0);
   CHECK_EQ(shim_log_find("storage: write key 1"), 1);
   CHECK_EQ(shim_log_errors(), 1);
+  CHECK(!storage_read_settings(&out));                 /* nessun record: ne' letto ne' scritto */
   CHECK(shim_timer_pending());                         /* ritentativo fra 10 s */
   CHECK_EQ(shim_timer_registrations(), 2);
   CHECK_EQ(shim_timer_orphans(), 0);
-  CHECK(shim_key_exists(GAL_KEY_SETTINGS));            /* le chiavi legacy non vengono toccate */
-  CHECK(shim_key_exists(GAL_KEY_ROTSTATE));
-
-  /* riavvio (l'utente esce dalla watchface entro 10 s, storage_flush scrive: qui lo saltiamo con
-   * la scrittura ancora impedita, cioe' il caso peggiore) */
-  storage_flush();                                     /* fallisce ancora: errore loggato, V1 intatto */
-  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifestV1));
+  storage_flush();                                     /* l'uscita ritenta e fallisce ancora: file intatto */
+  CHECK_EQ(shim_log_errors(), 2);
+  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), V1_BYTES);
   shim_fail_writes_after(-1);
+
+  /* riavvio: chiave 0 = 2 con il record vecchio, ignorato; la scrittura dopo e' una sola */
   shim_log_reset();
   shim_reset_write_count();
   CHECK(storage_init());
-  CHECK_EQ(shim_log_find("schema 1 -> 2 migrated"), 1);   /* la migrazione si rifa' da capo */
+  CHECK_EQ(shim_log_find("manifest size 214: ignored"), 1);
+  CHECK(!shim_timer_pending());
   CHECK_EQ(shim_write_count(), 0);
-  CHECK(shim_timer_pending());
-  CHECK_EQ(storage_valid_slots(), 3);
-  CHECK(storage_read_settings(&out));
-  CHECK(settings_eq_payload(&out, &old));
-  CHECK(storage_read_rotstate(&rs));
-  CHECK_EQ(rs.shake_offset, 777);
+  CHECK(!storage_read_settings(&out));
+  storage_settings_changed(&s);
   CHECK(shim_timer_fire());
   CHECK_EQ(shim_write_count(), 1);                     /* SOLO il manifest: la chiave 0 era gia' 2 */
   CHECK_EQ(shim_last_write_key(), GAL_KEY_MANIFEST);
   CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
-  CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
-  CHECK(!shim_timer_pending());
-
-  /* secondo riavvio: schema 2 a regime, nessuna migrazione, dati intatti */
-  shim_log_reset();
-  shim_reset_write_count();
   CHECK(storage_init());
-  CHECK_EQ(shim_log_find("migrated"), 0);
-  CHECK(!shim_timer_pending());
-  CHECK_EQ(shim_write_count(), 0);
-  CHECK_EQ(storage_valid_slots(), 3);
-  CHECK_EQ(storage_manifest()->order[0], 2);
-  CHECK_EQ(storage_manifest()->order[2], 0);
-  CHECK_EQ(storage_manifest()->order[3], GAL_SLOT_NONE);
   CHECK(storage_read_settings(&out));
-  CHECK(settings_eq_payload(&out, &old));
-  CHECK(storage_read_rotstate(&rs));
-  CHECK_EQ(rs.shake_offset, 777);
+  CHECK(settings_eq_payload(&out, &s));
 
-  /* (b) fallisce gia' la chiave 0: nulla scritto, riavvio, migrazione rifatta, 2 scritture */
-  setup_v1_full(1, 2, &old, 9);
+  /* (b) fallisce gia' la chiave 0: nulla scritto; tornata possibile, il ritentativo fa le 2 scritture */
+  setup_schema1(1);
   CHECK(storage_init());
-  shim_reset_write_count();                            /* le 4 scritture della preparazione non contano */
+  shim_reset_write_count();
+  storage_settings_changed(&s);
   shim_fail_writes_after(0);
   CHECK(shim_timer_fire());
   CHECK_EQ(shim_write_count(), 0);
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), 1);
+  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), V1_BYTES);
   CHECK(shim_timer_pending());
   shim_fail_writes_after(-1);
-  shim_log_reset();
-  CHECK(storage_init());
-  CHECK_EQ(shim_log_find("migrated"), 1);
   CHECK(shim_timer_fire());
   CHECK_EQ(shim_write_count(), 2);
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
   CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
-  CHECK(storage_read_rotstate(&rs));
-  CHECK_EQ(rs.shake_offset, 9);
+  CHECK(!shim_timer_pending());
+
+  /* (c) ordine identico a quello in vigore con le impostazioni pendenti: nessuna scrittura, il timer resta e scrive */
+  setup_schema1(1);
+  CHECK(storage_init());
+  shim_reset_write_count();
+  storage_settings_changed(&s);
+  {
+    uint8_t ord[GAL_MAX_SLOTS];
+    memset(ord, GAL_SLOT_NONE, sizeof(ord));
+    CHECK_EQ(storage_set_order(ord), STORAGE_OK);
+  }
+  CHECK_EQ(shim_write_count(), 0);
+  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), V1_BYTES);
+  CHECK(shim_timer_pending());
+  CHECK(shim_timer_fire());
+  CHECK_EQ(shim_write_count(), 2);
+  CHECK(settings_eq_payload(&storage_manifest()->settings, &s));
+
+  /* (d) la prima scrittura la fa il flush di deinit, non il timer: 2 scritture, poi idempotente */
+  setup_schema1(1);
+  CHECK(storage_init());
+  shim_reset_write_count();
+  storage_settings_changed(&s);
+  storage_flush();
+  CHECK(!shim_timer_pending());
+  CHECK_EQ(shim_write_count(), 2);
+  CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
+  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
+  storage_flush();
+  CHECK_EQ(shim_write_count(), 2);
 }
 
 /* ---- 2. album disabilitato (quota < 1 MiB): che cosa finisce nel record ---- */
@@ -243,16 +238,28 @@ static void test_disabled_album_record(void) {
   mk_settings(&old, 3);
   mk_settings(&s, 8);
 
-  /* (a) migrazione V1 con 2 foto e album disabilitato, poi impostazioni cambiate: il record scritto
-   * dal timer porta impostazioni + shake (contratto) e CONSERVA slot e ordine del V1 (B1, corretto
+  /* (a) record con 2 foto in ordine non banale e shake 11, album disabilitato, poi impostazioni cambiate: il record scritto
+   * dal timer porta le impostazioni nuove e lo shake di prima e CONSERVA slot e ordine (B1, corretto
    * 05/09: s_backup): i chunk sono ancora nel file e il record e' l'unica descrizione delle foto,
    * mentre in RAM slot e ordine restano azzerati (model.c non deve provare slot illeggibili). */
-  reset_all(QUOTA_BAD);
-  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, 1), 4);
-  build_v1(2, 0);
-  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, g_v1, sizeof(g_v1)), (int)sizeof(g_v1));
-  write_legacy_settings(&old);
-  write_legacy_rotstate(11);
+  fresh(QUOTA_OK);
+  put_photo(0, 0x10);
+  CHECK_EQ(storage_commit_slot(0, FMT_RAW6, SMALL_LEN, 0x1000u, 100u, GAL_LOOK_NONE), STORAGE_OK);
+  put_photo(1, 0x11);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, SMALL_LEN, 0x0FFFu, 99u, GAL_LOOK_NONE), STORAGE_OK);
+  CHECK_EQ(storage_commit_slot(1, FMT_RAW6, SMALL_LEN, 0x1001u, 101u, GAL_LOOK_NONE), STORAGE_OK);   /* generation 2 */
+  {
+    uint8_t ord[GAL_MAX_SLOTS];
+    memset(ord, GAL_SLOT_NONE, sizeof(ord));
+    ord[0] = 1;
+    ord[1] = 0;
+    CHECK_EQ(storage_set_order(ord), STORAGE_OK);
+    const GalRotState st = { .shake_offset = 11, .crc16 = 0 };
+    CHECK(storage_write_rotstate(&st));
+  }
+  storage_settings_changed(&old);
+  CHECK(shim_timer_fire());
+  shim_set_quota(QUOTA_BAD);
   CHECK(!storage_init());
   CHECK_EQ(storage_valid_slots(), 0);                  /* in RAM: accettato (model.c non prova gli slot) */
   CHECK_EQ(storage_manifest()->order[0], GAL_SLOT_NONE);
@@ -261,12 +268,13 @@ static void test_disabled_album_record(void) {
   CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
   memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
   CHECK(settings_eq_payload(&rec.settings, &s));       /* impostazioni nuove: ok */
-  CHECK_EQ(rec.shake_offset, 11);                      /* shake migrato: ok */
-  /* B1: il record in persist conserva le 2 foto del V1 (generation, crc32, photo_id, ordine)... */
+  CHECK_EQ(rec.shake_offset, 11);                      /* shake conservato: ok */
+  /* B1: il record in persist conserva le 2 foto (generation, crc32, photo_id, ordine)... */
   CHECK(rec.slots[0].state == GAL_SLOT_VALID);
   CHECK(rec.slots[1].state == GAL_SLOT_VALID);
   CHECK(rec.slots[1].photo_id == 101u);
   CHECK_EQ(rec.slots[1].generation, 2);
+  CHECK_EQ(rec.slots[1].crc32, 0x1001u);
   CHECK(rec.order[0] == 1 && rec.order[1] == 0);
   CHECK_EQ(rec.crc16, crc16_ccitt((const uint8_t *)&rec, (uint32_t)sizeof(rec) - 2u));
   /* ...mentre in RAM restano azzerati finche' l'album e' disabilitato */
@@ -282,7 +290,7 @@ static void test_disabled_album_record(void) {
   CHECK_EQ(storage_manifest()->slots[1].photo_id, 101u);
   CHECK_EQ(storage_manifest()->order[0], 1);
 
-  /* (b) senza migrazione: record schema 2 con 1 foto, quota crollata, uno SHAKE (o un'impostazione)
+  /* (b) record con 1 foto, quota crollata, uno SHAKE (o un'impostazione)
    * fa scrivere il record, che CONSERVA slot e ordine (B1 corretto 05/09) mentre la RAM resta azzerata */
   build_valid_state();
   CHECK_EQ(storage_valid_slots(), 1);
@@ -326,6 +334,42 @@ static void test_disabled_album_record(void) {
   storage_flush();
   CHECK_EQ(shim_write_count(), 0);
   CHECK(!shim_timer_pending());
+
+  /* (d) record da 234 B ROVINATO (CRC sbagliato, slot e ordine leggibili) e quota bassa: l'avvio non tocca il file, e la
+   * scrittura delle impostazioni non riporta nel record nuovo, con un CRC giusto, gli slot e l'ordine di quello rotto */
+  build_valid_state();
+  memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
+  rec.crc16 ^= 1u;
+  CHECK_EQ(rec.slots[3].state, GAL_SLOT_VALID);
+  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, &rec, sizeof(rec)), (int)sizeof(rec));
+  shim_set_quota(QUOTA_BAD);
+  shim_reset_write_count();
+  shim_log_reset();
+  {
+    const int dels = shim_delete_count();
+    const int keys = shim_key_count();
+    CHECK(!storage_init());
+    CHECK_EQ(shim_write_count(), 0);
+    CHECK_EQ(shim_delete_count(), dels);
+    CHECK_EQ(shim_key_count(), keys);
+  }
+  CHECK(!shim_timer_pending());
+  CHECK_EQ(shim_log_find("storage: manifest invalid"), 1);
+  CHECK(!storage_read_settings(&out));
+  CHECK(memcmp(key_bytes(GAL_KEY_MANIFEST), &rec, sizeof(rec)) == 0);
+  storage_settings_changed(&s);
+  CHECK(shim_timer_fire());
+  memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
+  CHECK_EQ(rec.crc16, crc16_ccitt((const uint8_t *)&rec, (uint32_t)sizeof(rec) - 2u));
+  CHECK(settings_eq_payload(&rec.settings, &s));
+  for (uint8_t k = 0; k < GAL_MAX_SLOTS; k++) {
+    CHECK_EQ(rec.slots[k].state, GAL_SLOT_EMPTY);
+    CHECK_EQ(rec.order[k], GAL_SLOT_NONE);
+  }
+  shim_set_quota(QUOTA_OK);
+  CHECK(storage_init());
+  CHECK_EQ(storage_valid_slots(), 0);
+  CHECK(shim_key_exists(GAL_KEY_CHUNK(3, 0)));         /* i chunk restano, orfani */
 }
 
 /* ---- 3. chiave 0 incoerente con il record ---- */
@@ -335,15 +379,19 @@ static void test_key0_vs_record(void) {
   mk_settings(&old, 4);
   mk_settings(&s, 7);
 
-  /* (a) chiave 0 = 2 con manifest 214 B (migrazione interrotta dopo la chiave 0): migrazione fatta
-   * lo stesso, e la prima scrittura NON riscrive la chiave 0 */
-  setup_v1_full(2, 2, &old, 9);
+  /* (a) chiave 0 = 2 con manifest 214 B integro: la chiave 0 non lo rende leggibile, e' ignorato (S22/D239), nessun
+   * timer; la prima scrittura NON riscrive la chiave 0 */
+  setup_schema1(2);
   shim_log_reset();
   shim_reset_write_count();
   CHECK(storage_init());
-  CHECK_EQ(shim_log_find("schema 1 -> 2 migrated"), 1);
-  CHECK(shim_timer_pending());
-  CHECK_EQ(storage_valid_slots(), 2);
+  CHECK_EQ(shim_log_find("manifest size 214: ignored"), 1);
+  CHECK_EQ(shim_log_warnings(), 1);
+  CHECK(!shim_timer_pending());
+  CHECK_EQ(storage_valid_slots(), 0);
+  CHECK(!storage_read_settings(&out));
+  CHECK_EQ(shim_write_count(), 0);
+  storage_settings_changed(&old);
   CHECK(shim_timer_fire());
   CHECK_EQ(shim_write_count(), 1);
   CHECK_EQ(shim_last_write_key(), GAL_KEY_MANIFEST);
@@ -351,17 +399,20 @@ static void test_key0_vs_record(void) {
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
   shim_log_reset();
   CHECK(storage_init());
-  CHECK_EQ(shim_log_find("migrated"), 0);
-  CHECK_EQ(storage_valid_slots(), 2);
+  CHECK_EQ(shim_log_warnings(), 0);
+  CHECK_EQ(storage_valid_slots(), 0);
   CHECK(storage_read_settings(&out));
   CHECK(settings_eq_payload(&out, &old));
 
-  /* (b) chiave 0 ASSENTE con manifest 214 B: migrazione, poi 2 scritture */
-  setup_v1_full(-1, 2, &old, 9);
+  /* (b) chiave 0 ASSENTE con manifest 214 B: ignorato, poi 2 scritture (la chiave 0 si crea) */
+  setup_schema1(-1);
   CHECK(!shim_key_exists(GAL_KEY_SCHEMA));
   shim_reset_write_count();
   CHECK(storage_init());
-  CHECK(shim_timer_pending());
+  CHECK(!shim_timer_pending());
+  CHECK_EQ(storage_valid_slots(), 0);
+  CHECK(!shim_key_exists(GAL_KEY_SCHEMA));
+  storage_settings_changed(&old);
   CHECK(shim_timer_fire());
   CHECK_EQ(shim_write_count(), 2);
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
@@ -395,17 +446,15 @@ static void test_key0_vs_record(void) {
   CHECK_EQ(shim_write_count(), 2);
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
 
-  /* (e) chiave 0 = 2 con V1 CORROTTO: ignorato (WARNING), default, nessun timer; la prima
+  /* (e) chiave 0 = 2 con 214 B dal CRC ROVINATO: ignorato (WARNING), default, nessun timer; la prima
    * scrittura sostituisce il record da 214 B con quello da 234 B (una sola scrittura) */
-  reset_all(QUOTA_OK);
-  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, 2), 4);
-  build_v1(3, 1);
-  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, g_v1, sizeof(g_v1)), (int)sizeof(g_v1));
-  write_legacy_settings(&old);
+  setup_schema1(2);
+  g_v1[212] ^= 0x01u;
+  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, g_v1, V1_BYTES), V1_BYTES);
   shim_log_reset();
   shim_reset_write_count();
   CHECK(storage_init());
-  CHECK_EQ(shim_log_find("manifest v1 invalid"), 1);
+  CHECK_EQ(shim_log_find("manifest size 214: ignored"), 1);
   CHECK_EQ(shim_log_warnings(), 1);
   CHECK(!shim_timer_pending());
   CHECK_EQ(storage_valid_slots(), 0);
@@ -449,7 +498,9 @@ static void test_reset_then_write(void) {
   CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, GAL_SCHEMA_LOOKS + 1), 4);   /* AF: 4, il 3 si legge */
   const int del0 = shim_delete_count();
   shim_reset_write_count();
+  shim_log_reset();
   CHECK(storage_init());
+  CHECK_EQ(shim_log_find("schema=0 manifest=default valid=0"), 1);
   CHECK_EQ(shim_delete_count(), del0 + 2);             /* solo 0 e 1 esistevano */
   CHECK(!shim_key_exists(GAL_KEY_SCHEMA));
   CHECK(!shim_key_exists(GAL_KEY_MANIFEST));
@@ -488,14 +539,22 @@ static void test_reset_then_write(void) {
   /* schema futuro con album DISABILITATO: stesso reset, stessa ricostruzione */
   shim_set_quota(QUOTA_BAD);
   CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, 7), 4);
+  CHECK_EQ(persist_write_data(2, "sh01", 4), 4);       /* chiavi 2 e 10 dello schema 1, RISERVATE (S22/D239) */
+  CHECK_EQ(persist_write_data(10, "impostazioni di 20 B", 20), 20);
+  const int del1 = shim_delete_count();
   shim_reset_write_count();
   CHECK(!storage_init());
   CHECK(!shim_key_exists(GAL_KEY_SCHEMA));
   CHECK(!shim_key_exists(GAL_KEY_MANIFEST));
+  CHECK_EQ(shim_delete_count(), del1 + 2);             /* solo la 0 e la 1 */
   storage_settings_changed(&s2);
   CHECK(shim_timer_fire());
   CHECK_EQ(shim_write_count(), 2);
   CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
+  CHECK_EQ(shim_key_len(2), 4);                        /* ne' il reset ne' la scrittura le hanno toccate */
+  CHECK_EQ(shim_key_len(10), 20);
+  CHECK(memcmp(key_bytes(2), "sh01", 4) == 0);
+  CHECK(memcmp(key_bytes(10), "impostazioni di 20 B", 20) == 0);
 }
 
 /* ---- 5. timer: ritentativi esauriti, quarto evento, register NULL nel ritentativo ---- */
@@ -899,66 +958,6 @@ static void test_open_ms(void) {
   CHECK(!shim_key_exists(GAL_KEY_SCHEMA));
 }
 
-/* ---- 11. chiavi legacy piu' lunghe del dovuto (prv_read_blob: size == sizeof) ---- */
-
-static void test_legacy_blob_longer(void) {
-  GalSettings old, out, def;
-  GalRotState rs;
-  uint8_t buf[GAL_CHUNK_BYTES];
-  mk_settings(&old, 6);
-  settings_set_defaults(&def);
-
-  /* chiave 10 di 21 B (impostazioni valide + 1 byte): rifiutata → default */
-  reset_all(QUOTA_OK);
-  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, 1), 4);
-  build_v1(2, 0);
-  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, g_v1, sizeof(g_v1)), (int)sizeof(g_v1));
-  {
-    GalSettings t = old;
-    t.schema = GAL_SETTINGS_SCHEMA;
-    t.crc16 = crc16_ccitt((const uint8_t *)&t, (uint32_t)sizeof(t) - 2u);
-    memset(buf, 0, sizeof(buf));
-    memcpy(buf, &t, sizeof(t));
-    CHECK_EQ(persist_write_data(GAL_KEY_SETTINGS, buf, sizeof(t) + 1u), (int)sizeof(t) + 1);
-  }
-  /* chiave 2 di 5 B (rotstate valido + 1 byte): rifiutata → shake 0 */
-  {
-    GalRotState r;
-    r.shake_offset = 321;
-    r.crc16 = crc16_ccitt((const uint8_t *)&r, 2u);
-    memset(buf, 0, sizeof(buf));
-    memcpy(buf, &r, sizeof(r));
-    CHECK_EQ(persist_write_data(GAL_KEY_ROTSTATE, buf, sizeof(r) + 1u), (int)sizeof(r) + 1);
-  }
-  shim_log_reset();
-  CHECK(storage_init());
-  CHECK(shim_timer_pending());                         /* il V1 si migra lo stesso */
-  CHECK_EQ(storage_valid_slots(), 2);
-  CHECK(storage_read_settings(&out));
-  CHECK(settings_eq_payload(&out, &def));
-  CHECK(!settings_eq_payload(&out, &old));
-  CHECK(storage_read_rotstate(&rs));
-  CHECK_EQ(rs.shake_offset, 0);
-  CHECK_EQ(shim_log_find("size 21 != 20"), 1);
-  CHECK_EQ(shim_log_find("size 5 != 4"), 1);
-
-  /* chiave 10 da 256 B (tutto il record possibile) */
-  reset_all(QUOTA_OK);
-  CHECK_EQ(persist_write_int(GAL_KEY_SCHEMA, 1), 4);
-  CHECK_EQ(persist_write_data(GAL_KEY_MANIFEST, g_v1, sizeof(g_v1)), (int)sizeof(g_v1));
-  {
-    GalSettings t = old;
-    t.schema = GAL_SETTINGS_SCHEMA;
-    t.crc16 = crc16_ccitt((const uint8_t *)&t, (uint32_t)sizeof(t) - 2u);
-    memset(buf, 0xEE, sizeof(buf));
-    memcpy(buf, &t, sizeof(t));
-    CHECK_EQ(persist_write_data(GAL_KEY_SETTINGS, buf, sizeof(buf)), (int)sizeof(buf));
-  }
-  CHECK(storage_init());
-  CHECK(storage_read_settings(&out));
-  CHECK(settings_eq_payload(&out, &def));
-}
-
 /* ---- 12. shake senza timer disponibile ---- */
 
 static void test_shake_no_timer(void) {
@@ -1002,88 +1001,6 @@ static void test_shake_no_timer(void) {
   CHECK(settings_eq_payload(&rec.settings, &s));
 }
 
-/* ---- 13. migrazione seguita da commit / impostazioni prima del timer ---- */
-
-static void test_migrate_then_ops_before_timer(void) {
-  GalSettings old, s, out;
-  GalRotState rs;
-  GalManifest rec;
-  mk_settings(&old, 5);
-  mk_settings(&s, 9);
-
-  /* (a) commit di una foto nuova subito dopo la migrazione (sync veloce): il manifest del commit
-   * porta chiave 0 → 2 e il record 234 B con gli slot V1 + il nuovo; il timer poi non scrive */
-  setup_v1_full(1, 3, &old, 777);
-  shim_reset_write_count();
-  CHECK(storage_init());
-  CHECK(shim_timer_pending());
-  put_photo(5, 0x55);
-  CHECK_EQ(shim_write_count(), 2);                     /* i 2 chunk */
-  CHECK_EQ(storage_commit_slot(5, FMT_RAW6, SMALL_LEN, 0x5555u, 500u, GAL_LOOK_NONE), STORAGE_OK);
-  CHECK_EQ(shim_write_count(), 4);                     /* chiave 0 (1 → 2) + manifest */
-  CHECK_EQ(persist_read_int(GAL_KEY_SCHEMA), GAL_SCHEMA);
-  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
-  memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
-  CHECK_EQ(rec.slots[0].state, GAL_SLOT_VALID);
-  CHECK_EQ(rec.slots[2].photo_id, 102u);
-  CHECK_EQ(rec.slots[5].state, GAL_SLOT_VALID);
-  CHECK_EQ(rec.slots[5].generation, 1);
-  CHECK_EQ(rec.order[0], 2);
-  CHECK_EQ(rec.order[3], 5);
-  CHECK_EQ(rec.order[4], GAL_SLOT_NONE);
-  CHECK_EQ(rec.shake_offset, 777);
-  CHECK(settings_eq_payload(&rec.settings, &old));
-  CHECK(shim_timer_pending());
-  CHECK(shim_timer_fire());
-  CHECK_EQ(shim_write_count(), 4);                     /* dirty gia' azzerati dal commit */
-  shim_log_reset();
-  CHECK(storage_init());
-  CHECK_EQ(shim_log_find("migrated"), 0);
-  CHECK_EQ(storage_valid_slots(), 4);
-
-  /* (b) impostazioni cambiate prima del timer: reschedule, una sola scrittura con le nuove */
-  setup_v1_full(1, 2, &old, 64);
-  shim_reset_write_count();
-  CHECK(storage_init());
-  CHECK_EQ(shim_timer_registrations(), 1);
-  storage_settings_changed(&s);
-  CHECK_EQ(shim_timer_registrations(), 1);
-  CHECK_EQ(shim_timer_reschedules(), 1);
-  CHECK_EQ(shim_timer_orphans(), 0);
-  CHECK(shim_timer_fire());
-  CHECK_EQ(shim_write_count(), 2);
-  memcpy(&rec, key_bytes(GAL_KEY_MANIFEST), sizeof(rec));
-  CHECK(settings_eq_payload(&rec.settings, &s));
-  CHECK(!settings_eq_payload(&rec.settings, &old));
-  CHECK_EQ(rec.shake_offset, 64);
-  CHECK_EQ(rec.slots[1].state, GAL_SLOT_VALID);
-  CHECK_EQ(rec.order[0], 1);
-  CHECK(storage_init());
-  CHECK(storage_read_settings(&out));
-  CHECK(settings_eq_payload(&out, &s));
-  CHECK(storage_read_rotstate(&rs));
-  CHECK_EQ(rs.shake_offset, 64);
-  CHECK_EQ(storage_valid_slots(), 2);
-
-  /* (c) set_order identico all'ordine migrato: nessuna scrittura, il timer scrive la migrazione */
-  setup_v1_full(1, 2, &old, 1);
-  shim_reset_write_count();
-  CHECK(storage_init());
-  {
-    uint8_t ord[GAL_MAX_SLOTS];
-    memset(ord, GAL_SLOT_NONE, sizeof(ord));
-    ord[0] = 1;
-    ord[1] = 0;
-    CHECK_EQ(storage_set_order(ord), STORAGE_OK);
-    CHECK_EQ(shim_write_count(), 0);
-    CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifestV1));
-    CHECK(shim_timer_pending());
-    CHECK(shim_timer_fire());
-    CHECK_EQ(shim_write_count(), 2);
-    CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
-  }
-}
-
 /* ---- 14. letture senza record ---- */
 
 static void test_read_without_record(void) {
@@ -1112,12 +1029,11 @@ static void test_read_without_record(void) {
 
 /* ---- 15. S14 (D136/D139): layout 2 «Ora in basso» + 720 attraverso i percorsi difficili di storage.c ----
  * album disabilitato (quota < 1 MiB: il record scritto conserva slot e ordine di s_backup E le
- * impostazioni nuove), migrazione V1 con chiave 10 che porta layout 2 / 720, scrittura fallita alla
+ * impostazioni nuove), scrittura fallita alla
  * scadenza del timer e ritentata dal flush, record con layout 3 letto con l'album disabilitato. */
 
 static void test_s14_layout2_paths(void) {
-  GalSettings s, out, def, old;
-  GalRotState rs;
+  GalSettings s, out, def;
   settings_set_defaults(&def);
 
   /* (a) record con foto in slot 3, impostazioni layout 2 + 720 + ordine casuale */
@@ -1196,42 +1112,7 @@ static void test_s14_layout2_paths(void) {
   CHECK(settings_eq_payload(&out, &s));
   CHECK_EQ(out.layout, 2);
 
-  /* (d) migrazione V1: chiave 10 con layout 2 e 720 -> conservate, shake migrato, record 234 B al timer */
-  mk_settings(&old, 4);
-  old.layout = GAL_LAYOUT_A_BOTTOM;
-  old.interval_min = 720;
-  setup_v1_full(1, 2, &old, 5);
-  CHECK(storage_init());
-  CHECK(storage_read_settings(&out));
-  CHECK(settings_eq_payload(&out, &old));
-  CHECK_EQ(out.layout, 2);
-  CHECK_EQ(out.interval_min, 720);
-  CHECK(storage_read_rotstate(&rs));
-  CHECK_EQ(rs.shake_offset, 5);
-  CHECK_EQ(storage_valid_slots(), 2);
-  CHECK(shim_timer_pending());
-  CHECK(shim_timer_fire());
-  CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));
-  CHECK(storage_init());
-  CHECK(storage_read_settings(&out));
-  CHECK(settings_eq_payload(&out, &old));
-  CHECK_EQ(storage_valid_slots(), 2);
-  /* chiave 10 V1 con 360 e layout 1 -> idem; con 361 -> default */
-  old.layout = GAL_LAYOUT_B;
-  old.interval_min = 360;
-  setup_v1_full(1, 2, &old, 0);
-  CHECK(storage_init());
-  CHECK(storage_read_settings(&out));
-  CHECK_EQ(out.interval_min, 360);
-  CHECK_EQ(out.layout, GAL_LAYOUT_B);
-  old.interval_min = 361;
-  setup_v1_full(1, 2, &old, 0);
-  CHECK(storage_init());
-  CHECK(storage_read_settings(&out));
-  CHECK(settings_eq_payload(&out, &def));
-  CHECK_EQ(storage_valid_slots(), 2);
-
-  /* (e) scrittura fallita alla scadenza del timer con layout 2: pendente, ritentata dal flush, conservata */
+  /* (d) scrittura fallita alla scadenza del timer con layout 2: pendente, ritentata dal flush, conservata */
   build_valid_state();
   mk_settings(&s, 5);                       /* layout 2, intervallo 180 */
   CHECK_EQ(s.layout, 2);
@@ -1437,7 +1318,7 @@ static void test_looks_half_failures(void) {
 
 int main(void) {
   shim_set_log(getenv("GALLERIA_TEST_VERBOSE") != NULL);
-  test_migrate_half_failed();
+  test_first_write_half_failed();
   test_disabled_album_record();
   test_key0_vs_record();
   test_reset_then_write();
@@ -1447,9 +1328,7 @@ int main(void) {
   test_set_order_after_commit();
   test_clear_slot_idempotent();
   test_open_ms();
-  test_legacy_blob_longer();
   test_shake_no_timer();
-  test_migrate_then_ops_before_timer();
   test_read_without_record();
   test_s14_layout2_paths();
   test_looks_album_disabled();

@@ -7,6 +7,7 @@ var sync = require('./sync');
 var Album = require('./album');
 var dev = require('./devserver');
 var b64 = require('./b64');
+var formats = require('./formats');
 
 var DEV = (typeof Pebble !== 'undefined' && Pebble.platform === 'pypkjs');
 
@@ -14,7 +15,6 @@ var album = null;
 var scenario = 'photo';               /* solo dev: guasti iniettati nel motore (state.hooks.scenario), one-shot */
 var scenarioFired = false;
 var chunkNo = 0;
-var devOpenMs = null;                 /* solo dev: HELLO.OPEN_MS finto (state.hooks.open_ms, --open-ms); null = valore vero */
 var devLang = null;                   /* solo dev: lingua automatica forzata (state.hooks.lang, --lang); null = quella dell'orologio */
 
 /* Ripresa automatica (S5b, F9): una sync finita con errori viene ritentata con un backoff lungo —
@@ -175,17 +175,6 @@ var hooks = {
 
 var provider = {
   plan: function (hello) {
-    /* v1.9 (perf 04/09): in emulatore l'apertura del file persist è quasi istantanea, quindi l'avviso
-     * di avvio lento della config page non si vedrebbe mai: `--open-ms N` del dev server lo forza.
-     * La sostituzione è loggata QUI, dove avviene (F45): il log '[sync] HELLO … open=' di sync.js
-     * è scritto PRIMA di provider.plan e riporta — giustamente — il valore vero dell'orologio,
-     * quindi senza questa riga il run.log e la config page si contraddirebbero. (`DEV &&` e' ridondante:
-     * devOpenMs viene scritto solo da applyDevState, che gira solo in DEV; resta come cintura.) */
-    if (DEV && devOpenMs !== null && hello) {
-      log('[dev] HELLO.OPEN_MS forzato a ' + devOpenMs + ' ms (orologio: ' +
-          ((hello.openMs === null || hello.openMs === undefined) ? 'ignoto' : hello.openMs + ' ms') + ')');
-      hello.openMs = devOpenMs;
-    }
     var p = album.plan(hello);
     chunkNo = 0;
     if (DEV && scenario === 'crc' && !scenarioFired && p.photos.length) {
@@ -239,11 +228,12 @@ var provider = {
 
 /* S18/D174: `page` c'e' solo per un payload chiuso dalla pagina (webviewclosed); al 'ready' del dev
  * server manca. page.shown = le impostazioni che la pagina mostrava, per la fusione a tre vie di
- * album.applyPayload; page.noWatch = la pagina era partita senza lo snapshot di un HELLO: le foto
- * aggiunte vanno negli slot alti (album._highSlots) anche se l'HELLO e' arrivato nel frattempo. */
+ * album.applyPayload; page.noWatch = la pagina era partita senza lo snapshot del SUO orologio: le foto
+ * aggiunte vanno negli slot alti (album._highSlots) anche se l'HELLO e' arrivato nel frattempo;
+ * page.fmt (S23) = formato della pagina: di quale orologio e' una foto "solo sull'orologio" tolta da li'. */
 function applyPayload(payload, full, page) {
   var r = album.applyPayload(payload, { full: full, allowUrl: DEV, shown: page ? page.shown : undefined,
-                                        highSlots: !!page, noWatch: !!(page && page.noWatch) });
+                                        highSlots: !!page, noWatch: !!(page && page.noWatch), fmt: page ? page.fmt : undefined });
   log('[album] payload ' + (full ? 'completo' : 'delta') + ': ' + (r.ok ? 'ok' : 'ERRORE') +
       ', cambiato ' + r.changed + ', nuove [' + r.added.join(',') + '] aggiornate [' + r.updated.join(',') +
       '] eliminate [' + r.deleted.join(',') + ']' + (r.errors.length ? ' errori: ' + r.errors.join('; ') : ''));
@@ -254,29 +244,15 @@ function applyPayload(payload, full, page) {
 /* Stato dal dev server: completo solo se lo dichiara (full: true, come /state.json e /save.json
  * oggi); un payload delta (S6) non va applicato come stato completo (F10). */
 function applyDevState(state, page) {
-  var om, next, lg, nextLang;
+  var lg, nextLang;
   if (state && state.hooks && typeof state.hooks.scenario === 'string') {
     scenario = state.hooks.scenario;
     if (scenario !== 'photo' && scenario !== 'none') { log('[dev] scenario di guasto "' + scenario + '"'); }
   }
-  /* HELLO.OPEN_MS finto: ramo COMPLETO (F45). Ogni stato del dev server (/state.json, /save.json,
-   * relay) porta `hooks`, ma `open_ms` solo con --open-ms: uno stato con `hooks` e SENZA l'hook
-   * (dev server riavviato senza il flag per la controprova "l'avviso sparisce") deve AZZERARE il
-   * valore forzato, altrimenti l'HELLO resterebbe falsificato fino al riavvio del PKJS. Uno stato
-   * senza `hooks` del tutto (altra origine) non tocca l'hook, come per `scenario`. */
-  if (state && state.hooks) {
-    om = state.hooks.open_ms;
-    next = (typeof om === 'number' && isFinite(om) && om >= 0) ? (om & 0xFFFF) : null;
-    if (om !== undefined && om !== null && next === null) { log('[dev] hook open_ms non valido (' + om + '): ignorato'); }
-    if (next !== devOpenMs) {
-      log(next === null ? '[dev] hook open_ms rimosso: HELLO.OPEN_MS torna quello dell\'orologio'
-                        : '[dev] hook open_ms: HELLO.OPEN_MS forzato a ' + next + ' ms (avviso di avvio lento)');
-    }
-    devOpenMs = next;
-  }
-  /* Lingua automatica finta (S10/D33, --lang): stessa regola dell'hook open_ms — uno stato con
-   * `hooks` e SENZA `lang` AZZERA l'hook (dev server riavviato senza il flag), uno stato senza
-   * `hooks` del tutto non lo tocca. Serve a vedere la config page in una delle sei lingue (D39)
+  /* Lingua automatica finta (S10/D33, --lang): ogni stato del dev server porta `hooks`, ma `lang` solo
+   * con --lang, quindi uno stato con `hooks` e SENZA `lang` AZZERA l'hook (dev server riavviato senza
+   * il flag); uno stato senza `hooks` del tutto (altra origine) non lo tocca, come per `scenario`.
+   * Serve a vedere la config page in una delle sei lingue (D39)
    * senza cambiare la lingua dell'orologio (in emulatore non e' nemmeno cambiabile: en_US fisso). */
   if (state && state.hooks) {
     lg = state.hooks.lang;
@@ -340,8 +316,8 @@ Pebble.addEventListener('ready', function () {
  * Lo stato (album.state() + piattaforma/formato/tetto) viaggia nell'HASH dell'URL come base64url
  * dei byte UTF-8 del JSON: identico sul telefono (data: URL con la pagina inlinata da config_page.js)
  * e in emulatore (pagina servita dal dev server; `pebble emu-app-config` aggiunge ?return_to=
- * prima dell'hash). La pagina produce sempre e solo il formato dell'orologio collegato (fmt; per un
- * Pebble Round 2 ancora il raw6 del Time 2, fino al blocco 4: vedi pageFmt).
+ * prima dell'hash). La pagina produce sempre e solo il formato dell'orologio collegato (fmt, da pageFmt:
+ * 1 raw6, 2 raw1, 3 raw6r del Pebble Round 2).
  * S12/D44: sul telefono la PAGINA viaggia in base64 standard (`;base64,`) invece del
  * percent-encoding — 1,333 caratteri per byte invece di 1,659 — e l'hash resta base64url.
  * Ripiego, se una WebView non aprisse la forma base64: rimettere questa riga sola
@@ -467,7 +443,8 @@ function masksModule() {
 }
 
 /* Sottoinsieme del modulo per l'hash: { v, <piattaforma>: { <font>: { a|b: { …metriche, glyphs } } } }.
- * `fmt` = quello di pageFmt: con un Round 2 (gabbro) e' 1, quindi maschere emery, fino al blocco 4. */
+ * Il Round 2 (fmt 3) disegna le stesse strip del Time 2: le sue maschere sono quelle di emery, sotto la chiave
+ * `emery` (S23/D263; in config/preview.js il formato 3 le cerca li'). */
 function previewMasks(fmt) {
   var m = masksModule(), plat = (fmt === 2) ? 'flint' : 'emery', src, dst, out;
   var fonts = 0, glyphs = 0, widths = 0, bits = 0, fname, sname, font, size, sz, g, ch, i, k;
@@ -530,15 +507,14 @@ function previewMasks(fmt) {
   return out;
 }
 
-/* Formato della pagina: vince l'orologio COLLEGATO (revisione S6 #5: con due orologi lo snapshot
- * dell'ultimo HELLO puo' essere dell'altro); lo snapshot serve solo se la piattaforma non e' nota.
- * Pebble Round 2 (`gabbro`, formato nativo 3; S21): la pagina non lo conosce ancora, quindi fino al blocco 4 riceve 1,
- * come lo snapshot con formato 3 a orologio scollegato. Limite voluto: si apre con il ritaglio del Time 2 e le foto
- * aggiunte da li' (raw6) restano nell'album ma non vanno a quell'orologio. */
+/* Formato della pagina (S23/D263): vince l'orologio COLLEGATO (revisione S6 #5: con due orologi lo snapshot
+ * dell'ultimo HELLO puo' essere dell'altro): gabbro 3, flint 2, ogni altra piattaforma nota 1. A orologio scollegato
+ * vale il formato dell'ultimo HELLO, se e' uno di formats.js. */
 function pageFmt(platform, watch) {
   if (platform === 'flint') { return 2; }
+  if (platform === 'gabbro') { return 3; }
   if (platform !== 'unknown') { return 1; }
-  return (watch && (watch.format === 1 || watch.format === 2)) ? watch.format : 1;
+  return (watch && formats.get(watch.format)) ? watch.format : 1;
 }
 
 /* Snapshot dell'HELLO per la pagina, senza `looks` (AF/D209): l'aspetto di ogni foto e' gia' deciso in
@@ -551,10 +527,13 @@ function pageWatch(watch) {
 }
 
 function configState() {
-  var st, platform = watchPlatform(), fmt, mirrored;
+  var st, platform = watchPlatform(), fmt, mirrored, own;
   ensureAlbum();
   st = album.state();
   fmt = pageFmt(platform, st.watch);
+  /* S23/D263: lo snapshot dell'HELLO va alla pagina solo se e' di un orologio del formato che sta configurando: quello di
+   * un altro le darebbe slot liberi e foto "solo sull'orologio" sbagliati. Senza, valgono gli slot alti (D174). */
+  own = !!st.watch && st.watch.format === fmt;
   /* cap_kb: 900 (Android). Pebble.platform è il runtime ('pebble' sul telefono, 'pypkjs' in emulatore), NON
    * l'OS: iOS non è riconoscibile da qui (revisione S6 #4) → è la pagina ad abbassare il tetto a 200 KB
    * quando navigator.userAgent è iPhone/iPad/iPod. */
@@ -568,7 +547,7 @@ function configState() {
              Album.settingsCrc(st.settings) === (st.watch.settingsCrc & 0xFFFF);
   return { v: 1, platform: platform, fmt: fmt, cap_kb: 900, dev: DEV, lang_auto: langAuto(),
            settings: st.settings, settingsSet: st.settingsSet || mirrored, photos: album.pagePhotos(), order: st.order,
-           deleted: st.deleted, watch: pageWatch(st.watch), preview_time: PREVIEW_TIME,
+           deleted: st.deleted, watch: own ? pageWatch(st.watch) : null, preview_time: PREVIEW_TIME,
            masks: previewMasks(fmt), i18n: i18nDicts() };
 }
 
@@ -576,13 +555,15 @@ var cfgOpenedAt = 0;                                /* S8: ms fra Pebble.openURL
 /* S18/D174+D178: le impostazioni che la pagina MOSTRA dall'ultima apertura, per la fusione a tre
  * vie di webviewclosed; null = nessuna pagina aperta da QUESTO runtime.
  * cfgNoWatch = quella pagina e' partita senza snapshot dell'orologio (ha scelto gli slot alla cieca).
+ * cfgFmt = il suo formato (S23): nel frattempo puo' essersi collegato un altro orologio.
  * D180: scegliere una foto manda l'app in secondo piano e il runtime del PKJS puo' essere ricreato a
- * pagina aperta, quindi i due valori hanno una copia in localStorage, CFG_KEY = {"shown": {...},
- * "noWatch": bool}: scritta in showConfiguration, tolta a ogni webviewclosed, letta solo li' e solo se
+ * pagina aperta, quindi i tre valori hanno una copia in localStorage, CFG_KEY = {"shown": {...},
+ * "noWatch": bool, "fmt": 1..3}: scritta in showConfiguration, tolta a ogni webviewclosed, letta solo li' e solo se
  * la memoria e' vuota; mai toccata da HELLO e sync. Uno storage che lancia costa una riga di log. */
 var CFG_KEY = 'galleria.v1.cfg';
 var cfgShown = null;
 var cfgNoWatch = false;
+var cfgFmt;                                       /* undefined = non si sa: vale l'orologio dell'ultimo HELLO */
 
 /* Eccezione dello storage per un log: solo ASCII (F-S8-2; su iOS il testo puo' essere tradotto) e corta. */
 function errText(e) { return String(e).replace(/[^\x20-\x7E]/g, '?').slice(0, 40); }
@@ -595,11 +576,12 @@ function cfgForget() {
 /* Da chiamare dopo cfgForget(): se la scrittura fallisce non deve restare la copia di un'apertura
  * precedente (il setItem di safeStorage in dev rimette il valore vecchio, che qui non c'e' piu'). */
 function cfgRemember() {
-  try { storage().setItem(CFG_KEY, JSON.stringify({ shown: cfgShown, noWatch: cfgNoWatch })); }
+  try { storage().setItem(CFG_KEY, JSON.stringify({ shown: cfgShown, noWatch: cfgNoWatch, fmt: cfgFmt })); }
   catch (e) { log('[config] ' + CFG_KEY + ' non scritta (' + errText(e) + '): solo in memoria'); }
 }
 
-/* {shown, noWatch} dalla copia su disco, o null se manca o non ha la forma attesa. */
+/* {shown, noWatch, fmt} dalla copia su disco, o null se manca o non ha la forma attesa. Senza `fmt` (copia
+ * scritta dalla 1.3.0) il resto vale lo stesso; se e' un formato ignoto lo scarta album.applyPayload. */
 function cfgRecall() {
   var raw = null, o = null;
   try { raw = storage().getItem(CFG_KEY); }
@@ -611,18 +593,20 @@ function cfgRecall() {
     log('[config] ' + CFG_KEY + ' non valida: ignorata');
     return null;
   }
-  return { shown: Album.normalizeSettings(o.shown), noWatch: o.noWatch };
+  return { shown: Album.normalizeSettings(o.shown), noWatch: o.noWatch, fmt: o.fmt };
 }
 
 Pebble.addEventListener('showConfiguration', function () {
   var hash = '', url, cs = null;
   cfgShown = null;
   cfgNoWatch = false;
+  cfgFmt = undefined;
   cfgForget();                                      /* D180: anche se lo stato qui sotto non si costruisce */
   try {
     cs = configState();
     cfgShown = Album.pageShownSettings(cs.settings, cs.fmt);   /* D178: come la pagina le mostra, non come le riceve */
     cfgNoWatch = !cs.watch;
+    cfgFmt = cs.fmt;
     cfgRemember();
     hash = b64.encodeUtf8(JSON.stringify(cs));
   }
@@ -648,18 +632,20 @@ Pebble.addEventListener('showConfiguration', function () {
 
 Pebble.addEventListener('webviewclosed', function (e) {
   var payload = parseResponse(e && e.response), r, t0,
-      page = cfgShown ? { shown: cfgShown, noWatch: cfgNoWatch } : cfgRecall();
+      page = cfgShown ? { shown: cfgShown, noWatch: cfgNoWatch, fmt: cfgFmt } : cfgRecall();
   log('[config] pagina chiusa: risposta di ' + ((e && typeof e.response === 'string') ? e.response.length : 0) + ' car.' +
       (cfgOpenedAt ? ' dopo ' + (new Date().getTime() - cfgOpenedAt) + ' ms' : ''));
   cfgOpenedAt = 0;
   cfgShown = null;
   cfgNoWatch = false;
+  cfgFmt = undefined;
   cfgForget();                                      /* sempre: anche risposta vuota, non valida o token dev rifiutato */
   if (!payload) { log('[config] pagina chiusa senza modifiche'); return; }
   ensureAlbum();                                    /* runtime ricreato e 'ready' non ancora arrivato: la sync parte da li' */
   /* ne' memoria ne' copia (D180): ripiego sulle correnti, ma come la pagina le mostra (D178) */
   if (!page) {
-    page = { shown: Album.pageShownSettings(album.data.settings, pageFmt(watchPlatform(), album.data.watch)), noWatch: false };
+    page = { noWatch: false, fmt: pageFmt(watchPlatform(), album.data.watch) };
+    page.shown = Album.pageShownSettings(album.data.settings, page.fmt);
   }
   if (payload.dev) {
     if (!DEV) { log('[config] token dev fuori dall\'emulatore: ignorato'); return; }

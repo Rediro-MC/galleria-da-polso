@@ -9,7 +9,7 @@ Content-Security-Policy ricavata dai domini dichiarati (per Galleria: nessuno). 
 script della pagina esegue anche `realm_guard.js` (toglie Worker e WebRTC, limita WebSocket): quello
 c'e' gia' oggi per tutte le app, manifest 1 compreso, quindi la corsa «senza» e' la pagina nuda, non
 la situazione della 1.1.0. Questo strumento apre la pagina VERA in Firefox headless due volte per
-piattaforma (emery e flint), una senza e una con CSP + realm_guard, in ciascuna carica la stessa
+piattaforma (emery, flint e gabbro), una senza e una con CSP + realm_guard, in ciascuna carica la stessa
 foto sintetica, la salva, e pretende che le due corse siano uguali:
   * stesso ritorno della pagina (l'URL `pebblejs://close#...`), e dentro c'e' davvero UNA foto nel
     formato giusto, non uniforme, con il CRC-32 dei suoi dati e la miniatura JPEG;
@@ -39,7 +39,7 @@ indirizzo e SHA-256; il file si scarica una volta con --fetch-guard, o si indica
 
 Uso:
   galleria_csp_check.py --fetch-guard            # prima volta: scarica realm_guard.js se manca
-  galleria_csp_check.py                          # emery e flint
+  galleria_csp_check.py                          # emery, flint e gabbro
   galleria_csp_check.py --platform emery --keep  # una sola piattaforma, tiene i file di lavoro
   galleria_csp_check.py --without "'unsafe-inline'"   # controprova: CSP piu' stretta, DEVE uscire 1
   galleria_csp_check.py --without data:          # idem, DEVE uscire 1
@@ -91,7 +91,8 @@ GUARD_SHA256 = 'f0bdd67836117c9305b64131664d0ed0bbb3fbc7aa1920de6353082f010a8f66
 GUARD_CALL = '\n__pebbleGuardRealms(globalThis, function () { return false; }, false);\n'
 GUARD_FILE = '~/galleria-gate/csp/realm_guard_%s.js' % MOBILEAPP_TAG
 
-FORMATS = {'emery': (1, 34200), 'flint': (2, 3024)}     # fmt e byte della foto (raw6 / raw1)
+# fmt e byte della foto (raw6 / raw1 / raw6r)
+FORMATS = {'emery': (1, 34200), 'flint': (2, 3024), 'gabbro': (3, 40680)}
 WAIT = 20.0
 STOP = threading.Event()                                # alzato da SIGTERM
 
@@ -421,7 +422,7 @@ def check_stop():
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--platform', choices=sorted(FORMATS), action='append',
-                    help='solo questa piattaforma (ripetibile; default: tutte e due)')
+                    help='solo questa piattaforma (ripetibile; default: tutte e tre)')
     ap.add_argument('--realm-guard', metavar='FILE', default=GUARD_FILE,
                     help='realm_guard.js del tag ' + MOBILEAPP_TAG + ' (default: %(default)s)')
     ap.add_argument('--fetch-guard', action='store_true', help='se il file manca lo scarica da GitHub')

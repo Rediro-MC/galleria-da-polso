@@ -128,6 +128,18 @@ jobs:
             apps/${{ matrix.app }}/emery.png
             apps/${{ matrix.app }}/gabbro.png
           if-no-files-found: warn
+      - name: Build di prova di Galleria (define GALLERIA_DEBUG_*, S22)
+        if: matrix.app == 'galleria'
+        working-directory: apps/galleria
+        run: |
+          for d in "GALLERIA_DEBUG_CHK=1 GALLERIA_DEBUG_FAIL=4" \
+                   "GALLERIA_DEBUG_GEOM=1 GALLERIA_DEBUG_INK=1 GALLERIA_DEBUG_ROUND=1" \
+                   "GALLERIA_LOG_VERBOSE=1 GALLERIA_DEBUG_HEAP=1 GALLERIA_DEBUG_TIMING=1"; do
+            echo "== $d"
+            rm -rf build
+            GALLERIA_DEFINES="$d" pebble build > build_prova.log 2>&1 || { tail -40 build_prova.log; exit 1; }
+            grep -A3 "APP MEMORY USAGE" build_prova.log
+          done
 
   galleria-host-tests:
     # Test host di apps/galleria/test: C (gcc), node (PKJS, config page), Python (tool, dev server, dbm.dumb, pbw_info.py),

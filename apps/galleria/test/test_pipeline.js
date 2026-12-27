@@ -5,7 +5,8 @@
  * la fixture test/fixture_page.js (generata da test/gen_page_fixture.py, che importa il tool)
  * porta l'immagine di prova e i CRC32 attesi di ogni combinazione; qui si rifà il percorso in
  * JS e si confrontano CRC32, photo_id e — per un caso emery e uno flint — il raw INTERO in
- * base64url. Coperti anche: le fixture del test C (fixtures/rt.*, dimensioni da rt_meta.h),
+ * base64url. S23: lo stesso per il raw6r del Pebble Round 2, con la tabella del cerchio riga per riga, il
+ * ritaglio 1:1 e la trasparenza fuori dal cerchio. Coperti anche: le fixture del test C (fixtures/rt.*, dimensioni da rt_meta.h),
  * quantRaw ai bordi, la LUT sunlight (CRC + riderivazione completa cella per cella), crc32
  * contro src/pkjs/crc.js, b64url contro src/pkjs/b64.js (lunghezze 0, 1, 2 mod 3), photoId,
  * toGray16, i rettangoli, le anteprime RGBA e gli errori (lunghezza, dithering sconosciuto: messaggi
@@ -326,6 +327,60 @@ check(fx.flint_cases.length === 9, 'la fixture ha 9 casi flint (3 dither x 3 ton
   eqBytes(b64js.decode(p.b64url), r.raw, 'pin flint: b64.js decodifica al raw1 prodotto');
 }());
 
+/* --------------------------------- 7b. round trip Pebble Round 2 (raw6r) --- */
+
+(function () {
+  var S = 260, img = new Uint8Array(S * S * 3), w = fx.img200.w, h = fx.img200.h, x, y, k, i, r, n, c, crc0, want, a1;
+  for (y = 0; y < S; y++) { for (x = 0; x < S; x++) { for (k = 0; k < 3; k++) {
+    img[(y * S + x) * 3 + k] = img200[((y % h) * w + x % w) * 3 + k];
+  } } }
+  crc0 = P.crc32(img);
+  eqHex(crc0, fx.round_img_crc >>> 0, 'quadrato 260x260: lo stesso della fixture');
+  eq(P.ROUND_SIDE, S, 'ROUND_SIDE'); eq(P.RAW6R_BYTES, 40680, 'RAW6R_BYTES');
+  eq(fx.round_min_x.length, 130, 'min_x: 130 righe');
+  n = 0;
+  for (y = 0; y < S; y++) { if (P.roundMinX(y) !== fx.round_min_x[Math.min(y, S - 1 - y)]) { n++; } }
+  eq(n, 0, 'roundMinX = round_geom.py su 260 righe');
+  eq(fx.round_cases.length, 18, 'la fixture ha 18 casi rotondi');
+  for (i = 0; i < fx.round_cases.length; i++) {
+    c = fx.round_cases[i]; want = 'round ' + label(c);
+    r = P.encodeRound(img, c);
+    eq(r.len, 40680, want + ': len'); eq(r.raw.length, 40680, want + ': byte del raw6r');
+    eqHex(r.crc >>> 0, c.crc >>> 0, want + ': CRC32 del raw6r');
+    eq(r.photo_id, c.photo_id, want + ': photo_id');
+    eq(r.idx.length, S * S, want + ': indici del quadrato intero');
+    eqHex(P.crc32(r.idx), c.idx_crc >>> 0, want + ': indici = photo_prep, pixel fuori dal cerchio compresi');
+  }
+  eqHex(P.crc32(img), crc0, 'encodeRound non modifica l\'immagine di ingresso');
+  eqHex(P.encodeRound(img).crc, fx.round_cases[0].crc >>> 0, 'encodeRound: default = fs, gamma 1, lift 0, senza sunlight');
+  expectError(function () { P.encodeRound(img200, {}); }, 'encodeRound: RGB del Time 2',
+              /^encodeRound: need 202800 RGB bytes \(260x260\), got 136800$/);
+  expectError(function () { P.encodeRound(null); }, 'encodeRound: RGB assente', /^encodeRound: need 202800 RGB bytes \(260x260\), got 0$/);
+  expectError(function () { P.encodeRound(img, { dither: 'atkinson' }); }, 'encodeRound: dither', /^encodeRound: unknown dither "atkinson"$/);
+  /* roundAlpha: trasparente fuori, intatto dentro, a scala 1 e 2 */
+  [1, 2].forEach(function (s) {
+    var a = P.previewRgba(r.idx, S, S, true, s), b = new Uint8ClampedArray(a), W = S * s, bad = 0, vis = 0, m, q, o, inside;
+    check(P.roundAlpha(b, s) === b, 'roundAlpha x' + s + ': lo stesso buffer');
+    for (y = 0; y < W; y++) {
+      q = (y / s) | 0;
+      m = fx.round_min_x[Math.min(q, S - 1 - q)];
+      for (x = 0; x < W; x++) {
+        q = (x / s) | 0;
+        o = (y * W + x) * 4;
+        inside = q >= m && q <= S - 1 - m;
+        vis += inside ? 1 : 0;
+        if (b[o] !== a[o] || b[o + 1] !== a[o + 1] || b[o + 2] !== a[o + 2] || b[o + 3] !== (inside ? 255 : 0)) { bad++; }
+      }
+    }
+    eq(bad, 0, 'roundAlpha x' + s + ': alfa 0 solo fuori dal cerchio, colori intatti');
+    eq(vis, 53560 * s * s, 'roundAlpha x' + s + ': pixel visibili');
+  });
+  /* senza scala vale 1: senza il valore di serie non farebbe niente, e senza dirlo */
+  a1 = P.previewRgba(r.idx, S, S, true, 1);
+  check(Buffer.compare(Buffer.from(P.roundAlpha(new Uint8ClampedArray(a1))), Buffer.from(P.roundAlpha(new Uint8ClampedArray(a1), 1))) === 0,
+        'roundAlpha senza scala = scala 1');
+}());
+
 /* to_gray16: pin dei pesi 54/183/19 (e del x16) */
 for (i = 0; i < fx.gray.length; i++) {
   var gc = fx.gray[i];
@@ -441,6 +496,9 @@ for (i = 0; i < fx.rects.length; i++) {
      rc.crop.x + ',' + rc.crop.y + ',' + rc.crop.w + ',' + rc.crop.h, 'cropRect ' + tag);
   eq(flr.x + ',' + flr.y + ',' + flr.w + ',' + flr.h,
      rc.flint.x + ',' + rc.flint.y + ',' + rc.flint.w + ',' + rc.flint.h, 'flintRect ' + tag);
+  var rr = P.cropRect(rc.sw, rc.sh, rc.arg, 1, 1);
+  eq(rr.x + ',' + rr.y + ',' + rr.w + ',' + rr.h,
+     rc.round.x + ',' + rc.round.y + ',' + rc.round.w + ',' + rc.round.h, 'cropRect 1:1 ' + tag);
   check(cr.x >= 0 && cr.y >= 0 && cr.x + cr.w <= rc.sw && cr.y + cr.h <= rc.sh,
         'cropRect resta dentro l\'immagine ' + tag);
 }

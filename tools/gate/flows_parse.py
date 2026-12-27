@@ -132,6 +132,19 @@ def facts(path):
                               if m.startswith('[sync] SETTINGS (') and re.search(r'\((\d+) B\)', m)])
     d['settings_res'] = lst(every('[sync] SETTINGS -> '))
     d['order_res'] = lst(every('[sync] ALBUM_ORDER -> '))
+    # due orologi sullo stesso telefono (S23, passi D di gate_round.sh). altri / estranei valgono per l'ULTIMO HELLO del log:
+    # slot dell'album con una foto per un altro orologio, e slot dell'orologio che il telefono non conosce
+    d['del_sent'] = lst(every('[sync] ALBUM_DELETE slot '))
+    d['del_res'] = lst([x for f in fines for x in re.findall(r'"(\d+:\w+)"', (re.search(r'"deletes":\[([^\]]*)\]', f) or [''] * 2)[1])])
+    altri = estranei = '-'
+    for m in msgs:
+        if m.startswith('[sync] HELLO '):
+            altri = estranei = '-'
+        mm = re.match(r'^\[album\] slot ([\d,]+): foto per un altro orologio', m)
+        altri = mm.group(1) if mm else altri
+        mm = re.match(r'^\[album\] piano: .*, estranei \[([\d,]+)\]', m)
+        estranei = mm.group(1) if mm else estranei
+    d['altri'], d['estranei'] = altri, estranei
     # aspetto dell'ora per foto (AF): esito di ALBUM_LOOKS e ultimo riepilogo con "looks" ('-' = messaggio mai partito)
     d['looks_res'] = lst(every('[sync] ALBUM_LOOKS -> '))
     lk = [re.search(r'"looks":"([^"]*)"', f) for f in fines]

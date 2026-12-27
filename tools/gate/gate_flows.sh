@@ -18,6 +18,7 @@
 #   F10 foto nuova con un aspetto (la parola viaggia nel PHOTO_BEGIN), poi foto sostituita nello stesso slot: non eredita
 #   F11 aggiornamento sopra un'installazione della 1.2.0 (GATE_OLD_PBW, senza wipe), un aspetto, ritorno alla 1.2.0 e di
 #       nuovo la build nuova
+#   F6.flint  la pagina vera di F6 aperta sul Pebble 2 Duo, dopo una sync a freddo (S23). Gira SOLO se scritto nel comando
 # Ordine di default: F1 F2 F4 F6 F7 F3 F5 F8 F9 F10 F11 (F3, F5, F9, F10 e F11 azzerano l'emulatore; F2/F4/F6/F7 partono
 # dall'album di F1, e se lanciati da soli rifanno prima una sync a freddo di "prep"). F1 (salvo la build), F2, F3, F4,
 # F6, F7, F9, F10 e F11 sono legati a emery e si saltano se non e' in GATE_PLATS. F9-F11 stanno in coda perche' un aspetto
@@ -67,7 +68,7 @@ bad = [p for p in sys.argv[2:] if p not in ok]
 if bad or not sys.argv[2:]:
     sys.exit('GATE_PLATS non valida: %s (nomi separati da SPAZI, fra: %s)' % (' '.join(map(repr, bad)) or 'vuota', ' '.join(ok)))
 EOF
-L="${1:?uso: gate_flows.sh <etichetta> [F1 ... F11]}"; shift
+L="${1:?uso: gate_flows.sh <etichetta> [F1 ... F11] [F6.flint]}"; shift
 W="$G/work/$L"; APP="$W/apps/galleria"
 F="$G/$L/flows"; SH="$F/shots"; LG="$F/logs"
 EPOCH="${GATE_EPOCH:-1795252080}"     # 21/11/2026 10:08:00 locale (uguale per ogni corsa)
@@ -537,10 +538,10 @@ step_F4() {
 
 # ---------------------------------------------------------------- F6: config page vera via emu-app-config
 # Tool nuovo: stesso flusso (tool_cli F05: file ~/pebble-tool-emu-app-config-*.html, /close?), pypkjs >= 3.0.3 (R08).
-cfg_start() {
-  say "\$ (bg) BROWSER=true pebble emu-app-config --emulator $1   [timeout -s INT 180, sigdfl] > logs/f6_emu_app_config.log"
+cfg_start() {   # cfg_start <plat> <tag>
+  say "\$ (bg) BROWSER=true pebble emu-app-config --emulator $1   [timeout -s INT 180, sigdfl] > logs/$2_emu_app_config.log"
   BROWSER=true bash -c 'cd "$1" && exec timeout -s INT 180 python3 "$2" pebble emu-app-config --emulator "$3"' _ \
-    "$APP" "$SIGDFL" "$1" > "$LG/f6_emu_app_config.log" 2>&1 &
+    "$APP" "$SIGDFL" "$1" > "$LG/$2_emu_app_config.log" 2>&1 &
   CFGPID=$!
 }
 cfg_stop() {
@@ -550,68 +551,98 @@ cfg_stop() {
   wait "$CFGPID" 2>/dev/null; CFGRC=$?
   CFGPID=""
 }
-step_F6() {
-  has_plat emery || { say "F6: emery non e' in GATE_PLATS, salto"; return 0; }
-  need_emery_album || { sum_line F6 KO prep=fail; return 1; }
-  CFGRC=na
-  local log="$LG/f6_emery.log" rc src f html="" brc i stale
-  stale=$(ls "$HOME"/pebble-tool-emu-app-config-*.html 2>/dev/null | wc -l)
-  [ "$stale" != 0 ] && say "    nota: $stale file ~/pebble-tool-emu-app-config-*.html gia' presenti (ignorati: si usa solo quello piu' nuovo dell'avvio)"
-  dev_start f6 --page-dir "$APP/src/pkjs/config" || { sum_line F6 KO devserver=fail; return 1; }
-  # relaunch dell'app con i log accesi per tutto il passo: sync iniziale (relay = delta vuoto), poi la pagina
-  COLD=0; emu_alive emery || COLD=1
-  install_bg emery "$log" 400
-  follow "$log" 150 install_ok || { logs_stop; dev_stop; sum_line F6 KO install=fail; return 1; }
-  follow "$log" 60 fine_any || say "    nessuna fine pulita della sync iniziale (continuo)"
-  touch "$LG/.f6_stamp"; sleep 1
-  cfg_start emery
+# pagina <plat> <tag> <passi.json>: la config page vera dell'app gia' in esecuzione (dev server acceso, log aperti), guidata da
+# Firefox senza finestra; torna quando la pagina si e' chiusa, con l'uscita di galleria_browser.py. Lascia PAGHTML (vuota se la
+# pagina non si e' aperta) e CFGRC; file logs/<tag>_emu_app_config.{log,html}, <tag>_browser.out, <tag>_geckodriver.log
+pagina() {
+  local plat=$1 tag=$2 passi=$3 brc i
+  PAGHTML=""
+  touch "$LG/.${tag}_stamp"; sleep 1
+  cfg_start "$plat" "$tag"
   for i in $(seq 1 120); do
-    html=$(find "$HOME" -maxdepth 1 -name 'pebble-tool-emu-app-config-*.html' -newer "$LG/.f6_stamp" 2>/dev/null | head -1)
-    [ -n "$html" ] && break
+    PAGHTML=$(find "$HOME" -maxdepth 1 -name 'pebble-tool-emu-app-config-*.html' -newer "$LG/.${tag}_stamp" 2>/dev/null | head -1)
+    [ -n "$PAGHTML" ] && break
     kill -0 "$CFGPID" 2>/dev/null || break
     sleep 0.25
   done
-  if [ -n "$html" ]; then cp "$html" "$LG/f6_emu_app_config.html"; say "    file della pagina: $html"; else say "    file ~/pebble-tool-emu-app-config-*.html NON comparso"; fi
-  cat > "$LG/f6_steps.json" <<EOF
+  if [ -n "$PAGHTML" ]; then cp "$PAGHTML" "$LG/${tag}_emu_app_config.html"; say "    file della pagina: $PAGHTML"; else say "    file ~/pebble-tool-emu-app-config-*.html NON comparso"; fi
+  XLOG="$LG/${tag}_browser.out" x timeout -s INT 150 python3 "$SIGDFL" python3 "$REPO/tools/galleria_browser.py" --timeout 30 \
+    --driver-log "$LG/${tag}_geckodriver.log" --script "$passi"; brc=$?
+  for i in $(seq 1 60); do kill -0 "$CFGPID" 2>/dev/null || break; sleep 0.5; done
+  cfg_stop
+  say "    emu-app-config uscito rc=$CFGRC"
+  return $brc
+}
+# pagina_font <id> <plat> <tag> [chiave=valore...]: il corpo di F6: la pagina cambia il font e salva. L'album di 3 foto c'e' gia'.
+# I chiave=valore in piu' sono attese (F6 non ne ha: la sua riga di SUMMARY si confronta con quella delle corse di prima)
+pagina_font() {
+  local id=$1 plat=$2 tag=$3; shift 3
+  CFGRC=na
+  local log="$LG/f6_$plat.log" rc src brc stale
+  stale=$(ls "$HOME"/pebble-tool-emu-app-config-*.html 2>/dev/null | wc -l)
+  [ "$stale" != 0 ] && say "    nota: $stale file ~/pebble-tool-emu-app-config-*.html gia' presenti (ignorati: si usa solo quello piu' nuovo dell'avvio)"
+  dev_start "$tag" --page-dir "$APP/src/pkjs/config" || { sum_line "$id" KO devserver=fail; return 1; }
+  # relaunch dell'app con i log accesi per tutto il passo: sync iniziale (relay = delta vuoto), poi la pagina
+  COLD=0; emu_alive "$plat" || COLD=1
+  install_bg "$plat" "$log" 400
+  follow "$log" 150 install_ok || { logs_stop; dev_stop; sum_line "$id" KO install=fail; return 1; }
+  follow "$log" 60 fine_any || say "    nessuna fine pulita della sync iniziale (continuo)"
+  cat > "$LG/${tag}_steps.json" <<EOF
 [
  ["open-emu", "30"],
  ["wait", "#s_font", 20],
  ["wait", "js:return !!(window.GalPage && window.GalPage.state)", 20],
  ["sleep", 1],
  ["exec", "var g = window.GalPage, s = g.state || {}; return ['font=' + document.getElementById('s_font').value, 'layout=' + document.getElementById('s_layout').value, 'state_ok=' + !!s.ok, 'platform=' + s.platform, 'fmt=' + s.fmt, 'lang_auto=' + s.lang_auto, 'mode=' + (g.mode ? g.mode() : '?'), 'photos=' + ((s.photos || []).filter(function (p) { return !!p; }).length), 'search=' + location.search.length, 'hash=' + location.hash.length].join(' ')"],
- ["screenshot-full", "$SH/f6_page_before_full.png"],
+ ["screenshot-full", "$SH/${tag}_page_before_full.png"],
  ["exec", "var s = document.getElementById('s_font'), v = (s.value === '5') ? '2' : '5'; s.value = v; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); return 'font_set=' + s.value"],
  ["sleep", 1],
  ["into-view", "#s_font"],
- ["screenshot", "$SH/f6_page_after.png"],
+ ["screenshot", "$SH/${tag}_page_after.png"],
  ["click", "#save"],
  ["sleep", 4],
  ["current-url"]
 ]
 EOF
-  XLOG="$LG/f6_browser.out" x timeout -s INT 150 python3 "$REPO/tools/galleria_browser.py" --timeout 30 \
-    --driver-log "$LG/f6_geckodriver.log" --script "$LG/f6_steps.json"; brc=$?
-  for i in $(seq 1 60); do kill -0 "$CFGPID" 2>/dev/null || break; sleep 0.5; done
-  cfg_stop
-  say "    emu-app-config uscito rc=$CFGRC"
+  pagina "$plat" "$tag" "$LG/${tag}_steps.json"; brc=$?
   follow "$log" 90 cfg_done; rc=$?
   sleep "$GRACE"; logs_stop
   app_fault "$log" && rc=$(( rc + 1 ))
   dev_stop
   python3 "$PARSE" json "$log" > "$log.parsed.json" 2>/dev/null
-  [ "$COLD" = 1 ] && warm emery
-  tf24 emery
-  shot emery f6_emery.png; src=$?
-  remember_emery "$log"
+  [ "$COLD" = 1 ] && warm "$plat"
+  tf24 "$plat"
+  shot "$plat" "f6_$plat.png"; src=$?
+  [ "$plat" = emery ] && remember_emery "$log"
   local k b post getsave
   k=$(kv "$log" install prefix cfg_open cfg_lang cfg_masks cfg_closed cfg_nochange dev_save payload settings_res w_msg10 n_begin n_fine fine w_settings w_ui warn_pkjs err_pkjs w_err)
-  b=$(grep -oE '(font|layout|state_ok|platform|fmt|lang_auto|mode|photos|font_set)=[^ "]*' "$LG/f6_browser.out" | paste -sd' ' -)
-  post=$(grep -oE 'POST +/save -> [0-9]+' "$LG/devserver_f6.log" | awk '{print $NF}' | paste -sd, -)
-  getsave=$(grep -cE 'GET +/save\.json' "$LG/devserver_f6.log")
+  b=$(grep -oE '(font|layout|state_ok|platform|fmt|lang_auto|mode|photos|font_set)=[^ "]*' "$LG/${tag}_browser.out" | paste -sd' ' -)
+  post=$(grep -oE 'POST +/save -> [0-9]+' "$LG/devserver_$tag.log" | awk '{print $NF}' | paste -sd, -)
+  getsave=$(grep -cE 'GET +/save\.json' "$LG/devserver_$tag.log")
   [[ $k == *'w_msg10=0'* ]] || rc=$(( rc + 1 ))
-  sum_line F6 "$(okko $(( rc + src + brc )))" "browser_rc=$brc cfg_rc=$CFGRC html=$([ -n "$html" ] && echo 1 || echo 0) $b page_px=$( [ -f "$SH/f6_page_after.png" ] && pxsha "$SH/f6_page_after.png" || echo none) post_save=${post:--} get_save=$getsave $k $(shotkv f6_emery.png)"
-  [ $(( rc + src )) = 0 ] && st_set emery_shot f6_emery.png
+  [ $# = 0 ] || { attese "$id" "$b $k post_save=${post:--}" "$@"; rc=$(( rc + $? )); }
+  sum_line "$id" "$(okko $(( rc + src + brc )))" "browser_rc=$brc cfg_rc=$CFGRC html=$([ -n "$PAGHTML" ] && echo 1 || echo 0) $b page_px=$( [ -f "$SH/${tag}_page_after.png" ] && pxsha "$SH/${tag}_page_after.png" || echo none) post_save=${post:--} get_save=$getsave $k $(shotkv "f6_$plat.png")"
+  F6SHOT=$(( rc + src ))
   return $(( rc + src + brc ))
+}
+step_F6() {
+  has_plat emery || { say "F6: emery non e' in GATE_PLATS, salto"; return 0; }
+  need_emery_album || { sum_line F6 KO prep=fail; return 1; }
+  F6SHOT=1
+  pagina_font F6 emery f6; local rc=$?
+  [ "$F6SHOT" = 0 ] && st_set emery_shot f6_emery.png
+  return $rc
+}
+step_F6.flint() {   # solo se chiesto per nome: quindi un salto qui e' un KO, non un «non serve»
+  has_plat flint || { sum_line F6.flint KO "flint=non_in_GATE_PLATS"; return 1; }
+  ensure_build || { sum_line F6.flint KO build=fail; return 1; }
+  emu_reset
+  dev_start prep_flint --album "${PHOTOS[@]}" || { sum_line F6.flint KO devserver=fail; return 1; }
+  run_install flint prep_flint 180 sync_done 3 || { dev_stop; sum_line F6.flint KO prep=fail; return 1; }
+  dev_stop
+  warm flint
+  pagina_font F6.flint flint f6_flint state_ok=true platform=flint fmt=2 mode=dev photos=3 font=0 font_set=5 post_save=200 \
+    settings_res=OK n_begin=0 cfg_nochange=0 err_pkjs=0 w_err=0
 }
 
 # ---------------------------------------------------------------- F7: localStorage dopo pebble kill

@@ -38,3 +38,10 @@ apps/galleria/build_s8/
 *.p12
 firebase_oauth_storage.json
 qemu_spi_flash.bin
+# 27/12/2026: ovunque nell'albero, non solo in apps/<app>/ (ambiente della shell nei .lock-waf, foto nei save.json e state.json del dev server)
+.lock-waf*
+*.pbw
+save.json
+state.json
+cookies*.txt
+realm_guard.js

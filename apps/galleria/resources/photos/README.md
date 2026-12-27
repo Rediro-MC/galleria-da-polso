@@ -103,7 +103,7 @@ il ritaglio, che è **quadrato** e di cui si vede il cerchio inscritto. Il forma
 | Foto | Sorgente | Ritaglio quadrato | Perché |
 |---|---|---|---|
 | `demo_1` | l'originale 6000×4000 | `1750,0 4000×4000` | spostato a destra rispetto al centro: aurora intera, luna e riflesso dentro il cerchio, cielo quieto dietro l'ora |
-| `demo_2` | il thumb 1920×1280 | `480,0 1120×1120` | la roccia rossa sta al centro, sotto la fascia dell'ora quando è in alto; più cielo dietro le cifre |
+| `demo_2` | il thumb 1920×1280 | `480,0 1120×1120` | la roccia rossa sta al centro; più cielo dietro le cifre di «Ora in alto» |
 
 ```bash
 DEMO=~/galleria-gate/s21-2026-12-26/demo      # dalla radice del repo
@@ -117,24 +117,25 @@ python3 tools/photo_prep.py --formats raw6r --crop 480,0,1120,1120 --out apps/ga
 Le altre opzioni sono ai valori di default, come sopra.
 
 Colore del testo previsto da `--stats`, contando i **soli pixel visibili** (una riga su due e le colonne pari,
-la stessa griglia di `luma_compute_raw6r`; il C compilato su PC dà gli stessi numeri). Le fasce da 106 righe
-sono quelle che l'orologio usa oggi, con la geometria del Pebble Time 2; quelle da 147 sono previste per
-quando l'ora entrerà nel cerchio.
+la stessa griglia di `luma_compute_raw6r`). Le fasce sono quelle dell'ora dentro il cerchio (S22, D248), che non
+partono dal bordo dello schermo: «Ora in alto» usa le righe 47..148 e «Ora in basso» le righe 108..209 (con il
+testo grande dell'orologio 47..152 e 104..209); per «Ora grande» conta tutto lo schermo.
 
 | Foto | Fascia `y` (campioni) | `bad_white` | `bad_black` | Y medio | Testo | Contorno |
 |---|---|---|---|---|---|---|
-| demo_1 | 0..105 (5.111) | 0 % | 97 % | 14 | **BIANCO** | no |
-| demo_1 | 154..259 (5.167) | 2 % | 86 % | 23 | **BIANCO** | no |
+| demo_1 | 47..148 (6.254) | 0 % | 90 % | 19 | **BIANCO** | no |
+| demo_1 | 108..209 (6.308) | 1 % | 83 % | 26 | **BIANCO** | no |
 | demo_1 | 0..259, schermo intero (13.390) | 1 % | 90 % | 20 | **BIANCO** | no |
-| demo_1 | 0..146 (7.836) | 0 % | 93 % | 18 | **BIANCO** | no |
-| demo_1 | 113..259 (7.836) | 2 % | 85 % | 24 | **BIANCO** | no |
-| demo_2 | 0..105 (5.111) | 99 % | 0 % | 143 | **NERO** | no |
-| demo_2 | 154..259 (5.167) | 76 % | 10 % | 133 | **NERO** | no |
+| demo_1 | 47..152, testo grande (6.512) | 0 % | 90 % | 19 | **BIANCO** | no |
+| demo_1 | 104..209, testo grande (6.564) | 1 % | 84 % | 26 | **BIANCO** | no |
+| demo_2 | 47..148 (6.254) | 89 % | 1 % | 128 | **NERO** | no |
+| demo_2 | 108..209 (6.308) | 73 % | 8 % | 110 | **NERO** | no |
 | demo_2 | 0..259, schermo intero (13.390) | 85 % | 4 % | 131 | **NERO** | no |
-| demo_2 | 0..146 (7.836) | 92 % | 0 % | 132 | **NERO** | no |
-| demo_2 | 113..259 (7.836) | 75 % | 8 % | 122 | **NERO** | no |
+| demo_2 | 47..152, testo grande (6.512) | 88 % | 1 % | 126 | **NERO** | no |
+| demo_2 | 104..209, testo grande (6.564) | 73 % | 8 % | 111 | **NERO** | no |
 
-Le altre fasce si chiedono con il terzo valore di `--band-h`: `--band-h 106,76,147`, `--band-h 106,76,260`.
+Le prime due fasce sono quelle di serie; le altre si chiedono con il terzo valore di `--band-h`:
+`--band-h 106,76,106` (testo grande), `--band-h 106,76,260` (schermo intero).
 Nessun numero viene da un Round 2 vero.
 
 ## Contenuto e verifica

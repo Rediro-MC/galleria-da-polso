@@ -7,9 +7,9 @@
  * S8-stile (D20/D21): le strip hanno un anello spesso `ring` px e un'ombra 3D `shadow` px come indici
  * di palette; le costanti di layout sono la prima riga del RIEMPIMENTO e la strip parte `ring` righe
  * più su (prv_strip_y); lo stile (pieno / trasparente / 3D) è solo palette (prv_apply_text_style).
- * S14 (D136): «Ora in basso» (GAL_LAYOUT_A_BOTTOM) = il layout A specchiato dentro la sua fascia, ancorata al fondo
- * dell'area non ostruita (riga info sopra, cifre a filo del fondo): stesse modalità A + il flag s_lay.bottom, posizioni
- * effettive da prv_ay(); la fascia sale con la Quick View (redraw completo + colore con isteresi, come in B). */
+ * S14 (D136): «Ora in basso» (GAL_LAYOUT_A_BOTTOM) = il layout A specchiato dentro la sua fascia, ancorata al fondo dell'area non
+ * ostruita (riga info sopra, cifre a filo del fondo): stesse modalità A + il flag s_lay.bottom, posizioni effettive da prv_ay(); la fascia sale con la Quick View.
+ * S22 (D248): sullo schermo ROTONDO righe, fasce e posizioni dell'ora stanno in ui_time_rnd.h, un pezzo di questo file raggiunto con le macro RND_*. */
 #include <pebble.h>
 #include "ui_time.h"
 #include "ui_photo.h"
@@ -40,8 +40,7 @@ _Static_assert(GAL_FONT_LECO == 3 && DIGITS_FONT_COUNT + 1 == GAL_FONT_COUNT,
 #define SYNC_THIN       PBL_IF_BW_ELSE(true, false)   /* tratto 1 px su flint, 2 px (arco) su emery */
 #define AMPM_SHRINK     2     /* in 12 h le celle delle CIFRE (non del ':') si stringono di 2 px per AM/PM (§3.1) */
 
-/* Modalità di rendering effettiva = impostazioni + strip caricate + area non ostruita.
- * S14 (D136): «Ora in basso» NON è una modalità: è MODE_A_LECO/MODE_A_SPRITE + il flag s_lay.bottom (specchio). */
+/* Modalità effettiva = impostazioni + strip caricate + area non ostruita. «Ora in basso» (S14, D136) NON è una modalità: è MODE_A_LECO/MODE_A_SPRITE + il flag s_lay.bottom (specchio). */
 enum { MODE_A_LECO = 0, MODE_A_SPRITE = 1, MODE_B_SPRITE = 2, MODE_B_QV = 3 };
 
 typedef struct {
@@ -61,8 +60,8 @@ typedef struct {
   /* dinamici (prv_pick_mode) */
   uint8_t mode;
   bool    bottom;               /* S14 (D136): layout A specchiato («Ora in basso»); mai in MODE_B_* */
-  int16_t band_y, band_h;       /* fascia dinamica [band_y, band_y + band_h): tutto ciò che cambia al tick sta qui (band_y 0 salvo B e A in basso) */
-  int16_t luma_y, luma_h;       /* fascia valutata da luma: [luma_y, luma_y + luma_h) (luma_y = band_y in A in basso, 0 altrove; in B tutto lo schermo: le due righe) */
+  int16_t band_y, band_h;       /* fascia dinamica [band_y, band_y + band_h): tutto ciò che cambia al tick sta qui (band_y 0 salvo B e A in basso; sul rotondo 47 anche in A in alto) */
+  int16_t luma_y, luma_h;       /* fascia valutata da luma: [luma_y, luma_y + luma_h) (luma_y = band_y in A in basso, 0 altrove; in B tutto lo schermo: le due righe; sul rotondo luma_y = band_y in ogni A) */
 } UiLayout;
 
 typedef struct { uint8_t glyph; int16_t x, adv; } GlyphPos;
@@ -118,6 +117,7 @@ static const GPathInfo s_bolt_info = {
   .num_points = 7,
   .points = (GPoint[]) { {4, 0}, {0, 8}, {3, 8}, {2, 14}, {8, 5}, {5, 5}, {6, 0} },
 };
+#include "ui_time_rnd.h"   /* S22: la parte per lo schermo rotondo e le macro RND_* (sui rettangolari valgono zero o niente) */
 
 #ifdef GALLERIA_DEBUG_TIMING
 /* Hook di misura (S7, O3): ms fra due time_ms, mai negativo (pypkjs risincronizza l'orologio di ±1 s).
@@ -246,17 +246,15 @@ static bool prv_load_checked(uint8_t size, uint8_t strip) {
   return true;
 }
 
-/* Carica/scarica le strip secondo impostazioni e area non ostruita (D16, S7); no-op se già nello
- * stato giusto (ui_digits_load ritorna subito con lo stesso font).
+/* Carica/scarica le strip secondo impostazioni e area non ostruita (D16, S7); no-op se già nello stato giusto
+ * (ui_digits_load ritorna subito con lo stesso font).
  *   need_b = layout B (font = quello dell'aspetto effettivo se sprite, altrimenti Anton);
- *   need_a = (layout A e font sprite) oppure (layout B, B caricata e Quick View attiva): in B la A
- *            serve solo alla riga singola sotto il peek, con lo stesso font della B, e viene
- *            scaricata al did_change che chiude la Quick View (−7.932 B di heap a regime, misurato
- *            nel gate S7); se la B non è caricabile (heap) si ripiega sul layout A con sprite (revisione S7).
- * Chiamata da prv_refresh_mode (window_load, ui_time_layout_changed, did_change dell'area non
- * ostruita e, con l'aspetto per foto, ui_time_photo_changed e ui_time_look_changed quando cambiano
- * disposizione o font): MAI da update_proc (regola 3). Ordine: prima la B, poi la A, così il blocco A vive in
- * cima all'heap sopra foto e strip B e il suo alloc/free non lascia buchi. Ogni fallimento lascia la
+ *   need_a = (layout A e font sprite) oppure (layout B, B caricata e Quick View attiva): in B la A serve solo alla riga
+ *            singola sotto il peek, con lo stesso font della B, e viene scaricata al did_change che chiude la Quick View
+ *            (−7.932 B di heap a regime, misurato nel gate S7); se la B non è caricabile (heap) si ripiega sul layout A con sprite (revisione S7).
+ * Chiamata da prv_refresh_mode (window_load, ui_time_layout_changed, did_change dell'area non ostruita e, con l'aspetto per foto,
+ * ui_time_photo_changed e ui_time_look_changed quando cambiano disposizione o font): MAI da update_proc (regola 3). Ordine: prima la B,
+ * poi la A, così il blocco A vive in cima all'heap sopra foto e strip B e il suo alloc/free non lascia buchi. Ogni fallimento lascia la
  * taglia scarica (prv_pick_mode ripiega: senza A sotto Quick View → MODE_A_LECO). */
 static void prv_load_strips(void) {
   const int8_t strip = prv_strip_index(s_look.font);
@@ -340,6 +338,7 @@ static void prv_pick_mode(void) {
       }
       break;
   }
+  RND_PICK();                          /* S22: sul rotondo le fasce non partono dalla riga 0 (ui_time_rnd.h) */
 }
 
 static bool prv_mode_is_a(void) {
@@ -347,10 +346,10 @@ static bool prv_mode_is_a(void) {
 }
 
 /* S14 (D136): y effettiva di un box (y, h) del disegno di §3.1 («Ora in alto»): in «Ora in basso» il box si
- * specchia dentro la fascia [band_y, band_y + band_h) (y' = band_y + band_h − y − h), altrimenti resta dov'è.
- * Pura: nessun effetto collaterale; vale per riempimento cifre, box LECO e riga info. */
+ * specchia dentro la fascia [band_y, band_y + band_h) (y' = band_y + band_h − y − h; sul rotondo in più + RND_AY_TOP, perché lì la
+ * fascia alta non parte dalla riga 0), altrimenti resta dov'è. Pura: nessun effetto collaterale; vale per riempimento cifre, box LECO e riga info. */
 static int16_t prv_ay(int16_t y, int16_t h) {
-  return s_lay.bottom ? (int16_t)(s_lay.band_y + s_lay.band_h - y - h) : y;
+  return s_lay.bottom ? (int16_t)(s_lay.band_y + s_lay.band_h + RND_AY_TOP - y - h) : y;
 }
 
 static GSize prv_measure(const char *text, GFont font, int16_t h) {
@@ -371,8 +370,7 @@ static uint8_t prv_glyph_of(char c) {
  * riempimento). Con ring_gap >= 0: passo cifre = max(cell, nucleo della cifra PIÙ LARGA + ring_gap),
  * passo ':' = max(colon, nucleo del ':' + ring_gap), nucleo = riempimento + 2R → fra due anelli restano
  * almeno ring_gap px. Con ring_gap < 0 la riserva: max(cell, riempimento più largo + R) — l'unica che il
- * generatore garantisce dentro lo schermo (nessun morso dell'anello sul riempimento, anelli sovrapposti
- * al massimo di 1 px). */
+ * generatore garantisce dentro lo schermo (nessun morso dell'anello sul riempimento, anelli sovrapposti al massimo di 1 px). */
 static void prv_grid_steps(uint8_t size, int16_t cell, int16_t colon, int8_t ring_gap,
                            int16_t *adv_digit, int16_t *adv_colon) {
   const DigitStripMetrics *m = ui_digits_metrics(size);
@@ -450,12 +448,14 @@ static void prv_shift_row(GlyphPos *row, uint8_t n, int16_t dx) {
  * lettere ("0-9/", S10 D32) niente discendenti: l'ultima riga di inchiostro resta dentro lo schermo. D13 resta:
  * fuori sync solo cifre. Il rettangolo comprende l'icona (SYNC_ICON_B a MARGIN_X) e il testo dopo SYNC_GAP. */
 static void prv_layout_sync_b(void) {
+  RND_TAKES(prv_round_layout_sync_b());
   const GSize sz = prv_measure(s_sync_buf, s_lay.ampm_font, s_lay.info_h);
   s_rc_sync_b = GRect(MARGIN_X, s_lay.full.size.h - sz.h, SYNC_ICON_B + SYNC_GAP + sz.w + 2, sz.h + 2);
 }
 
 /* Posiziona ora + AM/PM centrati orizzontalmente (blocco unico) secondo la modalità. */
 static void prv_layout_time(void) {
+  RND_TAKES(prv_round_layout_time());  /* S22: sul rotondo cifre centrate da sole, «PM» appeso (ui_time_rnd.h) */
   const int16_t w = s_lay.full.size.w;
   GSize as = prv_measure(s_ampm_buf, s_lay.ampm_font, s_lay.info_h);
   s_row1_n = s_row2_n = 0;
@@ -537,7 +537,7 @@ static struct tm s_last_tm;   /* copia dell'ultimo tick per riformattare la data
 static void prv_layout_info(void) {
   const GalSettings *st = settings_get();
   const int16_t w = s_lay.full.size.w;
-  const int16_t usable = w - 2 * MARGIN_X;
+  const int16_t usable = w - 2 * RND_INFO_MX;
 
   s_show_sync = s_sync_index > 0;                                /* S5a: icona di sync + "k/n" al posto di passi/BT */
   s_show_bt_icon = !s_show_sync && (st->info_row & GAL_INFO_BT) && !s_connected;
@@ -570,11 +570,11 @@ static void prv_layout_info(void) {
   }
 
   const int16_t y = prv_ay(s_lay.info_y, s_lay.info_h), h = s_lay.info_h;   /* S14: in «Ora in basso» in cima alla fascia (band_y + 2) */
-  s_rc_left = GRect(MARGIN_X, y, left_w + 2, h);
-  s_rc_date = GRect(w - MARGIN_X - date_w, y, date_w + 2, h);
+  s_rc_left = GRect(RND_INFO_MX, y, left_w + 2, h);
+  s_rc_date = GRect(w - RND_INFO_MX - date_w, y, date_w + 2, h);
   /* batteria: centrata nello spazio fra sinistra e destra */
-  int16_t lo = s_show_left ? (int16_t)(MARGIN_X + left_w) : MARGIN_X;
-  int16_t hi = s_show_date ? (int16_t)(w - MARGIN_X - date_w) : (int16_t)(w - MARGIN_X);
+  int16_t lo = s_show_left ? (int16_t)(RND_INFO_MX + left_w) : RND_INFO_MX;
+  int16_t hi = s_show_date ? (int16_t)(w - RND_INFO_MX - date_w) : (int16_t)(w - RND_INFO_MX);
   int16_t bx = (int16_t)((lo + hi) / 2 - batt_w / 2);
   if (bx < lo + INFO_GAP && s_show_left) {
     bx = lo + INFO_GAP;
@@ -701,7 +701,7 @@ static void prv_draw_bt_icon(GContext *ctx, GPoint o) {
    * tratto 3 (solo valori dispari sono supportati: pebble.h) → raggio 1, quindi ogni estremo
    * sta a 1 px dal bordo del box. Con l'alone le stesse linee vengono prima tracciate con
    * tratto 5 (raggio 2) nel colore opposto: sbordano di 1 px dal box, che il chiamante riserva.
-   * Il tutto deve stare in [band_y, band_y + band_h) (repaint mirato, D11; S14: band_y 0 salvo A in basso). */
+   * Il tutto deve stare in [band_y, band_y + band_h) (repaint mirato, D11; S14: band_y 0 salvo A in basso e, sul rotondo, ogni A). */
   if (s_halo) {
     graphics_context_set_stroke_color(ctx, s_bg);
     graphics_context_set_stroke_width(ctx, 5);
@@ -721,8 +721,7 @@ static void prv_draw_bt_icon(GContext *ctx, GPoint o) {
  * MARGIN_X) e ≤ 1 px in alto, come l'alone dell'icona BT. Solo primitive dell'SDK e aritmetica intera
  * (gpoint_from_polar = sin/cos_lookup); il GPath è STATICO (niente gpath_create) e i suoi 3 vertici vengono
  * ricalcolati a ogni disegno: nessuna allocazione, niente float. Tratti: arco 2 px su emery, 1 con `thin`
- * (flint). Alone (s_halo): arco con tratto +2 e contorno del triangolo (3 px → 1 px attorno) nel colore
- * opposto, prima del disegno nel colore del testo, come prv_draw_bt_icon e il fulmine della batteria. */
+ * (flint). Alone (s_halo): arco con tratto +2 e contorno del triangolo (3 px → 1 px attorno) nel colore opposto, prima del disegno nel colore del testo, come prv_draw_bt_icon e il fulmine della batteria. */
 #define SYNC_ARC_START  40
 #define SYNC_ARC_END    335
 
@@ -822,7 +821,7 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
   const GRect full = layer_get_bounds(layer);
   const GRect ub = layer_get_unobstructed_bounds(layer);
   const bool mode_a = prv_mode_is_a();
-  const bool compact = mode_a && ub.size.h < s_lay.band_h;   /* ostruzione più alta della fascia A: solo ora */
+  const bool compact = mode_a && ub.size.h < RND_AY_TOP + s_lay.band_h;   /* ostruzione più alta della fascia A: solo ora */
 #ifdef GALLERIA_DEBUG_TIMING
   time_t t0s = 0;
   uint16_t t0ms = 0;
@@ -853,7 +852,7 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
     const int16_t y = (s_lay.mode == MODE_A_LECO)
         ? prv_ay(s_lay.leco_y, s_lay.leco_h)
         : prv_strip_y(DIGITS_SIZE_A, prv_ay(s_lay.a_fill_y, m ? (int16_t)m->digit_h : 0));
-    dy = (int16_t)((ub.size.h - h) / 2 - y);
+    dy = RND_COMPACT_DY((int16_t)((ub.size.h - h) / 2 - y));
   }
   GRect rc_ampm = s_rc_ampm;
   rc_ampm.origin.y += dy;
@@ -897,7 +896,7 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
     if (s_show_sync) {                           /* S10 (D32): icona a MARGIN_X, poi "k/n" dopo SYNC_GAP */
       const int16_t size = s_lay.sync_icon;
       const int16_t extra = s_halo ? 1 : 0;      /* l'alone/la punta sbordano di 1 px dal box (come BT) */
-      const int16_t band_end = (int16_t)(s_lay.band_y + s_lay.band_h);   /* S14: fondo della fascia EFFETTIVA (band_y 0 in A in alto) */
+      const int16_t band_end = (int16_t)(s_lay.band_y + s_lay.band_h);   /* S14: fondo della fascia EFFETTIVA (band_y 0 in A in alto; 47 sul rotondo) */
       int16_t oy = s_rc_left.origin.y + (s_lay.info_h - size) / 2;
       if (oy + size + extra > band_end) {
         oy = (int16_t)(band_end - size - extra); /* guardia: mai fuori dalla fascia dinamica */
@@ -942,6 +941,7 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
     info_ms = prv_elapsed_ms(ti_s, ti_ms);
 #endif
   }
+  RND_AFTER_DRAW(ctx);                           /* S22: solo nelle build di prova del rotondo (ui_time_rnd.h) */
 
   if (!s_first_render_logged) {
     s_first_render_logged = true;
@@ -956,7 +956,7 @@ static void prv_update_proc(Layer *layer, GContext *ctx) {
 
 /* ---------------------------------------------------------------- luma / stile */
 
-/* Luma sulla fascia dinamica EFFETTIVA (D7; S14/D136: [luma_y, luma_y + luma_h), luma_y = band_y in «Ora in basso», 0 altrove),
+/* Luma sulla fascia dinamica EFFETTIVA (D7; S14/D136: [luma_y, luma_y + luma_h), luma_y = band_y in «Ora in basso» e, sul rotondo, in ogni A; 0 altrove),
  * ritagliata all'altezza della foto (precondizione di luma.h; luma_y ≤ sz.h per costruzione). Senza foto in RAM (alloc fallita) lo
  * sfondo è nero: vale come una fascia tutta nera, così i colori manuali scuri ricevono l'alone bianco. Rotondo: solo pixel visibili. */
 static void prv_compute_luma(void) {
@@ -1028,6 +1028,7 @@ static bool prv_refresh_mode(void) {
 void ui_time_init(Window *window) {
   s_root = window_get_root_layer(window);
   prv_compute_layout(s_root);
+  RND_LAYOUT();                        /* S22: le righe del layout sullo schermo rotondo (ui_time_rnd.h) */
   s_unob_h = layer_get_unobstructed_bounds(s_root).size.h;
 
   const char *loc = i18n_get_system_locale();
@@ -1043,9 +1044,8 @@ void ui_time_init(Window *window) {
   prv_sync_look(false);              /* AF: la foto è già scelta (model_init): si carica subito la strip del SUO aspetto */
   prv_load_strips();                 /* strip sprite in heap (window_load; poi solo prv_refresh_mode) */
   prv_pick_mode();
-  /* Una riga all'init: cs=content size, loc=locale, unob=altezza non ostruita, lay/font/sty=aspetto effettivo (AF) */
-  /* Formato di 80 caratteri: il firmware tronca il CORPO di APP_LOG a 87 (197 righe mozze nei log reali, revisione S10);
-   * la lingua sta nella riga corta `ui_time: lang= sep= mon=` di ui_time_lang_changed(). */
+  /* Una riga all'init: cs=content size, loc=locale, unob=altezza non ostruita, lay/font/sty=aspetto effettivo (AF). Formato di 80 caratteri: il firmware
+   * tronca il CORPO di APP_LOG a 87 (197 righe mozze nei log reali, revisione S10); la lingua sta nella riga corta `ui_time: lang= sep= mon=` di ui_time_lang_changed(). */
   APP_LOG(APP_LOG_LEVEL_INFO, "ui_time: cs=%d bt=%d loc=%s %dx%d unob=%d lay=%u font=%u sty=%u mode=%u band=%d",
           (int)s_lay.content_size, (int)s_connected, loc ? loc : "?",
           (int)s_lay.full.size.w, (int)s_lay.full.size.h, (int)s_unob_h,

@@ -1,8 +1,8 @@
 /* pipeline.js - Galleria S6: pipeline immagine della config page, PURA (niente DOM ne'
  * localStorage), senza dipendenze (CRC32 e base64url = crc.js e b64.js). Porting funzione per
- * funzione di tools/photo_prep.py v1, riferimento byte-esatto (test/test_pipeline.js): interi a
+ * funzione di tools/photo_prep.py, riferimento byte-esatto (test/test_pipeline.js): interi a
  * 32 bit, ">>" = floor anche sui negativi, fixed point x16 con clamp 0..4080, serpentine, LUT
- * sunlight in double, jsround = floor(x + 0.5). Tono: emery per canale prima del dithering, flint
+ * sunlight in double, jsround = floor(x + 0.5). Tono: a colori per canale prima del dithering, flint
  * sul grigio. ES5 + typed array, UMD; viene inlinato in una stringa: niente backtick. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) { module.exports = factory(); }
@@ -13,6 +13,8 @@
   var EMERY_W = 200, EMERY_H = 228, FLINT_W = 144, FLINT_H = 168;
   var RAW6_BYTES = 34200;        /* 150 * 228 */
   var RAW1_BYTES = 3024;         /* 18 * 168 */
+  /* raw6r, Pebble Round 2: 260x260 rotondo, di ogni riga le sole colonne del cerchio (S21 par. 3) */
+  var ROUND_SIDE = 260, RAW6R_BYTES = 40680;
   var SUN_LUT_CRC32 = 0x48CBD990; /* = selftest del tool */
 
   /* Resa dei 64 colori sul pannello (sunlight di pebble screenshot); indice = GColor8 & 0x3F. */
@@ -288,6 +290,28 @@
     return out;
   }
 
+  /* roundMinX: prima colonna visibile della riga y (0..259) = 130 - ceil(sqrt(16900 - (129 - q)^2)),
+   * q = min(y, 259 - y). Solo interi: k e' la radice arrotondata in su. L'ultima e' 259 - roundMinX(y).
+   * Gemello di MIN_X in tools/round_geom.py, che resta la fonte (S21 D227). */
+  function roundMinX(y) {
+    var d = 129 - Math.min(y, 259 - y), k = 0;
+    while (k * k < 16900 - d * d) { k++; }
+    return 130 - k;
+  }
+
+  /* pack6r: indici del quadrato 260x260 -> raw6r, riga per riga pack6 delle colonne da x0 a 259 - x0,
+   * x0 = roundMinX arrotondato in giu' a un multiplo di 4. */
+  function pack6r(idx) {
+    var out = new Uint8Array(RAW6R_BYTES), o = 0, y, x, r;
+    for (y = 0; y < ROUND_SIDE; y++) {
+      x = roundMinX(y) & ~3;
+      r = pack6(idx.subarray(y * ROUND_SIDE + x, (y + 1) * ROUND_SIDE - x));
+      out.set(r, o);
+      o += r.length;
+    }
+    return out;
+  }
+
   /* ---- dithering 1 ---- */
 
   /* to_gray16: (54R + 183G + 19B) >> 8, LUT di tono, x16. */
@@ -464,12 +488,14 @@
     return a;
   }
 
-  /* crop_rect (200:228): arg null -> centrato e massimo; altrimenti ritagliato all'immagine,
-   * rapporto forzato riducendo il lato lungo, ricentrato. */
-  function cropRect(sw, sh, arg) {
+  /* crop_rect (di serie 200:228, altrimenti aw:ah): arg null -> centrato e massimo; altrimenti
+   * ritagliato all'immagine, rapporto forzato riducendo il lato lungo, ricentrato. */
+  function cropRect(sw, sh, arg, aw, ah) {
     var f, x, y, w, h, r;
+    aw = aw || EMERY_W;
+    ah = ah || EMERY_H;
     if (arg === null || arg === undefined) {
-      f = fitRect(sw, sh, EMERY_W, EMERY_H);
+      f = fitRect(sw, sh, aw, ah);
       return { x: Math.floor((sw - f.w) / 2), y: Math.floor((sh - f.h) / 2), w: f.w, h: f.h };
     }
     r = rectArg(arg);
@@ -477,7 +503,7 @@
     y = Math.max(0, Math.min(r.y, sh - 1));
     w = Math.max(1, Math.min(r.w, sw - x));
     h = Math.max(1, Math.min(r.h, sh - y));
-    f = fitRect(w, h, EMERY_W, EMERY_H);
+    f = fitRect(w, h, aw, ah);
     return { x: x + Math.floor((w - f.w) / 2), y: y + Math.floor((h - f.h) / 2), w: f.w, h: f.h };
   }
 
@@ -489,26 +515,31 @@
 
   /* ---- pipeline ---- */
 
-  /* encodeEmery: tono (su copia) -> dithering -> pack6 -> crc32 -> photo_id.
+  /* 64 colori: tono (su copia) -> dithering sull'INTERO rettangolo -> pack -> crc32 -> photo_id.
    * opts = {gamma, lift, dither: 'fs'|'bayer'|'none', sunlight}. */
-  function encodeEmery(rgb, opts) {
-    var need = EMERY_W * EMERY_H * 3, px, lut, dither, idx, raw, crc;
+  function encode64(name, w, h, pack, rgb, opts) {
+    var need = w * h * 3, px, lut, dither, idx, raw, crc;
     opts = opts || {};
     if (!rgb || rgb.length !== need) {
-      throw new Error('encodeEmery: need ' + need + ' RGB bytes (200x228), got ' + (rgb ? rgb.length : 0));
+      throw new Error(name + ': need ' + need + ' RGB bytes (' + w + 'x' + h + '), got ' + (rgb ? rgb.length : 0));
     }
     px = new Uint8Array(rgb);          /* copia: l'input non viene toccato */
     applyTone(px, toneLut(opts.gamma === undefined ? 1 : opts.gamma, opts.lift === undefined ? 0 : opts.lift));
     lut = opts.sunlight ? buildSunLut() : null;
     dither = opts.dither || 'fs';
-    if (dither === 'fs') { idx = ditherFs(px, EMERY_W, EMERY_H, lut); }
-    else if (dither === 'bayer') { idx = ditherBayer(px, EMERY_W, EMERY_H, lut); }
-    else if (dither === 'none') { idx = ditherNone(px, EMERY_W, EMERY_H, lut); }
-    else { throw new Error('encodeEmery: unknown dither "' + dither + '"'); }
-    raw = pack6(idx, EMERY_W, EMERY_H);
+    if (dither === 'fs') { idx = ditherFs(px, w, h, lut); }
+    else if (dither === 'bayer') { idx = ditherBayer(px, w, h, lut); }
+    else if (dither === 'none') { idx = ditherNone(px, w, h, lut); }
+    else { throw new Error(name + ': unknown dither "' + dither + '"'); }
+    raw = pack(idx, w, h);
     crc = crc32(raw);
-    return { idx: idx, raw: raw, len: RAW6_BYTES, crc: crc, photo_id: (crc & 0x7FFFFFFF) || 1 };
+    return { idx: idx, raw: raw, len: raw.length, crc: crc, photo_id: (crc & 0x7FFFFFFF) || 1 };
   }
+
+  /* encodeEmery: raw6 del Time 2, 200x228. encodeRound: raw6r del Round 2, 260x260; idx e' il quadrato
+   * INTERO, perche' annerire gli angoli prima del dithering cambierebbe i pixel visibili (S21 par. 3). */
+  function encodeEmery(rgb, opts) { return encode64('encodeEmery', EMERY_W, EMERY_H, pack6, rgb, opts); }
+  function encodeRound(rgb, opts) { return encode64('encodeRound', ROUND_SIDE, ROUND_SIDE, pack6r, rgb, opts); }
 
   /* encodeFlint: grigio + tono -> dithering 1 bit -> pack1 -> crc32 -> photo_id.
    * opts = {gamma, lift, dither: 'fs'|'atkinson'|'none'}. */
@@ -559,6 +590,16 @@
     return out;
   }
 
+  /* roundAlpha: fuori dal cerchio non c'e' schermo -> alfa 0, in place, su un RGBA 260s x 260s. */
+  function roundAlpha(rgba, scale) {
+    var s = Math.max(scale | 0, 1), W = ROUND_SIDE * s, y, x, m;
+    for (y = 0; y < W; y++) {
+      m = roundMinX((y / s) | 0) * s;
+      for (x = 0; x < m; x++) { rgba[(y * W + x) * 4 + 3] = rgba[(y * W + W - 1 - x) * 4 + 3] = 0; }
+    }
+    return rgba;
+  }
+
   /* preview1Rgba: 1 = bianco, 0 = nero. */
   function preview1Rgba(bits, w, h, scale) {
     var s = (scale | 0) || 1, W, out, y, x, sy, sx, v, o, base;
@@ -585,9 +626,10 @@
   }
 
   return {
-    VERSION: 'S6.1',
+    VERSION: 'S23.0',
     EMERY_W: EMERY_W, EMERY_H: EMERY_H, FLINT_W: FLINT_W, FLINT_H: FLINT_H,
-    RAW6_BYTES: RAW6_BYTES, RAW1_BYTES: RAW1_BYTES,
+    RAW6_BYTES: RAW6_BYTES, RAW1_BYTES: RAW1_BYTES, ROUND_SIDE: ROUND_SIDE, RAW6R_BYTES: RAW6R_BYTES,
+    roundMinX: roundMinX, pack6r: pack6r, encodeRound: encodeRound, roundAlpha: roundAlpha,
     SUN_RGB: SUN_RGB, PAL_RGB: PAL_RGB, SUN_LUT_CRC32: SUN_LUT_CRC32,
     toneLut: toneLut, applyTone: applyTone, rgbaToRgb: rgbaToRgb,
     buildSunLut: buildSunLut, quantRaw: quantRaw,

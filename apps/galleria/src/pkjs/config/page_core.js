@@ -6,23 +6,16 @@
 }(this, function () {
   'use strict';
   var MAX_SLOTS = 12, MAX_THUMB_CHARS = 6000, MAX_NAME = 64, INTERVALS = [0, 5, 15, 30, 60, 180, 360, 720, 1440];
-  /* v1.9 (perf 04/09, revisione F04): OPEN_MS non misura solo l'apertura del file persist ma
-   * anche la ricerca della chiave 0 (lo schema), e ogni ricerca e' una scansione lineare del
-   * file: il tempo "normale" cresce quindi con il numero di foto tenute sull'orologio. La soglia
-   * dell'avviso #slow e' percio' proporzionale alle foto valide dello snapshot HELLO:
-   *   soglia = 400 ms + 100 ms per foto  (0 foto -> 400, 4 -> 800, 12 -> 1.600).
-   * Riferimenti misurati sul Pebble Time 2: file nuovo con 4 foto open = 90 ms (nessun avviso),
-   * file gonfio di record morti con 4 foto open = 2.145 ms (avviso), 12 foto sane stimate
-   * 650-1.200 ms (nessun avviso). */
-  var SLOW_BASE_MS = 400, SLOW_PER_PHOTO_MS = 100;
-  var FMT_LEN = { 1: 34200, 2: 3024 };
-  /* UX-3 (D117 / U-14): quanto pesa nel payload UNA foto in piu', per formato (1 = raw6 emery,
-   * 2 = raw1 flint). E' un TETTO, non una media: 45.600 (o 4.032) caratteri base64url di dati
-   * + una miniatura fino a MAX_THUMB_CHARS + l'involucro JSON, arrotondati in KB. Con la media
+  /* formati delle foto, gli stessi numeri di formats.js: 1 = raw6 (Time 2), 2 = raw1 (Duo), 3 = raw6r (Round 2) */
+  var FMT_LEN = { 1: 34200, 2: 3024, 3: 40680 };
+  /* UX-3 (D117 / U-14): quanto pesa nel payload UNA foto in piu', per formato. E' un TETTO,
+   * non una media: 45.600 (raw6), 4.032 (raw1) o 54.240 (raw6r) caratteri base64url di dati
+   * + una miniatura fino a MAX_THUMB_CHARS + l'involucro JSON (fino a circa 550 caratteri, con il
+   * nome piu' scomodo e un aspetto proprio), arrotondati in KB. Con la media
    * (34 + 6) la foto seguente passerebbe il controllo e sforerebbe il tetto al Salva, che e'
    * proprio il momento in cui non si puo' piu' rimediare: su iPhone (200 KB) succede gia' alla
    * quarta foto. La pagina lo usa per spegnere «Aggiungi foto» PRIMA. */
-  var NEXT_PHOTO_KB = { 1: 52, 2: 10 };
+  var NEXT_PHOTO_KB = { 1: 52, 2: 11, 3: 60 };
   /* [nome, min, max, default] = album.js / settings_validate(); S8-stile: font fino a 5 (4 e 5 = i due
    * font nuovi) e digit_style in coda (0 pieno, 1 trasparente, 2 trasparente 3D, 3 pieno 3D; D21).
    * S14/D136: layout fino a 2 (0 ora in alto, 1 ora grande, 2 ora in basso: e' il terzo valore del
@@ -161,7 +154,7 @@
     out = { id: isInt(p.id) ? (p.id >>> 0) : 0, name: truncateName(p.name), fmts: {} };
     if (thumbFits(p.thumb)) { out.thumb = p.thumb; }
     if (p.look) { out.look = normLook(p.look); }
-    for (f = 1; f <= 2; f++) {
+    for (f = 1; f <= 3; f++) {
       fm = p.fmts && p.fmts[f];
       if (fm && typeof fm === 'object' && isInt(fm.crc)) { out.fmts[f] = { len: FMT_LEN[f], crc: fm.crc >>> 0 }; }
     }
@@ -170,10 +163,8 @@
   function normWatch(w) {
     var out, k, s;
     if (!w || typeof w !== 'object') { return null; }
-    /* openMs: uno snapshot di prima della v1.9 (o un orologio che non manda OPEN_MS) vale null =
-     * "non misurato", mai un avviso. 0 = misurato e trascurabile. */
     out = { at: w.at, format: w.format, maxChunk: w.maxChunk, settingsCrc: w.settingsCrc,
-            openMs: (isInt(w.openMs) && w.openMs >= 0) ? w.openMs : null, slots: [], foreign: slotList(w.foreign) };
+            slots: [], foreign: slotList(w.foreign) };
     for (k = 0; k < MAX_SLOTS; k++) {
       s = isArray(w.slots) ? w.slots[k] : null;
       out.slots.push({ state: (s && s.state === 1) ? 1 : 0, crc: (s && isInt(s.crc)) ? (s.crc >>> 0) : 0 });
@@ -203,8 +194,9 @@
     /* S7 #31: uno stato di un'altra versione non si sa leggere (campi diversi, significati diversi):
      * vale come "non ricevuto" — default, ok:false e Salva disabilitato, come per l'hash rotto. */
     if (o.v !== 1) { s.ok = false; s.error = 'unsupported state version'; return s; }
-    if (o.platform === 'emery' || o.platform === 'flint') { s.platform = o.platform; }
-    s.fmt = (o.fmt === 1 || o.fmt === 2) ? o.fmt : (s.platform === 'flint' ? 2 : 1);
+    if (has(['emery', 'flint', 'gabbro'], o.platform)) { s.platform = o.platform; }
+    /* un formato sconosciuto vale come assente: si torna a quello dell'orologio */
+    s.fmt = has([1, 2, 3], o.fmt) ? o.fmt : (s.platform === 'flint' ? 2 : s.platform === 'gabbro' ? 3 : 1);
     if (isInt(o.cap_kb) && o.cap_kb > 0) { s.cap_kb = o.cap_kb; }
     s.dev = o.dev === true; s.settingsSet = o.settingsSet === true;
     s.settings = normalizeSettings(o.settings);
@@ -222,26 +214,40 @@
     return s;
   }
 
-  /* tessere: order → foto fuori da order → estranee dell'HELLO; gli slot in deleted sono esclusi */
+  /* tessere: order → foto fuori da order → estranee dell'HELLO; gli slot in deleted sono esclusi.
+   * S23 (D268): le foto preparate per un ALTRO orologio (hasFmt falso) stanno dopo quelle di questo e
+   * prima delle estranee. fmt = il formato per cui e' la foto: quello della pagina se ce l'ha,
+   * altrimenti il piu' basso che ha; rnd = foto tonda (Round 2): la miniatura segue la FOTO, non
+   * l'orologio collegato. pending = «non e' ancora sull'orologio»: senza snapshot (w nullo, per esempio
+   * dopo un cambio di orologio) la pagina non sa che cosa c'e' sull'orologio, quindi tace. */
   function buildTiles(state) {
-    var tiles = [], used = [], del = state.deleted, w = state.watch, f = w ? w.foreign : [], i, k, p, fm, ws;
+    var tiles = [], others = [], hid = [], used = [], del = state.deleted, w = state.watch, f = w ? w.foreign : [], i, k, p, fm, ws;
     function take(k) {
-      p = state.photos[k]; fm = p.fmts[state.fmt]; ws = w && w.slots[k];
+      var x = state.fmt;
+      p = state.photos[k]; fm = p.fmts[x]; ws = w && w.slots[k];
+      if (!fm) { x = p.fmts[1] ? 1 : p.fmts[2] ? 2 : 3; }
       used.push(k);
-      tiles.push({ slot: k, kind: 'album', id: p.id, look: normLook(p.look), look0: normLook(p.look), name: p.name, thumb: p.thumb || null, hasFmt: !!fm,
-                   pending: !!fm && !(ws && ws.state === 1 && ws.crc === fm.crc) });
+      (fm ? tiles : others).push({ slot: k, kind: 'album', id: p.id, look: normLook(p.look), look0: normLook(p.look), name: p.name, thumb: p.thumb || null,
+                                   hasFmt: !!fm, fmt: x, rnd: x === 3, pending: !!(fm && w) && !(ws && ws.state === 1 && ws.crc === fm.crc) });
     }
     for (i = 0; i < state.order.length; i++) { k = state.order[i]; if (state.photos[k] && !has(del, k) && !has(used, k)) { take(k); } }
     for (k = 0; k < MAX_SLOTS; k++) { if (state.photos[k] && !has(del, k) && !has(used, k)) { take(k); } }
+    tiles = tiles.concat(others);
     for (i = 0; i < f.length; i++) {
       k = f[i];
-      if (!has(del, k) && !has(used, k)) { used.push(k); tiles.push({ slot: k, kind: 'foreign', name: '', thumb: null, hasFmt: true, pending: false }); }
+      if (has(del, k)) { continue; }
+      if (!has(used, k)) { used.push(k); tiles.push({ slot: k, kind: 'foreign', name: '', thumb: null, hasFmt: true, fmt: state.fmt, rnd: state.fmt === 3, pending: false }); }
+      else if (state.photos[k] && !state.photos[k].fmts[state.fmt]) { hid.push(k); }
     }
+    /* S23: slot in cui QUESTO orologio ha una foto di un altro telefono, coperta qui da una foto
+     * dell'album per un altro orologio. Non ha una tessera, ma il posto non e' libero nemmeno dopo
+     * che quella dell'album e' stata tolta: freeSlot non lo da' mai (una foto nuova la cancellerebbe). */
+    tiles.hid = hid;
     return tiles;
   }
   /* primo slot libero: prima quelli mai usati, poi quelli appena eliminati; -1 se pieno */
   function freeSlot(tiles, deleted) {
-    var used = [], k, pass;
+    var used = (tiles.hid || []).slice(0), k, pass;
     for (k = 0; k < tiles.length; k++) { used.push(tiles[k].slot); }
     deleted = deleted || [];
     for (pass = 0; pass < 2; pass++) {
@@ -282,25 +288,6 @@
     if (a.length) { e.looks = a; }
     return e;
   }
-  /* "2150" -> "2,2" ("2.2" in inglese): il numero dell'avviso di avvio lento, un decimale. */
-  function secondsText(ms, lang) {
-    var d = Math.round((isInt(ms) && ms > 0 ? ms : 0) / 100);
-    return dec(Math.floor(d / 10) + '.' + (d % 10), lang);
-  }
-  /* soglia dell'avviso per QUESTO orologio: 400 ms + 100 ms per ogni foto valida dello snapshot
-   * (slot con state 1). Snapshot assente o senza slot -> 400 ms. */
-  function slowThresholdMs(watch) {
-    var slots = (watch && isArray(watch.slots)) ? watch.slots : [], n = 0, k, s;
-    for (k = 0; k < slots.length && k < MAX_SLOTS; k++) { s = slots[k]; if (s && s.state === 1) { n++; } }
-    return SLOW_BASE_MS + SLOW_PER_PHOTO_MS * n;
-  }
-  /* openMs dello snapshot -> secondi da mostrare, oppure null se non c'e' niente da segnalare
-   * (campo assente/null = orologio che non lo manda, 0 = non misurato, sotto o sulla soglia =
-   * normale per il numero di foto che l'orologio tiene). */
-  function slowSeconds(watch, lang) {
-    var ms = watch && watch.openMs;
-    return (isInt(ms) && ms > slowThresholdMs(watch)) ? secondsText(ms, lang) : null;
-  }
   /* UX-2 (D82): CRC-16 del blob delle impostazioni DI FABBRICA, cioe' quello che album.js calcola
    * con settingsCrc(defaultSettings()); e' inchiodato dalla S4 (settings.c: il CRC dei default non
    * cambia) e i test lo riverificano contro album.js, cosi' una modifica alle impostazioni non lo
@@ -330,8 +317,7 @@
     MAX_NAME: MAX_NAME, FMT_LEN: FMT_LEN, decodeState: decodeState, b64urlToBytes: b64urlToBytes, utf8Decode: utf8Decode,
     defaultSettings: defaultSettings, normalizeSettings: normalizeSettings, defaultState: defaultState, buildTiles: buildTiles,
     freeSlot: freeSlot, buildPayload: buildPayload, payloadKb: payloadKb, capMessage: capMessage, thumbFits: thumbFits,
-    truncateName: truncateName, capForUa: capForUa, SLOW_BASE_MS: SLOW_BASE_MS, NEXT_PHOTO_KB: NEXT_PHOTO_KB,
+    truncateName: truncateName, capForUa: capForUa, NEXT_PHOTO_KB: NEXT_PHOTO_KB,
     LANGS: LANGS, langName: langName, effectiveLang: effectiveLang, dec: dec,
-    SLOW_PER_PHOTO_MS: SLOW_PER_PHOTO_MS, slowThresholdMs: slowThresholdMs, secondsText: secondsText,
-    slowSeconds: slowSeconds, DEFAULTS_CRC: DEFAULTS_CRC, settingsDiffer: settingsDiffer };
+    DEFAULTS_CRC: DEFAULTS_CRC, settingsDiffer: settingsDiffer };
 }));

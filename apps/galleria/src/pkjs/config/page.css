@@ -19,11 +19,8 @@ label { font-size: 15px; }
 .val { display: inline-block; min-width: 3em; text-align: right; }
 .warn { background: #fff3cd; border: 1px solid #e0c060; color: #533; padding: 6px 8px; border-radius: 4px; font-size: 14px; }
 .err { background: #f8d7da; border-color: #d99; }
-/* v1.9: avviso di avvio lento (#slow, .warn) e sezione Aiuto: la procedura e' un elenco numerato.
- * UX-2 (U-03): la procedura sta SOLO nell'Aiuto; in #slow resta una frase e il pulsante che lo apre. */
-#slow p, #helpBody p { margin: 4px 0; }
-#helpBody ol { margin: 4px 0; padding-left: 22px; }
-#helpBody li { margin: 2px 0; }
+/* sezione Aiuto: paragrafi stretti nel pannello che si apre */
+#helpBody p { margin: 4px 0; }
 .okmsg { background: #d4edda; border-color: #8c8; color: #253; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .row > .rlab { min-width: 9.5em; }
@@ -56,6 +53,7 @@ select#s_font { flex: 1 1 140px; min-width: 0; }
 #forRow .rlab { min-width: 0; }
 select#s_for { flex: 1 1 110px; min-width: 0; }
 #forThumb { width: 50px; height: 57px; border-radius: 3px; }
+#forThumb.rnd { height: 50px; border-radius: 50%; }
 input[type=range] { flex: 1 1 120px; min-width: 100px; }
 input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; margin: 0 4px 0 0; }
 input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
@@ -116,6 +114,14 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; over
 #tiles { display: flex; flex-direction: column; gap: 8px; }
 .tile { position: relative; display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #ccd; border-radius: 6px; padding: 6px; }
 .thumb { width: 100px; height: 114px; flex: 0 0 100px; image-rendering: pixelated; background: #ddd; border-radius: 3px; }
+/* S23 (D265/D268): la foto del Round 2 ha la miniatura quadrata (50x50) e il tondo lo fa il CSS; la
+ * forma e' quella della foto, non dell'orologio collegato. Una foto preparata per un altro orologio
+ * e' spenta — fondo della pagina, miniatura e nome smorzati — ma la sua ✕ no: per questo l'opacita'
+ * non sta sulla tessera intera. */
+.thumb.rnd { height: 100px; border-radius: 50%; }
+.tile.other { background: #f4f4f6; }
+.tile.other .thumb { opacity: 0.5; }
+.tile.other .name { color: #666; }
 .meta { flex: 1 1 auto; min-width: 0; }
 /* UX-3 (D112): il nome del file va su due righe invece di essere tagliato dai puntini. Dentro
  * .meta (142 px a 400 px, 102 a 360: misurati in Firefox, UX-3 rev G22) di «foto di prova
@@ -131,7 +137,6 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; over
  * resta come ripiego sulle WebView vecchie che non la conoscono e scartano la seconda. */
 .name { font-weight: bold; white-space: normal; overflow-wrap: break-word; overflow-wrap: anywhere; word-break: normal; max-height: 2.8em; overflow: hidden; }
 .badge { display: inline-block; font-size: 14px; padding: 2px 8px; border-radius: 10px; background: #e5e7ee; color: #334; margin: 2px 4px 2px 0; }
-.badge.warnb { background: #fff3cd; color: #633; }
 .badge.newb { background: #d6e6fb; color: #134; }
 /* UX-3 (D112): ▲ ▼ affiancati sulla prima riga e ✕ da sola sulla seconda, 16 px piu' in basso
  * (8 di gap + 8 di margine): in colonna la ✕ stava a 48 px dalla freccia ▼ e si toccava per
@@ -167,21 +172,25 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; over
 /* UX-3 (D105): con l'editor aperto questo canvas mostra la watchface intera (foto ditherata +
  * «12:34» nel font, stile e colore scelti), non piu' la sola foto: e' lo stesso motore di
  * #wfPreview, quindi valgono le stesse regole di D92 — backing store a 2x, style.width scritto da
- * page.js (200 px su emery, 144 su flint) e box-sizing: content-box, perche' col border-box
+ * page.js (200 px su emery, 144 su flint, 260 su gabbro) e box-sizing: content-box, perche' col border-box
  * globale il bordo da 1 px lascerebbe 198 px e l'anteprima non sarebbe piu' 1:1. width: auto
  * lascia comandare quella misura, max-width: 100% e' la rete a 360 px, il fondo grigio si vede
  * finche' non arriva il primo render. */
 #preview { box-sizing: content-box; width: auto; max-width: 100%; image-rendering: pixelated; border: 1px solid #889; background: #6b6b6b; }
 /* S12 (D46) rivista in UX-2 (D92/D56): anteprima della watchface sotto «Colore dell'ora». Il
- * canvas ha il backing store a 2x (400x456 su emery, 288x336 su flint) ma si mostra a
+ * canvas ha il backing store a 2x (400x456 su emery, 288x336 su flint, 520x520 su gabbro) ma si mostra a
  * GRANDEZZA NATURALE: page.js scrive style.width = larghezza/2 (200 px su emery, 144 su
- * flint), cosi' un pixel dell'orologio e' un pixel CSS e la foto si legge come sul vetro.
+ * flint, 260 su gabbro), cosi' un pixel dell'orologio e' un pixel CSS e la foto si legge come sul vetro.
  * width: auto lascia comandare quella misura; max-width: 100% e' la rete a 360 px.
  * UX-3 (D105): con l'editor aperto tutto #wfPrev e' nascosto e lo stesso render va in #preview,
  * che ha le stesse dichiarazioni: l'anteprima e' una sola, cambia solo il canvas. */
 #wfPrev { margin: 10px 0 2px; }
 #wfPrev h3 { font-size: 15px; margin: 0 0 4px; font-weight: bold; }
 #wfPreview { box-sizing: content-box; width: auto; max-width: 100%; image-rendering: pixelated; border: 1px solid #889; background: #6b6b6b; }
+/* S23 (D265), Round 2: fuori dal cerchio i pixel sono trasparenti (alfa 0, dal motore) e sotto c'e'
+ * un disco che sporge di 2 px e fa da ghiera. Il padding sta fuori dal content-box: i 260 px
+ * restano 1:1. Niente border-radius: taglierebbe un cerchio ideale, piu' stretto della maschera vera. */
+#preview.rnd, #wfPreview.rnd { border: 0; padding: 2px; background: radial-gradient(closest-side, #223 99.5%, transparent); }
 /* UX-2 (U-08): Lingua e «Altre impostazioni» in un contenitore proprio, staccato dal filetto,
  * per non farli leggere come coda della sezione «Anteprima». */
 #misc { margin-top: 12px; border-top: 1px solid #ccd; padding-top: 6px; }
@@ -189,8 +198,10 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; over
  * l'angolo in basso a sinistra della miniatura (non aggiunge righe alla tessera): la miniatura
  * e' alta 114 px ed e' centrata nella tessera (align-items: center), quindi il suo bordo
  * inferiore sta a meta' tessera + 57 px e il pulsante si appoggia 4 px sopra (57 - 40 - 4 = 13).
+ * S23: con la miniatura tonda, alta 100 px, il bordo sta a + 50 e l'occhio (da + 13 a + 53) sporge di
+ * 3 px sotto; resta dentro la tessera, che ha 6 px di margine interno.
  * S12 (ru): 40x40 come gli altri pulsanti delle tessere (regola #10), non 36: ci si tocca col
- * pollice e i 40 px stanno comodi nei 100x114 della miniatura.
+ * pollice e i 40 px stanno comodi nella miniatura (100x114, 100x100 se tonda).
  * UX-3 (D111): l'occhio (e il bordo blu .tile.pv) compare solo con ALMENO DUE foto nuove; con una
  * sola l'anteprima mostra quella lo stesso e un pulsante che non sceglie niente sparisce. */
 .eye { position: absolute; left: 10px; top: 50%; margin-top: 13px; width: 40px; height: 40px; min-height: 40px; line-height: 38px; padding: 0; font-size: 18px; text-align: center; border: 1px solid #99a; border-radius: 4px; background: #fff; color: #222; opacity: 0.85; }

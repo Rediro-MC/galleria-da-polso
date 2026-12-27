@@ -1,12 +1,13 @@
 # CLAUDE.md — app **Galleria** (`apps/galleria`)
 
 Watchface per Pebble Time 2 (`emery`) + Pebble 2 Duo (`flint`): foto dal telefono a rotazione come sfondo,
-ora grande e nitida, colore testo automatico. Sul ramo git `round2` c'è anche il Pebble Round 2 (`gabbro`, 260×260 rotondo): **solo in
-emulatore e solo la foto**; l'ora è fuori posto fino al blocco 3, la pagina non lo conosce fino al blocco 4. Valgono **tutte** le regole di
-`../../CLAUDE.md` (root); qui solo ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (sessione S21,
-26/12/2026: SDK 4.44, heap in emulatore con fw 4.44.3)** e riguardano i sorgenti di questo ramo, la **1.4.0** in lavorazione. Il codice macchina
-di emery e flint è identico a quello della **1.3.0** (aspetto dell'ora foto per foto, D222), quindi per loro valgono i numeri di AF (25/12/2026, corsa
-`af2a`). La 1.3.0 è su `main`, su GitHub, **non pubblicata**; né lei né la 1.4.0 sono mai state provate su un orologio o un telefono veri. **Online c'è la 1.2.0**, senza gli aspetti per foto: il suo C è
+ora grande e nitida, colore testo automatico. Sul ramo git `round2` c'è anche il Pebble Round 2 (`gabbro`, 260×260 rotondo): la foto (blocco 2),
+l'ora (blocco 3, S22) e la pagina sul telefono (blocco 4, S23) ci sono, **solo in emulatore**. Valgono **tutte** le regole di
+`../../CLAUDE.md` (root); qui solo ciò che è specifico dell'app. I numeri qui sotto sono l'**ultima misura verificata (sessione S22,
+26/12/2026: SDK 4.44, heap in emulatore con fw 4.44.3; in S23 il C non è cambiato)** e riguardano i sorgenti di questo ramo, la **1.4.0** in lavorazione. Il codice macchina
+di emery e flint **non è più** quello della **1.3.0** (aspetto dell'ora foto per foto, D222): cambia il solo `storage.c`, senza la conversione dei dati
+di settembre (D239, −632 B). La 1.3.0 è su `main`, su GitHub, **non pubblicata**, e non uscirà da sola: esce tutto con la 1.4.0 (D247).
+Né lei né la 1.4.0 sono mai state provate su un orologio o un telefono veri. **Online c'è la 1.2.0**, senza gli aspetti per foto: il suo C è
 quello della 1.1.0 (D192); il 25/12/2026 la 1.1.0 e la 1.2.0 hanno girato sul Pebble Time 2 dell'utente, PebbleOS 4.48.3 e
 telefono Android, con una foto sola (che cosa si è visto e che cosa no è in fondo a questo file). La fonte unica dei numeri, con la loro storia, sono `PIANO.md` §5 e `../../docs/design/galleria.md` §8, non questo file.
 
@@ -28,12 +29,19 @@ telefono Android, con una foto sola (che cosa si è visto e che cosa no è in fo
    `../../docs/design/galleria-s20-base-nuova-120.md` (§1 decisioni D185–D204, §2 contratti, §3 gate, §5 risultati: banco verde, 1.2.0 pubblicata il 24/12/2026 e prova su Android con l'app dello store, D204, fatta il 25/12/2026) e il runbook della
    prova sul telefono, `../../docs/design/galleria-s20-prova-android.md`. Per i **blocchi successivi** (S21–S24, Pebble Round 2):
    `../../docs/design/galleria-s19-piano-blocchi.md` (§3 regole comuni, §4 blocchi, §5 decisioni dell'utente: le domande 1–7
-   hanno risposta, D185–D191; per la 8 e la 10 l'orchestratore ha preso l'opzione consigliata, D224 e D225; la 9 e la 11 servono al blocco 3 e sono aperte).
+   hanno risposta, D185–D191; per la 8 e la 10 l'orchestratore ha preso l'opzione consigliata, D224 e D225; le altre, 9 e 11–16, hanno
+   risposta dal 26/12/2026: D238–D246, nella specifica al punto 10).
 8. Per la **1.3.0** (aspetto dell'ora foto per foto: sessione AF, 25/12/2026, fuori dal piano S19 e prima del blocco 2; non pubblicata):
    `../../docs/design/galleria-af-aspetto-per-foto.md` (§1 decisioni D205–D222, §2 contratto C, §3 PKJS, §4 pagina, §5 prove, §7
    domande per l'utente). Da leggere prima di toccare persist, protocollo, `ui_time.c` o la sezione «Aspetto dell'ora» della pagina.
 9. Per il **blocco 2** (S21, 1.4.0 in lavorazione sul ramo `round2`: la foto sul Pebble Round 2):
    `../../docs/design/galleria-s21-round2.md` (§1 decisioni D223–D237, §3 formato raw6r, §4 orologio, §5 telefono, §8 gate e soglie, §9 che cosa manca).
+10. Per il **blocco 3** (S22, stesso ramo e stessa versione: l'ora dentro il cerchio, via la conversione dello schema 1, build di prova per la robustezza):
+   `../../docs/design/galleria-s22-round2-ora.md` (§1 decisioni D238–D259, §3 geometria, §4 C e build di prova, §5 persist, §7 robustezza, §8 gate, §9 che
+   cosa resta dichiarato). Da leggere prima di toccare `ui_time.c`, `ui_time_rnd.h`, `storage.c` o `gal_chk.h`.
+11. Per il **blocco 4** (S23, stesso ramo e stessa versione: la pagina sul telefono per il Round 2, due orologi sullo stesso telefono, via l'avviso di avvio lento):
+   `../../docs/design/galleria-s23-round2-pagina.md` (§1 decisioni D260–D277, §3–§5 foto, pagina e anteprima, §6 due orologi, §7 testi, §10 gate, §6.5 e §11 che cosa
+   resta dichiarato). Da leggere prima di toccare la pagina, `album.js` o `index.js`.
 
 ## Comandi
 ```bash
@@ -44,49 +52,71 @@ pebble clean && pebble build                             # S18/D168: build di RE
 #   (S20/D192: si pubblica il file CONGELATO nato da questa build, con il suo SHA-256, senza ricompilare)
 python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-permissions Health --expect-platforms emery,flint,gabbro --max-fw-min 4.44.3 --expect-version 1.4.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 build/galleria.pbw   # D170, D201, attese di S20: uscita 0
 #   questo è il controllo di SVILUPPO del ramo `round2` (1.4.0, D223). La RELEASE si fa da `main` (lì `package.json` dice 1.3.0, D222) con `--expect-platforms emery,flint`:
-#   un `.pbw` di questo ramo lì viene rifiutato, ed è voluto. Online c'è ancora la 1.2.0
+#   un `.pbw` di questo ramo lì viene rifiutato, ed è voluto. La prossima release è la 1.4.0 (D247), dopo l'unione in `main`: lì l'attesa diventa `emery,flint,gabbro`
 pebble install --emulator emery --logs                   # emulatore fresco: la watchface parte
 pebble screenshot --emulator emery --no-open shot_emery.png
 pebble install --emulator flint && pebble screenshot --emulator flint --no-open shot_flint.png
-pebble install --emulator gabbro && pebble screenshot --emulator gabbro --no-open shot_gabbro.png   # S21: l'ora tagliata dal cerchio è attesa fino al blocco 3
+pebble install --emulator gabbro && pebble screenshot --emulator gabbro --no-open shot_gabbro.png   # S22: l'ora sta tutta nel cerchio; se è tagliata è un difetto
 pebble emu-set-timeline-quick-view on --emulator emery   # Quick View (peek 59 px su emery; su gabbro copre le righe 161–219 e sotto, da 220, la foto si vede ancora)
 pebble emu-time-format --format 12h --emulator emery     # 12h|24h (NON "12"/"24": fallisce in silenzio)
 pebble emu-tap --direction x+ --emulator emery           # shake → foto successiva (S4: log "rot(shake)")
-make -C test                                             # 104 s a macchina scarica (S21; 2 min 14 s con altro in corso; prima circa 90 s), tutto: test host (gcc) timefmt, crc,
+make -C test                                             # uscita 0 in 184 s il 27/12/2026 (S23, con altri lavori in corso), 29 bersagli C. Tutto: test host (gcc) timefmt, crc,
 #   photo_codec (+fixture), luma, look (AF: look.h), rotation, storage, storage_adv, sync_proto, model, datefmt, sync e sync_timing (lo stesso test_sync.c come build M; sync.c inalterato con lo shim AppMessage/dict; shim persist/timer/ui_fake in test/shim/; con SRC_DIR=<copia> usare anche
-#   OUT=<altra dir> RELATIVO a test/: il target run-% antepone ./) + pyselftest (dentro anche `looks_parse.py` di `tools/gate/`, AF, e da S21 `round_parse.py`, `elf_equiv.py` e `tools/gen_round_table.py`) + pagecheck (dal S18 PRIMA di jstest: un artefatto vecchio si scopre lì) + jstest (b64, album, formats (S21), motore sync con orologio finto, smoke, index_retry,
-#   devstorage, devpage, pipeline, preview, page) + devtest (dev server --selftest) + dumbtest (dbm.dumb + pebble kill, SIGTERM) + glosscheck (UX-4/D132,
+#   OUT=<altra dir> RELATIVO a test/: il target run-% antepone ./) + pyselftest (dentro anche `looks_parse.py` di `tools/gate/`, AF, e da S21 `round_parse.py`, `elf_equiv.py` e `tools/gen_round_table.py`, da S22 `tools/gen_sysfont_metrics.py`) + pagecheck (dal S18 PRIMA di jstest: un artefatto vecchio si scopre lì) + jstest (b64, album, formats (S21), motore sync con orologio finto, smoke, index_retry,
+#   devstorage, devpage, pipeline, preview, page) + previewtest (S23) + devtest (dev server --selftest) + dumbtest (dbm.dumb + pebble kill, SIGTERM) + glosscheck (UX-4/D132,
 #   tools/galleria_gloss_check.py: la tabella di docs/design/galleria-s10-i18n.md §3 deve coprire TUTTE le chiavi di messages.json con testi uguali parola
 #   per parola: ogni chiave nuova o riscritta vuole la sua riga nella tabella) + logstats (galleria_logstats.py --selftest + test_logstats.py) + cards (test_cards.py).
-#   S14/D140: in coda a `pagecheck` una tripwire testuale sull'alone automatico (`grep` di `>= LUMA_HALO_PCT` in ui_time.c e luma.c: ui_time.c non si compila su host)
+#   S14/D140: in coda a `pagecheck` una tripwire testuale sull'alone automatico (`grep` di `>= LUMA_HALO_PCT` in ui_time.c e luma.c)
 #   S18: accanto, la stessa cosa sul cablaggio C di D173 e D175 (7 `grep` su ui_time.c e main.c: prv_auto_month nella data, sonda su dicembre, log `mon=`, hook
 #   AUTO_LANG, le due guardie della batteria): chi tocca quelle righe di proposito aggiorna il Makefile e rifà il collaudo in emulatore
 #   S21: sempre in `pagecheck`, `gen_round_table.py --check`; la tripwire dell'alone conta DUE copie in luma.c; una nuova vuole `luma_compute_raw6r` in ui_time.c
-#   alla riga subito dopo `#if defined(PBL_ROUND)`
-make -C test ctest                                       # S21: solo i 25 bersagli C, 38,8 s (circa 7 s con -j8). `_round` = lo stesso test compilato come su gabbro, con AddressSanitizer
+#   alla riga subito dopo `#if defined(PBL_ROUND)`, dentro `prv_compute_luma`
+#   S22: **ui_time.c si prova su PC**: `test_ui_time.c` compila ui_time.c, ui_time_rnd.h e ui_digits.c veri con un disegno finto (shim/ui/, shim/ui_gfx_fake.c), bersagli `test_ui_time` (emery),
+#   `_flint`, `_round` e `_round_alarm` (guasto voluto: deve suonare). Pretende: inchiostro ad almeno 6 px dal bordo del cerchio (D252), nessun testo tagliato, nessun ERROR/WARNING, ridisegno
+#   della fascia dentro la fascia. Chi sposta righe o fasce dell'ora aggiorna anche lui. Gli serve Pillow. main.c resta fuori: per lui ci sono solo le `grep` qui sopra
+make -C test geo-round                                   # S22: programma `ui_time_geo_round`, scrive le stesse righe `geo:` dell'orologio; lo usa gate_round.sh per il confronto
+make -C test ctest                                       # solo i 29 bersagli C e geo-round (S21, 25 bersagli: 38,8 s, circa 7 s con -j8). `_round` = lo stesso test compilato come su gabbro, con AddressSanitizer
 #   e UBSan (`SAN_FLAGS= OUT=<altra dir>` li toglie; in CI sono obbligatori); test_photo_round = ui_photo_rnd.c inalterato con un framebuffer rotondo finto
-make -C test csptest                                     # S20/D196: config page con e senza la CSP dell'app Pebble (manifest 2) in Firefox headless, ~15 s, FUORI da `all`;
+make -C test previewtest                                 # S23/D266, dentro `all`: l'anteprima della pagina contro `ui_time.c` vero compilato su PC, pixel per pixel, sulle tre piattaforme (vuole Pillow)
+make -C test mutants                                     # S12, S23: 89 difetti voluti in `preview.js` e `pipeline.js`, tutti da scoprire; ~25 s, FUORI da `all`
+(cd test && GAL_SEZIONI='^R2' NODE_PATH=shim node test_page.js)   # S23/D271: solo le sezioni con quel nome (qui il Round 2); un giro parziale esce SEMPRE con 3, non vale come verde
+make -C test csptest                                     # S20/D196, S23: config page con e senza la CSP dell'app Pebble (manifest 2) in Firefox headless, su emery, flint e gabbro, ~28 s, FUORI da `all`;
 #   da rifare a ogni modifica della pagina; la prima volta scarica realm_guard.js (GPL, mai nel repo); se fallisce, make esce sempre con 2: guardare la sua ultima riga, `Error 1` = pagina diversa o rotta, `Error 2` = manca un prerequisito; non è la WebView di Android
-../../tools/gate/gate_core.sh s22a all                    # S20: gate ripetibile in emulatore (~1 ora, emulatore in ESCLUSIVA, fa `pebble wipe`; porta 8765 libera; in background).
-#   Etichetta (qui s22a, s22f, s22r) sempre nuova; uscite in ~/galleria-gate/gate/; verde = ultima riga `ESITO: 0 problemi`; per fermarlo `kill <PID>` (uscita 130)
+../../tools/gate/gate_core.sh s24a all                    # S20: gate ripetibile in emulatore (~1 ora, emulatore in ESCLUSIVA, fa `pebble wipe`; porta 8765 libera; in background).
+#   Etichetta (qui s24a, s24f, s24r) sempre nuova; uscite in ~/galleria-gate/gate/; verde = ultima riga `ESITO: 0 problemi`; per fermarlo `kill <PID>` (uscita 130)
 #   AF: `af2a` 3.586 s (59 min 46 s), di cui 957 s il passo nuovo `looks` (aspetti per foto; da solo: `gate_core.sh <etichetta> looks`).
-#   119 PNG attesi = 85 + 34 `lk_*`. In fondo controlla le soglie di D220 (§Vincoli, Budget); da sole:
+#   S23, a C fermo: `s23a` (senza `tests`) 0 problemi in 3.515 s, 119 scatti su 119 identici a `s22a`; `s23r` 0 problemi in 2.624 s; `s23f` 0 passi falliti in 866 s
+#   S22: `s22a`, tutti i passi tranne `tests`, `ESITO: 0 problemi` in 3.612 s. 119 PNG attesi = 85 + 34 `lk_*`. In fondo controlla le soglie di D220 (§Vincoli, Budget); da sole:
 #   `python3 ../../tools/gate/looks_parse.py soglie ~/galleria-gate/gate/<etichetta> emery flint`
 #   S21: con tre piattaforme in `package.json` gate_core.sh e gate_flows.sh restano su emery e flint; per gabbro c'è gate_round.sh, mai gate_flows.sh (il suo dev server non dà il raw6r)
-../../tools/gate/gate_round.sh s22r                       # S21/D234: collaudo di gabbro, passi R1 RL R2 R3 R4 R5 R6 (o solo quelli scritti dopo l'etichetta); stesse regole di
-#   gate_core.sh, ma si ferma subito se un emulatore è già acceso; esito nell'ultima riga di <etichetta>/round/round.log. Prima corsa (26/12/2026): `s21r`, `ESITO: 0 problemi` in 1.244 s; dettaglio in PIANO.md §4 «S21»
-python3 ../../tools/gate/elf_equiv.py confronta ~/galleria-gate/s21-2026-12-26/rif-130/apps/galleria/build build   # S21/D229: `.text`, `.data`, `.got` di emery e flint identiche
-#   alla 1.3.0? Pochi secondi, senza emulatore, su una build pulita senza define; verde = `ESITO: IDENTICI su emery, flint`; `--simboli` dice in quali funzioni cadono le differenze
-../../tools/gate/gate_flows.sh s22f                       # i flussi F0–F11 del telefono finto (`af2f` 863 s = 14 min 23 s); verde = `ESITO: 0 passi falliti` (un `App fault` nel log dà `KO`)
+../../tools/gate/gate_round.sh s24r                       # S21/D234, S22: collaudo di gabbro, passi R1 RL R2 R3 R4 R5 T0 T1 T2 T3 T4 T5 T6 T8 R6 T7 (o solo quelli scritti dopo l'etichetta); stesse regole di
+#   gate_core.sh, ma si ferma subito se un emulatore è già acceso; esito nell'ultima riga di <etichetta>/round/round.log. I passi R da soli, in S21: 1.244 s
+#   S22: T0–T8 = l'ora dentro il cerchio (T0 guasto voluto, T1 disposizioni × font, T2 stili, T3 lingue, T4 batteria e Bluetooth, T5 contatore di sync, T6 testo grande, T7 fogli di scatti
+#   **da guardare**, T8 foto demo, rifatto da R6 sulla 4.48.3): ogni disegno con `ink:` `min` ≥ 6 e `bad=0`, e righe `geo:` uguali a quelle del programma host. `s22r2`: `ESITO: 0 problemi` in 2.593 s
+#   `NO_SPACE` a ogni foto o «App install failed.» = è finito lo spazio dell'emulatore, non un difetto dell'app né dell'orologio vero: `pebble wipe`. Lo script conta le pagine libere e avvisa (sotto 850)
+../../tools/gate/gate_round.sh s24p P1 P2 P3 P5 P4        # S23/D272: la PAGINA vera manda foto al Round 2, byte per byte (`P5` prima di `P4`; 218 s in `s23p`). Gira SOLO se scritto; vuole Firefox e geckodriver
+../../tools/gate/gate_round.sh s24d D0 D1 D2 D3 D4 D5 D6 D7 D8   # S23: un telefono, due orologi (Time 2 e Round 2), partendo dalla 1.2.0 congelata; sempre insieme e in ordine (280 s in `s23d`). SOLO se scritto
+../../tools/gate/gate_round.sh s24b RB                    # S22/D253: robustezza su gabbro, emery e flint, una creazione negata per volta; gira SOLO se scritto. Atteso: mai `NULLCHK` né
+#   `App fault`. Guardare anche `foglio_rb_*.png`: un'ora che sparisce senza errori non la vede nessun criterio. `s22b`: 60 corse, 0 problemi in 853 s; con `GATE_ROBUST_IO="1 2 3 4"` 72 corse in 975 s (`s22b2`)
+python3 ../../tools/gate/elf_equiv.py confronta ~/galleria-gate/s22-2026-12-26/rif-s22/apps/galleria/build build   # D229, D250: `.text`, `.data`, `.got` di emery e flint identiche
+#   al riferimento `rif-s22` (la 1.3.0 meno la conversione dello schema 1; fuori dal repo)? Pochi secondi, senza emulatore, su una build pulita senza define; verde = `ESITO: IDENTICI su emery, flint`; `--simboli` dice in quali funzioni cadono le differenze
+python3 ../../tools/gate/elf_equiv.py oggetti ~/galleria-gate/s21-2026-12-26/rif-130/apps/galleria/build build --attesi storage --nuovi round_geom,ui_photo_rnd,gal_chk
+#   S22: contro la 1.3.0, file oggetto per file oggetto; verde = `COME DICHIARATO`. Se cambia un file di proposito, dichiararlo in `--attesi`
+../../tools/gate/gate_flows.sh s24f                       # i flussi F0–F11 del telefono finto (`af2f` 863 s = 14 min 23 s; S22: `s22f` 874 s); verde = `ESITO: 0 passi falliti` (un `App fault` nel log dà `KO`)
 #   AF: 32 righe in SUMMARY.txt = le 12 di prima (F0–F8) + F9.0–F9.8, F10.0–F10.3, F11.0–F11.5 (aspetto dato e tolto, foto nuova con aspetto, 1.2.0 → oggi → 1.2.0 → oggi)
 #   + `AF0` (nessuna traccia di aspetti in F1–F7)
-python3 ../../tools/gate/compare.py ~/galleria-gate/s20-2026-12-24/banco/s20b s22a > ~/galleria-gate/gate/cmp.txt
+#   S23: `gate_flows.sh <etichetta> F4 F6 F6.flint` = la pagina vera su emery e sul Duo; `F6.flint` gira SOLO se scritto; F6 si confronta con `s22f` solo se prima gira F4.
+#   `s23f1` (senza F6): 0 passi falliti in 904 s; contro `s22f`, nella corsa completa `s23f`, cambiano solo `js=` in F0, `cfg_open` in F6 e i tempi di F8
+D=~/galleria-gate/salva; mkdir -p $D && curl -s -o $D/save.json http://127.0.0.1:8765/save.json && python3 ../../tools/gate/estrai_save.py $D/save.json $D/foto
+#   S23: le foto dell'ultimo Salva della pagina, in file, FUORI dal repo (`save.json` le contiene e git non lo ignora); da fare PRIMA di fermare il dev server
+python3 ../../tools/gate/compare.py s22a s24a > ~/galleria-gate/gate/cmp.txt
+#   S22: finché il C di emery e flint è quello di oggi il riferimento è `s22a` (in ~/galleria-gate/gate/), con heap diverso atteso 0. Contro `s21a` o `af2a` (il C della 1.3.0) l'atteso è
+#   119 scatti su 119 identici e tutti e 45 i log con 632 B di heap in più (tre con 640); solo contro `af2a` fanno eccezione `lk_p2_emery` (−3.772 B) e `lk_p3_flint` (+164 B)
 #   verde = «Del gate … identici 72 su 72», «Foto lette dall'album» 2 su 2, 0 avvisi di build nuovi, 0 errori nuovi, 0 righe `look:` fuori posto. Heap: «con heap
-#   diverso: 0» vale SOLO se il C non è cambiato rispetto al riferimento; contro s20b (1.2.0) dopo AF l'atteso è 37 log (25 emery, 12 flint), tutti fra −1.592 e
-#   −1.608 B (visto in `af1a` e `af2a`): un calo diverso è da spiegare. Fra due corse con `looks` possono differire `lk_p2_emery` e `lk_p3_flint`: la prima foto dipende
+#   diverso: 0» vale SOLO se il C non è cambiato rispetto al riferimento; la 1.3.0 contro s20b (1.2.0) dava 37 log (25 emery, 12 flint), tutti
+#   fra −1.592 e −1.608 B (`af1a` e `af2a`); con i sorgenti di S22, che hanno 632 B di heap in più della 1.3.0, il calo contro s20b si riduce di altrettanto (`s22a`: fra −960 e −976 B, tutti e 37 i log): una differenza diversa è da spiegare. Fra due corse con `looks` possono differire `lk_p2_emery` e `lk_p3_flint`: la prima foto dipende
 #   dalla mezz'ora del PC. `compare.py` esce con 0 anche con differenze: leggere le righe. Riferimenti della 1.2.0, fuori dal repo: s20b (scatti) e, lì
 #   accanto, s20f (flussi: `diff` dei due SUMMARY.txt); comandi interi, variabili e differenze attese in tools/gate/README.md
-#   S21: finché il C di emery e flint è quello della 1.3.0 i riferimenti sono ~/galleria-gate/gate/af2a e af2f, con heap diverso atteso 0 (salvo i due `lk_*` detti sopra). Esito del blocco 2 (26/12/2026): `s21a` 0 problemi in 3.627 s, `s21f` 0 passi falliti in 864 s, 119 scatti su 119 identici
 ../../tools/gate/fw_release.sh start emery ~/galleria-gate/fw-img/v4.48.3 [--ritardo 40]   # S20/D202: un .pbw su un PebbleOS più nuovo di quello dell'SDK (provato: 4.48.3);
 #   stampa i comandi `--qemu` da usare; --ritardo 40 solo per la sync delle foto; si chiude con `fw_release.sh stop tutti`, non con `pebble kill`; immagini e limiti: README lì. Immagini 4.48.3 di emery, flint e gabbro
 #   già scaricate in ~/galleria-gate/s19-2026-12-24/verifica/fw-4483/img (26/12/2026: in fw-img/v4.48.3 ci sono solo quelle di gabbro)
@@ -102,7 +132,7 @@ python3 ../../tools/galleria_devserver.py --album a.jpg b.jpg [--scenario seq|du
 #   usare la relay SENZA `--settings` (tools/README.md §11)
 #   AF: `--looks '{"1": [1, 4, -1, -1]}'` (con `--album`) dà alla foto dello slot 1 «Ora grande» e Francois One: [layout, font, digit_style, text_color], −1 = come le
 #   altre. Per toglierlo quattro −1: riavviare il server senza `--looks` lo lascia com'è
-#   S21/D232, gabbro: `--formats raw6,raw1,raw6r --album …`; di serie serve solo raw6 e raw1, e a un Round 2 non arriva nessuna foto
+#   S21/D232, gabbro: `--formats raw6,raw1,raw6r --album …`: senza, le foto di `--album` non arrivano a un Round 2. Vale solo per loro: quelle aggiunte dalla pagina vera passano sempre (S23/D270)
 BROWSER=true pebble emu-app-config --emulator emery &     # apre (senza browser) il ritorno della pagina: curl -X POST localhost:8765/save -d '{...}'
 #   poi curl "localhost:<porta ss -ltnp>/close?<token>" (vedi PIANO §4 S5b)
 rm ~/.local/share/pebble-sdk/4.44/emery/qemu_spi_flash.bin   # orologio azzerato con album del "telefono" intatto (pebble wipe cancella anche il localStorage di pypkjs)
@@ -114,12 +144,23 @@ GALLERIA_DEFINES="GALLERIA_DEMO_INDEX=1 GALLERIA_DEBUG_OUTLINE=1" pebble build  
 #   telefono è un orologio senza foto e che non capisce gli aspetti, AF)
 GALLERIA_DEFINES="GALLERIA_DEBUG_ROUND=1" pebble build    # S21/D234, solo gabbro: dopo la foto rilegge il framebuffer e scrive `rnd: tab|res|fb … bad=`: atteso `bad=0` e i CRC calcolati da
 #   tools/gate/round_parse.py; =2 mette un guasto voluto e `bad` DEVE uscire diverso da 0; mai con GALLERIA_DEBUG_TIMING. `rnd: tab` va riguardata a ogni SDK nuovo
+GALLERIA_DEFINES="GALLERIA_DEBUG_GEOM=1 GALLERIA_DEBUG_INK=1" pebble build   # S22/D254, solo gabbro, mai con GALLERIA_DEBUG_TIMING. `pebble wipe` prima, se l'emulatore ha foto con un aspetto
+#   proprio: vincono sulle define di disposizione e font. Formato delle righe: specifica S22 §4.3
+#   GALLERIA_DEBUG_GEOM=1 posizioni calcolate (righe `geo:`, solo quando cambiano); =2 guasto voluto: cifre 40 px più a destra
+#   GALLERIA_DEBUG_INK=1 inchiostro riletto dal framebuffer a ogni disegno (riga `ink:`; atteso `min` ≥ 6 e `bad=0`); esatto solo su una foto a tinta unita di un colore che il testo non usa
+#   GALLERIA_DEBUG_CS=3 finge il testo grande dell'orologio: il comando dell'emulatore sul rotondo lo rifiuta
+GALLERIA_DEFINES="GALLERIA_DEBUG_CHK=1 GALLERIA_DEBUG_FAIL=4" pebble build   # S22/D253, tutte le piattaforme: robustezza (`gal_chk.h`); circa 5 KB in più, le soglie di memoria non valgono
+#   GALLERIA_DEBUG_CHK=1 scrive `NULLCHK <funzione> <file>:<riga>` se l'SDK riceve NULL (atteso: mai; in emulatore un NULL passa in silenzio, sull'orologio vero no); =2 anche ogni creazione e ogni chiamata di I/O contata (`CHK n=`, `CHK io=`)
+#   GALLERIA_DEBUG_FAIL=N nega la N-esima creazione (all'avvio sono 7, 5 con il font di sistema); GALLERIA_DEBUG_FAIL_TO=M le nega da N a M
+#   GALLERIA_DEBUG_FAILIO=N nega la N-esima chiamata di risorse, persist o AppMessage. Le tre FAIL* solo insieme a GALLERIA_DEBUG_CHK, altrimenti la build si ferma
 GALLERIA_DEFINES="GALLERIA_DEBUG_SEED=1 GALLERIA_DEBUG_INTERVAL=1" pebble build   # S4: copia le demo in persist (slot 0/1, =2 riscrive) + rotazione ogni minuto
 #   anche GALLERIA_DEBUG_ORDER=1 (casuale), GALLERIA_DEBUG_SETTINGS_SAVE=1 (salva in persist gli hook FONT/LAYOUT/…: poi una build normale li rilegge),
 #   GALLERIA_DEBUG_CORRUPT_SLOT=1 (chunk 0 dello slot 1 alterato in lettura → CRC MISMATCH → fallback allo slot successivo)
 python3 ../../tools/photo_prep.py --out resources/photos --name demo_1 --stats --preview --preview-dir /tmp/prep foto.jpg   # foto → raw6+raw1 (tools/README.md §9)
 #   S21: `--formats raw6,raw1,raw6r` fa anche il raw6r, dal quadrato dentro il ritaglio chiesto; `--formats raw6r` da solo non tocca gli altri due file
+#   S22: `--stats` per il tondo valuta le fasce nuove dell'ora, righe 47..148 («Ora in alto») e 108..209 («Ora in basso»)
 python3 ../../tools/gen_round_table.py [--check]         # S21/D227: scrive src/c/round_table.h, le righe del cerchio, dalla fonte unica tools/round_geom.py
+python3 ../../tools/gen_sysfont_metrics.py [--check]     # S22: scrive test/shim/sysfont_metrics.h, le misure (mai i pixel) dei font di sistema, dalla flash dell'SDK installato; si ferma se un SDK nuovo li cambia
 ~/.local/share/uv/tools/pebble-tool/bin/python ../../tools/gen_digits.py --fonts-dir resources/fonts --out resources/digits --header src/c/digit_metrics.h --fit-width --no-colon-b --pack --masks-js src/pkjs/digit_masks.js
 #   strip cifre + digit_metrics.h + MASCHERE per l'anteprima (S12/D45, 121.107 B: la stima di ~26 KB della spec valeva per UN font), comando
 #   CANONICO: --check con le stesse opzioni verifica tabella e modulo (dentro pagecheck); --selftest 63 controlli
@@ -140,20 +181,20 @@ GALLERIA_DEFINES="GALLERIA_LOG_VERBOSE=1 GALLERIA_DEBUG_HEAP=1 GALLERIA_DEBUG_TI
 #   `ui_time: cs= bt= loc= WxH unob= lay= font= mode= band=`, `ui_time: lang= sep= mon=` (S18: mon=f lingua forzata, t tabella, p pack),
 #   `batt: %u%% chg= plug= up … min` (S18: solo all'avvio e quando percentuale, carica o spina cambiano),
 #   `look: slot= raw= lay= font= sty= col=` e `storage: record schema 3 (looks)` (AF: solo se c'entra una foto con scelte sue; quando, in §Vincoli, Log)
-python3 ../../tools/build_i18n.py                        # i18n/messages.json (149 chiavi × 6 lingue it, en, de, fr, es, pt; 45.455 B) → src/pkjs/i18n.js (41.853 B)
+python3 ../../tools/build_i18n.py                        # i18n/messages.json (148 chiavi × 6 lingue it, en, de, fr, es, pt; 46.249 B) → src/pkjs/i18n.js (42.743 B)
 #   + test/fixture_i18n.js (ASCII, array nell'ORDINE del file); --check dentro pagecheck (PRIMA di quello della pagina) con la TRIPWIRE di lunghezza
 #   D70 (liste OPTIONS 28/36 e LABELS 22 sul testo renderizzato, nessuna eccezione); --selftest 32 (anche in `make -C test pyselftest`)
 python3 ../../tools/build_config_page.py                 # S6: inlina src/pkjs/config/ → src/pkjs/config_page.js (strip dei commenti; --check = make -C test pagecheck,
 #   DA FARE PRIMA DI OGNI pebble build; --html-out per il browser: riscrive ANCHE config_page.js,
-#   aggiungere --out verso un'altra cartella; --selftest 106). S10: passo i18n = `T('chiave'` → `T(n` e `data-i18n="chiave"` →
+#   aggiungere --out verso un'altra cartella; --selftest 141, anche in `pyselftest`; S23: una chiave del dizionario che la pagina non usa ferma la build). S10: passo i18n = `T('chiave'` → `T(n` e `data-i18n="chiave"` →
 #   `data-i18n="n"` (indice in messages.json; chiave inesistente = errore) → mai scrivere T('nome') in un COMMENTO a fine riga: il tool lo converte lo stesso
-python3 ../../tools/galleria_devserver.py --page-dir src/pkjs/config [--open-ms 2150] [--lang de]
-#   S6: config page vera inlinata a ogni GET (v1.9: --open-ms N → hooks.open_ms → HELLO.openMs finto per provare l'avviso #slow; S10/S11: --lang
+python3 ../../tools/galleria_devserver.py --page-dir src/pkjs/config [--lang de]
+#   S6: config page vera inlinata a ogni GET (`--open-ms` tolto in S23 con l'avviso di avvio lento; S10/S11: --lang
 #   en|it|de|fr|es|pt → hooks.lang = lingua AUTOMATICA finta, l'impostazione `lang` resta una voce di --settings) + modalità relay (/state.json
 #   senza `full`); senza --album né --page-dir il server è `full` con 0 foto e SVUOTA l'album; fermarlo con il PID
 BROWSER=true pebble emu-app-config --emulator emery & python3 ../../tools/galleria_browser.py open-emu
 #   S6: Firefox headless via geckodriver (WebDriver stdlib): open-emu legge l'URL dal file ~/pebble-tool-emu-app-config-*.html; poi set-file/drag/
-#   wheel/click/set-value/screenshot/narrow URL 400/--script; foto SOTTO $HOME e FUORI dai dot-dir (~/galleria-gate/photos/); --selftest = make -C test browsertest
+#   wheel/click/set-value/screenshot/narrow URL 400/--script; foto SOTTO $HOME e FUORI dai dot-dir (~/galleria-gate/gate/photos/); --selftest = make -C test browsertest
 python3 store/make_assets.py [--check]                   # S7: icone 144/80/48 + 8 screenshot store da docs/design/galleria/ (s9_emery_a_anton_scura.png =
 #   `emery_screenshot_1`, S9-prep; dal 18/09/2026 emery 2-5, sorgenti `SRC_EMERY_2`…`SRC_EMERY_5`; il settimo, emery_6 da s8stile_* CC-BY-SA, tolto il 19/09;
 #   **flint 1-3 dal 20/09/2026 = `store100_flint_*.png`**, tre foto CC0/PD scelte dall'utente che NON sono le demo dell'app — onda di Kanagawa,
@@ -182,7 +223,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 ## Vincoli specifici
 - `package.json`: UUID `6f2dd646-a76a-44ff-8719-b012d04c79a4` **immutabile**; `version` **1.4.0** sul ramo `round2` (**D223**,
   decisa dall'utente il 26/12/2026; in lavorazione), **1.3.0** su `main` (**D222**, sua, stesso giorno: gli aspetti per foto; su GitHub, **non
-  ancora nello store**); online c'è la **1.2.0**, S20/D194, dal 24/12/2026, senza gli aspetti per foto (storia e record delle release: solo `store/PUBLISH.md`, non copiarli
+  nello store: non esce da sola**, D247); online c'è la **1.2.0**, S20/D194, dal 24/12/2026, senza gli aspetti per foto (storia e record delle release: solo `store/PUBLISH.md`, non copiarli
   qui; la 0.3.0 non è mai stata pubblicata); `author` **"Rediro"** (U2;
   finisce in `companyName` del `.pbw`);
   licenza del codice **MIT** (`LICENSE` in radice, U1; terze parti in `THIRD-PARTY-NOTICES.md`); `watchface: true`;
@@ -207,23 +248,24 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   push su richiesta dell'utente e la CI verde
   (`store/PUBLISH.md`, «Dal blocco 1 (S20): release 1.2.0»). La 1.2.0 è uscita così il 24/12/2026, senza la prova su Android per
   decisione dell'utente (D204).
-- Budget: statico ≤ 40.000 B emery / ≤ 45.000 B flint / ≤ 40.000 B gabbro, oggi **31.092 B** (D220, D235; = «Total footprint in RAM» della build pulita senza define; AF,
-  25/12/2026: **31.512 / 31.400 B**, +1.560 sulla 1.2.0 (29.952 / 29.840): `.text` +1.492, `.bss` +60, `.data` +4, `.got` +4.
+- Budget: statico ≤ 40.000 B emery / ≤ 45.000 B flint / ≤ 40.000 B gabbro, oggi **30.880 / 30.768 / 30.688 B** (S22, 26/12/2026, uguali in S23; D220, D235; = «Total footprint in RAM» della build
+  pulita senza define). Contro S21 (31.512 / 31.400 / 31.092): −632 B ovunque per la conversione tolta, +228 su gabbro per l'ora rotonda.
   Con `arm-none-eabi-size -A` è .text+.data+.bss **+ 252** (fino alla 1.2.0 +248: `.got` è passata da 68 a 72 B); senza `-A` è la
   colonna `dec`. Una build con `GALLERIA_DEBUG_AUTO_LANG` occupa meno di quella pulita (visto in S18): mai misurare il budget con quella);
   risorse **176.668 / 50.596 / 189.628 B** (tetto 256 KB); una sola foto in RAM (emery: 8Bit a tutto schermo, 45.600 B; gabbro: raw6r a
   6 bit, 40.680 B, più una striscia 8Bit 260×8: a 8 bit a tutto schermo sarebbero 67.640 B, mai).
-  - **Heap libero dopo il primo render** (`af2a`, emulatore con fw 4.44.3, build SDK 4.44 senza define, layout A con Anton):
-    **39.708 B** su emery, **22.428 B** su flint (1.2.0: 41.300 / 24.020); «Ora grande» con Anton 35.772 / 22.000, con Francois One, il
-    font peggiore, 34.164 / 21.480 (varianti del gate, build con define). AF costa fra 1.592 e 1.608 B: 1.560 di statico, 32 di outbox,
-    il resto allineamenti. Sull'orologio vero è misurata solo la 1.2.0 (Time 2, PebbleOS 4.48.3, layout di serie, album vuoto,
+  - Heap in S23, a C fermo: come in S22 (`s23a`: 44 log su 45 identici a `s22a`, diverso solo `lk_p3_flint`, +468 B, per la mezz'ora del PC; `s23r`: gabbro 43.404 B al primo disegno,
+    37.860 in «Ora grande» con Francois One); soglie D220 e D235 rispettate.
+  - **Heap libero dopo il primo render** (`s22a`, emulatore con fw 4.44.3, build SDK 4.44 senza define, layout A con Anton):
+    **40.340 B** su emery, **23.060 B** su flint (1.3.0: 39.708 / 22.428; 1.2.0: 41.300 / 24.020); «Ora grande» con Francois One, il font
+    peggiore, 34.796 / 22.112 (varianti del gate, build con define). Sull'orologio vero è misurata solo la 1.2.0 (Time 2, PebbleOS 4.48.3, layout di serie, album vuoto,
     25/12/2026): **41.300 B**, come in emulatore.
   - **«Ora grande» raggiunta da una foto con un'altra disposizione** ha circa 2 KB in meno che all'avvio: restano allocati i 2.052 B
-    della cache del servizio Health del firmware (D217). Francois One: 32.160 B su emery, 19.476 su flint; con la Quick View aperta 24.580 /
-    16.524 (li misura il passo `looks`).
-  - **gabbro** (S21, prova a mano del 26/12/2026, build senza define; gli ultimi due valori sono riportati a quella build, misura + 1.444 B): **42.996 B** al primo render; «Ora grande» con Anton 39.020, con Francois One 37.412; dopo una
-    foto con un'altra disposizione 35.452, con la Quick View aperta 27.872. Sono 3.288–3.296 B in più del Time 2 misurato allo stesso modo.
-  - **Soglie D220 e, per gabbro, D235** (AF e S21; le prime sostituiscono D200, che valeva per la 1.2.0: emery 40.000 / 35.000 B, flint 23.500 / 22.500 B). Le controlla
+    della cache del servizio Health del firmware (D217). Francois One: 32.792 B su emery, 20.108 su flint; con la Quick View aperta 25.212 /
+    17.156 (`s22a`, passo `looks`).
+  - **gabbro** (S22, prova a mano del 26/12/2026, primo render): **43.404 B** in «Ora in alto» con la build senza define (S21: 42.996); con la sola define della disposizione (statico 30.692 B) 43.396 in «Ora in basso» e 39.420 in «Ora grande» con Anton.
+    Collaudo (`s22r2`): 43.404 B al primo disegno, 37.860 in «Ora grande» con Francois One, 35.856 dopo una foto con un'altra disposizione, 28.276 lo stesso con la Quick View.
+  - **Soglie D220 e, per gabbro, D235** (AF e S21, confermate in S22 con D256; le prime sostituiscono D200, che valeva per la 1.2.0: emery 40.000 / 35.000 B, flint 23.500 / 22.500 B). Le controlla
     `gate_core.sh` (gabbro: `gate_round.sh`) con la tabella `SOGLIE` di `tools/gate/looks_parse.py`; sono spie di regressione, non limiti di funzionamento:
 
     | Heap libero, almeno | emery | flint | gabbro |
@@ -232,7 +274,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     | primo render, «Ora grande» (font peggiore) | 33.500 | 21.000 | 36.500 |
     | «Ora grande» dopo una foto con un'altra disposizione | 31.500 | 19.000 | 34.500 |
     | lo stesso con la Quick View aperta | 24.000 | 16.000 | 27.000 |
-- `MINUTE_UNIT` sempre; **mai secondi**; nessun timer continuo; rotazione foto legata al contatore dei minuti; animazioni: nessuna.
+- `MINUTE_UNIT` sempre, mai `HOUR_UNIT` in più (D240, dell'utente: dopo un cambio di fuso l'ora si corregge al minuto successivo); **mai secondi**; nessun timer continuo; rotazione foto legata al contatore dei minuti; animazioni: nessuna.
 - Ridisegno mirato: al tick solo la fascia dinamica (layout A: fascia dell'ora `[0,106)`; **layout 2 «Ora in basso»
   (S14/D136): la stessa fascia, alta uguale, ancorata al fondo dell'area non ostruita — `[122,228)` su emery
   (`[118,228)` con ExtraLarge), `[92,168)` su flint — che con la Quick View SALE con l'area libera (`[63,169)` /
@@ -242,9 +284,13 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   circolare: `graphics_draw_arc` da 40 a 335 gradi + punta come `GPath` STATICO con i 3 vertici riscritti da `gpoint_from_polar`,
   nessun `gpath_create`; tratto 2 px su emery, 1 su flint; alone come l'icona BT) + `"k/n"` (`s_sync_buf[8]`) a `SYNC_GAP` 3 px;
   lato icona = altezza del font della riga (A 16, 20 con ExtraLarge; B e flint 12) come sub-bitmap della foto + testo/sprite;
-  foto intera solo quando cambia foto, layout o (in B) le ore. **gabbro**: la geometria dell'ora è ancora quella del Time 2 (D236, blocco 3); la foto
-  intera si disegna sempre fino alla riga 259, anche con la Quick View aperta.
-- Moduli C: `main.c`, `ui_time.c`, `ui_photo.c` (schermi rettangolari) e `ui_photo_rnd.c` (S21, rotondo: stessa API `ui_photo.h`), `ui_digits.c`, `model.c` (S4: slot corrente, shake, focus, seed di debug),
+  foto intera solo quando cambia foto, layout o (in B) le ore; su gabbro si disegna sempre fino alla riga 259, anche con la Quick View aperta.
+  - **Fasce di gabbro** (S22/D248, D251; specifica S22 §3): «Ora in alto» `[47,149)`, «Ora in basso» `[108,210)`, «Ora grande» `[133,260)`; con il testo grande `[47,153)` e
+    `[104,210)`. Con la Quick View «Ora in basso» si disegna come «Ora in alto» e «Ora grande» diventa una riga sola senza riga info, `[47,124)`. Cifre centrate da sole, «AM»/«PM» appeso a
+    destra (D249); in «Ora grande» il contatore di sync sta sotto i minuti, al centro. **Regola del margine (D252)**: tutto l'inchiostro ad almeno **6 px** dal bordo del cerchio; è una scelta
+    prudente, non una misura del vetro. Chi sposta una fascia aggiorna anche le copie negli
+    strumenti (`FASCE` in `tools/gate/round_parse.py`, `--stats` del tondo in `tools/photo_prep.py`, `LAYOUT` di `src/pkjs/config/preview.js` con la sua fixture, le fasce scritte in `gate_round.sh`) e rifà `make -C test` (`previewtest` confronta l'anteprima con il C) e i passi T di `gate_round.sh`.
+- Moduli C: `main.c`, `ui_time.c` (con `ui_time_rnd.h`, S22: la sua parte rotonda), `ui_photo.c` (schermi rettangolari) e `ui_photo_rnd.c` (S21, rotondo: stessa API `ui_photo.h`), `ui_digits.c`, `model.c` (S4: slot corrente, shake, focus, seed di debug),
   `storage.c` (S4: persist), `sync.c` (S5a: trasporto AppMessage), `settings.c` (S8-stile: `font` 0..5 e `digit_style` — byte 12
   del blob, ex `reserved[0]` —, `gal_font_strip()` in `settings.h`; **S10/D31: `lang`** — byte 13, `enum GalLang` 0 auto / 1 en /
   2 it / 3 de / 4 fr / **5 es / 6 pt** (S11/D39, `GAL_LANG_LAST` = `GAL_LANG_PT`), `reserved[4]`, CRC dei default invariato
@@ -253,11 +299,17 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   con `GAL_LAYOUT_B` restano validi (2 ≠ 1) — e `prv_interval_valid` accetta anche **360** e **720**, D139).
   ⚠️ Dal S18 il blob viaggia anche nell'HELLO e il telefono rifiuta `reserved` non nulli: chi usa un byte di `reserved`
   aggiorna **insieme** orologio e PKJS.
-  - **Round 2 nel C** (S21, D226–D230; specifica §3–§4): codice rotondo sotto `PBL_ROUND`, oppure in `round_geom.c`, che emery e flint non usano e il linker scarta (D229). `round_geom.c/.h` (puro) dà le colonne visibili di
+  - **Round 2 nel C** (S21, D226–D230, specifica S21 §3–§4; S22, D248–D250, specifica S22 §4): codice rotondo sotto `PBL_ROUND`, oppure in `round_geom.c`, che emery e flint non usano e il linker scarta (D229). `round_geom.c/.h` (puro) dà le colonne visibili di
     ogni riga, gli offset e l'espansione; `round_table.h` è **generato, mai a mano**, lo include solo `round_geom.c` e dalla release non può più cambiare. Il
     colore del testo usa `luma_compute_raw6r`: la regola del Time 2 sui soli pixel visibili.
-  - ⚠️ **Righe invariate** (D229): nei file C condivisi con emery e flint che contengono `APP_LOG` non si aggiungono né si tolgono righe sopra un `APP_LOG`: il numero
-    di riga finisce nel binario e rompe l'identità con la 1.3.0. Il controllo è `elf_equiv.py confronta` (§Comandi). Vale finché emery e flint non devono cambiare.
+    **L'ora rotonda sta in `ui_time_rnd.h`**: non è un header qualsiasi, è un pezzo di `ui_time.c`, incluso lì una volta sola dopo le sue variabili statiche e raggiunto con le macro `RND_*`
+    (sui rettangolari valgono zero o niente). Il codice rotondo nuovo va lì, non in `ui_time.c`. `prv_round_layout` ha un'assegnazione numerica per campo: la legge `test/gen_preview_fixture.py`,
+    come `prv_compute_layout`. Strip e layer NULL restano casi previsti (ogni uso delle metriche è `m ? … : 0`).
+  - **`gal_chk.h`/`gal_chk.c`** (S22/D253): build di prova per la robustezza, vuota senza `GALLERIA_DEBUG_CHK`. Entra da `gal_log.h`: in ogni file C che chiama l'SDK `gal_log.h` è
+    l'**ultimo** `#include` in testa (in `ui_time.c` dopo viene solo `ui_time_rnd.h`, che è un pezzo di quel file), e ogni chiamata nuova dell'SDK che riceve un puntatore va aggiunta a `gal_chk.h`, altrimenti il controllo non la vede.
+  - ⚠️ **Righe invariate** (D229, D250): nei file C condivisi con emery e flint che contengono `APP_LOG`, `ui_time.c` per primo, non si aggiungono né si tolgono righe sopra un `APP_LOG`
+    senza compensarle: il numero di riga finisce nel binario e cambia il codice di tutti. Il controllo è `elf_equiv.py confronta` contro **`rif-s22`** (§Comandi), non più contro la 1.3.0, che
+    ha ancora la conversione dello schema 1; contro la 1.3.0 si usa `oggetti`. Vale finché emery e flint non devono cambiare: quel giorno si congela un riferimento nuovo.
   - `ui_time.c` (S14/D136): «Ora in basso» **non è una modalità nuova** — sono `MODE_A_LECO`/`MODE_A_SPRITE` più il flag
     `s_lay.bottom` —, `prv_compute_layout` e `prv_strip_fits` sono **identiche** (il parser di `gen_preview_fixture.py` legge
     la prima alla lettera) e ogni posizione passa da `prv_ay(y, h)` = `bottom ? band_y + band_h − y − h : y`, **specchio sul box
@@ -299,9 +351,12 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     `sync.js` (motore), `formats.js` (S21: elenco unico dei formati foto), `devserver.js`, `crc.js`, `b64.js`; niente `atob`/`Uint8Array`/ES6.
 - Persist (`docs/design/galleria.md` §4; **schema 2 dal 04/09/2026**, record 2 **o 3** da AF: voce qui sotto): chiave 0 schema, 1 manifest unico da 234 B
   (`GalManifest` = slot + ordine + **impostazioni**; `shake_offset` riservato: l'app non lo legge né lo aggiorna — 0 su file
-  nuovo, sul file migrato resta l'ultimo valore della chiave 2 — D19; scritto per ultimo nella sync), `1000 + slot·256 + i`
-  chunk da 256 B; le chiavi 2 (rotstate) e 10 (impostazioni) dello schema 1 vengono lette una volta dalla migrazione in
-  `storage_init` e mai più scritte né cancellate.
+  nuovo, un valore vecchio su un file convertito dallo schema 1 da una versione fino alla 1.3.0 — D19; scritto per ultimo nella sync), `1000 + slot·256 + i`
+  chunk da 256 B. **Le chiavi 2 e 10 sono riservate** (rotstate e impostazioni dello schema 1): non si leggono, non si scrivono, non si
+  cancellano e non si riusano mai, perché le versioni fino alla 1.3.0 le leggono e le cancellano.
+  **Lo schema 1 non si converte più** (S22: D239, dell'utente, «togli conversione dei dati di inizio settembre»; D255): un suo file (manifest
+  da 214 B, solo build di sviluppo di prima del 05/09/2026) vale come un file senza record: `storage: manifest size 214: ignored`, album
+  vuoto, impostazioni di serie, nessuna scrittura all'avvio; alla prima scrittura il record da 234 B ne prende il posto. Provato solo su host.
   12 slot, anche su gabbro (D225: 159 chunk a foto invece di 134, circa 511 KB con 12 foto, stima); file ≤ ~512 KiB; `persist_get_max_size()` ≥ 1 MiB altrimenti modalità demo.
   - **Aspetti nel record (AF, D207)**: `GalSlotMeta` resta di 16 B, con `uint16_t length` + `uint16_t look` al posto di `uint32_t length`
     (i 16 bit alti erano sempre 0): nessuna chiave nuova, nessuna conversione, una foto può avere al massimo 65.535 B. **La chiave 0 si
@@ -316,7 +371,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     vuoto, impostazioni di serie). Alla prima sync il telefono rimanda le sue foto e, se ne ha di proprie, le impostazioni, e il record
     viene riscritto: si perdono gli aspetti, le foto di un altro telefono e le impostazioni di un telefono «specchio». Tornando alla
     versione nuova prima di una sync è tutto come prima (solo su host). È scritto in `store/PUBLISH.md`, «Nota per la 1.3.0», in fondo
-    a «Ritorno indietro (dalla 1.2.0)».
+    a «Ritorno indietro (dalla 1.2.0)»; vale per la 1.4.0, che porterà gli aspetti nello store (D247).
   - **Perché un solo record (revisione perf 04/09)**: sul PT2 reale il firmware apre il file persist senza page cache e ogni
     ricerca di chiave è una scansione lineare (~0,4 s con 12 foto; 2 scansioni già alla prima chiamata persist, che è
     l'apertura; una a vuoto per ogni chiave assente) → mai leggere chiavi che possono mancare; mai scrivere su persist in
@@ -328,11 +383,10 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     mentre la copia in RAM resta azzerata: una quota bassa non deve cancellare l'album.
   - Il file si gonfia con le foto sostituite finché il firmware non compatta (~615 KB fisici): l'orologio misura la **prima
     chiamata persist** (`storage_open_ms` = apertura del file da parte del firmware, 2 scansioni, **più la ricerca della
-    chiave 0**, la cui posizione dipende dalla storia del file: dopo i chunk della prima foto su un file nuovo, in coda dopo una
-    migrazione 1 → 2 — F04) e la manda nel `HELLO` (`OPEN_MS`, 17ª messageKey, v1.9) → la config page la confronta con una
-    soglia **proporzionale alle foto valide** (400 + 100 × n ms, n = slot `state 1` dello snapshot: 0 foto 400, 4 foto 800,
-    12 foto 1.600) e mostra la procedura "rimuovi e reinstalla Galleria" (unica cura: la rimozione cancella il file persist,
-    l'aggiornamento no). Costo di ogni chiave NUOVA in sync = una scansione (12ª foto ≈ 55 s): riempire l'album è cubico nelle foto.
+    chiave 0**, la cui posizione dipende dalla storia del file: dopo i chunk della prima foto su un file nuovo, in coda in un
+    file convertito dallo schema 1 da una versione fino alla 1.3.0 — F04) e la manda nel `HELLO` (`OPEN_MS`, 17ª messageKey, v1.9) → dal
+    27/12/2026 (S23, D244) serve solo a log e misure: la pagina non lo guarda più. Un file gonfio si cura solo con «rimuovi e reinstalla» (la rimozione cancella il
+    file persist, l'aggiornamento no), ma così si possono perdere anche le foto sul telefono (D275). Costo di ogni chiave NUOVA in sync = una scansione (12ª foto ≈ 55 s): riempire l'album è cubico nelle foto.
   - **18/10/2026 (S15-analisi, `docs/design/galleria-s15-firmware-2026-10.md`)**: tutto il paragrafo qui sopra vale per
     **PebbleOS < 4.40.0**. La issue #2106 è chiusa dalla **PR #2289** (commit `477499b3`, in **4.40.0, 4.41.0, 4.41.1, 4.41.2**;
     non in 4.39.0 né 4.38.x; l'emulatore dell'SDK 4.33.1 gira la **4.33.2** e non ce l'ha): `pfs_seek` non invalida più
@@ -362,6 +416,9 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   - **24/12/2026 (S18)**: la 1.1.0 parte solo su fw ≥ 4.44.3 (D168), quindi l'apertura lenta riguarda ormai la 1.0.0 e la build di
     riserva; l'avviso `#slow` resta nella pagina e l'Aiuto propone prima l'aggiornamento di PebbleOS, poi, «come ultima
     risorsa», rimuovi e reinstalla (D176). → 24/12/2026 (S20): tolta la build di riserva (D185), riguarda solo la 1.0.0.
+    → 26/12/2026 (S22): l'utente ha deciso di togliere l'avviso (D244). → 27/12/2026 (S23): tolto dalla pagina, con `--open-ms`; l'Aiuto tiene la
+    procedura in una frase e dice che così si possono perdere le foto (D269, D275). Quattro commenti del C lo citano ancora (`storage.c` due, `storage.h`,
+    `sync_proto.c`): si riscrivono quando il C cambierà.
   - **25/12/2026 (S20)**: sul Time 2 vero con PebbleOS 4.48.3 e al massimo una foto: `open` 1–3 ms (148 ms al primissimo avvio su un
     file nuovo), foto letta in 13 ms, sync di una foto in 1,6–1,7 s (9 messaggi). Con 12 foto sul polso resta da misurare.
   - ⚠️ `persist_write_int/data` ritornano i **byte scritti** (4/n) in caso di successo, non `S_SUCCESS`: controllare `< 0`
@@ -376,7 +433,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
 - Foto: **raw6** (4 px → 3 B, 34.200 B) su emery e **raw1** (1BitPalette MSB-first, 3.024 B) su flint; su gabbro **raw6r** (formato 3, S21/D226, 40.680 B: gli stessi gruppi del
   raw6, ma di ogni riga solo le colonne dentro il cerchio; definizione in `../../docs/design/galleria-s21-round2.md` §3); dithering
   Floyd–Steinberg sul telefono/`tools/photo_prep.py` (il tool è il riferimento byte-esatto per il JS: `pipeline.js`, e ogni
-  modifica al tool va replicata in `test_pipeline.js`; il raw6r fino al blocco 4 lo fa solo il tool). Emery e flint: un solo `GBitmap` preallocato in `init()` per primo (`ui_photo.c`;
+  modifica al tool va replicata in `test_pipeline.js`; da S23 anche il raw6r, `encodeRound`, D264). Emery e flint: un solo `GBitmap` preallocato in `init()` per primo (`ui_photo.c`;
   eccezione documentata alla regola 6 root), riempito a streaming dal `PhotoDecoder` (`photo_codec.h`); gabbro: un blocco da 40.680 B preallocato, letto senza
   decodifica (il decoder rifiuta il formato 3) ed espanso 8 righe per volta mentre si disegna (D228). Niente PNG sull'orologio
   in v1. Le 2 demo in `resources/photos/` sono **CC0 1.0 da Wikimedia Commons** (S9-prep: *Northern Lights at Lauklines Norway*
@@ -447,7 +504,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     *specchio* — un telefono che non ha mai salvato impostazioni sue (`settingsSet` falso) prende quelle dell'orologio a ogni
     HELLO valido e non manda SETTINGS —; *fusione a tre vie* al Salva: cambiano solo i campi diversi da ciò che la pagina
     MOSTRAVA (`Album.pageShownSettings`, D178) e un Salva senza tocchi non ha effetto; *slot alti* (11, 10, …) per le foto
-    aggiunte da una pagina aperta senza snapshot dell'orologio (D179); la chiave `galleria.v1.cfg` tiene i due valori se il
+    aggiunte da una pagina aperta senza snapshot dell'orologio (D179); la chiave `galleria.v1.cfg` tiene i tre valori (impostazioni mostrate, pagina senza snapshot e, da S23, il suo formato) se il
     PKJS riparte a pagina aperta (D180). Con `settingsSet` vero nulla cambia: due telefoni con impostazioni proprie → vince
     l'ultimo che si collega (D134).
   - **Aspetti sul telefono (AF, D209; regole in `src/pkjs/CLAUDE.md`)**: `photos[k].look` = `[layout, font, digit_style, text_color]`, −1 = come
@@ -465,6 +522,10 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     Font di sistema come generale lo stile generale va a «pieno» (D21) e le foto che lo ereditano lo seguono; (d) una foto aggiunta che
     l'orologio ha già nello stesso slot, senza che il telefono lo sappia, tiene l'aspetto dell'orologio; (e) con due orologi la pagina
     mostra gli aspetti dell'ultimo `HELLO`; (f) un aspetto cambiato con un Salva a sync in corso arriva al giro dopo.
+    **Di S22** (difetto vecchio, di emery e flint): in «Ora grande», durante una sync, la barra di «k/n» è tagliata di una riga in fondo allo schermo; `test_ui_time.c` lo
+    ammette come noto. Da correggere quando il C dei due orologi cambierà di proposito.
+    **Di S23** (difetto vecchio, su tutti e tre gli orologi e anche nella 1.2.0): alle 00:00 i passi sono «-» fino alle 00:01, visto in emulatore su emery; lo decide il
+    blocco 5 (D273). Residui del telefono: specifica S23 §6.5 e §11.
   - **Insidie dell'emulatore (S18)**: per vedere «impostazioni allineate» su un telefono nuovo installare prima un'ALTRA
     watchface (altrimenti il PKJS di Galleria parte prima che `pebble install --logs` si attacchi); lo specchio resta nel
     `localStorage` di pypkjs fra una build e l'altra (serve un CRC diverso o `pebble wipe`); `settings: persist` non stampa
@@ -472,7 +533,7 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
     (intervallo fuori lista): lo specchio non si prova con quella build.
   - **Orologio di `time_ms` in emulatore (S20)**: con il fw 4.44.3 secondi e millisecondi sono sfasati di uno scarto costante per
     avvio (visto con la sonda `drawprobe`; con la 4.48.3 sono coerenti; su un orologio vero mai misurato). **Dedotto, non provato**: una
-    durata nei log di Galleria, `OPEN_MS` compreso, può uscire 1000 ms più lunga oppure 0, e far comparire `#slow` senza motivo.
+    durata nei log di Galleria, `OPEN_MS` compreso, può uscire 1000 ms più lunga oppure 0 (fino alla 1.3.0 poteva far comparire senza motivo l'avviso di avvio lento).
   - Config page: pagina `data:` **senza `localStorage`**; in emulatore il dev server `tools/galleria_devserver.py` fa le sue
     veci (`Pebble.platform === 'pypkjs'`; `localStorage` di pypkjs = `dbm.dumb` → `removeItem`+`setItem` dev-only in
     `index.js`: il padding a 64 KiB non reggeva con nomi non ASCII).
@@ -484,17 +545,22 @@ python3 ../../tools/gen_test_cards.py --check              # S8: test card (~/ga
   foto con scelte sue, mai all'avvio; `storage: record schema 3 (looks)` all'avvio, solo se il record letto è schema 3; `luma(look): …`.
   Senza aspetti per foto nessuna delle tre deve comparire (D216; `compare.py` e `AF0` cercano le prime due). La riga d'avvio `ui_time: cs= …`
   stampa ora disposizione, font e stile **effettivi**. Solo con gli hook: `looks: debug -> …` e due WARNING `looks: debug slot …`.
+  **Righe di S22, solo nelle build di prova** (§Comandi): `geo: …` fino a `geo: end n=<righe>`, `ink: n= … min= bad=`, `NULLCHK …`, `FAIL n=…|io=…`, `CHK …`. In una build normale nessuna deve comparire.
+  In produzione S22 non aggiunge righe; `storage: manifest size %d: ignored` esce anche per un file dello schema 1.
+  **La forma della riga `luma(…)` la leggono anche altri**: `previewtest` (S23), `test_ui_time.c` e `tools/gate/round_parse.py`. Chi la cambia li aggiorna insieme, o diventano rossi.
 - **Config page, anteprima della watchface, i18n della pagina, gate ripetibile**: tripwire e regole in
   `src/pkjs/CLAUDE.md` (caricato solo lavorando sotto `src/pkjs/`; da AF anche le regole della riga «Vale per»): **leggerlo prima** di toccare `test/test_page.js`,
   `test/test_preview.js`, `i18n/messages.json`, `../../tools/build_config_page.py` o `../../tools/build_i18n.py`.
-- **Round 2 e telefono** (D237, fino al blocco 4): con un Round 2 collegato la pagina si apre come per il Time 2 e le foto aggiunte da lì **non arrivano**
-  all'orologio: non è un guasto. In emulatore le foto raw6r le dà solo il dev server (`--formats`).
+- **Round 2 e telefono** (S23, D243, D263–D277; regole in `src/pkjs/CLAUDE.md`): la pagina conosce il formato 3 e le foto aggiunte da lì arrivano al Round 2. Ogni foto vale
+  per il tipo di orologio con cui è stata aggiunta (campo `due` dell'album); **12 posti e impostazioni generali in comune** fra gli orologi. Provato solo su PC e in emulatore,
+  dove la pagina arriva dal dev server: mai in una WebView vera, mai con un Round 2 vero. Le foto di `--album` del dev server vogliono ancora `--formats` per arrivare in raw6r.
 - Stato dei lavori e delle release: `PIANO.md` §8, `../../docs/CONTINUA-QUI.md`, `store/PUBLISH.md` (non duplicarli qui).
   **Le release notes dello store si scrivono SOLO IN INGLESE** (regola dal 18/09/2026; `store/LISTING.md` §3). Il gate
   P01–P20 sul telefono (`../../docs/design/galleria-s13-ux4-gate-telefono.md`) non è mai stato fatto. **Visto dal vivo
   il 25/12/2026** (Time 2 + Android, 1.2.0 dello store): installazione, avvio, passi, data, config page, una foto, «Ora in basso» applicata
   senza riavvio; **non visti**: aggiornamento sopra un'installazione esistente, permesso negato, più foto, Quick View, «Ora grande», Pebble 2 Duo,
-  iPhone (dettaglio: `../../docs/design/galleria-s20-base-nuova-120.md` §5.9). Gli **aspetti per foto** (AF) non sono mai stati provati dal vivo, e nessun Round 2 vero è mai stato provato (l'utente non lo ha, D184). P09: le impostazioni
+  iPhone (dettaglio: `../../docs/design/galleria-s20-base-nuova-120.md` §5.9). Gli **aspetti per foto** (AF) non sono mai stati provati dal vivo, e nessun Round 2 vero è mai stato provato: l'utente non lo ha (D184), non si cercano
+  tester e le prove si fanno solo in emulatore (D242, D245). P09: le impostazioni
   applicate senza riavvio si leggono da `sync: msg=10 … code=0` e `luma(band|style)`, perché `settings: persist` è
   scritta solo in `settings_init` (dal S18 un SETTINGS identico non dà più righe `luma`); un `.pbw` non è riproducibile al byte (`manifest.json` porta un timestamp).
 - **Screenshot nel repo** (politica dal 17/09/2026): `docs/design/galleria/` tiene **un set per gate** e ogni PNG è citato per

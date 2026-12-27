@@ -125,7 +125,7 @@ static void prv_init(void) {
   const int ms_win = TMR_MS(t_win);              /* window_load: layout, strip, prima ui_time_tick */
 #endif
 
-  tick_timer_service_subscribe(MINUTE_UNIT, prv_tick_handler);
+  tick_timer_service_subscribe(MINUTE_UNIT, prv_tick_handler);   /* solo MINUTE_UNIT (D240): dopo un cambio di fuso l'ora si corregge al minuto successivo */
   battery_state_service_subscribe(prv_battery_handler);
   connection_service_subscribe((ConnectionHandlers) {
     .pebble_app_connection_handler = prv_connection_handler,

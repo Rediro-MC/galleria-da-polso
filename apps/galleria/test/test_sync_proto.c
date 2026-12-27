@@ -1618,7 +1618,7 @@ static void test_settings_msg(void) {
   CHECK_EQ(shim_timer_timeout(), STORAGE_SETTINGS_DEBOUNCE_MS);
   CHECK(shim_timer_fire());
   CHECK_EQ(shim_key_len(GAL_KEY_MANIFEST), (int)sizeof(GalManifest));   /* schema 2: nel manifest */
-  CHECK_EQ(shim_key_len(GAL_KEY_SETTINGS), -1);                          /* la chiave 10 non si scrive più */
+  CHECK_EQ(shim_key_len(10), -1);                                        /* chiave 10 (schema 1): riservata, mai scritta */
   {
     GalSettings back;
     CHECK(storage_read_settings(&back));

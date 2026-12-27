@@ -43,6 +43,18 @@
 > Round 2 vero è mai stato provato. L'utente ha detto «Procediamo con blocco 2» senza rispondere alle domande 8–11: la 8 e la 10
 > le ha chiuse l'orchestratore con l'opzione consigliata (**D224**, **D225**); la 9 e la 11 restano aperte per il blocco 3. Prossimo: il
 > blocco 3. Il testo qui sotto resta quello del 24/12.
+>
+> → **26/12/2026 (S22)**: **blocco 3 fatto**, solo in emulatore, con la specifica `galleria-s22-round2-ora.md` (collaudo di gabbro verde,
+> §10.1): l'ora sta dentro il cerchio nelle tre disposizioni. È nell'albero di lavoro del ramo `round2`, **non committato**: l'utente ha chiesto di farlo più avanti
+> (**D241**). L'utente ha risposto alle domande 9 e 11–16 (**D238–D240**, **D242–D246**; tabella in §5) e ha deciso una release sola, la
+> **1.4.0**, con dentro anche l'aspetto per foto (**D247**): la 1.3.0 non esce da sola. **Nessun messaggio ai tester** (**D242**): cadono i passi 3.6
+> e 4.7. Nessun Round 2 vero è mai stato provato. Prossimo: il blocco 4, quando l'utente lo chiede.
+>
+> → **27/12/2026 (S23)**: **blocco 4 ✅ al banco, gate verde**, con la specifica `galleria-s23-round2-pagina.md`: la pagina sul telefono conosce il Round 2,
+> due orologi diversi possono stare sullo stesso telefono (**D243**), l'avviso «si avvia lentamente» non c'è più (**D244**). Il C non è cambiato.
+> Tutto su PC, in Firefox e in emulatore: nessun Round 2 vero e nessun telefono vero. È nell'albero di lavoro del ramo `round2` insieme al
+> blocco 3, **non committato** (D241). L'utente ha confermato che non si useranno tester (**D260**) e ha deciso che `round2` si unisce a `main` a
+> blocchi finiti (**D261**). Prossimo: il blocco 5, quando l'utente lo chiede.
 
 ## 0. In breve
 
@@ -60,6 +72,7 @@
 - **Round 2**: compilare è il meno (3 errori). Il lavoro vero è la foto in memoria, l'ora dentro un cerchio, la pagina sul
   telefono. Si verifica solo in emulatore, e l'emulatore non garantisce l'orologio vero: per questo il piano prevede tester
   esterni e una dichiarazione onesta nello store.
+  → 26/12/2026 (S22): niente tester, per scelta dell'utente (D242); la dichiarazione nello store resta.
 - **Per partire servono sette risposte dell'utente** (§5, domande 1–7) e, a fine blocco 1, 45–60 minuti con telefono e orologio.
   → 24/12/2026 (S20): le sette risposte ci sono (D185–D191, §5).
 
@@ -70,7 +83,7 @@
 | **D181** | Si lavora solo sul firmware nuovo: basta SDK e firmware vecchi | cadono D169 (build di riserva 4.33.1) e la regola «niente API nuove del 4.44»; i dettagli (che cosa cancellare dal disco) nella domanda 1 di §5 |
 | **D182** | Si passa alla gestione nuova delle autorizzazioni | rovescia D163 (`"manifestVersion": 1`) |
 | **D183** | L'«impatto sulla batteria» deve comparire nella scheda dello store | **non si può promettere**: lo calcola lo store (§2.3). Il piano si impegna a favorirlo e a controllarlo; non è il criterio di accettazione di nessun blocco |
-| **D184** | Supporto al Pebble Round 2 (`gabbro`), senza prove dal vivo | terza piattaforma. *Proposta dell'orchestratore* (domanda 15): ogni testo pubblico dice «provato solo in emulatore» finché un tester non conferma |
+| **D184** | Supporto al Pebble Round 2 (`gabbro`), senza prove dal vivo | terza piattaforma. *Proposta dell'orchestratore* (domanda 15): ogni testo pubblico dice «provato solo in emulatore» finché un tester non conferma → 26/12/2026 (S22): l'utente fa uscire il Round 2 provato solo in emulatore, senza attendere tester (**D245**) |
 | D172 | Confermata: Fable orchestra e scrive il C dell'orologio, Opus tutto il resto | vale per tutti i blocchi |
 
 Le scelte tecniche di questo documento sono **proposte dell'orchestratore**: diventano decisioni numerate (da D185) quando
@@ -102,6 +115,7 @@ il blocco che le usa le prende, dopo le risposte dell'utente alle domande di §5
 - `tools/pbw_info.py` non conosce i timbri oltre 0x6f (la 4.48 è 0x74) [V].
 - Codice «per firmware vecchi»: quasi nulla. L'avviso «si avvia lentamente» della pagina non dovrebbe più scattare sui
   firmware ammessi (toglierlo libera ≈ 1,4 KB di pagina) [V sui byte]. `OPEN_MS` e il rimedio del mese (D173) **restano**.
+  → 27/12/2026 (S23): avviso tolto (D244, D269); `OPEN_MS` è rimasto nel protocollo.
 - Senza la riserva, chi è su PebbleOS ≤ 4.44.2 ha ancora una via: il tag `v1.1.0` compila con l'SDK 4.33.1, che è ancora
   scaricabile [V: build su copia e richiesta al server]. Mai provato come release.
 - → **24/12/2026 (S20)**: il tool **5.5.1** con pypkjs 3.1.0 è stato eseguito ed è quello installato (D187, D195). Sul
@@ -189,6 +203,7 @@ il blocco che le usa le prende, dopo le risposte dell'utente alle domande di §5
   specchiata, fascia [113,260); «Ora grande» con le ore dal rigo 29 e i minuti dal 137. In 12 ore le cifre restano
   centrate e «PM» si appende a destra, in fondo alle cifre in «Ora in alto» e in cima in «Ora in basso» (in fondo restano 3–10 px). Con la Quick View «Ora in basso» usa la disposizione di «Ora in alto» (la riga info
   avrebbe solo 130 px).
+  → 26/12/2026 (S22): righe e fasce qui sopra erano stime; valgono quelle di `galleria-s22-round2-ora.md` §3 (**D248**).
 - Protocollo, schema persist, 12 foto, inbox e outbox **non cambiano**: serve un valore nuovo di formato (3) [V]. Con 12
   foto il file persist è di ≈ 511 KB e si compatta dopo circa 3 sostituzioni (5–6 sul Time 2) [P].
 - **L'emulatore non basta**: sul forum (topic 2276) una watchface che gira in emulatore va in «App fault» sul Round 2 vero
@@ -240,6 +255,8 @@ il blocco che le usa le prende, dopo le risposte dell'utente alle domande di §5
    `docs/CONTINUA-QUI.md` aggiornati; un set di scatti in `docs/design/galleria/`, ogni PNG citato in un `.md`.
 2. **Niente pubblico senza un sì esplicito**: commit, push, `pebble publish`, unione di `round2` in `main`, messaggi su forum o GitHub. I testi pubblici
    a nome dell'utente dichiarano che li ha scritti Claude.
+   → 26/12/2026 (S22): commit e push non si fanno nemmeno a fine blocco: più avanti, quando li chiede l'utente (**D241**). Intanto si tiene una
+   copia dell'albero di lavoro fuori dal repo (**D258**).
 3. **Ogni prova su telefoni e orologi veri usa una build di prova con UUID e nome diversi** («Galleria Test»), generata in
    una copia fuori dal repo: non tocca la Galleria dello store, né l'album. Mai build di debug portate al polso con l'UUID
    vero (potrebbero entrare nella misura della batteria).
@@ -253,6 +270,7 @@ il blocco che le usa le prende, dopo le risposte dell'utente alle domande di §5
    Round 2 slitta di uno.
    → 26/12/2026 (S21): la 1.3.0 è dell'aspetto per foto (D222) e la 1.4.0 del Round 2 (D223). Che numero prende una correzione
    urgente dopo la 1.3.0 è da decidere con l'utente: o il Round 2 slitta, o si cambia la regola.
+   → 26/12/2026 (S22): esce una release sola, la **1.4.0** (**D247**). Il numero di una correzione urgente resta da decidere.
 7. **Ogni workflow sotto 25–40 agenti** (un blocco ne usa più d'uno), blocchi riprendibili: i limiti di sessione hanno già interrotto lavori più grandi.
 
 ## 4. I blocchi
@@ -317,6 +335,14 @@ Python ↔ C; heap entro le soglie della specifica.
 
 **Taglia L** (≈ 40–55 agenti, 3–4 h). Il C lo scrive un solo autore, in serie: più agenti non accorciano.
 
+→ 26/12/2026 (S22): **fatto**, solo in emulatore, non committato (D241). Specifica, esiti (collaudo di gabbro verde, §10.1) e residui in
+`galleria-s22-round2-ora.md`. Cambia rispetto al testo qui sotto:
+- **3.1**: tutte e tre le disposizioni (D238); la conversione dei dati di settembre è tolta (D239); `HOUR_UNIT` **no** (D240). I commenti che
+  citavano il 4.33.1 erano già a posto dal 25/12 (AF);
+- **3.2**: il margine preteso è di almeno **6 px**, non 2 (D252);
+- **3.5**: il codice di emery e flint cambia di proposito, solo in `storage.c`: 632 B di statico in meno. Gli scatti sono uguali;
+- **3.6**: **cade**, nessuna build e nessun messaggio per i tester (D242).
+
 | Passo | Che cosa | Chi |
 |---|---|---|
 | 3.1 | **Geometria di `ui_time.c`**: tre disposizioni, riga info sulla corda del cerchio, «PM», contatore di sync, icone, Quick View, font di sistema; commenti del C che citano il 4.33.1; se l'utente li vuole (§5): `MINUTE_UNIT \| HOUR_UNIT` e via la conversione dei dati di settembre | Fable |
@@ -324,7 +350,7 @@ Python ↔ C; heap entro le soglie della specifica.
 | 3.3 | Gate `gabbro` in emulatore, firmware 4.44.3 e 4.48.3: disposizioni × font × stili, 12/24 h, Quick View (anche sotto il riquadro), batteria, BT; rettangoli letti dai log uguali a quelli del test; heap in ogni disposizione | Opus, emulatore in esclusiva |
 | 3.4 | Robustezza, perché l'emulatore nasconde i puntatori nulli: build di prova che segnala ogni API chiamata con NULL; build che fa fallire a turno ogni creazione; lente dedicata all'ordine di avvio. Su tutte e tre le piattaforme | Fable scrive il C delle build di prova e le correzioni; Opus prove e lente |
 | 3.5 | Regressione emery e flint: 72 scatti su 72, dimensioni e simboli | Opus |
-| 3.6 | **Prima build per i tester** («Galleria Test», foto demo): messaggio in inglese per forum Pebble e issue del repo, con che cosa provare e che cosa mandare; dice che la pagina per il Round 2 arriva dopo | Opus prepara, **l'utente decide** |
+| 3.6 | **Prima build per i tester** («Galleria Test», foto demo): messaggio in inglese per forum Pebble e issue del repo, con che cosa provare e che cosa mandare; dice che la pagina per il Round 2 arriva dopo | Opus prepara, **l'utente decide** → 26/12/2026 (S22): **caduto** (D242) |
 
 **Gate**: serie `gabbro` approvata a occhio dall'orchestratore; contenimento verde; nessun difetto dalle build di
 robustezza; regressione a zero; heap misurato entro le soglie.
@@ -332,6 +358,30 @@ robustezza; regressione a zero; heap misurato entro le soglie.
 ### Blocco 4 (S23) — Round 2, la pagina sul telefono
 
 **Taglia L** (≈ 60–80 agenti, 4–5 h; due sedute se il contesto cresce). Parte dopo l'esito della prova 1.6.
+
+→ 26/12/2026 (S22), risposte dell'utente che valgono qui: **4.1** via l'avviso «si avvia lentamente», nell'Aiuto resta la procedura breve
+(**D244**); **4.4** si fa, ogni foto vale per l'orologio con cui è stata aggiunta (**D243**); **4.7** **cade** (**D242**).
+
+→ 27/12/2026 (S23): ✅ **al banco, gate verde**, solo su PC e in emulatore; non committato (D241). Specifica, prove e residui in `galleria-s23-round2-pagina.md` (§6.5 e §11 i
+residui, §12 i risultati). Le scelte D263–D277 sono dell'orchestratore, l'utente le può rovesciare. Cambia rispetto al testo qui sotto:
+- **4.1**: la procedura per reinstallare è **una frase**, non quattro passi (D269). In più l'Aiuto dice che così si possono perdere le foto
+  aggiunte nella pagina, per tutti gli orologi (D275);
+- **4.2**: come nel piano. La foto della pagina è uguale al byte a quella di `photo_prep.py` in 120 combinazioni su 120, a parità di pixel
+  260×260. Per il Duo «Aggiungi foto» si spegne 1 KB prima (11 KB a foto invece di 10);
+- **4.3**: oltre alla fixture e ai mutanti c'è un **oracolo dei pixel**: il C vero dell'ora, compilato su PC, confrontato con l'anteprima dentro
+  `make -C test` (D266);
+- **4.4**: il campo nuovo si chiama `due` e l'album resta alla versione 1 (D267). In più rispetto al piano: le foto di un altro orologio si vedono
+  nella pagina, in fondo e spente, e **contano nelle 12** (D268). I 12 posti e le impostazioni generali restano in comune;
+- **4.5**: fatto. La lunghezza dell'URL per piattaforma ora ha una spia nei test;
+- **4.6**: **non fatto**. Serviva solo se l'iPhone non apre l'URL, e nessuno l'ha provato. Ad album vuoto l'URL è di 212.275 / 188.608 / 212.276
+  caratteri (Time 2 / Duo / Round 2); il più lungo mai aperto su un iPhone è di 138.249;
+- **gate**: i «flussi sulle tre piattaforme» sono i flussi di sempre su Time 2 e Duo più i passi nuovi `P` (dalla pagina vera al Round 2) e `D`
+  (un telefono, due orologi) di `gate_round.sh`, e `F6.flint` di `gate_flows.sh`. I 72 scatti non servivano, perché il C non è cambiato; la
+  regressione si è fatta lo stesso, ed è verde: `gate_round.sh s23r` 0 problemi in 2.624 s, `gate_core.sh s23a` 0 problemi in 3.515 s (119 scatti su
+  119 identici a `s22a`), `gate_flows.sh s23f` 0 passi falliti in 866 s; i passi nuovi rifatti sui sorgenti definitivi (`s23p2`, `s23d2`, `s23ff2`) verdi.
+
+Trovato lavorando e **rinviato al blocco 5** (D273): alle 00:00 i passi sono «-» fino alle 00:01. È un difetto vecchio del C, anche nella 1.2.0
+pubblicata; visto in emulatore su emery. Correggerlo cambia il C di tutti e tre gli orologi: si chiede all'utente.
 
 | Passo | Che cosa | Chi |
 |---|---|---|
@@ -341,7 +391,7 @@ robustezza; regressione a zero; heap misurato entro le soglie.
 | 4.4 | **Due orologi di formato diverso** (se la risposta alla domanda 13 è la (a)): eliminazioni corrette per formato, in un campo nuovo, con l'album alla versione 1; test di andata e ritorno 1.2.0 → nuova → 1.2.0 senza perdere foto | Opus |
 | 4.5 | Testi in 6 lingue con il glossario; dev server e browser tool con la terza piattaforma; collaudo: flussi PKJS su tre piattaforme partendo da un album salvato dalla 1.2.0, foto emery e flint identiche al byte a quelle della 1.2.0, pagina nel browser a 360 e 400 px, lunghezza dell'URL per piattaforma | Opus; triage e scatti Fable |
 | 4.6 | **Solo se l'iPhone non apre l'URL** (esito di 1.6): compressione di pagina, dizionari e maschere al build (stima da ≈ 194.000 a ≈ 79.000 caratteri, mai provata) | Opus |
-| 4.7 | Seconda build per i tester, con la pagina | Opus prepara, l'utente decide |
+| 4.7 | Seconda build per i tester, con la pagina | Opus prepara, l'utente decide → 26/12/2026 (S22): **caduto** (D242) |
 
 **Gate**: `make -C test` verde con i casi `gabbro`; foto byte-esatta Python ↔ JS ↔ C; anteprima uguale all'emulatore;
 flussi verdi sulle tre piattaforme; pagina sotto il tetto; se il C è cambiato, di nuovo 72 scatti su 72.
@@ -349,6 +399,14 @@ flussi verdi sulle tre piattaforme; pagina sotto il tetto; se il C è cambiato, 
 ### Blocco 5 (S24) — Collaudo a tre piattaforme, tester, store → release Round 2
 
 **Taglia M** (≈ 25–40 agenti, 2–3 h), più l'attesa dei tester (proposta: al massimo 7 giorni dalla seconda build).
+
+→ 26/12/2026 (S22): niente tester e niente attesa (**D242**, **D245**). Gli screenshot del passo 5.3 si fanno con le due foto demo CC0
+(**D246**). La release è la **1.4.0** e porta anche l'aspetto per foto (**D247**). La prova 5.2 sul Pebble Time 2 **resta in piano**: che «facciamo
+test solo su emulatore» valga solo per il Round 2 è una lettura dell'orchestratore, e si chiede all'utente in questo blocco.
+
+→ 27/12/2026 (S23): il «niente tester» è confermato dall'utente (**D260**); la prova 5.2 si chiede ancora qui, e prima della release conta di più, perché il
+blocco 4 cambia pagina e album anche per chi ha Time 2 e 2 Duo. L'unione in `main` si fa a blocchi finiti, quando lo chiede l'utente (**D261**).
+Altra domanda per l'utente in questo blocco: se correggere il trattino dei passi alle 00:00 (**D273**).
 
 | Passo | Che cosa | Chi |
 |---|---|---|
@@ -361,13 +419,52 @@ flussi verdi sulle tre piattaforme; pagina sotto il tetto; se il C è cambiato, 
 **Gate del blocco**: build e `make -C test` verdi sulle tre piattaforme; 72 scatti su 72 e 12 flussi su 12 su emery e flint; serie `gabbro`
 verde sui due firmware; nessun difetto aperto segnalato dai tester. **Gate della release**: prova 5.2 superata e domanda 15 soddisfatta
 (conferma di un tester oppure attesa scaduta).
+→ 26/12/2026 (S22): le due condizioni sui tester cadono (D242, D245); resta la prova 5.2, da chiedere all'utente.
 
 **Che cosa resta dichiarato anche dopo**: resa del vetro e dei colori, leggibilità al bordo, tempi di sync e di memoria,
 consumo, pagina con un Round 2 vero collegato. Solo un tester o un orologio possono chiuderli.
+→ 26/12/2026 (S22): senza tester questi punti restano aperti anche all'uscita.
 
 ## 5. Decisioni che servono dall'utente
 
 Tre appuntamenti: **subito** (domande 1–7), **a fine blocco 1** (la prova 1.6 e le domande 8–11, prima del blocco 2), **a fine blocco 3** (domande 12–16: la 12 per i tester, la 13 e la 14 prima del blocco 4, la 15 e la 16 prima del blocco 5). Commit, push e release si chiedono ogni volta, a parte.
+
+→ **26/12/2026 (S22): risposte dell'utente alle domande 9 e 11–16** (testo intero in `galleria-s22-round2-ora.md` §1.1). Con queste tutte le
+domande del piano sono chiuse. I numeri sono quelli delle domande qui sotto, non quelli del messaggio dell'utente:
+
+| Domanda | Risposta, parole dell'utente | Decisione |
+|---|---|---|
+| 9, quante disposizioni | (a): «tutti e tre le disposizioni» | **D238** |
+| 11 (a), cambio di fuso | no: «non aggiornare subito dopo cambio di fuso se al massimo bisognerà aspettare 1 minuto.» Resta `MINUTE_UNIT` | **D240** |
+| 11 (b), dati di settembre | sì: «togli conversione dei dati di inizio settembre.» | **D239** |
+| 12, tester | (b): «nessun messaggio; i test su round 2 li facciamo solo da emulatore»; cadono i passi 3.6 e 4.7 | **D242** |
+| 13, due orologi sullo stesso telefono | (a): «ogni foto vale per l'orologio a cui è stato aggiunto»; blocco 4 | **D243** |
+| 14, avviso «si avvia lentamente» | (a): «rimuoviamo avviso»; blocco 4 | **D244** |
+| 15, Round 2 provato solo in emulatore | «vedi risposta 6 facciamo test solo su emulatore»: esce così, senza attendere tester | **D245** |
+| 16, foto degli screenshot | (a): le due demo CC0; blocco 5 | **D246** |
+
+Fuori dalle domande, nello stesso messaggio: commit e push in un secondo momento (**D241**, precisa la domanda 8) e «uscirà tutto in un blocco
+solo la 1.4.0» (**D247**).
+
+**Letture dell'orchestratore, da confermare con l'utente**:
+- in D245 «risposta 6» è letta come la risposta sui tester (D242);
+- D245 vale per il Round 2: la dichiarazione «tested only in the emulator» nella scheda resta, e la prova 5.2 sul Pebble Time 2 si chiede
+  nel blocco 5;
+- «vedremo in un secondo momento» riguarda quando unire `round2` in `main`;
+- «decideremo in un secondo momento per entrambe» riguarda le due domande dell'aspetto per foto (`galleria-af-aspetto-per-foto.md` §7).
+
+→ **27/12/2026 (S23): risposte dell'utente ai dubbi lasciati da S22**, parole sue:
+
+| Dubbio | Risposta | Decisione |
+|---|---|---|
+| tester, Round 2 solo in emulatore | «ti confermo che non useremo tester solo test su emulatore» | **D260** (conferma D242 e D245) |
+| quando unire `round2` in `main` | «quando abbiamo finito questi blocchi uniamo tutto a main» | **D261**: a blocchi finiti, quando lo chiede lui |
+| anteprima delle foto già salvate | «per l'anteprima delle foto va bene così come è» | **D262**: resta D213 |
+
+Senza risposta, e non blocca: il bordo di contrasto foto per foto, che oggi è generale e resta così. La prova 5.2 sul Pebble Time 2 si chiede
+nel blocco 5.
+
+Resta da decidere il numero di una correzione urgente.
 
 → **24/12/2026 (S20): risposte dell'utente alle domande 1–7** (testo intero in `galleria-s20-base-nuova-120.md` §1):
 
@@ -422,6 +519,7 @@ domande**. Che cosa ne è (testo intero in `galleria-s21-round2.md` §1; l'utent
     (b) togliere la conversione dei dati di settembre (≈ 0,5 KB), solo dopo aver letto `schema=2` nel log del tuo orologio.
     → 25/12/2026 (S20): dopo la reinstallazione il file dei dati sul tuo orologio è nuovo (`schema=0` all'avvio, poi scritto con lo
     schema 2 al primo salvataggio): lì non ci sono più dati di settembre da convertire. La domanda resta aperta.
+    → 26/12/2026 (S22): risposto: (a) no, **D240**; (b) sì, **D239**. Nessuna versione pubblicata ha mai scritto quei dati.
 
 **Dal blocco 3 in poi**
 
@@ -452,7 +550,7 @@ Dedotto da guida e sorgenti, **mai provato**; decide l'utente.
 |---|---|
 | Proposta (b) di S17, manifest v2 | **assorbita** dal blocco 1 (D182) |
 | Proposta (d) di S17, togliere il 4.17; D169, build di riserva | **assorbite** dal blocco 1 (D181) |
-| Proposta (c) di S17, `MINUTE_UNIT \| HOUR_UNIT` | domanda 11, nel blocco 3 |
+| Proposta (c) di S17, `MINUTE_UNIT \| HOUR_UNIT` | domanda 11, nel blocco 3 → 26/12/2026 (S22): **scartata** dall'utente (D240) |
 | D154, prova su un firmware recente; prova della 1.1.0 sull'orologio | **assorbite** dalla prova 1.6; in emulatore la 1.1.0 parte sulla 4.48.3 |
 | D158, che cosa cancella «rimuovi e reinstalla» | si osserva nella prova 1.6 |
 | D28, heap di «Ora grande» sotto 38 KB | domanda 7 |
@@ -476,9 +574,9 @@ Dedotto da guida e sorgenti, **mai provato**; decide l'utente.
 | Heap o tempo di disegno insufficienti sul Round 2 | passo 1.9 e blocco 2 | sonda per prima, tempi sul Time 2; riserve nell'ordine: framebuffer, solo la fascia in RAM (≈ 17 KB in meno), 16 colori per ultimi e solo dopo averne parlato con l'utente |
 | Il formato 3 e la tabella del cerchio diventano permanenti con la release | blocco 2 | definizione esatta nella specifica, generatore unico con `--check`, test byte-esatto fra C, Python e JS |
 | Regressione su emery e flint toccando file pubblicati | blocchi 2–4 | codice nuovo sotto `PBL_ROUND`, 72 scatti e 12 flussi a ogni blocco, foto identiche al byte |
-| Difetti visibili solo sull'orologio vero | blocchi 3–5 | build di robustezza, tester, dichiarazione nello store, 1.2.0 come base sana |
-| Nessun tester risponde | blocco 5 | attesa massima fissata, poi si esce dichiarandolo |
-| Lavoro lungo senza commit, come S17 | blocchi 2–5 | permesso di commit sul ramo (domanda 8) |
+| Difetti visibili solo sull'orologio vero | blocchi 3–5 | build di robustezza, tester, dichiarazione nello store, 1.2.0 come base sana → 26/12/2026 (S22): senza tester (D242) |
+| Nessun tester risponde | blocco 5 | attesa massima fissata, poi si esce dichiarandolo → 26/12/2026 (S22): non si pone più, niente tester (D242, D245) |
+| Lavoro lungo senza commit, come S17 | blocchi 2–5 | permesso di commit sul ramo (domanda 8) → 26/12/2026 (S22): **di nuovo vivo**, i commit sono rinviati (D241); copia dell'albero di lavoro fuori dal repo a fine blocco (D258) → 27/12/2026 (S23): vale ancora, ora per due blocchi (3 e 4); copia nuova (D274) |
 | Un SDK nuovo esce durante i lavori | tutti | versioni fissate in CI e in `setup-env.sh`; lo si adotta per scelta, dopo la release in corso |
 
 ## 9. Come è stato fatto questo piano
