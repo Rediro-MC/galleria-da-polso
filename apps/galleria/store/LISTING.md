@@ -66,17 +66,22 @@
 > **Stato al 27/12/2026 (S24, blocco 5)**: i testi della **1.4.0** sono **pronti e non ancora online** (**D283**): descrizione in §2.3 = `store/description.txt`, note in
 > §3.S24. `round2` è unito a `main` (D261, D278); si esce senza la prova sul telefono (**D279**), quindi nessun testo dice «tested on». Con la release partono anche 12 screenshot
 > (**D281**, **D282**). Procedura: `PUBLISH.md`, «Dal blocco 5 (S24): release 1.4.0»; l'esito starà nel record in testa a quel file. Fino ad allora online c'è la 1.2.0.
+>
+> **Stato al 27/12/2026 sera (S24)**: la **1.4.0 è pubblicata** dalle **20:17 locali** (record completo in testa a `PUBLISH.md`), su richiesta dell'utente e senza la
+> prova sul telefono (D278, D279). La **descrizione online è quella di §2.3** = `store/description.txt` (**1.072 caratteri**), caricata alle 20:18 con `pebble
+> app-update`; le note sono in §3.S24; online ci sono i **12 screenshot** di `store/`, i tre flint nuovi compresi. Titolo e icone invariati. Il testo della 1.2.0 (§2.2) è
+> storia. La prova con l'app dello store spetta all'utente: esito non ancora noto. Nessun Round 2 vero è mai stato provato.
 
 ## 1. Identità dell'app
 
 | Campo | Valore | Fonte |
 |---|---|---|
-| Nome nello store | **Galleria** dalla **0.4.0** (decisione **D42** di S11, 06/09/2026: si rinomina con il `PATCH` di `PUBLISH.md` §0/§0.1, `--form-string "title=Galleria"`). **Online «Galleria»** (verificato sull'API pubblica il 19/09/2026: rinominata **dall'utente dalla dashboard** fra il 18/09 e il 19/09, non con il `PATCH`, che è stato eseguito **due volte per la sola descrizione**: la sera del **19/09/2026** e il **20/09/2026** con la 1.0.0, `PUBLISH.md` §0.1; → una terza il **24/12/2026** con la 1.1.0; la descrizione della 1.2.0 è andata la notte dello stesso giorno con `pebble app-update --name Galleria`). Il nome era stato messo da `--name` alla creazione | spec S9 §2 e `galleria-s11-lingue-es-pt.md` D42; `--name` è efficace **solo alla creazione** (`publish.py:806`, `:814`; `PUBLISH.md`, campo *name* e §9), quindi il nome si cambia solo via API/dashboard (`PUBLISH.md` §0) |
+| Nome nello store | **Galleria** dalla **0.4.0** (decisione **D42** di S11, 06/09/2026: si rinomina con il `PATCH` di `PUBLISH.md` §0/§0.1, `--form-string "title=Galleria"`). **Online «Galleria»** (verificato sull'API pubblica il 19/09/2026: rinominata **dall'utente dalla dashboard** fra il 18/09 e il 19/09, non con il `PATCH`, che è stato eseguito **due volte per la sola descrizione**: la sera del **19/09/2026** e il **20/09/2026** con la 1.0.0, `PUBLISH.md` §0.1; → una terza il **24/12/2026** con la 1.1.0; la descrizione della 1.2.0 è andata la notte dello stesso giorno con `pebble app-update --name Galleria`; → 27/12/2026, S24: così anche quella della 1.4.0). Il nome era stato messo da `--name` alla creazione | spec S9 §2 e `galleria-s11-lingue-es-pt.md` D42; `--name` è efficace **solo alla creazione** (`publish.py:806`, `:814`; `PUBLISH.md`, campo *name* e §9), quindi il nome si cambia solo via API/dashboard (`PUBLISH.md` §0) |
 | Nome sull'orologio | **Galleria** (`displayName`) | `package.json` → `pebble.displayName` |
 | Tipo | **watchface** (dedotto dal `.pbw`, non si dichiara) | `package.json` → `pebble.watchapp.watchface = true`; `PUBLISH.md`, campo *type* |
 | Categoria | **nessuna**: per una watchface la CLI non chiede e non invia il campo | `PUBLISH.md`, campo *category* (`publish.py:777-779`, `848`) — sul portale Rebble la categoria è richiesta per le app, non per le watchface |
-| Piattaforme | **Pebble Time 2** (`emery`, 200×228, 64 colori) e **Pebble 2 Duo** (`flint`, 144×168 B/N). → 27/12/2026 (S24): con la **1.4.0**, non ancora pubblicata, anche **Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori), provato solo in emulatore (D242, D260) | `package.json` → `targetPlatforms`; `docs/design/galleria.md` §1 e §3.3 |
-| Versione | → 27/12/2026 (S24): pronta la **1.4.0**, non ancora pubblicata (D223, D247, D278). Online: **1.2.0** — **pubblicata il 24/12/2026 alle 23:36** (record in testa a `PUBLISH.md`; S20: permessi nuovi di Pebble, manifest 2 con il solo `Health`; watchface e funzioni invariate; D186, D194, D204). **1.1.0** — **pubblicata il 24/12/2026 alle 14:17** (S18: mese in lingua automatica, impostazioni con un telefono nuovo, eventi della batteria, testi di aiuto; PebbleOS ≥ 4.44.3, D168; numero scelto dall'utente, D171). **1.0.0** — **pubblicata il 20/09/2026** (00:14 locali; API `published_date` 2026-09-19T22:14 UTC; commit `dd628c0`, tag `v1.0.0`) — S14: «Ora in basso», intervalli 6 h e 12 h, contorno di contrasto dal 15 %, «Ottimizza» spuntata di serie, via le frecce del font (D136–D141). Già pubblicate: la **0.4.0** il **18/09/2026** (tag `v0.4.0`; beta: spagnolo e portoghese di S11 **più** la pagina delle impostazioni rifatta — S12 anteprima, UX-1/UX-2/UX-3); la **0.1.0** (prima release, beta, decisione **U7**, tag `v0.1.0-beta`) e la **0.2.0** (multilingua en/it/de/fr, tag `v0.2.0`), queste due il 05/09/2026. La **0.3.0 non è mai stata pubblicata** (D126 di UX-4): ne resta solo il testo delle release notes in §3.1 — il file `store/release_notes_0.3.0.txt` è uscito dal repo il 17/09/2026 e il `.pbw` storico non è più in `build_s8/` | `package.json` → `version` = `1.4.0` sul ramo `round2` (D223, in lavorazione) e `1.3.0` su `main` (D222): nessuna delle due è pubblicata, e uscirà solo la 1.4.0 (D247) (→ 27/12/2026, S24: `1.4.0` anche su `main`, dopo l'unione); quella online è `1.2.0`, dal 24/12/2026, S20, commit `7b88741`; `1.1.0` dal 22/11/2026, committato il 24/12/2026 con `27fbced`; `1.0.0` con il commit `dd628c0`, 20/09/2026; 0.4.0 dal 14/09, 0.3.0 solo nel repo dal 06/09, 0.1.0 il 05/09; il `1.0.0` di prima del 05/09 veniva dal commit iniziale `9afe0f0` del 30/08/2026 ed è stato portato a 0.1.0 da `87a4562`) |
+| Piattaforme | **Pebble Time 2** (`emery`, 200×228, 64 colori), **Pebble 2 Duo** (`flint`, 144×168 B/N) e, dalla **1.4.0** (27/12/2026), **Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori), provato solo in emulatore (D242, D260) | `package.json` → `targetPlatforms`; `docs/design/galleria.md` §1 e §3.3 |
+| Versione | Online: **1.4.0** — **pubblicata il 27/12/2026 alle 20:17** (record in testa a `PUBLISH.md`; aspetto dell'ora foto per foto, Pebble Round 2, pagina nuova; D223, D247, D278, D279). La **1.3.0** non è mai uscita da sola (D247). **1.2.0** — **pubblicata il 24/12/2026 alle 23:36** (record in testa a `PUBLISH.md`; S20: permessi nuovi di Pebble, manifest 2 con il solo `Health`; watchface e funzioni invariate; D186, D194, D204). **1.1.0** — **pubblicata il 24/12/2026 alle 14:17** (S18: mese in lingua automatica, impostazioni con un telefono nuovo, eventi della batteria, testi di aiuto; PebbleOS ≥ 4.44.3, D168; numero scelto dall'utente, D171). **1.0.0** — **pubblicata il 20/09/2026** (00:14 locali; API `published_date` 2026-09-19T22:14 UTC; commit `dd628c0`, tag `v1.0.0`) — S14: «Ora in basso», intervalli 6 h e 12 h, contorno di contrasto dal 15 %, «Ottimizza» spuntata di serie, via le frecce del font (D136–D141). Già pubblicate: la **0.4.0** il **18/09/2026** (tag `v0.4.0`; beta: spagnolo e portoghese di S11 **più** la pagina delle impostazioni rifatta — S12 anteprima, UX-1/UX-2/UX-3); la **0.1.0** (prima release, beta, decisione **U7**, tag `v0.1.0-beta`) e la **0.2.0** (multilingua en/it/de/fr, tag `v0.2.0`), queste due il 05/09/2026. La **0.3.0 non è mai stata pubblicata** (D126 di UX-4): ne resta solo il testo delle release notes in §3.1 — il file `store/release_notes_0.3.0.txt` è uscito dal repo il 17/09/2026 e il `.pbw` storico non è più in `build_s8/` | `package.json` → `version` = `1.4.0` sul ramo `round2` (D223, in lavorazione) e `1.3.0` su `main` (D222): nessuna delle due è pubblicata, e uscirà solo la 1.4.0 (D247) (→ 27/12/2026, S24: `1.4.0` anche su `main`, dopo l'unione; pubblicata lo stesso giorno, tag `v1.4.0` su `2e48dc8`); quella online fino al 27/12/2026 era `1.2.0`, dal 24/12/2026, S20, commit `7b88741`; `1.1.0` dal 22/11/2026, committato il 24/12/2026 con `27fbced`; `1.0.0` con il commit `dd628c0`, 20/09/2026; 0.4.0 dal 14/09, 0.3.0 solo nel repo dal 06/09, 0.1.0 il 05/09; il `1.0.0` di prima del 05/09 veniva dal commit iniziale `9afe0f0` del 30/08/2026 ed è stato portato a 0.1.0 da `87a4562`) |
 | UUID | `6f2dd646-a76a-44ff-8719-b012d04c79a4` (minuscolo, immutabile) | `package.json` → `pebble.uuid` |
 | Autore | **Rediro** — decisione **U2** presa il 05/09/2026 (nickname GitHub) | `package.json` → `"author": "Rediro"` (finisce in `companyName` del `.pbw` alla prima ricompilazione); nello store resta probabile che compaia il nome dell'account developer (`PUBLISH.md`, *uncertainties*) |
 | Sorgente (`--source`) | `https://github.com/Rediro-MC/galleria-da-polso` — decisione **U4**: il repo viene **reso pubblico** (codice MIT), quindi si passa l'URL esplicito | spec §7 U4; `publish.py:808`, `:817`; `PUBLISH.md`, campo *source* e §6 |
@@ -88,13 +93,14 @@
 
 > → **24/12/2026 notte (S20)**: il testo **online e da incollare è quello della 1.2.0, in §2.2** (= `store/description.txt`).
 > → **27/12/2026 (S24)**: online c'è ancora quello di §2.2, ma `store/description.txt` porta ora il testo della **1.4.0** (**§2.3**), da caricare dopo il suo publish.
+> → **27/12/2026 (S24), 20:18**: il testo **online è quello della 1.4.0, in §2.3** (= `store/description.txt`).
 >
 > → **24/12/2026 (S18)**: quello della **1.1.0** è in §2.1, online fino alla notte dello stesso giorno. Qui sotto
 > resta, come **storia**, quello della **1.0.0**, online dal 20/09 al 24/12/2026: le note che seguono parlano di quello.
 
 > **Riscritta il 20/09/2026 per la 1.0.0** (commit `dd628c0`): **827 caratteri** ASCII (`wc -m store/description.txt` = 828 con il newline finale), **online dal 20/09/2026** con il `PATCH` di `PUBLISH.md` §0.1 (HTTP 200) — **oltre** gli **800** chiesti dall'utente per la 0.4.0, che lo store ha comunque accettato (il suo tetto reale non è noto, riquadro qui sotto). Rispetto al testo della 0.4.0 (794 caratteri, online dalla sera del 19/09/2026) cambiano tre cose, tutte della **1.0.0**, +33 caratteri in tutto: (1) «Two layouts: time with steps, battery and date, or time only» → «**Three layouts: time on top or at the bottom**, with steps, battery and date, or time only» (**S14/D136**); (2) «shake for the next one» → «**or** shake for the next one» (ritocco di forma); (3) «**Beta 0.4.0**» → «**Version 1.0.0**» (numero di versione scelto dall'utente il 20/09/2026); `diff` con 3 righe cambiate su 9. Il resto di questa nota è la storia del testo fino alla 0.4.0, **riscritto il 06/09/2026** (allora per la 0.3.0, che non è mai uscita; per D126 il testo era destinato alla **0.4.0**, uscita il 18/09/2026 **senza** quel testo, mandato poi la **sera del 19/09/2026**): allora **794 caratteri**, sotto il tetto di **800** chiesto dall'utente. Rispetto alla stesura corta del 05/09 (789 caratteri, online dalle 23:27 di quel giorno, `PUBLISH.md` §0; al 19/09/2026, prima del `PATCH`, online c'era quel testo senza il prefisso «Beta 0.2.0, »: **777 caratteri**) cambiano quattro cose, tutte volute: (1) «**Designed for Pebble Time 2 (colour display); also runs on Pebble 2 Duo**» nel primo capoverso al posto della riga piatta «Pebble Time 2 and Pebble 2 Duo» del terzo; (2) «Photo upload tested on Android **and iPhone**» (prova del 06/09, `galleria-s8-risultati.md` §S8b); (3) «Settings page in English, Italian, German, French, **Spanish and Portuguese**»; (4) «**Beta 0.4.0**» (era «Beta 0.3.0» fino al 14/09: D126, unica modifica di UX-4 al testo — *variante minima*, `diff` con la sola riga 9 cambiata). Per far posto: «Pick and crop them on your phone» → «Crop them on the phone», «a shake skips to the next one» → «shake for the next one», «4 styles (solid, transparent, 3D)» → «4 digit styles», «PebbleOS 4.32 or newer» → «PebbleOS 4.32+», «Remove Galleria and install it again» → «Remove and reinstall Galleria».
 >
-> ⚠️ La descrizione **non si aggiorna con `pebble publish`** (→ 24/12/2026, S20: dal pebble-tool 5.5.1 c'è `pebble app-update`, che ha caricato la descrizione della 1.2.0: `PUBLISH.md`, «Dal blocco 1 (S20)») (`PUBLISH.md` §9): si manda con il `PATCH` multipart di `PUBLISH.md` §0 — **lo stesso comando che porta `title=Galleria`** (D42; il nome è già online, verificato sull'API il 19/09/2026, §1) — oppure si incolla in dashboard (https://appstore-api.repebble.com/dashboard). La release **1.0.0** è uscita il **20/09/2026** (00:14 locali) e **dallo stesso giorno** online c'è il testo di §2 = `store/description.txt` (**827 caratteri**, secondo `PATCH` di `PUBLISH.md` §0.1 **eseguito**, HTTP 200); dalla sera del **19/09/2026** c'era quello della 0.4.0 (**794 caratteri**) e prima ancora quello della 0.2.0, 777 caratteri (nota di testa del documento e blockquote qui sopra). → **24/12/2026**: online il testo della **1.1.0** (§2.1, **887 caratteri**, terzo `PATCH`, HTTP 200) e, dalle 23:40, quello della **1.2.0** (§2.2, **941 caratteri**, con `pebble app-update`).
+> ⚠️ La descrizione **non si aggiorna con `pebble publish`** (→ 24/12/2026, S20: dal pebble-tool 5.5.1 c'è `pebble app-update`, che ha caricato la descrizione della 1.2.0: `PUBLISH.md`, «Dal blocco 1 (S20)») (`PUBLISH.md` §9): si manda con il `PATCH` multipart di `PUBLISH.md` §0 — **lo stesso comando che porta `title=Galleria`** (D42; il nome è già online, verificato sull'API il 19/09/2026, §1) — oppure si incolla in dashboard (https://appstore-api.repebble.com/dashboard). La release **1.0.0** è uscita il **20/09/2026** (00:14 locali) e **dallo stesso giorno** online c'è il testo di §2 = `store/description.txt` (**827 caratteri**, secondo `PATCH` di `PUBLISH.md` §0.1 **eseguito**, HTTP 200); dalla sera del **19/09/2026** c'era quello della 0.4.0 (**794 caratteri**) e prima ancora quello della 0.2.0, 777 caratteri (nota di testa del documento e blockquote qui sopra). → **24/12/2026**: online il testo della **1.1.0** (§2.1, **887 caratteri**, terzo `PATCH`, HTTP 200) e, dalle 23:40, quello della **1.2.0** (§2.2, **941 caratteri**, con `pebble app-update`). → **27/12/2026**: dalle 20:18 quello della **1.4.0** (§2.3, **1.072 caratteri**, con `pebble app-update`).
 
 Lo store **non è localizzato**: un solo testo in inglese (la riga italiana della prima stesura è
 caduta con la riscrittura corta). **827 caratteri** (testo della **1.0.0**, online dal 20/09 al 24/12/2026; in
@@ -107,7 +113,7 @@ licenza.
 > campo *description* e *uncertainties*). L'unico numero pubblicato è **1.600 caratteri** nella documentazione
 > **Rebble** ("preparing a submission"), quindi indicativo. L'unico tetto mai fissato è quello chiesto
 > dall'utente per la **0.4.0**: **800 caratteri**; il testo della **1.0.0** ne usava **827** (`PATCH` del
-> **20/09/2026**, HTTP 200) e quello della **1.1.0** ne usa **887** (`PATCH` del **24/12/2026**, HTTP 200), quello della **1.2.0** **941** (`pebble app-update`, 24/12/2026): accettati, quindi il tetto reale
+> **20/09/2026**, HTTP 200) e quello della **1.1.0** ne usa **887** (`PATCH` del **24/12/2026**, HTTP 200), quello della **1.2.0** **941** (`pebble app-update`, 24/12/2026), quello della **1.4.0** **1.072** (`pebble app-update`, 27/12/2026): accettati, quindi il tetto reale
 > continua a non essere noto. Anche gli accenti sono evitati (il multipart va in UTF-8, ma il comportamento
 > del server non è provato).
 
@@ -126,12 +132,12 @@ Version 1.0.0, open source (MIT): github.com/Rediro-MC/galleria-da-polso. Fonts:
 Lo stesso testo **era** in **`store/description.txt`** fino al 24/12/2026 (oggi nel repo si rilegge con
 `git show d92b88d:apps/galleria/store/description.txt`). Il file è quello che manda il `PATCH` di `PUBLISH.md` §0
 (`--form-string "description=$(cat store/description.txt)"`; alla prima pubblicazione era il
-`--description` del comando di §6) e deve restare byte-identico al blocco del testo **online**, oggi §2.2:
+`--description` del comando di §6) e deve restare byte-identico al blocco del testo **online**, oggi §2.3 (fino al 27/12/2026 §2.2):
 `wc -m store/description.txt` per ricontrollare la lunghezza (tetto chiesto dall'utente per la **0.4.0**: **800 caratteri** — il testo della **1.0.0**
 ne usa **827**: lo store non ha un tetto noto e ha accettato il `PATCH`).
 Verificato il **20/09/2026**: il blocco qui sopra e `store/description.txt` di allora erano byte-identici
 (**828** caratteri con il newline finale, **827** senza; tutto ASCII, nessuna virgoletta doppia).
-→ 27/12/2026 (S24): il file ora è identico al blocco di **§2.3**, il testo della 1.4.0 da caricare; online c'è ancora quello di §2.2.
+→ 27/12/2026 (S24): il file ora è identico al blocco di **§2.3**, il testo della 1.4.0 da caricare; online c'è ancora quello di §2.2. → caricato lo stesso giorno alle 20:18.
 
 ### 2.1 Testo della 1.1.0 — **online il 24/12/2026, fino alle 23:40**
 
@@ -166,7 +172,7 @@ Supera di 87 gli 800 caratteri chiesti dall'utente per la 0.4.0 e sta sotto i 1.
 dello store non è noto. Riserve sul testo («pick another watchface» non dice il limite dei 30 s; «tested on Android and
 iPhone» vale per le versioni precedenti): `PUBLISH.md`, «Da sapere sui testi prima di pubblicarli».
 
-### 2.2 Testo della 1.2.0 — **online dal 24/12/2026 (23:40 locali)**
+### 2.2 Testo della 1.2.0 — **online dal 24/12/2026 (23:40 locali) al 27/12/2026 (20:18 locali)**
 
 ```text
 Your photos as the watchface. Designed for Pebble Time 2 (colour display); also runs on Pebble 2 Duo. Crop them on the phone: up to 12 rotate on the watch, or shake for the next one.
@@ -206,7 +212,10 @@ la **variante B** finché l'utente non chiede di cambiarla: è una modifica pubb
 Supera di 141 gli 800 caratteri chiesti dall'utente per la 0.4.0 e di 54 il testo della 1.1.0 (887); lo store l'ha accettato. Resta
 sotto i 1.600 della documentazione Rebble. Il tetto vero dello store non è noto.
 
-### 2.3 Testo della 1.4.0 — **da caricare con `pebble app-update` dopo il publish della 1.4.0**
+### 2.3 Testo della 1.4.0 — **online dal 27/12/2026 (20:18 locali)**
+
+Caricato alle 20:18:23, dopo il publish, con `pebble app-update --name Galleria`; online identico al file. Nell'API la descrizione della sola voce `gabbro` di `hardware_platforms`
+è **vuota**: non si vede né sulla pagina web né, da quanto si legge nel suo sorgente, nell'app Pebble, e si lascia così (**D286**; record in testa a `PUBLISH.md`).
 
 ```text
 Your photos as the watchface. Designed for Pebble Time 2 (colour display); also runs on Pebble 2 Duo and on Pebble Round 2 (Round 2 tested only in the emulator). Crop them on the phone: up to 12 rotate on the watch, or shake for the next one.
@@ -236,6 +245,7 @@ Rispetto alla 1.2.0 cambiano tre righe su nove (+131 caratteri):
 
 Le alternative scartate sono fuori dal repo, in `~/galleria-gate/s24-2026-12-27/wf/testi/ALTERNATIVE.md`. Resta sotto i 1.600 caratteri della documentazione Rebble; il tetto
 vero dello store non è noto; il 05/09/2026, alla creazione dell'app (0.1.0), ne ha accettato uno di 1.493.
+→ 27/12/2026 (S24): accettato anche questo, di 1.072.
 
 ### Alternativa per l'utente: la variante «con anteprima» (798 caratteri)
 
@@ -245,7 +255,7 @@ vero dello store non è noto; il 05/09/2026, alla creazione dell'app (0.1.0), ne
 > layouts: time on top or at the bottom» e «Version 1.0.0»; dal **24/12/2026** quello della **1.1.0**, §2.1, e poi della **1.2.0**, §2.2). Il blocco qui sotto è fermo al **14/09/2026**:
 > dell'idea resta solo la frase sull'anteprima, che nel testo in vigore continua a non esserci. Resta qui
 > perché è l'unica alternativa preparata e l'utente può riprenderla senza rifare il lavoro: va però riportata
-> **sul testo in vigore** (§2.2) prima di incollarla in `store/description.txt` e in quel blocco, aggiungendo a
+> **sul testo in vigore** (§2.2; → 27/12/2026, S24: §2.3) prima di incollarla in `store/description.txt` e in quel blocco, aggiungendo a
 > §5 la riga di fonte indicata sotto.
 
 La novità più visibile della 0.4.0 — l'**anteprima della watchface dentro la pagina** — nel testo minimo
@@ -290,6 +300,7 @@ scrivere la frase per esteso, invece di vivere con 2 caratteri di margine.
 > foto sono **CC0** e l'attribuzione non è obbligatoria — gli autori stanno in §4, in `README.md`
 > §Licenze e in `resources/photos/README.md`. Quel testo non esiste più: in vigore è quello corto di
 > §2.2 = `store/description.txt` (**941 caratteri**, 1.2.0): i conti su 1.500/1.600 caratteri sono solo storia.
+> → 27/12/2026 (S24): in vigore è quello di §2.3 (**1.072 caratteri**, 1.4.0).
 
 ## 3. Release notes
 
@@ -301,7 +312,7 @@ Sono l'**unico campo testuale che si aggiorna a ogni release** dalla CLI (`PUBLI
 > Restano valide le regole di forma: ASCII puro, nessuna virgoletta doppia, poche righe (5–6 finora),
 > `wc -m` annotato.
 
-### 3.S24 Release notes 1.4.0 (AF, S21–S23: aspetto per foto, Pebble Round 2, due orologi) — **da pubblicare con la 1.4.0**
+### 3.S24 Release notes 1.4.0 (AF, S21–S23: aspetto per foto, Pebble Round 2, due orologi) — **pubblicate con la 1.4.0 il 27/12/2026 (20:17 locali)**
 
 ```text
 Galleria 1.4.0 - runs on Pebble Round 2 (tested only in the emulator), and each photo can have its own clock look.
@@ -312,6 +323,7 @@ Galleria 1.4.0 - runs on Pebble Round 2 (tested only in the emulator), and each 
 - Needs PebbleOS 4.44.3 or newer, as before.
 ```
 
+Online nell'API pubblica identiche al file (senza il newline finale); record della release in testa a `PUBLISH.md`.
 Copia in **`store/release_notes_1.4.0.txt`** (i due blocchi devono restare byte-identici; verificato il 27/12/2026 con `cmp`): **748 caratteri**, **749** con il newline
 finale, **6 righe**, tutto ASCII, nessuna virgoletta doppia.
 
@@ -575,7 +587,7 @@ Da tenere nella descrizione (ultima riga) e, per esteso, qui e nel `README.md` d
 
 ## 5. Affermazione → fonte
 
-Ogni riga è una cosa che il **listing** dichiara **oggi**: una frase della descrizione (§2.2), una riga delle release
+Ogni riga è una cosa che il **listing** dichiara **oggi**: una frase della descrizione (§2.3; fino al 27/12/2026 §2.2), una riga delle release
 notes (§3) oppure un campo dell'identità (§1 — sono di questo tipo solo le righe 1 e 30, che il testo non scrive).
 Le righe con ⚠️ dipendono da un lavoro non ancora chiuso.
 I numeri di riga della config page si spostano a **ogni** intervento sulla pagina (P5 e R13 l'hanno fatto il 05/09,
@@ -593,6 +605,7 @@ seguono tengono i numeri di allora. Le righe marcate **1.1.0** e **1.2.0** valgo
 di nuovo e qui **non** sono stati riportati: si ricontrollano nel blocco 5, insieme ai testi della 1.4.0.
 → **27/12/2026 (S24)**: aggiunte in fondo alla tabella le righe **33–41**, con le frasi nuove della **1.4.0** e i numeri di riga di oggi, verificati uno per uno. I numeri delle righe **vecchie** non sono
 stati riportati: per quelle vale l'identificatore scritto accanto.
+→ **27/12/2026 (S24)**: la 1.4.0 è **pubblicata** dalle 20:17: dove le righe della tabella la dicono «non pubblicata», o dicono che online c'è la 1.2.0, è storia.
 ⚠️ **19/09/2026 (S14)**: i numeri si sono spostati un'altra volta. In `page.js` sono scesi di **~20 righe** (via le
 due frecce del font e le loro funzioni, D137: `photosCap` 414 → **394**, `UNAVAIL`/`applyUnavailable()` 201/203 →
 **192/194**, `footerLabels()` 554 → **535**, `#s_style_hint`/`#styleFlintHelp` 230/233 → **221/224**,
@@ -661,10 +674,10 @@ altrimenti).
 | 27 | Release notes: provata su un **Pebble Time 2 con PebbleOS 4.36.2** | `docs/design/galleria-s8-risultati.md` §«Ambiente del test» (PT2, PebbleOS v4.36.2, board obelix) |
 | 28 | Release notes **della 0.1.0**: il build **Pebble 2 Duo** è controllato **solo in emulatore** e **iOS non è provato** | `PIANO.md` §7 (O11 non fatto: «da vedere sul Pebble 2 Duo vero»); `docs/design/galleria-s8-risultati.md` (ambiente del test: un solo orologio, PT2). ⚠️ **Storia, non stato di oggi**: le note 0.1.0 restano visibili nello store e dicono «iOS is untested», mentre la descrizione dice «tested on Android and iPhone» (riga 20, prova del 06/09). Sulla stessa pagina le due frasi si contraddicono (**dal 20/09/2026** lo store mostra la descrizione di §2, **827 caratteri**, e le note della **1.0.0**; §3.S14 e nota di testa): → dal 24/12/2026 mostra la descrizione di §2.1 e le note della **1.1.0**, §3.S18, e dalla notte dello stesso giorno quelle della **1.2.0**, §2.2 e §3.S20, dove la descrizione non parla più di telefoni: **le note dell'ultima release e la descrizione sono il testo che vale**, le 0.1.0 sono l'archivio della prima release. Il Pebble 2 Duo resta non provato su orologio vero |
 | 29 | Release notes: durante il caricamento un **contatore delle foto** è visibile **sullo schermo** (0.2.0: **icona di sincronizzazione + «k/n»**, senza parole — D32, `src/c/ui_time.c` `prv_draw_sync_icon`, arco 40°–335° + punta su `GPath` statico) | `src/c/ui_time.h:56-62` (contratto di `ui_time_set_sync_progress`: icona di sincronizzazione + «index/count» al posto di passi/icona BT nel layout A, icona + «k/n» nella fascia MM in B); `src/c/ui_time.c:696` (`prv_draw_sync_icon`, arco + punta su `GPath` statico), `:1195-1197` (`snprintf(s_sync_buf, …, "%u/%u")`, `"%u"` senza totale: da S10/D32 **la parola «Foto» non c'è più**), `:869-873` (icona + «k/n» nella riga info del layout A), `:835-841` (**U8/R10**: lo stesso contatore nella fascia dinamica del **layout B**, `MODE_B_SPRITE`), `:465-467` (ridisegno al cambio layout / fine Quick View) e `:1206-1210` (`index` 0 → la fascia ridisegnata lo cancella); `src/c/sync_proto.h:35-36` (R01, 05/09: le foto saltate contano, il contatore arriva a `n/n`) |
-| 30 | Nome dello store **«Galleria»** (era «Galleria for Pebble»), versione **1.2.0** dal 24/12/2026 (prima release **0.1.0**, poi **0.2.0**, **0.4.0**, **1.0.0** e **1.1.0**) | spec S9 §2; `package.json` (`displayName` «Galleria», `version` **1.2.0** dal 24/12/2026, S20/D194, al commit `7b88741`; nei sorgenti, dal 26/12/2026, **1.3.0** su `main` (D222) e **1.4.0** sul ramo `round2` (D223), non pubblicate: uscirà solo la 1.4.0, D247; **1.1.0** dal 22/11/2026, D171; **1.0.0** con il commit `dd628c0` del 20/09/2026), decisione **U7** del 05/09/2026 per la 0.1.0, **D38** (S10) per la 0.2.0, **D42** (S11) per il nome, **D126** (UX-4) per la 0.4.0 al posto della 0.3.0 mai uscita e **S14** per la **1.0.0** del 20/09/2026 (il numero l'ha scelto l'utente, §3.S14); il nome **non si cambia con `pebble publish`** (`PUBLISH.md` §9; → 24/12/2026, S20: dal pebble-tool 5.5.1 lo fa `pebble app-update --name`, eseguito la prima volta il 24/12/2026 con lo stesso nome) ma con il `PATCH` di `PUBLISH.md` §0/§0.1 (`--form-string "title=Galleria"`) — ⚠️ il nome **online è «Galleria»** senza `PATCH` (verificato sull'API pubblica il 19/09/2026: rinominato dall'utente dalla dashboard fra il 18/09 e il 19/09, §1), mentre il `PATCH` di **§0.1** è stato lanciato **due volte per la sola descrizione**: la sera del **19/09/2026** (794 caratteri) e il **20/09/2026** con la 1.0.0 (**827 caratteri = `store/description.txt`**, §3.S14); → una terza il **24/12/2026** con la 1.1.0 (**887 caratteri**, §2.1) |
-| 31 | Descrizione e release notes: «**Version 1.2.0**» dal 24/12/2026 (§2.2; erano «Version 1.1.0» e «Version 1.0.0»), **non più una beta** | 1.2.0: `package.json` → `version`, ultima riga di §2.2 e prima delle note §3.S20. 1.1.0: `package.json` → `version`, ultima riga di §2.1 e prima delle note §3.S18. 1.0.0: `package.json` → `version` `1.0.0` (commit `dd628c0`, 20/09/2026) e ultima riga della descrizione di §2 («Version 1.0.0, open source (MIT): …»), online dal 20/09/2026 (§3.S14); anche le release notes dicono «Galleria 1.0.0», senza «beta» (`store/release_notes_1.0.0.txt`). Erano beta la 0.1.0 («Beta 0.1.0», decisione **U7**, tag `v0.1.0-beta`), la 0.2.0 («Beta 0.2.0», tag `v0.2.0`) e la 0.4.0 («Beta 0.4.0», tag `v0.4.0`); la 0.3.0 non è mai stata pubblicata (D126): ne resta solo il testo delle note in §3.1 |
+| 30 | Nome dello store **«Galleria»** (era «Galleria for Pebble»), versione **1.4.0** dal 27/12/2026 (prima release **0.1.0**, poi **0.2.0**, **0.4.0**, **1.0.0**, **1.1.0** e **1.2.0**) | spec S9 §2; `package.json` (`displayName` «Galleria», `version` **1.2.0** dal 24/12/2026, S20/D194, al commit `7b88741`; nei sorgenti, dal 26/12/2026, **1.3.0** su `main` (D222) e **1.4.0** sul ramo `round2` (D223), non pubblicate: uscirà solo la 1.4.0, D247; **1.1.0** dal 22/11/2026, D171; **1.0.0** con il commit `dd628c0` del 20/09/2026), decisione **U7** del 05/09/2026 per la 0.1.0, **D38** (S10) per la 0.2.0, **D42** (S11) per il nome, **D126** (UX-4) per la 0.4.0 al posto della 0.3.0 mai uscita e **S14** per la **1.0.0** del 20/09/2026 (il numero l'ha scelto l'utente, §3.S14); il nome **non si cambia con `pebble publish`** (`PUBLISH.md` §9; → 24/12/2026, S20: dal pebble-tool 5.5.1 lo fa `pebble app-update --name`, eseguito la prima volta il 24/12/2026 con lo stesso nome) ma con il `PATCH` di `PUBLISH.md` §0/§0.1 (`--form-string "title=Galleria"`) — ⚠️ il nome **online è «Galleria»** senza `PATCH` (verificato sull'API pubblica il 19/09/2026: rinominato dall'utente dalla dashboard fra il 18/09 e il 19/09, §1), mentre il `PATCH` di **§0.1** è stato lanciato **due volte per la sola descrizione**: la sera del **19/09/2026** (794 caratteri) e il **20/09/2026** con la 1.0.0 (**827 caratteri = `store/description.txt`**, §3.S14); → una terza il **24/12/2026** con la 1.1.0 (**887 caratteri**, §2.1) |
+| 31 | Descrizione e release notes: «**Version 1.4.0**» dal 27/12/2026 (§2.3; erano «Version 1.2.0», «Version 1.1.0» e «Version 1.0.0»), **non più una beta** | 1.4.0: `package.json` → `version`, ultima riga di §2.3 e prima delle note §3.S24. 1.2.0: `package.json` → `version`, ultima riga di §2.2 e prima delle note §3.S20. 1.1.0: `package.json` → `version`, ultima riga di §2.1 e prima delle note §3.S18. 1.0.0: `package.json` → `version` `1.0.0` (commit `dd628c0`, 20/09/2026) e ultima riga della descrizione di §2 («Version 1.0.0, open source (MIT): …»), online dal 20/09/2026 (§3.S14); anche le release notes dicono «Galleria 1.0.0», senza «beta» (`store/release_notes_1.0.0.txt`). Erano beta la 0.1.0 («Beta 0.1.0», decisione **U7**, tag `v0.1.0-beta`), la 0.2.0 («Beta 0.2.0», tag `v0.2.0`) e la 0.4.0 («Beta 0.4.0», tag `v0.4.0`); la 0.3.0 non è mai stata pubblicata (D126): ne resta solo il testo delle note in §3.1 |
 | 32 | Descrizione: **open source, licenza MIT**, sorgente `github.com/Rediro-MC/galleria-da-polso` | `LICENSE` in radice del repo (MIT, «Copyright (c) 2026 Rediro»), decisione **U1**; repo reso **pubblico**, decisione **U4** (`git config --get remote.origin.url` → `https://github.com/Rediro-MC/galleria-da-polso.git`, `PUBLISH.md` §6) |
-| 33 | **1.4.0** (da pubblicare): gira anche sul **Pebble Round 2**, provato **solo in emulatore** (§2.3 e note §3.S24) | `package.json:17-21` (`targetPlatforms` con `gabbro`); `src/c/ui_photo_rnd.c`, `src/c/ui_time_rnd.h`; **D242**, D245 e **D260**; `docs/design/galleria-s23-round2-pagina.md` §11 (che cosa resta dichiarato) |
+| 33 | **1.4.0** (pubblicata il 27/12/2026): gira anche sul **Pebble Round 2**, provato **solo in emulatore** (§2.3 e note §3.S24) | `package.json:17-21` (`targetPlatforms` con `gabbro`); `src/c/ui_photo_rnd.c`, `src/c/ui_time_rnd.h`; **D242**, D245 e **D260**; `docs/design/galleria-s23-round2-pagina.md` §11 (che cosa resta dichiarato) |
 | 34 | **1.4.0**: ogni foto può avere **disposizione, font, stile delle cifre e colore dell'ora suoi**; il resto è come le altre (§2.3 e §3.S24) | **D205**, D210; `src/c/look.h:55` (`gal_look_resolve`: campo 0 = impostazione generale), usata in `src/c/ui_time.c:193`; `src/pkjs/config/page_core.js:99` (`LOOK`, le quattro voci). ⚠️ Mai visto dal vivo |
 | 35 | **1.4.0**, note: l'aspetto si sceglie sotto «**Applies to**», voci «Layout», «Font», «Digit style», «Time color» | `src/pkjs/config/page.html:58` (`#s_for`) e `:60-65` (le quattro tendine); stringhe `en` di `i18n/messages.json`: `lbl_for`, `lbl_layout`, `lbl_font`, `lbl_digit_style`, `lbl_text_color`. La riga compare solo se c'è una foto adatta |
 | 36 | **1.4.0**, note: sul Round 2 la foto riempie lo schermo e l'ora **resta nel cerchio** nelle tre disposizioni | `src/c/ui_photo_rnd.c:23` (260×260, quanto lo schermo) e `:50` (formato rotondo); **D238**, **D252** (almeno 6 px dal bordo); `test/test_ui_time.c`; corsa `s22r2` in `docs/design/galleria-s22-round2-ora.md` §10.1 |
@@ -695,6 +708,7 @@ procedura di `PUBLISH.md`, «Dal blocco 1 (S20): release 1.2.0». La build di ri
 
 → **27/12/2026 (S24)**: per la **1.4.0** la procedura **c'è**: `PUBLISH.md`, «Dal blocco 5 (S24): release 1.4.0». I comandi qui sotto restano come storia, anche dove dicono che il modello è «da riscrivere».
 Cambia anche una regola: con quella release gli screenshot si mandano, tutti e 12, con `--replace-screenshots` (**D281**).
+→ 27/12/2026 (S24): eseguita alle 20:17, uscita 0, «Uploaded screenshots: 12» (record in testa a `PUBLISH.md`).
 
 ### Prima (obbligatorio)
 
@@ -861,6 +875,11 @@ Da sapere prima di premere invio (tutto da `PUBLISH.md`):
 > flint), **D279** (senza la prova sul telefono, che si fa dopo con l'app dello store) e **D280** (il trattino alle 00:00 resta); dell'orchestratore, **D281** (una sola release con
 > `--replace-screenshots` e i 12 file), **D282** (quattro screenshot per il Round 2) e **D283** (testi, §2.3 e §3.S24). La frase «Photo upload tested on Android.» non entra nel testo
 > nuovo. L'esito starà nel record in testa a `PUBLISH.md`.
+>
+> **Stato al 27/12/2026 sera (S24)**: la **1.4.0 è pubblicata** dalle **20:17 locali** (record in testa a `PUBLISH.md`), con la descrizione di 1.072 caratteri (§2.3), le note di §3.S24 e i
+> 12 screenshot, tutti verificati online. Decisioni nuove dell'orchestratore: **D284** (prima il collaudo della candidata in emulatore: superato), **D285** (tag `v1.4.0` su `2e48dc8`),
+> **D286** (la descrizione vuota di `gabbro` nell'API si lascia com'è). Nessuna prova su orologi o telefoni veri prima del publish; nessun Round 2 vero mai provato. Restano: la prova dal
+> vivo con l'app dello store, che spetta all'utente, e `battery_impact`, da rileggere lunedì 11/01/2027.
 
 | # | Decisione | Risposta dell'utente | Applicata in |
 |---|---|---|---|
@@ -882,7 +901,7 @@ Restano solo cose **non decidibili da qui** (il punto 3 si e' chiuso per un'altr
    §0.1) e l'`app-update` della 1.2.0, e si
    resta comunque sotto il tetto prudenziale di 1.500 e i 1.600 dichiarati dalla documentazione Rebble; la stesura lunga del
    05/09 stava a 1.493.
-   → 27/12/2026 (S24): il testo della 1.4.0, da caricare, ne usa **1.072** (§2.3).
+   → 27/12/2026 (S24): il testo della 1.4.0, in vigore dalle 20:18, ne usa **1.072** (§2.3): accettato anche questo.
 2. **Accenti**: la descrizione è tutta ASCII per prudenza (il campo va in multipart UTF-8, ma non è provato lato
    server). Se si vuole l'italiano con gli accenti, provarlo su una release successiva, non sulla prima.
 3. **Icone per una watchface**: **risolto**, ma per un'altra strada. Le icone **80×80** e **144×144**
@@ -917,6 +936,7 @@ Restano solo cose **non decidibili da qui** (il punto 3 si e' chiuso per un'altr
    caricare dalla dashboard (utente). Anche la **1.2.0**, la notte dello stesso giorno, è uscita senza toccare le immagini.
    **Nota del 27/12/2026 (S24)**: i tre flint **non** si caricano più a mano dalla dashboard: partono con la **1.4.0**, insieme ai cinque emery e a quattro screenshot per il Round 2 con le
    due foto demo CC0 (**D246**, **D281**, **D282**). La dashboard resta il piano B (`PUBLISH.md`, «Dal blocco 5 (S24)»). D131 («niente `--replace-screenshots`») valeva per la 0.4.0.
+   → pubblicata lo stesso giorno alle 20:17: online ci sono i **12 file di `store/`**, verificati con `store/verifica_screenshot.py` (12 «ok» su 12); i tre flint vecchi non ci sono più.
 5. **`package.json` cambiato** (`author`, `version`): serve `pebble clean && pebble build` prima di pubblicare,
    perché `appinfo.json` (e quindi `companyName`/`versionLabel` nel `.pbw`) è generato.
 
@@ -945,5 +965,6 @@ curl -sS https://appstore-api.repebble.com/api/v1/apps/id/cdf80cc3bf6745b1a310e4
 ```
 
 Release ravvicinate rimandano la misura della versione nuova: la 1.2.0 è uscita lo stesso giorno della 1.1.0, quindi la prima misura non
-arriverebbe prima di lunedì 11/01/2027 [P]. Nessuna promessa sui consumi nei testi dello store. Fonti: `docs/design/galleria-s19-piano-blocchi.md`
+arriverebbe prima di lunedì 11/01/2027 [P]. → 27/12/2026 (S24): la **1.4.0** è uscita il 27/12/2026 e anche per lei il primo lunedì dal 14° giorno è **lunedì
+11/01/2027**: la rilettura è una sola e vale per la 1.4.0. Subito dopo il publish `battery_impact` è ancora `None` e la pagina web scrive «Not enough data yet». Nessuna promessa sui consumi nei testi dello store. Fonti: `docs/design/galleria-s19-piano-blocchi.md`
 §2.3 e, fuori dal repo, `~/galleria-gate/s19-2026-12-24/verifica/batteria/REPORT.md`.

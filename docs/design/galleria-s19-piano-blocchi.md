@@ -55,6 +55,10 @@
 > Tutto su PC, in Firefox e in emulatore: nessun Round 2 vero e nessun telefono vero. È nell'albero di lavoro del ramo `round2` insieme al
 > blocco 3, **non committato** (D241). L'utente ha confermato che non si useranno tester (**D260**) e ha deciso che `round2` si unisce a `main` a
 > blocchi finiti (**D261**). Prossimo: il blocco 5, quando l'utente lo chiede.
+>
+> → **27/12/2026 (S24)**: **blocco 5 fatto, piano concluso**: la **1.4.0 è pubblicata** nello store dalle 20:17, su richiesta dell'utente (**D278**), dal commit
+> `2e48dc8` di `main`, tag `v1.4.0`. Specifica: `galleria-s24-release-140.md` (D278–D286); record in `apps/galleria/store/PUBLISH.md`. Il Round 2 è provato
+> solo in emulatore, e lo store lo dichiara. La prova 5.2 sul telefono **non è stata fatta** (**D279**): la fa l'utente con l'app dello store.
 
 ## 0. In breve
 
@@ -417,17 +421,22 @@ Altra domanda per l'utente in questo blocco: se correggere il trattino dei passi
 | 5.4 | Regole e documenti definitivi a tre piattaforme; `PIANO-SVILUPPO-PEBBLE.md` (il Round 2 da opzionale a dichiarato); ramo pronto per l'unione, che si fa con la release (5.5) | Opus |
 | 5.5 | **Release Round 2**, solo su richiesta: unione in `main`; build pulita congelata con il suo SHA-256; `pbw_info.py` con le attese di 1.10, ma `--expect-platforms emery,flint,gabbro` e il numero nuovo; UUID letto in `appinfo.json`; `publish --pbw` con note in inglese; dopo un errore guardare l'API prima di rilanciare; descrizione; verifica sull'API e sulla pagina web, anche per il Round 2 | Opus, su richiesta |
 
-→ 27/12/2026 (S24): blocco 5 in corso, chiesto dall'utente (**D278**). Passo per passo:
+→ 27/12/2026 (S24): blocco 5 **fatto**, chiesto dall'utente (**D278**). Passo per passo:
 - **5.1**: vale il collaudo finale di S23, fatto sui sorgenti definitivi (PebbleOS 4.44.3; su gabbro anche la 4.48.3, passo `R6`). In S24 si è
   aggiunta la rilettura dell'insieme, con cinque lenti: **via libera**, nessun rilievo sul codice. Per emery e flint la prova sulla 4.48.3 è
-  quella di S20 (24/12, sorgenti della 1.2.0).
+  quella di S20 (24/12, sorgenti della 1.2.0). Poi il **file congelato** è stato collaudato in emulatore (**D284**): PebbleOS 4.44.3 e 4.48.4 sulle tre
+  piattaforme, e l'aggiornamento sopra la 1.2.0 su emery. Nessun difetto dell'app.
 - **5.2**: **saltato** per decisione dell'utente (**D279**): si pubblica senza la prova, che si fa dopo con l'app presa dallo store.
 - **5.3**: **D281** rovescia «mai `--replace-screenshots`». Quella riga pensava che i tre screenshot flint rifatti il 20/09 fossero già nello
   store: non ci sono mai arrivati. Dalla riga di comando i tre vecchi si tolgono solo con quel flag; che cosa cancella esattamente lo decide il server,
   quindi si manda l'insieme completo, 12 file (5 emery, 3 flint, 4 gabbro), mai una parte. Per il Round 2 quattro screenshot dagli scatti di
-  S22 (**D282**); descrizione e note con «tested only in the emulator» (**D283**).
-- **5.5**: **in corso**. `round2` è unito a `main`; la 1.4.0 non è ancora pubblicata. L'esito starà nel record in testa a
-  `apps/galleria/store/PUBLISH.md`.
+  S22 (**D282**); descrizione e note con «tested only in the emulator» (**D283**). `make_assets.py` è esteso; `verifica_screenshot.py`, nuovo, confronta lo
+  store con i file del repo: dopo il publish 12 «ok» su 12.
+- **5.4**: **fatto**. Regole dei tre `CLAUDE.md` a tre piattaforme nel commit `2e48dc8`; in `PIANO-SVILUPPO-PEBBLE.md` il Round 2 è dichiarato (note datate S24);
+  record e documenti di stato dopo il publish.
+- **5.5**: **fatto**. `round2` unito a `main`, file congelato con il suo SHA-256, **1.4.0 pubblicata il 27/12/2026 alle 20:17** al primo lancio, descrizione
+  caricata, verifiche sull'API e sulla pagina web, tag `v1.4.0`. Il file servito dallo store è quello congelato. Una sola voce del confronto è diversa: la descrizione
+  della sola voce `gabbro` dell'API è vuota, senza effetti visibili (**D286**). Record in testa a `apps/galleria/store/PUBLISH.md`.
 - Il trattino dei passi alle 00:00 (D273) non si corregge in questa release (**D280**).
 
 **Gate del blocco**: build e `make -C test` verdi sulle tre piattaforme; 72 scatti su 72 e 12 flussi su 12 su emery e flint; serie `gabbro`
@@ -438,7 +447,7 @@ verde sui due firmware; nessun difetto aperto segnalato dai tester. **Gate della
 
 **Che cosa resta dichiarato anche dopo**: resa del vetro e dei colori, leggibilità al bordo, tempi di sync e di memoria,
 consumo, pagina con un Round 2 vero collegato. Solo un tester o un orologio possono chiuderli.
-→ 26/12/2026 (S22): senza tester questi punti restano aperti anche all'uscita.
+→ 26/12/2026 (S22): senza tester questi punti restano aperti anche all'uscita. → 27/12/2026 (S24): la 1.4.0 è uscita, e sono tutti aperti.
 
 ## 5. Decisioni che servono dall'utente
 
@@ -555,7 +564,7 @@ Dedotto da guida e sorgenti, **mai provato**; decide l'utente.
 | Caso | Via d'uscita |
 |---|---|
 | La 1.2.0 dà problemi | «Mark Draft» dalla dashboard: lo store torna alla 1.1.0 e i telefoni la riprendono; foto e impostazioni restano |
-| La release Round 2 dà problemi a tutti | «Mark Draft»: Time 2 e 2 Duo tornano alla 1.2.0; il Round 2 sparisce dalla scheda e chi l'ha già installata lì non riceve più aggiornamenti finché non esce una correzione |
+| La release Round 2 dà problemi a tutti | «Mark Draft»: Time 2 e 2 Duo tornano alla 1.2.0; il Round 2 sparisce dalla scheda e chi l'ha già installata lì non riceve più aggiornamenti finché non esce una correzione → 27/12/2026 (S24): è la 1.4.0; passi in `apps/galleria/store/PUBLISH.md`, «La 1.4.0 dà problemi», mai provati |
 | Problema solo sul Round 2 | meglio una release correttiva con il numero successivo |
 | Molti utenti fermi su PebbleOS ≤ 4.44.2 | dal tag `v1.1.0`, con l'SDK 4.33.1 riscaricato e un numero di versione mai usato; toglierebbe però i permessi nuovi e, dopo la release Round 2, anche il Round 2. Oggi le issue aperte sul repo GitHub sono zero (altri canali non controllati) |
 
@@ -571,7 +580,7 @@ Dedotto da guida e sorgenti, **mai provato**; decide l'utente.
 | D28, heap di «Ora grande» sotto 38 KB | domanda 7 |
 | Gate P01–P20 | sostituito in parte dalla prova 1.6; il gate completo resta facoltativo |
 | P15, URL con 12 foto (Android e iPhone) | coperto in parte dal passo (b) della prova 1.6 (vuota e con 5 o più foto); rimedio al passo 4.6 |
-| Tre screenshot flint dal 20/09 | passo (e) della prova 1.6, dalla dashboard |
+| Tre screenshot flint dal 20/09 | passo (e) della prova 1.6, dalla dashboard → 27/12/2026 (S24): **caricati** con la 1.4.0, dalla riga di comando (D281) |
 | 20 foto (D142, D145–D148, D150–D152) | **fuori**; D143 è superata (il firmware minimo è già 4.44.3); sul Round 2 il massimo sarebbe 18 |
 | O7, batteria a 48 ore | non serve per lo store; una misura domestica non distingue i livelli bassi |
 | O5/O6, D161, O11 (2 Duo reale) | **fuori** |

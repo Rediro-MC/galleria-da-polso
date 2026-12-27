@@ -1,8 +1,15 @@
 # Galleria — pubblicazione con `pebble publish` (S9, P3)
 
-**Online: la 1.2.0**, pubblicata il 24/12/2026 alle 23:36 → record qui sotto; procedura eseguita, verifiche e ritorno indietro nella
-sezione «Dal blocco 1 (S20): release 1.2.0», subito dopo i record. Prova con l'app installata dallo store: fatta su
-Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò che è stato visto (nel record).
+**Online: la 1.4.0**, pubblicata il 27/12/2026 alle 20:17 → record qui sotto; procedura eseguita e verifiche nella sezione «Dal blocco 5 (S24):
+release 1.4.0», subito dopo i record; ritorno indietro: «La 1.4.0 dà problemi», in testa a «Ritorno indietro (dalla 1.2.0)». La prova con l'app
+dello store spetta all'utente: il suo esito non è ancora noto.
+
+Prima: la **1.2.0**, pubblicata il 24/12/2026 alle 23:36 → il suo record è il secondo; procedura nella sezione «Dal blocco 1 (S20): release
+1.2.0». Prova con l'app installata dallo store: fatta su Android e Pebble Time 2 la notte fra il 24 e il 25/12/2026, superata per ciò che è
+stato visto (nel record).
+
+*Storia: com'era scritto qui prima del publish della 1.4.0.*
+
 → 27/12/2026 (S24): la **candidata 1.4.0** è pronta, su richiesta dell'utente (**D278**), e **non è ancora pubblicata**. Il suo record si
 scrive qui, in testa al file, a publish avvenuto: finché non c'è, vale quello della 1.2.0.
 
@@ -23,7 +30,90 @@ telefono** con «Galleria Test» (**D279**, la deroga prevista da D197: la prova
 non si corregge** in questa release (**D280**). Dell'orchestratore: 12 screenshot caricati insieme alla release, con `--replace-screenshots` (**D281**), quattro
 dei quali per il Pebble Round 2 (**D282**); testi della scheda e delle note pronti (**D283**, `LISTING.md` §2.3 e §3.S24). Chi torna indietro:
 «La 1.4.0 dà problemi», in testa a «Ritorno indietro (dalla 1.2.0)».
+→ 27/12/2026 (S24): **pubblicata** alle 20:17, con i 12 screenshot e la descrizione nuova. Esito e limiti nel record qui sotto.
 
+> **RELEASE 1.4.0 PUBBLICATA il 27/12/2026 alle 20:17 locali** (API `published_date` 2026-12-27T19:17:54 UTC), su richiesta
+> dell'utente («Una volta caricato tutto su github procedi a rilasciare sul pebble store l'ultima versione. Carica anche le ultime foto
+> sullo store che avevamo cambiato ma mai caricato sullo store», **D278**), che ha scelto di uscire **senza** la prova sul Pebble Time 2 con
+> «Galleria Test» («Pubblica senza prova», **D279**, la deroga prevista da D197, come D204 per la 1.2.0). È una release unica (D247): l'aspetto
+> dell'ora foto per foto, il **Pebble Round 2** (provato solo in emulatore) e la pagina nuova sul telefono. Il firmware minimo resta **PebbleOS 4.44.3**.
+>
+> - **Comando**: il blocco autosufficiente di «Pubblicazione (azioni pubbliche)», estratto così com'era dal file committato (albero pulito a
+>   `2e48dc8` = `origin/main`, pebble-tool 5.5.1, SDK attivo 4.44). Gli 8 controlli sono passati, poi è partito `pebble publish --pbw <file
+>   congelato> --non-interactive --no-gif-all-platforms --version 1.4.0 --release-notes "$(cat store/release_notes_1.4.0.txt)"
+>   --replace-screenshots --screenshots <i 12 file>`: dalle 20:17:51 alle 20:18:03, uscita 0. **Un solo lancio**.
+> - **Log** locale `publish_140.log` (copia in `~/galleria-gate/s24-2026-12-27/release/`): «Using PBW: …/galleria_1.4.0_candidato.pbw», «PBW
+>   Version: 1.4.0», «Publish Version: 1.4.0», «Platforms: emery, flint, gabbro», «Resolved existing appstore app ID:
+>   cdf80cc3bf6745b1a310e4c8», «Release created successfully», «**Uploaded screenshots: 12**». Nessuna riga «Screenshot upload warnings» né
+>   «retrying upload without screenshots». Nessuna build, nessun emulatore.
+> - **`.pbw`**: il **file congelato** `~/galleria-gate/s24-2026-12-27/release/galleria_1.4.0_candidato.pbw`, **1.441.114 B**, sha256
+>   `9e81acb361b9ba09a4f1975b8a1c6f8be2ec37024aab84dec52d8bd6d70823f3`, costruito il 27/12/2026 alle 19:50 dal commit `5d816b3`, senza
+>   `GALLERIA_DEFINES` (statico 30.880 / 30.768 / 30.688 B, risorse 176.668 / 50.596 / 189.628 B: emery, flint, gabbro). `pbw_info.py` uscita 0
+>   con tutte le attese: timbro 5.110, `manifestVersion` 2, solo `Health`, emery, flint e gabbro, firmware minimo 4.44.3, versione 1.4.0, UUID
+>   vero. È il codice collaudato in S23: rispetto a quella build cambiano solo i timbri orari, il CRC che ne deriva e l'ordine delle due
+>   `capabilities`; risorse e JavaScript sono identici al byte. Il file che lo store serve, scaricato subito dopo il publish, è **identico al byte**.
+> - **Altri controlli di «Prima»**, con l'esito atteso: `git status` vuoto; sorgenti uguali a quelli di `5d816b3` (a parte
+>   `src/pkjs/CLAUDE.md`, che è un documento); **CI verde** su `2e48dc8` (run 52156234759, 4 job su 4); `make -C test` e `make_assets.py --check`
+>   verdi; testi ASCII; `pebble login --status` collegato; stato di prima salvato in `prima.json` e `scheda_prima.json` (1.2.0, descrizione di 941
+>   caratteri, 5 screenshot emery e 3 flint). Alle 20:04 una **prova a secco** del blocco, con un `echo` al posto di `pebble publish`: controlli
+>   passati, uscita 0. Prima del commit dei sorgenti, un controllo sulle **informazioni private** (ricerche automatiche, lettura delle righe nuove,
+>   immagini guardate una per una): niente di privato fra i file caricati, quattro ritocchi (`.gitignore`, `README.md`,
+>   `apps/galleria/PIANO.md`, `tools/gate/README.md`).
+> - **Screenshot** (**D281**, **D282**): 12, cioè 5 emery, 3 flint e 4 gabbro. È la **prima esecuzione di `--screenshots` in una release nuova e di
+>   `--replace-screenshots`** su questa app. Verificati alle 20:18:15 con `store/verifica_screenshot.py`: **12 «ok» su 12, `ESITO: 0
+>   problemi`**. I cinque emery sono quelli di prima (differenza media 0,04–0,14 su 255); i tre flint sono quelli **nuovi**, rifatti il 20/09/2026 (0,00), e
+>   i tre vecchi non ci sono più; i quattro gabbro (0,09–0,11) hanno **conservato la trasparenza** (14.504 pixel ognuno). Sull'API pubblica, alle
+>   20:18:54, `?hardware=emery`, `flint` e `gabbro` danno 5, 3 e 4 immagini, ognuno le sue.
+> - **Descrizione** (**D283**): `store/description.txt`, **1.072 caratteri** (1.073 con il newline finale), caricata alle 20:18:23 con `pebble app-update
+>   --name Galleria --description "$DESC"`, uscita 0. Rimandata identica alle 20:19:20 per provare a riempire la voce `gabbro` (qui sotto):
+>   nessun effetto.
+> - **Verifica finale** con il confronto esatto di «Verifiche dopo» (20:18:37): **22 voci su 23 OK**. Titolo «Galleria»; descrizione =
+>   `store/description.txt`; note = `store/release_notes_1.4.0.txt`; changelog 1.4.0, 1.2.0, 1.1.0, 1.0.0, 0.4.0, 0.2.0, 0.1.0; file servito = file
+>   congelato; manifest 2; solo `Health`, con il suo motivo; timbro 5.110 su emery, flint e gabbro; tutte e tre compatibili; `settings_page_state`
+>   `no_page`; gli altri campi invariati. `battery_impact`: `None`.
+>   - **La voce `NO` è «descrizione per piattaforma»**: in `hardware_platforms` la descrizione di `gabbro` è **vuota**; emery e flint hanno il testo
+>     nuovo. Non ha effetti visibili: la pagina web mostra la descrizione generale (visto) e così fa l'app Pebble (letto nel suo sorgente, non visto
+>     su un telefono). Succede anche ad altre app: su 23 watchface con gabbro e almeno un'altra piattaforma, 6 hanno quella voce vuota, e sono quelle che hanno
+>     aggiunto gabbro con una release successiva alla creazione (dedotto dalle note di rilascio). `pebble app-update` manda una descrizione sola, senza
+>     piattaforma: dalla riga di comando non si riempie. **Si lascia com'è** (**D286**).
+> - **Pagina web**, letta alle 20:20: descrizione nuova, con «(Round 2 tested only in the emulator)»; «Platforms 2 Duo, Time 2, Round 2»; «Permissions
+>   Health»; «Updated 2026-12-27»; «Version 1.4.0»; «Battery Impact: Not enough data yet».
+> - **Collaudo della candidata in emulatore** (**D284**, prima del publish, dalle 19:52 alle 20:15): tutti i passi OK, nessun difetto dell'app.
+>   - File congelato su PebbleOS **4.44.3** e **4.48.4**, sulle tre piattaforme (su 4.48.4 l'emery è quello dell'aggiornamento qui sotto): avvio pulito; sync di
+>     2 foto su 2 su flint e gabbro con la 4.48.4. `gate_round.sh`, passo `R6` sulla 4.48.4 (build di prova dagli stessi sorgenti): `ESITO: 0 problemi`.
+>   - **Aggiornamento 1.2.0 → 1.4.0** su emery con PebbleOS 4.48.4, con i due file congelati: foto e impostazioni rimaste, nessuna foto rimandata, scatti
+>     prima e dopo identici al pixel; poi una foto nuova e un aspetto proprio, arrivati.
+> - **Che cosa si è imparato**:
+>   - `--replace-screenshots` con l'**insieme completo** dei file funziona: toglie i vecchi e mette i nuovi. Con una parte sola delle piattaforme non è
+>     mai stato provato, e la regola di non farlo resta;
+>   - l'**uscita 0 non basta**: conta la riga «Uploaded screenshots: N», con N uguale al numero dei file, e poi la verifica;
+>   - `pebble app-update` **non riempie la descrizione di una piattaforma aggiunta dopo** la creazione dell'app: alla prossima release quella voce del
+>     confronto darà ancora `NO`, se lo store non cambia (dedotto);
+>   - un documento sotto `src/` (`src/pkjs/CLAUDE.md`) va **escluso** dal confronto dei sorgenti, altrimenti il controllo 5 si ferma per niente: corretto
+>     prima del push.
+> - **Tag**: `v1.4.0`, annotato, sul commit `2e48dc8`, che era `HEAD` al momento del publish e ha gli stessi sorgenti del file congelato; inviato a
+>   GitHub alle 20:20 (**D285**).
+> - **NON fatto**:
+>   - **nessuna prova della 1.4.0 su orologi o telefoni veri prima del publish** (D279). Mai visti dal vivo: l'aggiornamento sopra un'installazione
+>     esistente, con nessuna versione; l'aspetto per foto; la pagina nuova, che ad album vuoto ha un indirizzo di 212.275 caratteri, più lungo di qualunque
+>     pagina mai aperta su un telefono vero (209.247);
+>   - **nessun Round 2 vero è mai stato provato** (D184, D242, D260): schermo, tempi, consumo e pagina con un Round 2 collegato. La scheda lo dichiara;
+>   - il **trattino al posto dei passi alle 00:00** resta, per un minuto al giorno, su tutti e tre gli orologi: si corregge in una versione successiva
+>     (**D280**, dell'utente);
+>   - la regressione completa in emulatore non è stata rifatta in S24: vale quella finale di S23, sugli stessi sorgenti;
+>   - con il **file congelato** non sono stati provati la pagina delle impostazioni, la Quick View, la scossa, le 12 ore, l'album da 12 foto e
+>     l'aggiornamento dalla 1.2.0 su flint;
+>   - iPhone mai provato con questa versione, gate P01–P20 sul telefono mai fatto, 12 foto sul polso mai misurate.
+> - **Da tenere d'occhio**:
+>   - la **prova dal vivo, che spetta all'utente** («Verifiche dopo», punto 3): aprire la Galleria dello store sul telefono e lasciarla aggiornare alla 1.4.0
+>     **senza disinstallarla**, poi guardare che foto e impostazioni siano rimaste e che la pagina delle impostazioni si apra. L'esito non è ancora noto;
+>   - `battery_impact`: si rilegge **lunedì 11/01/2027**, la stessa data già fissata per la 1.2.0, poi una volta al mese (D190);
+>   - chi è su PebbleOS 4.44.2 o precedente: non cambia nulla rispetto alla 1.1.0 e alla 1.2.0 («Il rischio di D168», più sotto);
+>   - se va male: «La 1.4.0 dà problemi», in testa a «Ritorno indietro (dalla 1.2.0)», azione pubblica che decide l'utente.
+>
+> **Questo è il record unico della release 1.4.0**: gli altri documenti rimandano qui. Contesto:
+> `docs/design/galleria-s24-release-140.md`.
+>
 > **RELEASE 1.2.0 PUBBLICATA il 24/12/2026 alle 23:36 locali** (API `published_date` 2026-12-24T22:36:37 UTC), su richiesta
 > dell'utente («publish direttamente su pebble store, facciamo la prova direttamente con app installata da store»): ha scelto di
 > uscire **senza** la prova su Android con «Galleria Test» e di fare la prova dopo, con l'app dello store (**D204**, la deroga prevista da
@@ -81,7 +171,8 @@ dei quali per il Pebble Round 2 (**D282**); testi della scheda e delle note pron
 > - **Da tenere d'occhio**:
 >   - l'aggiornamento sul telefono. Chi ha la Galleria dello store riceve la 1.2.0 come aggiornamento: in emulatore il passaggio
 >     1.1.0 → 1.2.0 tiene foto e impostazioni, su un telefono vero non è mai stato visto, nemmeno nella prova del 25/12/2026
->     (installazione da zero). Si guarda alla prossima release. Se va male: «Ritorno indietro (dalla 1.2.0)», azione pubblica che decide l'utente;
+>     (installazione da zero). Si guarda alla prossima release. Se va male: «Ritorno indietro (dalla 1.2.0)», azione pubblica che decide l'utente (→ 27/12/2026, S24:
+>     la release dopo è la 1.4.0, record qui sopra; il passaggio 1.2.0 → 1.4.0 è visto solo in emulatore);
 >   - se la Galleria sul telefono risulta **«installata manualmente»** (le prove di settembre fatte dal computer), lo store non la aggiorna
 >     da solo e per passare alla versione dello store l'app Pebble chiede «Sostituisci», che cancella foto e impostazioni (letto nel
 >     sorgente dell'app, mai provato): prima servono le foto originali a portata di mano;
@@ -116,7 +207,8 @@ dei quali per il Pebble Round 2 (**D282**); testi della scheda e delle note pron
 >   annotato `v1.1.0` messo sul commit `1885716`, quello dal cui albero pulito è stato compilato il `.pbw` pubblicato.
 > - **NON fatto**: **nessuna prova della 1.1.0 su orologio o telefono reali**, né prima né dopo; i tre
 >   `flint_screenshot` rifatti il 20/09/2026 restano da caricare dalla dashboard (utente). → 25/12/2026 (S20): la 1.1.0 dello store è
->   stata vista per pochi minuti su un Pebble Time 2 con Android, prima di passare alla 1.2.0 (record qui sopra).
+>   stata vista per pochi minuti su un Pebble Time 2 con Android, prima di passare alla 1.2.0 (record qui sopra). → 27/12/2026 (S24): i tre
+>   flint sono online, caricati con la 1.4.0.
 > - **Da tenere d'occhio**: chi ha la 1.0.0 su PebbleOS 4.44.2 o precedente riceve la 1.1.0 dal locker e la watchface non parte
 >   finché non aggiorna il firmware («Il rischio di D168», qui sotto).
 >
@@ -179,7 +271,7 @@ dei quali per il Pebble Round 2 (**D282**); testi della scheda e delle note pron
 
 ## Dal blocco 5 (S24): release 1.4.0
 
-> **Scritta il 27/12/2026, non ancora eseguita**: l'esito starà nel record in testa al file. Vale per la 1.4.0 al posto della sezione «Dal blocco 1
+> **Scritta il 27/12/2026: eseguita il 27/12/2026 alle 20:17** (record in testa al file). Vale per la 1.4.0 al posto della sezione «Dal blocco 1
 > (S20): release 1.2.0», che ne è il modello. È una release unica (**D247**): l'aspetto dell'ora foto per foto, il Pebble Round 2 e la pagina nuova. Si
 > pubblica da `main`, dopo l'unione di `round2` (**D261**), con le attese a **tre** piattaforme. Decisioni di questa sessione: dell'utente, **D278**
 > (commit, unione, release e screenshot flint), **D279** (niente prova sul telefono prima) e **D280** (il trattino alle 00:00 resta); dell'orchestratore,
@@ -299,6 +391,8 @@ senza il flag i tre nuovi si aggiungerebbero (6 flint). Che cosa cancella il fla
 piattaforme inviate. Mandando **tutti** i 12 file (5 emery, 3 flint, 4 gabbro) il risultato è giusto in tutti e due i casi. **Mai il flag con una parte sola
 delle piattaforme**: potrebbero sparire gli screenshot delle altre. Un'altra app, Harbor Weather, ha fatto così il 07/12/2026 con 7 piattaforme e 35 file.
 Studio in sola lettura: `~/galleria-gate/s24-2026-12-27/wf/store-studio/RAPPORTO.md`.
+→ 27/12/2026 (S24): fatto. Online ci sono i 12 file, i tre flint vecchi non ci sono più, gli emery sono rimasti. Nessuno dei rischi della tabella qui sotto si è
+verificato e il piano B non è servito.
 
 **Rischi che restano, e piano B**:
 
@@ -345,6 +439,11 @@ DESC=$(cat store/description.txt) && [ -s store/description.txt ] && [ "${#DESC}
 Se il comando dà **401**, c'è il `PATCH` di §0.1. Il testo è in `LISTING.md` §2.3.
 
 ### Verifiche dopo
+
+> → **27/12/2026 (S24)**: fatto il punto 1, con **22 voci su 23 OK**: la voce `NO` è «descrizione per piattaforma», perché lo store lascia vuota quella di
+> `gabbro`; non si vede sulla pagina web né, da quanto si legge nel suo sorgente, nell'app Pebble, e si lascia così (**D286**, nel record). Fatto il punto 2. Il punto 4 ha la data: **lunedì 11/01/2027**. Del punto 5
+> sono fatti il record e il tag `v1.4.0`, che sta su `2e48dc8` (**D285**): è il commit del publish, con gli stessi sorgenti di `5d816b3`, da cui nasce il file congelato.
+> **NON fatto** il punto 3: spetta all'utente, e il suo esito non è ancora noto.
 
 1. **API pubblica**, con il confronto qui sotto, dopo la descrizione: tutte le voci `OK`, uscita 0.
 2. **Pagina web** https://apps.rePebble.com/cdf80cc3bf6745b1a310e4c8: versione 1.4.0, riga **Permissions** con il solo Health, le tre piattaforme.
@@ -597,7 +696,7 @@ parte le foto originali.
 Azioni pubbliche: decide l'utente. Nessuna di queste vie è **mai stata provata per intero**: della seconda sono provati solo l'archivio
 dell'SDK e la build (24/12/2026, sotto «L'SDK 4.33.1»).
 
-**La 1.4.0 dà problemi** (→ 27/12/2026, S24; vale dopo la sua uscita; **mai provato**, la decide l'utente):
+**La 1.4.0 dà problemi** (→ 27/12/2026, S24; vale dopo la sua uscita; **mai provato**, la decide l'utente) → uscita il 27/12/2026 alle 20:17: da allora vale:
 
 1. **prima si leggono** le note per la 1.3.0 e per la 1.4.0, in fondo a questa sezione: dicono che cosa si perde;
 2. **«Mark Draft» dalla dashboard sulla sola release 1.4.0**: lo store torna a servire la **1.2.0**, e i telefoni la riprendono come al punto 1 dell'elenco qui sotto;
@@ -693,11 +792,13 @@ del punto 2, perché ha lo stesso C della 1.2.0, e per la 1.0.0 della misura di 
 → 27/12/2026 (S24): provato **solo su PC**, con lo `storage.c` vero dei tag `v1.0.0`, `v1.1.0` e `v1.2.0`: tutti e tre ignorano il record con gli aspetti e lasciano il file com'è finché non
 scrivono.
 → 26/12/2026 (S22): l'aspetto per foto esce dentro la **1.4.0** (D247): questa nota vale quindi per chi torna indietro da quella.
+→ 27/12/2026 (S24): la 1.4.0 è pubblicata: questa nota ora riguarda la release online.
 
 **Nota per la 1.4.0, in lavorazione sul ramo `round2`** (Pebble Round 2; numero deciso dall'utente il 26/12/2026, D223; **non pubblicata**)
 — scritta il 26/12/2026 (S21, `../../../docs/design/galleria-s21-round2.md` §5 e §9), aggiornata lo stesso giorno con il blocco 3 (S22,
 `../../../docs/design/galleria-s22-round2-ora.md`). Non riguarda la 1.2.0 online. → 27/12/2026 (S23): aggiornata con il blocco 4
 (`../../../docs/design/galleria-s23-round2-pagina.md` §6.3 e §6.5).
+→ 27/12/2026 (S24): la 1.4.0 è **pubblicata** dalle 20:17 (record in testa al file), da `main`: questa nota ora riguarda la release online.
 
 - **Che cosa contiene**: è una release unica, l'aspetto dell'ora foto per foto più il Pebble Round 2 (D247). → 27/12/2026 (S23): con il Round 2 arrivano anche la
   sua pagina sul telefono, le foto legate al loro orologio (D243) e l'Aiuto nuovo, senza l'avviso «si avvia lentamente» (D244).
@@ -737,7 +838,7 @@ scrivono.
   emulatore: `s23d`, passi `D5` e `D6`); gli aspetti per foto seguono la nota per la 1.3.0.
 - **Numero**: la 1.3.0 non esce da sola (D247), ma quel numero è già nei sorgenti di `main`, e 1.4.0 è della prossima release. Quale numero
   dare a una correzione urgente prima della 1.4.0, o alla release del punto 2, **resta da decidere** con l'utente (forma `major.minor.0`, mai
-  usato).
+  usato). → 27/12/2026 (S24): 1.4.0 è usato; il numero di una correzione urgente resta da decidere.
 - **Visto solo su PC, mai in emulatore né dal vivo** (→ 27/12/2026, S24): il ritorno alla 1.1.0 e alla 1.0.0; un album con **insieme** foto con un aspetto proprio e foto del Round 2; il ritorno
   indietro del 2 Duo (in emulatore si è visto solo il Time 2, con la 1.2.0: `F11.4`, `F11.5`, `D5`, `D6`).
 
@@ -1072,6 +1173,7 @@ titolo «Galleria» invariato, verificato alle 14:18:03 con il confronto esatto.
 
 → **24/12/2026 notte (S20)**: per la **1.2.0** questo comando **non è servito**: la descrizione (941 caratteri) è andata con `pebble
 app-update` (sezione «Dal blocco 1 (S20)»).
+→ **27/12/2026 (S24)**: nemmeno per la **1.4.0**: la descrizione (1.072 caratteri) è andata con `pebble app-update` (sezione «Dal blocco 5 (S24)»).
 
 ## 1. Sintesi in cinque righe
 
@@ -1099,7 +1201,7 @@ app-update` (sezione «Dal blocco 1 (S20)»).
 | 4 | Progetto pronto | `pebble publish` **ricompila** con `BuildCommand` (equivalente di `pebble build`, `debug=False`) e nasconde l'output: lo mostra **solo se la build fallisce** **[F]** `publish.py:217-235`. Quindi: fare prima il gate (`pebble clean && pebble build`, `make -C test`, `python3 ../../tools/build_config_page.py --check`) e lanciare `publish` **con l'ambiente pulito, senza `GALLERIA_DEFINES`**. → **22/11/2026 (S17)**: la build interna usa l'**SDK attivo** (oggi il 4.44); la release si costruisce invece con `pebble build --sdk 4.33.1` e si passa con `--pbw` (sezione «Dal 22/11/2026 (S17)»). → **24/12/2026 (S18)**: si costruisce con `pebble build`, SDK attivo 4.44 (D168), e si passa sempre con `--pbw` (sezione «Dal 24/12/2026 (S18)»). → **24/12/2026 (S20)**: la riserva 4.33.1 non fa più parte del progetto (D185); per la 1.2.0 si pubblica il file congelato, senza ricompilare (sezione «Dal blocco 1 (S20)»). |
 | 5 | `.pbw` atteso | `build/galleria.pbw` (il nome viene dal **basename della cartella del progetto**) **[F]** `publish.py:237-239`. La build S8 in `build_s8/` non c'entra. |
 | 6 | Asset dello store | `python3 store/make_assets.py --check` verde **dopo** aver rigenerato gli screenshot con le foto demo nuove (P1/P6). Dimensioni attuali verificate con Pillow **[F]**: `icon_48.png` 48x48 RGB, `icon_80.png` 80x80 RGB, `icon_144.png` 144x144 RGB, `emery_screenshot_1.png` 200x228 RGB, `flint_screenshot_1.png` 144x168 RGB (19/09/2026 sera: `--check` verde con 8 screenshot + 3 icone, elenco in `store/README.md`). |
-| 7 | Testi del listing | `store/LISTING.md` (P2), con i file di puro testo **gia' estratti**, cosi' i comandi sono riproducibili e la lunghezza si controlla con `wc -m` **[F]**. → 24/12/2026 (S20): nei file ci sono ora i testi della **1.2.0**, pubblicati il 24/12/2026 (`description.txt` 941 caratteri, variante B; `release_notes_1.2.0.txt` 250; senza il newline). **Per la 1.1.0 (24/12/2026)**, pubblicati lo stesso giorno, entrambi ASCII: `store/description.txt` **888 B con il newline finale = 887 caratteri** e `store/release_notes_1.1.0.txt` **658 B = 657 caratteri** (la descrizione supera di 87 gli 800 caratteri chiesti per la 0.4.0 e sta sotto i 1.600 della doc Rebble). Il **20/09/2026**, per la 1.0.0 (testo online fino al 24/12/2026): `store/description.txt` **828 B con il newline finale = 827 caratteri** (testo della 1.0.0 scelto dall'utente, «Version 1.0.0», nessun «Beta»; il tetto degli **800 caratteri** chiesto dall'utente per la 0.4.0 — non i 1.500/1.600 della prima stesura — e' superato di 27; storia 789 → 777 → 794 → 827 in `LISTING.md` §2) e `store/release_notes_1.0.0.txt` **506 B = 505 caratteri**; restano anche `release_notes_0.4.0.txt` (697 B = 696 caratteri), `release_notes_0.2.0.txt` (473 B) e `release_notes_0.1.0.txt` (522 B; fino al 05/09 sera si chiamava `release_notes_1.0.0.txt`: omonimo del file di oggi, altro testo). |
+| 7 | Testi del listing | `store/LISTING.md` (P2), con i file di puro testo **gia' estratti**, cosi' i comandi sono riproducibili e la lunghezza si controlla con `wc -m` **[F]**. → 24/12/2026 (S20): nei file ci sono ora i testi della **1.2.0**, pubblicati il 24/12/2026 (`description.txt` 941 caratteri, variante B; `release_notes_1.2.0.txt` 250; senza il newline). → 27/12/2026 (S24): `description.txt` ha ora il testo della **1.4.0** (1.072 caratteri) e c'è `release_notes_1.4.0.txt` (748), pubblicati lo stesso giorno. **Per la 1.1.0 (24/12/2026)**, pubblicati lo stesso giorno, entrambi ASCII: `store/description.txt` **888 B con il newline finale = 887 caratteri** e `store/release_notes_1.1.0.txt` **658 B = 657 caratteri** (la descrizione supera di 87 gli 800 caratteri chiesti per la 0.4.0 e sta sotto i 1.600 della doc Rebble). Il **20/09/2026**, per la 1.0.0 (testo online fino al 24/12/2026): `store/description.txt` **828 B con il newline finale = 827 caratteri** (testo della 1.0.0 scelto dall'utente, «Version 1.0.0», nessun «Beta»; il tetto degli **800 caratteri** chiesto dall'utente per la 0.4.0 — non i 1.500/1.600 della prima stesura — e' superato di 27; storia 789 → 777 → 794 → 827 in `LISTING.md` §2) e `store/release_notes_1.0.0.txt` **506 B = 505 caratteri**; restano anche `release_notes_0.4.0.txt` (697 B = 696 caratteri), `release_notes_0.2.0.txt` (473 B) e `release_notes_0.1.0.txt` (522 B; fino al 05/09 sera si chiamava `release_notes_1.0.0.txt`: omonimo del file di oggi, altro testo). |
 
 ---
 
@@ -1242,7 +1344,8 @@ versione del `.pbw` — e passato **anche** a `_upload_release` per un'app che e
   (13-18 KB contro i 37-59 KB del repo) hanno pochi pixel diversi (differenza media 0,04-0,14 su 255), i flint del 19/09/2026
   (2,8-3,1 KB contro 4-5,5 KB) restano **pixel-identici**; nessuno e' byte-identico al file del repo.
 - **Nota del 27/12/2026 (S24)**: i tre flint rifatti il 20/09/2026 **non** si caricano piu' dalla dashboard: partono con la **1.4.0**, non ancora pubblicata, insieme ai
-  cinque emery e a quattro `gabbro_screenshot_1..4.png` (260x260) nuovi: 12 file con `--replace-screenshots` (**D281**, **D282**; sezione «Dal blocco 5 (S24)»).
+  cinque emery e a quattro `gabbro_screenshot_1..4.png` (260x260) nuovi: 12 file con `--replace-screenshots` (**D281**, **D282**; sezione «Dal blocco 5 (S24)»). → pubblicata lo stesso
+  giorno alle 20:17: i 12 file sono online e verificati (record in testa al file); lo store ha conservato la trasparenza dei gabbro.
 
 **Icone [F]**
 
@@ -1353,10 +1456,12 @@ l'avviso Rebble: «once made public, an app cannot then be made private».
   `isPublished`, `replaceScreenshots`, il `.pbw` e gli screenshot (`:544-568`). Tutto il resto si corregge in dashboard.
   → 24/12/2026 (S20): il pebble-tool 5.5.1 ha `pebble app-update` (titolo, descrizione, sito, sorgente, categoria, icone), eseguito
   la prima volta il 24/12/2026 per la descrizione della 1.2.0: sezione «Dal blocco 1 (S20)».
+  → 27/12/2026 (S24): non riempie la descrizione di una piattaforma aggiunta dopo la creazione dell'app (D286, record della 1.4.0).
 - **Caricare un banner / header image**, un **sito web**, una **e-mail di supporto**, una **companion app**, o
   **tradurre** il listing: nessun flag corrispondente (`:978-1024`).
 - **Aggiungere screenshot senza sostituirli** e' il comportamento di default; `--replace-screenshots` sostituisce ed e'
   **irreversibile da CLI** (`:1020-1023`), con conferma interattiva richiesta salvo `--non-interactive` (`:510-528`).
+  → 27/12/2026 (S24): usato la prima volta con la 1.4.0, con l'insieme completo dei file (D281): i vecchi sono stati tolti.
 - **Scegliere il momento della pubblicazione** rispetto alla build: `publish` **ricompila sempre** (`:138`, `:217-235`).
   → 22/11/2026 (S17): non piu' vero nella 5.2.0, dove `--pbw` carica un `.pbw` gia' costruito (oggi: sezione «Dal
   24/12/2026 (S18)»).
@@ -1456,6 +1561,9 @@ Fonti web (**[F]** = citazione dalla pagina, **[I]** = interpretazione):
     `7b88741`): fatti il 25/12/2026, su richiesta dell'utente. Restano: l'aggiornamento sopra
     un'installazione esistente e le altre cose «NON visto» del record; l'iPhone, non provato; su richiesta dell'utente, la frase
     su Android nella descrizione; `battery_impact`, da rileggere l'11/01/2027.
+11. **Pubblicazione della 1.4.0 [chiuso 27/12/2026]**: pubblicata alle 20:17 su richiesta esplicita dell'utente (record in testa al file), da `2e48dc8` con la
+    CI verde, senza la prova su orologi o telefoni veri (D279). Restano: la prova dal vivo con l'app dello store, che spetta all'utente; il Round 2, mai
+    provato dal vero; il trattino dei passi alle 00:00 (D280); `battery_impact`, da rileggere l'11/01/2027.
 
 ---
 

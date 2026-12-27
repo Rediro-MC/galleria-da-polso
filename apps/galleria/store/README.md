@@ -95,9 +95,13 @@ sono stati rifatti perché da quel collaudo il C dell'orologio non è cambiato. 
 **Angoli trasparenti**: lo schermo è tondo e `pebble screenshot` lascia trasparente ciò che sta fuori
 dal cerchio (14.504 pixel su 67.600 in ognuno dei quattro). I file restano così, in **RGBA**: convertiti
 in RGB come gli altri avrebbero gli angoli neri. Lo store conserva la trasparenza (visto su altre
-app); come la mostri l'app Pebble sul telefono non è verificato.
+app → 27/12/2026, S24: e sui nostri quattro, con tutti i 14.504 pixel); come la mostri l'app Pebble sul telefono non è verificato.
 
 ## Caricamento e verifica (S24, D281)
+
+→ **27/12/2026 (S24)**: **fatto**. I 12 screenshot (5 emery, 3 flint, 4 gabbro) sono **online** con la release 1.4.0, pubblicata alle
+20:17. Verificati alle 20:18:15: 12 «ok» su 12, `ESITO: 0 problemi`; differenza media 0,04-0,14 su 255 per gli emery, 0,00 per i flint,
+0,09-0,11 per i gabbro. I tre flint vecchi non ci sono più. Il testo qui sotto è la regola, che resta valida per le prossime volte.
 
 Gli screenshot si caricano **con la release 1.4.0**: un solo `pebble publish` con
 `--replace-screenshots` e l'insieme **completo** dei 12 file, nell'ordine emery, flint, gabbro. È il
@@ -141,14 +145,14 @@ glob lo caricherebbe) o se un gabbro non è 260x260 con gli angoli trasparenti d
 | `icon_80.png` | 80x80 | RGB | `pebble publish --icon-small` |
 | `icon_144.png` | 144x144 | RGB | `pebble publish --icon-large` |
 | `emery_screenshot_1.png` | 200x228 | RGB | screenshot Pebble Time 2 (`pebble publish --screenshots`; online dal 05/09/2026) |
-| `flint_screenshot_1.png` | 144x168 | RGB | **20/09/2026**: «Ora in basso» sull'onda di Kanagawa; **da caricare dalla dashboard** al posto di quello online dal 05/09/2026 (demo Bryce Canyon) |
+| `flint_screenshot_1.png` | 144x168 | RGB | **20/09/2026**: «Ora in basso» sull'onda di Kanagawa; **online dal 27/12/2026** con la release 1.4.0, al posto di quello del 05/09/2026 (demo Bryce Canyon) |
 | `emery_screenshot_2.png` | 200x228 | RGB | layout B trasparente 3D: **online al 19/09/2026** (verificato), caricato dall'utente dalla dashboard fra il 18/09 e il 19/09/2026 (la CLI carica screenshot solo dentro una release: `PUBLISH.md` §5) |
 | `emery_screenshot_3.png` | 200x228 | RGB | layout A su foto chiara (testo nero automatico): **online al 19/09/2026**, dalla dashboard come sopra |
-| `flint_screenshot_2.png` | 144x168 | RGB | **20/09/2026**: «Ora in alto» sulla Terra vista dalla Luna; **da caricare dalla dashboard** al posto di quello online dal 19/09 (demo aurora) |
+| `flint_screenshot_2.png` | 144x168 | RGB | **20/09/2026**: «Ora in alto» sulla Terra vista dalla Luna; **online dal 27/12/2026**, come sopra, al posto di quello del 19/09 (demo aurora) |
 | `emery_screenshot_4.png` | 200x228 | RGB | layout B «Ora grande», Anton pieno su aurora: **online al 19/09/2026**, dalla dashboard come sopra |
 | `emery_screenshot_5.png` | 200x228 | RGB | layout B, Francois One trasparente 3D su demo chiara: **online al 19/09/2026**, dalla dashboard come sopra |
-| `flint_screenshot_3.png` | 144x168 | RGB | **20/09/2026**: «Ora in basso» sul gabbiano all'alba; **da caricare dalla dashboard** al posto di quello online dal 19/09 (layout B su demo chiara) |
-| `gabbro_screenshot_1.png` | 260x260 | RGBA | **27/12/2026**: Pebble Round 2, «Ora in alto» sull'aurora; si carica con la release 1.4.0 |
+| `flint_screenshot_3.png` | 144x168 | RGB | **20/09/2026**: «Ora in basso» sul gabbiano all'alba; **online dal 27/12/2026**, come sopra, al posto di quello del 19/09 (layout B su demo chiara) |
+| `gabbro_screenshot_1.png` | 260x260 | RGBA | **27/12/2026**: Pebble Round 2, «Ora in alto» sull'aurora; **online dal 27/12/2026** con la release 1.4.0 |
 | `gabbro_screenshot_2.png` | 260x260 | RGBA | **27/12/2026**: «Ora grande», Anton, su Bryce Canyon; come sopra |
 | `gabbro_screenshot_3.png` | 260x260 | RGBA | **27/12/2026**: «Ora in basso» su Bryce Canyon; come sopra |
 | `gabbro_screenshot_4.png` | 260x260 | RGBA | **27/12/2026**: «Ora grande», Francois One trasparente 3D, su Bryce Canyon; come sopra |
@@ -159,8 +163,8 @@ screenshot si sostituiscono solo dentro una release, `PUBLISH.md` §9): finché 
 restano i tre precedenti (demo Bryce Canyon, demo aurora, layout B su demo chiara).
 → 27/12/2026 (S24): gli screenshot sono **12** (5 emery + 3 flint + 4 gabbro), più le 3 icone. I tre flint
 non sono mai stati caricati dalla dashboard: si caricano **con la release 1.4.0**, insieme ai gabbro (D281,
-§«Caricamento e verifica»); vale anche per le tre righe «da caricare dalla dashboard» della tabella. L'esito
-sta nel record della release in testa a [`PUBLISH.md`](PUBLISH.md).
+§«Caricamento e verifica»); così è stato lo stesso giorno alle 20:17: **online ci sono tutti e 12**.
+Record in testa a [`PUBLISH.md`](PUBLISH.md).
 
 Gli screenshot conservano i pixel della sorgente in `docs/design/galleria/` (nessun
 ridimensionamento); l'unica differenza rispetto a quei file è la conversione da RGBA
@@ -172,7 +176,8 @@ Le copie **online** non sono gli stessi file (verificato il 19/09/2026): lo stor
 del repo) con pochi pixel diversi (differenza media 0,04-0,14 su 255, 19-24 colori
 online), i flint (2,8-3,1 KB) pixel-identici a 2 colori —, quindi **nessuno è
 byte-identico**. `make_assets.py --check` confronta con i **file del repo**, non con lo
-store. → 27/12/2026 (S24): con lo store confronta `verifica_screenshot.py`.
+store. → 27/12/2026 (S24): con lo store confronta `verifica_screenshot.py`. Per i flint nuovi la
+differenza media è 0,00, per i gabbro 0,09-0,11 su 255, con la trasparenza conservata.
 
 ### File di testo
 
@@ -181,14 +186,15 @@ Non sono generati: si scrivono a mano, solo in **inglese** e solo **ASCII**, e h
 
 | File | Caratteri (`wc -m`, con il newline finale) | Stato |
 |---|---|---|
-| `description.txt` | 942 | testo della **1.2.0**, **online dal 24/12/2026** (S20, variante B; 941 caratteri senza newline, `LISTING.md` §2.2); quello della **1.1.0** (887) è in `LISTING.md` §2.1, quello della 1.0.0 (827) è in `LISTING.md` §2 |
+| `description.txt` | 1.073 | testo della **1.4.0**, **online dal 27/12/2026** alle 20:18 (S24, D283; 1.072 caratteri senza newline, `LISTING.md` §2.3); quello della **1.2.0** (941), online dal 24/12/2026 fino ad allora, è in `LISTING.md` §2.2, quello della **1.1.0** (887) è in `LISTING.md` §2.1, quello della 1.0.0 (827) è in `LISTING.md` §2 |
+| `release_notes_1.4.0.txt` | 749 | note della **1.4.0**, **pubblicate il 27/12/2026** (S24; record in testa a `PUBLISH.md`) |
 | `release_notes_1.2.0.txt` | 251 | note della **1.2.0**, **pubblicate il 24/12/2026** (S20; record in testa a `PUBLISH.md`) |
 | `release_notes_1.1.0.txt` | 658 | note della **1.1.0**, **pubblicate il 24/12/2026** (record in testa a `PUBLISH.md`) |
 | `release_notes_1.0.0.txt`, `release_notes_0.4.0.txt`, `release_notes_0.2.0.txt`, `release_notes_0.1.0.txt` | 506, 697, 473, 522 | pubblicate con le rispettive release |
 
 → 27/12/2026 (S24, **D283**): con la **1.4.0** `description.txt` passa al testo nuovo (1.073 caratteri con il newline
-finale) e si aggiunge `release_notes_1.4.0.txt` (749). Testi pronti, non ancora usati: l'esito sta nel record della release
-in testa a `PUBLISH.md`.
+finale) e si aggiunge `release_notes_1.4.0.txt` (749). Pubblicati lo stesso giorno, identici ai file (record
+in testa a `PUBLISH.md`).
 
 ### Nome degli screenshot
 
@@ -225,7 +231,7 @@ pebble publish \
   --screenshots store/emery_screenshot_1.png store/flint_screenshot_1.png
 ```
 
-→ 27/12/2026 (S24): è un esempio della prima release. Per la 1.4.0 i file sono tutti e 12, con
+→ 27/12/2026 (S24): è un esempio della prima release. Per la 1.4.0 i file sono stati tutti e 12, con
 `--replace-screenshots` (§«Caricamento e verifica»).
 
 Il **comando completo** per S9 (nome, versione, descrizione, release notes, `--source`,
@@ -238,3 +244,5 @@ PebbleOS ≥ 4.44.3), si controlla con `tools/pbw_info.py` e si carica con `pebb
 (`PUBLISH.md`, sezione «Dal 24/12/2026 (S18)»): così è uscita la **1.1.0** il 24/12/2026, senza toccare icone e
 screenshot. → 24/12/2026 (S20): la build di riserva 4.33.1 non fa più parte del progetto (D185); la **1.2.0** è uscita la notte del 24/12/2026
 dal file congelato, senza ricompilare e senza toccare icone e screenshot (`PUBLISH.md`, sezione «Dal blocco 1 (S20): release 1.2.0»).
+→ 27/12/2026 (S24): la **1.4.0** è uscita alle 20:17, anche lei dal file congelato, questa volta **con** i 12 screenshot (`PUBLISH.md`,
+sezione «Dal blocco 5 (S24): release 1.4.0»); icone invariate.

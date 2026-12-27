@@ -260,7 +260,7 @@ tocca niente. Esce con 2 anche senza display, con la porta 8765 occupata, con un
 
 `R4` e `R5` lanciati da soli rifanno prima la sync delle 12 foto. Gli scatti di `R3`, `R4` e `R5` sono uguali fra loro: alle 10:08 si vede lo slot 8, che `R4` non
 cambia; che si vedano anche le quattro foto nuove lo provano le 12 scosse di `R5`. Se le immagini di `R6` non ci sono (cartelle provate:
-`~/galleria-gate/s19-2026-12-24/verifica/fw-4483/img`, poi `~/galleria-gate/fw-img/v4.48.3`; un'altra con `GATE_FW_IMG=<cartella>`) nella corsa completa il passo si salta senza fallire,
+`~/galleria-gate/s19-2026-12-24/verifica/fw-4483/img`, poi `~/galleria-gate/fw-img/v4.48.3`; un'altra con `GATE_FW_IMG=<cartella>`: → 27/12/2026 (S24), corsa `s24r6` con la 4.48.4, `ESITO: 0 problemi` in 387 s) nella corsa completa il passo si salta senza fallire,
 e l'ultima riga lo dice: `SALTATI: R6`. Se invece `R6` è fra i passi scritti nel comando, o c'è `GATE_FW_IMG`, è un problema. `GATE_FORMATS` cambia i formati del dev server (di serie `raw6,raw1,raw6r`: 36 voci, album con tre
 formati per foto).
 
@@ -628,12 +628,13 @@ i sorgenti di S22, 31.512 / 31.400 B la 1.3.0, 29.952 / 29.840 B le altre.
 
 | Cartella | Che cosa | Con |
 |---|---|---|
-| `gate/s22a` e `gate/s22f` | core senza `tests` (119 scatti, `looks` compreso) e flussi F0–F11: **i riferimenti per i sorgenti di oggi**, la 1.4.0 in lavorazione (26/12/2026) | tool 5.5.1 |
+| `gate/s22a` e `gate/s22f` | core senza `tests` (119 scatti, `looks` compreso) e flussi F0–F11: **i riferimenti per i sorgenti di oggi**, la 1.4.0 (26/12/2026; pubblicata il 27/12/2026, S24) | tool 5.5.1 |
 | `gate/s23p` e `gate/s23d` | `gabbro`, e nei `D` anche `emery`: i passi `P` e `D` (27/12/2026, S23). Gli scatti stanno in `round/shots/`, che `compare.py` non legge | tool 5.5.1 |
 | `gate/s23ff` e `gate/s23f1` | flussi con il telefono di S23: `F4 F6 F6.flint`; tutti tranne `F6` (27/12/2026) | tool 5.5.1 |
 | `gate/s23a`, `gate/s23f` e `gate/s23r` | la regressione finale di S23 (27/12/2026): core senza `tests`, tutti i flussi, `gabbro` completo; confrontate con `s22a`, `s22f` e `s22r3` | tool 5.5.1; `R6` con PebbleOS 4.48.3 |
 | `gate/s22r2` | `gabbro`: `gate_round.sh` completo (29 scatti in `shots/`) | tool 5.5.1; `R6` con PebbleOS 4.48.3 |
 | `gate/s22r3` | `gabbro`: la stessa corsa completa, rifatta con lo script definitivo (29 scatti in `shots/`) | tool 5.5.1; `R6` con PebbleOS 4.48.3 |
+| `gate/s24r6` | `gabbro`: il solo passo `R6` sulla 4.48.4 (27/12/2026, S24), sui sorgenti della 1.4.0 pubblicata | tool 5.5.1; PebbleOS 4.48.4 |
 | `gate/af2a` e `gate/af2f` | core `all` (119 scatti, `looks` compreso) e flussi F1–F11: **i riferimenti per la 1.3.0** (25/12/2026) | tool 5.5.1; il numero di versione era ancora 1.2.0 |
 | `s20-2026-12-24/banco/s20b` e `…/s20f` | core `all` (85 scatti) e flussi: **i riferimenti per la 1.2.0** | tool 5.5.1, `manifestVersion` 2 + Health |
 | `sdk-2026-11-21/s20t` | core `all` (85 scatti) e flussi | tool 5.5.1, `manifestVersion` 1 |
@@ -719,7 +720,7 @@ confrontati con le righe «tutte», errori nuovi (**0**), righe `look:` fuori po
 
 ## Firmware più nuovo di quello dell'SDK
 
-L'emulatore dell'SDK 4.44 gira PebbleOS 4.44.3, ma gli orologi si aggiornano prima dell'SDK (a dicembre 2026: 4.48.3).
+L'emulatore dell'SDK 4.44 gira PebbleOS 4.44.3, ma gli orologi si aggiornano prima dell'SDK (a dicembre 2026: 4.48.3; dal 26/12/2026 4.48.4).
 `fw_release.sh` prova un `.pbw` sul firmware di una release: avvia il QEMU dell'SDK attivo con le immagini `sdkshell_qemu_*`
 di quella release e stampa i comandi `pebble` da usare, che non sono quelli soliti. Vuole pebble-tool 5.5.1.
 
@@ -737,6 +738,10 @@ gh release download v4.48.3 -R coredevices/PebbleOS -p 'sdkshell_qemu_emery*' -D
 | `flint` `spi_flash.bin` | `330fc4c64afcf890121482d8fa62008c72eae556a7a86bc27f49f7a834f161fb` |
 | `gabbro` `micro_flash.bin` | `030428327b12f853a40898d321df16f9c8444f4ee0406c06fdd11475f49e4e9e` |
 | `gabbro` `spi_flash.bin` | `8fb2431897ba36a9ffdaa03fef027e5174fce1a11bd2d1e7ce8e2daab5e8b292` |
+
+→ 27/12/2026 (S24): le immagini della **4.48.4** (uscita il 26/12/2026), per le tre piattaforme, sono in `~/galleria-gate/fw-img/v4.48.4/`, con i
+loro SHA-256 nel file `SHA256.txt` lì accanto. Si usano allo stesso modo, con quella cartella al posto di `v4.48.3`. `gate_round.sh` non le cerca da
+solo: `GATE_FW_IMG=~/galleria-gate/fw-img/v4.48.4 tools/gate/gate_round.sh <etichetta> R6`.
 
 **Comandi**
 
@@ -777,5 +782,15 @@ per prova): `emery` e `flint` con `watch: fw 4.48.3`, passi 6,532 visibili e, co
 0 su 2, `watchdog`; `gabbro` solo la sonda di disegno, arrivata a «fine». Dopo ogni `stop` nessun processo rimasto
 e porte libere. Firmware pronto in 2–3 s; dal comando di installazione alla fine della sync 28 s su `emery` e 11 s su `flint`.
 Dopo le ultime modifiche a `fw_release.sh` è stato rifatto solo il giro di `flint` con 2 foto (2 su 2, 11 s).
+
+**Collaudo del 27/12/2026** (S24; PebbleOS **4.48.4**, file congelato della **1.4.0**, `--ritardo 40`): nessun difetto dell'app.
+- `flint` e `gabbro`: avvio pulito e sync di 2 foto su 2 (su `gabbro` in formato 3); heap libero 23.060 e 43.404 B, come sulla 4.44.3.
+- `emery`, **aggiornamento sopra la 1.2.0** congelata, con 2 foto e impostazioni diverse da quelle di serie: foto e impostazioni restano, nessuna foto rimandata,
+  scatti prima e dopo identici al pixel. Poi una terza foto e un aspetto proprio alla prima: arrivati tutti e due.
+- `gabbro`, passo `R6` (corsa `s24r6`, build di prova dagli stessi sorgenti, non il file congelato): `ESITO: 0 problemi` in 387 s.
+- Due scritture lente isolate durante le sync (un chunk da 290 ms su `emery`, uno da 291 ms su `gabbro`): foto intere, causa non indagata.
+- Non provati: la pagina delle impostazioni; l'aggiornamento dalla 1.2.0 su `flint`; con il file congelato Quick View, scossa, 12 ore, album da 12 foto.
+
+Rapporto e log in `~/galleria-gate/s24-2026-12-27/candidata/`.
 
 Le insidie dell'emulatore che gli script aggirano sono in testa a `gate_core.sh` e `gate_flows.sh`.

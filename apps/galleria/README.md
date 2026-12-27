@@ -1,27 +1,23 @@
 # Galleria — watchface con le tue foto per Pebble Time 2
 
-Watchface per **Pebble Time 2** (`emery`, 200×228, 64 colori) e **Pebble 2 Duo** (`flint`, 144×168 B/N)
-che mostra a schermo intero, **a rotazione**, le foto che scegli e ritagli **dal telefono**, con l'ora
+Watchface per **Pebble Time 2** (`emery`, 200×228, 64 colori), **Pebble 2 Duo** (`flint`, 144×168 B/N) e
+**Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori; provato solo in emulatore) che mostra a schermo
+intero, **a rotazione**, le foto che scegli e ritagli **dal telefono**, con l'ora
 grande e nitida — **in alto, in basso** oppure a tutto schermo — e il **colore del testo scelto da
 solo** (bianco o nero, in base alla foto).
 
-> **Versione**: nello store c'è la **1.2.0**, dal **24/12/2026**: lo stesso programma della **1.1.0**, uscita
-> lo stesso giorno, con i permessi dichiarati nel modo nuovo («Requisiti»). È stata
-> provata in emulatore e, il **25/12/2026**, su un Pebble Time 2 vero con un telefono Android: installazione
-> dallo store, pagina delle impostazioni, una foto, passi. Non sono stati provati l'aggiornamento sopra
-> un'installazione esistente, l'iPhone e il Pebble 2 Duo. Le novità della 1.1.0 sono qui sotto; serve
-> **PebbleOS 4.44.3 o più recente** («Requisiti»).
+> **Versione**: nello store c'è la **1.4.0**, dal **27/12/2026** (tag `v1.4.0`). Porta il **Pebble Round 2** e
+> l'**aspetto dell'ora foto per foto**; le novità sono in «Che cosa cambia nella 1.4.0». Serve **PebbleOS 4.44.3 o
+> più recente** («Requisiti»).
 >
-> La **1.3.0** non è mai stata pubblicata: ha una funzione in più,
-> l'**aspetto dell'ora foto per foto** (25/12/2026). Qui sotto è segnata «dalla 1.3.0», ma chi usa lo store
-> la vedrà con la **1.4.0**: la prossima release è una sola (decisione dell'utente, **D247**).
+> È provata **solo in emulatore e sul PC**: è uscita senza una prova su un orologio o un telefono veri, per decisione
+> dell'utente (**D279**), e si prova con l'app dello store. **Nessun Pebble Round 2 vero** è mai stato provato
+> («Limiti noti»). L'ultima versione vista dal vivo è la **1.2.0**, il **25/12/2026**, su un Pebble Time 2 con un
+> telefono Android: installazione dallo store, pagina delle impostazioni, una foto, passi. Mai provati dal vivo
+> l'aggiornamento sopra un'installazione esistente e il Pebble 2 Duo; l'iPhone solo in parte, con una versione vecchia.
 >
-> Sul ramo git `main` i sorgenti sono quelli della **1.4.0**, **non ancora pubblicata** (27/12/2026, S24: unito il
-> ramo `round2`; l'esito della release starà in testa a `store/PUBLISH.md`): la 1.3.0 più il **Pebble Round 2** (`gabbro`, 260×260 rotondo, 64 colori). Ci sono la foto,
-> l'ora dentro il cerchio nelle tre disposizioni e la pagina delle impostazioni, provate **solo in emulatore**
-> e sul PC: nessun Round 2 vero («Limiti noti»). Chi ha un Pebble Time 2 o un Pebble 2 Duo non vede differenze
-> sull'orologio rispetto alla 1.3.0; nella pagina cambiano l'«Aiuto», che non ha più l'avviso di avvio lento, e
-> il modo di mostrare le foto di un altro orologio. Qui sotto è segnato «dalla 1.4.0».
+> La **1.3.0** non è mai stata pubblicata da sola: è uscita dentro la 1.4.0 (**D247**). Qui sotto «dalla 1.3.0» e
+> «dalla 1.4.0» vogliono dire la stessa cosa per chi usa lo store: ci sono dalla 1.4.0.
 
 |  |  |
 |---|---|
@@ -30,7 +26,9 @@ solo** (bianco o nero, in base alla foto).
 
 Screenshot dal gate **S9-prep** (05/09/2026), con le due foto di esempio CC0 e nessuna foto tua;
 tutti gli altri sono in `../../docs/design/galleria/`. La **pagina delle impostazioni della 1.2.0** è
-quella del gate **S14** del **19/09/2026** (qui sotto; la riga «Vale per» della 1.3.0 non è in nessuno scatto); del gate del **14/09/2026** resta la pagina
+quella del gate **S14** del **19/09/2026** (qui sotto). Della **1.4.0** c'è
+`s23_pagina_round2_elenco.png` (l'elenco e l'anteprima con un Round 2, con la riga «Vale per»), insieme agli altri
+scatti `s23_pagina_*` del 27/12/2026. Del gate del **14/09/2026** resta la pagina
 com'era prima di quelle novità (nella 1.1.0 cambiano solo i testi della sezione «Aiuto»): `s13_ux4_page_it_editor_400.png` («Ritaglio» aperto, con la
 cornice e l'anteprima dell'orologio sotto) e `s13_ux4_page_it_adv_400.png` («Altre impostazioni»
 aperte). Dal gate della notte prima restano la pagina intera (`s13_ux3_page_it_400.png`), la tessera
@@ -58,6 +56,18 @@ rifacimento (`s10_page_*.png`, `s11_page_es_settings.png`, `s11_page_pt_settings
 `s11_emery_a_auto_en.png`, «Sun 6 Sep» con i passi «6,532») e l'icona di sincronizzazione con «k/n»
 (`s10_emery_a_sync.png`, `s10_emery_b_sync.png`, `s10_flint_a_sync.png`).
 
+## Che cosa cambia nella 1.4.0 (27/12/2026)
+
+- **Pebble Round 2**: la foto riempie lo schermo rotondo e l'ora sta dentro il cerchio nelle tre disposizioni.
+  La pagina mostra il cerchio mentre ritagli e un'anteprima rotonda. Provato **solo in emulatore**.
+- **Aspetto dell'ora foto per foto**: con «Vale per» una foto può avere la sua disposizione, il suo font, il suo
+  stile delle cifre e il suo colore; il resto segue le altre.
+- **Orologi di modello diverso sullo stesso telefono**: ogni foto vale per il modello con cui l'hai aggiunta.
+  Il limite di 12 foto e le impostazioni generali sono in comune.
+- **Aiuto**: via l'avviso di avvio lento; ora c'è scritto che rimuovere e reinstallare Galleria può cancellare le
+  foto aggiunte.
+- Il requisito non cambia: PebbleOS **4.44.3** o più recente.
+
 ## Che cosa cambia nella 1.1.0 (24/12/2026)
 
 - **Il mese della data nella lingua giusta.** Con la lingua «Automatica» alcuni *language pack*
@@ -76,10 +86,9 @@ rifacimento (`s10_page_*.png`, `s11_page_es_settings.png`, `s11_page_pt_settings
 
 ## Requisiti
 
-- **Orologio**: Pebble Time 2 (`emery`) oppure Pebble 2 Duo (`flint`), gli unici due della versione nello
-  store. Le piattaforme compilate sono in `targetPlatforms` di `package.json`: emery, flint,
-  gabbro, anche su `main` e nella procedura di release dal 27/12/2026 (S24). La build per `gabbro`
-  è completa ma non ancora pubblicata, e provata solo in emulatore.
+- **Orologio**: Pebble Time 2 (`emery`), Pebble 2 Duo (`flint`) oppure, dalla **1.4.0** del 27/12/2026,
+  Pebble Round 2 (`gabbro`), provato solo in emulatore. Le piattaforme compilate sono in `targetPlatforms`
+  di `package.json`.
 - **Firmware minimo**: dalla **1.1.0** serve **PebbleOS 4.44.3 o più recente**, perché da quella
   versione le release si compilano con l'SDK **4.44** (decisione **D168**). La **1.0.0**, la
   release precedente, gira da PebbleOS **4.32.0** in su: era compilata, come tutte le precedenti, con
@@ -173,9 +182,9 @@ Nell'ordine in cui la scorri:
    contorno» avvisa anche che lì il contorno delle cifre è **sottile**, e che con foto molto
    dettagliate conviene lo stile pieno.
 
-   **Dalla 1.3.0: un aspetto diverso per una foto.** La 1.2.0, quella nello store, non ce
-   l'ha: lì le quattro voci valgono sempre per tutte le foto. Con la 1.3.0 ogni foto può avere le
-   sue, una per una: se di una foto cambi solo il font, le altre tre voci restano quelle di tutte.
+   **Un aspetto diverso per una foto** (nato con la 1.3.0, nello store dalla **1.4.0**). Fino alla 1.2.0 le
+   quattro voci valevano sempre per tutte le foto. Ora ogni foto può avere le sue, una per una: se di una foto
+   cambi solo il font, le altre tre voci restano quelle di tutte.
    - **Una foto che c'è già**: sopra «Disposizione» c'è la riga **«Vale per»**, che parte da «tutte le
      foto». Scegli lì la foto (numero nell'elenco e fine del nome, per esempio «Foto 3 · …84512399»; se
      c'è, accanto si vede la miniatura) e cambia le voci che vuoi: quelle lasciate su **«come le
@@ -414,7 +423,8 @@ impostazioni e tocca Salva.
   suo orologio), salva e riapri la pagina; compare come «solo sull'orologio» e si può togliere.
 - **Reinstallare Galleria può cancellare le foto** aggiunte nella pagina, per tutti gli orologi («Qualcosa non va?»).
 - **Alle 00:00 i passi sono «-» fino alle 00:01**: difetto vecchio, su tutti e tre gli orologi e anche nella 1.2.0
-  pubblicata. Visto in emulatore il 27/12/2026, mai guardato su un orologio vero; non ancora corretto (**D273**).
+  e nella 1.4.0 pubblicate. Visto in emulatore il 27/12/2026, mai guardato su un orologio vero. Si corregge in una
+  versione successiva (**D273**; decisione dell'utente, **D280**).
 - **iOS provato solo in parte** (06/09/2026, `../../docs/design/galleria-s8-risultati.md` §S8b): la
   pagina si apre in WKWebView (URL di 128–138 k caratteri, tetto riconosciuto a 200 KB) e una foto è
   arrivata sull'orologio, ma restano da fare il salvataggio con più foto, la prova con 12 foto, la
@@ -427,7 +437,7 @@ impostazioni e tocca Salva.
   caratteri (⌈85.058 / 3⌉ × 4) — ma l'ordine di grandezza non cambia: i due totali
   restano da rimisurare al prossimo gate. Con la 1.1.0 la parte in base64 è di **113.304** caratteri; con
   3 foto l'indirizzo misura circa 202.000 caratteri su Pebble Time 2. Con la 1.3.0 (aspetto foto
-  per foto, 25/12/2026, non pubblicata) la parte in base64 è di **121.064** caratteri e
+  per foto, 25/12/2026, mai uscita da sola) la parte in base64 è di **121.064** caratteri e
   l'indirizzo ad album vuoto di **207.624** su Pebble Time 2 e **183.957** su Pebble 2 Duo; un
   indirizzo così lungo non è mai stato provato su un iPhone, e su Android il massimo aperto davvero è
   209.247 (19/09/2026). Con la 1.4.0 (27/12/2026, album vuoto e orologio già visto) è di **212.275** caratteri su
@@ -454,7 +464,10 @@ impostazioni e tocca Salva.
 - L'**aspetto foto per foto** (1.3.0) è provato solo in emulatore, sul PC e in Firefox: su
   un orologio o un telefono veri non è mai girato. Se la stessa foto ha aspetti diversi su due telefoni,
   vince l'ultimo che si collega.
-- Il **Pebble Round 2** (dalla 1.4.0, non ancora pubblicata) è completo sull'orologio e, dal 27/12/2026, nella pagina:
+- La **1.4.0** è uscita senza una prova su un orologio o un telefono veri (decisione dell'utente, **D279**): si
+  prova con l'app dello store. Non si è mai visto dal vivo, con nessuna versione, un aggiornamento sopra
+  un'installazione esistente; in emulatore, dalla 1.2.0 su Pebble Time 2, foto e impostazioni restano.
+- Il **Pebble Round 2** (dalla 1.4.0) è completo sull'orologio e, dal 27/12/2026, nella pagina:
   una foto aggiunta lì arriva all'orologio. Ma **vale solo per l'emulatore**: nessun Round 2 vero è mai stato
   provato, quindi resa dello schermo, leggibilità vicino al bordo, tempi e consumo non si conoscono. La pagina per
   il Round 2 si è vista solo in Firefox e in un motore WebKit da banco, mai dentro l'app Pebble di un telefono
@@ -525,6 +538,7 @@ Documenti: `PIANO.md` (piano a sessioni, memoria in §5, problemi aperti in §7)
 `../../docs/design/galleria-s21-round2.md` (la 1.4.0, la foto sul Pebble Round 2, D223–D237),
 `../../docs/design/galleria-s22-round2-ora.md` (la 1.4.0, l'ora dentro il cerchio, D238–D259),
 `../../docs/design/galleria-s23-round2-pagina.md` (la 1.4.0, la pagina per il Round 2 e i due orologi, D260–D277),
+`../../docs/design/galleria-s24-release-140.md` (la release 1.4.0, D278–D286),
 `i18n/README.md`, `CLAUDE.md` (regole di lavoro sull'app).
 
 ### Dettagli tecnici
@@ -572,7 +586,7 @@ Dietro le novità della **1.1.0** (`../../docs/design/galleria-s18-release-110.m
 - **Batteria** (**D175**): l'orologio ridisegna la riga delle info solo se cambiano la percentuale o lo
   stato di carica.
 
-Dietro l'**aspetto foto per foto** (1.3.0, 25/12/2026, non pubblicata: uscirà con la 1.4.0; spec
+Dietro l'**aspetto foto per foto** (1.3.0, 25/12/2026, uscita con la 1.4.0; spec
 `../../docs/design/galleria-af-aspetto-per-foto.md`):
 
 - **Sull'orologio** ogni foto porta una parola di 16 bit (`src/c/look.h`, **D206**): quattro campi, uno
@@ -592,7 +606,7 @@ emulatore; spec `../../docs/design/galleria-s21-round2.md` per la foto,
 
 - **Formato `raw6r`** (**D226**): di ogni riga dello schermo si memorizzano solo le colonne dentro il cerchio,
   6 bit per pixel, **40.680 B** a foto contro i 34.200 del Time 2. La tabella delle righe (**D227**) ha una fonte
-  sola, `../../tools/round_geom.py`, e dalla release del Round 2 non si potrà più cambiare.
+  sola, `../../tools/round_geom.py`, e dalla 1.4.0 pubblicata non si può più cambiare.
 - **Sull'orologio** la foto resta a 6 bit anche in RAM e diventa a 8 bit solo mentre si disegna, otto righe per
   volta (**D228**): una bitmap intera a 8 bit non lascerebbe memoria.
 - **L'ora** (**D238**, **D248–D252**) usa le stesse cifre del Time 2, messe sulle righe dove il cerchio è
@@ -626,7 +640,7 @@ python3 ../../tools/pbw_info.py --expect-sdk 5.110 --expect-manifest 2 --expect-
   --expect-platforms emery,flint,gabbro --max-fw-min 4.44.3 \
   --expect-version 1.4.0 --expect-uuid 6f2dd646-a76a-44ff-8719-b012d04c79a4 \
   build/galleria.pbw                                         # controllo di SVILUPPO: uscita 0
-# Il controllo di RELEASE ha le stesse attese (S24: tre piattaforme), ma si fa sul file congelato (qui sotto)
+# Il controllo di RELEASE ha le stesse attese (è quello della 1.4.0 pubblicata), ma si fa sul file congelato (qui sotto)
 
 pebble install --emulator emery --logs
 pebble screenshot --emulator emery --no-open shot_emery.png
@@ -659,9 +673,9 @@ python3 ../../tools/photo_prep.py --formats raw6r --out /tmp/prep --name prova -
 ```
 
 **Controllo di release.** Il comando qui sopra è quello di sviluppo e non basta per pubblicare: la release si fa
-**da `main`** e sul file congelato fuori dal repo (`store/PUBLISH.md`). La prossima è
-la 1.4.0 (**D247**). Dal 27/12/2026 (S24, blocco 5) `round2` è unito a `main` e la procedura di release aspetta
-**tre** piattaforme: emery, flint, gabbro.
+**da `main`** e sul file congelato fuori dal repo (`store/PUBLISH.md`). L'ultima è la **1.4.0**
+(27/12/2026): da lì in poi la procedura aspetta **tre** piattaforme, emery, flint e gabbro. Il numero della
+prossima non è deciso.
 
 ### Sull'orologio reale (S8)
 
@@ -705,7 +719,8 @@ pubblicare la 0.4.0 è `../../docs/design/galleria-s13-ux4-gate-telefono.md` (An
 0.4.0 (18/09/2026), la 1.0.0 (20/09/2026) e la 1.1.0 (24/12/2026) sono uscite senza quel gate,
 che resta utile a release uscita. Anche la **1.2.0** (24/12/2026) è uscita senza la prova su Android con
 «Galleria Test», per decisione dell'utente (**D204**): la prova si è fatta dopo, il **25/12/2026**, con l'app
-installata dallo store; passi ed esiti in `../../docs/design/galleria-s20-prova-android.md`.
+installata dallo store; passi ed esiti in `../../docs/design/galleria-s20-prova-android.md`. Lo stesso vale per la **1.4.0** (27/12/2026,
+**D279**): la prova con l'app dello store spetta all'utente.
 
 Hook di debug (`GALLERIA_DEFINES="..." pebble build`), rigenerazione delle cifre e comandi completi:
 `CLAUDE.md` di questa cartella.
@@ -719,10 +734,9 @@ che invecchiano.
 - **Codice dell'app**: **MIT** — decisione **U1** presa dall'autore il **05/09/2026**. Il testo integrale è in
   **`LICENSE`** nella radice del repository («Copyright (c) 2026 **Rediro**»); il repository
   (`https://github.com/Rediro-MC/galleria-da-polso`) è pubblico (decisione **U4**).
-- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.4.0** su
-  `main` (Pebble Round 2, non ancora pubblicata; dentro c'è la **1.3.0**, aspetto foto
-  per foto, mai uscita da sola) e **1.2.0** nello store, pubblicata il **24/12/2026**
-  (stesso programma della 1.1.0, permessi nuovi); prima della 1.2.0 la **1.1.0**, dello stesso giorno (novità in «Che cosa cambia nella 1.1.0»), la **1.0.0** del
+- **Autore**: **Rediro** (decisione **U2**; `package.json` → `"author"`). **Versione**: **1.4.0**, pubblicata
+  il **27/12/2026** (tag `v1.4.0`; Pebble Round 2 e, dalla **1.3.0** mai uscita da sola, l'aspetto foto per
+  foto). Prima la **1.2.0** del **24/12/2026** (stesso programma della 1.1.0, permessi nuovi); prima della 1.2.0 la **1.1.0**, dello stesso giorno (novità in «Che cosa cambia nella 1.1.0»), la **1.0.0** del
   **20/09/2026** (le cinque novità di **S14**: vedi «Dettagli tecnici») e la **0.4.0** del
   **18/09/2026** (spagnolo e portoghese più la pagina delle impostazioni rifatta;
   la 0.2.0 è stata il multilingua di S10, la **0.3.0** è stata scritta ma non è mai stata
@@ -753,7 +767,7 @@ localizzato**: nome e descrizione restano in inglese.
 **Aggiornamento 0.4.0 (spagnolo e portoghese, pagina delle impostazioni rifatta)**: stessa variante
 «nuova release» (`--version 0.4.0 --release-notes "$(cat store/release_notes_0.4.0.txt)"`, sei
 righe, una per lingua). La **0.4.0 è stata pubblicata il 18/09/2026** (tag `v0.4.0`); dopo di
-lei sono uscite la **1.0.0**, la **1.1.0** e la **1.2.0**, qui sotto. ⚠️ La **0.3.0 non è mai
+lei sono uscite la **1.0.0**, la **1.1.0**, la **1.2.0** e la **1.4.0**, qui sotto. ⚠️ La **0.3.0 non è mai
 uscita**: le sue novità sono uscite con la 0.4.0 e delle sue note di rilascio resta solo il testo,
 in `store/LISTING.md` §3.1 (il file `store/release_notes_0.3.0.txt` è uscito dal repo il
 **17/09/2026**).
@@ -780,15 +794,26 @@ sopra un'installazione esistente, il permesso negato, più di una foto, l'iPhone
 git `v1.2.0` è su quel commit, messo il 25/12/2026. Note in
 `store/release_notes_1.2.0.txt` (solo in inglese), record completo in `store/PUBLISH.md`.
 
+**Aggiornamento 1.4.0 (S24)**: Pebble Round 2, aspetto dell'ora foto per foto, più orologi sullo stesso telefono
+(«Che cosa cambia nella 1.4.0»); serve sempre PebbleOS 4.44.3 o più recente. La **1.4.0 è stata pubblicata il
+27/12/2026 alle 20:17**, dal commit `2e48dc8` (tag git `v1.4.0`), con `pebble publish --pbw`: il file che lo store
+serve è identico a quello congelato e collaudato in emulatore. Nello stesso comando sono partiti i **12
+screenshot** della cartella `store/` (5 emery, 3 flint, 4 gabbro), con `--replace-screenshots` (**D281**); i tre
+flint sono quelli rifatti il 20/09/2026. Il Round 2 è dichiarato «tested only in the emulator». Per decisione
+dell'utente (**D279**) è uscita **senza prova su telefoni o orologi veri**: si fa dopo, con l'app dello store. Note
+in `store/release_notes_1.4.0.txt` (solo in inglese), record completo in `store/PUBLISH.md`. La **1.3.0 non è mai
+uscita da sola**.
+
 Con la 1.0.0 sono cambiati anche **nome e descrizione**, ma non insieme. Il **nome è fatto**: l'app nello store si
 chiama **«Galleria»** (verificato il **19/09/2026**; non più «Galleria for Pebble», decisione
 **D42**), rinominata dall'utente **dalla dashboard**, non con il `PATCH`. La **descrizione online
-è quella della 1.2.0** (**941 caratteri**), caricata il **24/12/2026** alle 23:40 con `pebble app-update` (prima
-quella della 1.1.0, mandata con il `PATCH` dello stesso giorno, 887 caratteri; quella della 1.0.0, dal
+è quella della 1.4.0** (**1.072 caratteri**), caricata il **27/12/2026** con `pebble app-update` (prima quella della
+1.2.0, 941 caratteri, dal 24/12/2026; quella della 1.1.0, mandata con il `PATCH` dello stesso giorno, 887 caratteri; quella della 1.0.0, dal
 20/09/2026, 827 caratteri; dal 19/09/2026 sera la riscrittura con «Beta 0.4.0», 794; prima ancora
 quella della 0.2.0, 777): dice «Needs PebbleOS 4.44.3 or newer», «Designed
-for Pebble Time 2 (colour display); also runs on Pebble 2 Duo», «Three layouts: time on top or at
-the bottom», «Galleria asks for one permission, Health, to show your step count» e «Settings page in
+for Pebble Time 2 (colour display); also runs on Pebble 2 Duo and on Pebble Round 2 (Round 2 tested only in the
+emulator)», «Three layouts: time on top or at
+the bottom», «Each photo can have its own layout, font, digit style and time colour», «Galleria asks for one permission, Health, to show your step count» e «Settings page in
 English, Italian, German, French, Spanish and Portuguese»; non dice più che il caricamento delle foto è
 provato su un telefono. Nome e descrizione **non si cambiano con `pebble publish`**, ma con `pebble app-update`
 (c'è nel pebble-tool 5.5.1, mancava nella 5.2.0; usato la prima volta per la 1.2.0): con `--name Galleria` e
@@ -803,7 +828,7 @@ Il testo definitivo del listing non sta più qui: nome, descrizione, release not
 lo store sono in **`store/LISTING.md`** (la descrizione pronta da incollare anche in
 `store/description.txt`, le note di rilascio in `store/release_notes_0.1.0.txt`,
 `store/release_notes_0.2.0.txt`, `store/release_notes_0.4.0.txt`, `store/release_notes_1.0.0.txt`,
-`store/release_notes_1.1.0.txt`, `store/release_notes_1.2.0.txt`), e la riga
+`store/release_notes_1.1.0.txt`, `store/release_notes_1.2.0.txt`, `store/release_notes_1.4.0.txt`), e la riga
 `pebble publish` con prerequisiti, limiti della CLI e passi Rebble è in **`store/PUBLISH.md`**.
 
 Le decisioni **U1–U9** sono state prese il **05/09/2026**: U1 licenza **MIT** (`LICENSE` in radice),
@@ -813,11 +838,11 @@ U2 autore **Rediro**, U3 le due foto demo **CC0** restano, U4 repository **pubbl
 non si ottiene una release riservata), U7 versione **0.1.0 (beta)** con tag git `v0.1.0-beta`,
 U8 **indicatore di sync anche nel layout B** (R10, nella build della 0.1.0), U9 issue su PebbleOS
 **rimandata** (poi aperta il **20/09/2026**: `coredevices/PebbleOS#2106`,
-https://github.com/coredevices/PebbleOS/issues/2106). Al 24/12/2026 resta il **gate sul telefono**
+https://github.com/coredevices/PebbleOS/issues/2106). Al 27/12/2026 resta il **gate sul telefono**
 (runbook `../../docs/design/galleria-s13-ux4-gate-telefono.md`, lo fa l'utente quando vuole: la
-0.4.0, la 1.0.0, la 1.1.0 e la 1.2.0 sono uscite senza, ma resta utile a release uscita); la
+0.4.0, la 1.0.0, la 1.1.0, la 1.2.0 e la 1.4.0 sono uscite senza, ma resta utile a release uscita); la
 prova della **1.2.0** su Android con l'app dello store è fatta (25/12/2026) e restano i punti non provati
-(`../../docs/design/galleria-s20-prova-android.md`); nello store il nome è
-**«Galleria»**, l'ultima release è la **1.2.0 del 24/12/2026** e online c'è la sua descrizione
-(941 caratteri). Gli altri residui sono in
+(`../../docs/design/galleria-s20-prova-android.md`); quella della **1.4.0** è da fare; nello store il nome è
+**«Galleria»**, l'ultima release è la **1.4.0 del 27/12/2026** e online c'è la sua descrizione
+(1.072 caratteri). Gli altri residui sono in
 `../../docs/CONTINUA-QUI.md`.
